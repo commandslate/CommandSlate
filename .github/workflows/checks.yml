@@ -65,7 +65,7 @@ jobs:
           path: rust/engine/target
           key: target-engine-${{ hashFiles('rust/engine/Cargo.lock') }}
           restore-keys: target-engine-
-      - run: sudo bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl unzip xz-utils ca-certificates libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxkbcommon0 libcups2 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libcairo2 libpango-1.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 xvfb xauth dbus-x11
+      - run: bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl unzip xz-utils ca-certificates libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxkbcommon0 libcups2 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libcairo2 libpango-1.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 xvfb xauth dbus-x11
       - run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
@@ -100,7 +100,7 @@ jobs:
             rust/engine/target
           key: engine-${{ hashFiles('rust/engine/Cargo.lock') }}
           restore-keys: engine-
-      - run: sudo bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl ca-certificates
+      - run: bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl ca-certificates
       - run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
