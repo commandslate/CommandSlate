@@ -58,21 +58,14 @@
   }
 }
 
+/* The state's icon carries its shape, not a colour: an open request is the usual case and a merged or closed one needs nothing done. */
 .standing {
-  &[data-standing="open"] {
-    color: var(--cs-success-fill);
-  }
+  color: var(--cs-text-secondary);
 
-  &[data-standing="draft"] {
-    color: var(--cs-text-tertiary);
-  }
-
-  &[data-standing="merged"] {
-    color: var(--cs-accent-text);
-  }
-
+  &[data-standing="draft"],
+  &[data-standing="merged"],
   &[data-standing="closed"] {
-    color: var(--cs-danger-text);
+    color: var(--cs-text-tertiary);
   }
 }
 
@@ -129,28 +122,15 @@
   height: 18px;
   padding: 0 6px;
   border-radius: var(--cs-radius-xs);
-  background: var(--cs-hover-strong);
-  font-weight: 600;
+  background: $soft-chip;
+  font-weight: 500;
   color: var(--cs-text-secondary);
   white-space: nowrap;
 
-  &[data-review="approved"] {
-    background: var(--cs-success-subtle);
-    color: var(--cs-success-text);
-  }
-
+  /* Only changes asked for want the operator: red text alone, no box. */
   &[data-review="changesRequested"] {
-    background: var(--cs-danger-subtle);
-    color: var(--cs-danger-text);
-  }
-
-  &[data-standing="merged"] {
-    background: color-mix(in srgb, var(--cs-accent-text) 16%, transparent);
-    color: var(--cs-accent-text);
-  }
-
-  &[data-standing="closed"] {
-    background: var(--cs-danger-subtle);
+    padding: 0;
+    background: none;
     color: var(--cs-danger-text);
   }
 }
@@ -167,6 +147,12 @@
 
 .branches {
   @include mono;
+}
+
+/* Only the target, the source being on the repo line: it follows the author as "by sam → main", no dot. */
+.facts > .into::before {
+  content: "";
+  margin: 0 0 0 5px;
 }
 
 /* Under the head, set in a step from the card's edge. */
@@ -191,7 +177,7 @@
   .checks + & {
     margin-block-start: var(--cs-space-xs);
     padding-block-start: var(--cs-space-sm);
-    border-block-start: 1px solid var(--cs-border);
+    border-block-start: 1px solid $soft-rule;
   }
 }
 
@@ -201,7 +187,7 @@
   gap: var(--cs-space-xs);
   padding-inline: var(--cs-space-sm);
   font-size: var(--cs-text-tiny);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--cs-text-tertiary);
 }
 
@@ -210,15 +196,24 @@
   @include truncate;
 }
 
+/* The failures' key, its icon in the checks' glyph column. */
 .tools {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: var(--cs-space-xs) 0 0 var(--cs-space-sm);
+  padding: var(--cs-space-xs) 0 0;
 
   &:empty {
     display: none;
   }
+}
+
+/* With no comments to fold, the host's page alone on the footer line, at the right. */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--cs-space-sm) 3px 0;
+  border-block-start: 1px solid $soft-rule;
 }
 
 .none {

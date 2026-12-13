@@ -26,6 +26,11 @@
 .path {
   @include truncate;
   min-width: 0;
+
+  /* The file's name leads its folder by weight, not by shouting. */
+  b {
+    font-weight: 500;
+  }
 }
 
 .dir {
@@ -44,21 +49,23 @@
   }
 }
 
+/* The letter says what happened; only a conflict, which needs a hand, takes colour. */
 .status {
+  @include mono;
   width: 14px;
   flex: none;
-  font-weight: 700;
+  font-weight: 500;
   text-align: center;
+  color: var(--cs-text-tertiary);
 }
 
-.modified {
-  color: var(--cs-warning-text);
-}
-
-.added {
-  color: var(--cs-success-text);
-}
-
+.modified,
+.added,
 .deleted {
+  color: var(--cs-text-tertiary);
+}
+
+.conflicted {
+  font-weight: 600;
   color: var(--cs-danger-text);
 }

@@ -3,7 +3,7 @@
 .card {
   flex: none;
   background: var(--cs-bg-deep);
-  border: 1px solid var(--cs-border);
+  border: 1px solid $soft-rule;
   border-radius: var(--cs-radius-sm);
   overflow: hidden;
   container-type: inline-size;
@@ -73,25 +73,25 @@
   flex: none;
   padding: 1px var(--cs-space-sm);
   border-radius: var(--cs-radius-sm);
-  background: var(--cs-bg-alt);
+  background: $soft-chip;
   font-size: var(--cs-text-tiny);
   color: var(--cs-text-tertiary);
 }
 
+/* Line counts are metadata: grey, the sign tells them apart. */
 .counts {
   @include mono;
   flex: none;
   display: inline-flex;
   gap: var(--cs-space-sm);
   font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
 }
 
-.added {
-  color: var(--cs-success-text);
-}
-
+/* FileCard.tsx names each count; both stay grey with the rest. */
+.added,
 .removed {
-  color: var(--cs-danger-text);
+  color: var(--cs-text-tertiary);
 }
 
 .viewed {
@@ -108,7 +108,7 @@
   }
 
   &[aria-checked="true"] svg {
-    color: var(--cs-accent);
+    color: var(--cs-text-secondary);
   }
 }
 
@@ -118,7 +118,7 @@
 }
 
 .body {
-  border-top: 1px solid var(--cs-border);
+  border-top: 1px solid $soft-rule;
 }
 
 /* Narrow, the path keeps the room: the tick drops its word, and the struck-through name alone says it was put back. */

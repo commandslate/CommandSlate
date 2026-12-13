@@ -50,8 +50,9 @@
   box-shadow: inset 0 0 0 1.5px var(--cs-info-text);
 }
 
+/* Passing is the usual case, so its light is grey. */
 .passed {
-  --dot: var(--cs-success-fill);
+  --dot: var(--cs-text-tertiary);
 }
 
 .skipped {

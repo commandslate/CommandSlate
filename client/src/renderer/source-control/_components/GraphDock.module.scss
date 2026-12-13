@@ -71,8 +71,8 @@
   height: 18px;
   padding: 0 5px;
   border-radius: var(--cs-radius-xs);
-  background: var(--cs-surface-raised);
-  color: var(--cs-text-secondary);
+  background: $soft-chip;
+  color: var(--cs-text-tertiary);
   display: inline-flex;
   align-items: center;
   justify-content: center;

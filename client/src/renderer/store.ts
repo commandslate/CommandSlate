@@ -138,8 +138,8 @@ export type PanelName = "sidebar" | "dock" | "terminal" | "terminalList" | "runT
 /** How small and large a drag may make each panel, and where it starts. */
 export const PANEL_LIMITS: Record<PanelName, { min: number; max: number; initial: number }> = {
   sidebar: { min: 240, max: 520, initial: 296 },
-  // Wide enough for three columns of groups side by side.
-  dock: { min: 300, max: 1500, initial: 420 },
+  // No fixed cap worth having: the window bounds it (panelRoom leaves the chat its CHAT_FLOOR), so on an ultrawide it can take most of the screen.
+  dock: { min: 300, max: 8000, initial: 420 },
   terminal: { min: 120, max: 700, initial: 300 },
   terminalList: { min: 140, max: 420, initial: 200 },
   runTools: { min: 220, max: 560, initial: 300 },
@@ -6342,6 +6342,38 @@ export async function renameThread(threadId: string, title: string, workspaceDir
   if (!workspaceDir) return;
   await ask({ type: "renameThread", workspaceDir, threadId, title }, "thread");
   await rereadSpace(workspaceDir);
+}
+
+/**
+ * What a thread is named from: the operator's standing context for it, else the brief its chat
+ * opens with (ctx1), else its first message on screen, else its title.
+ */
+export function threadBrief(s: State, threadId: string): string {
+  const record = s.threads.find((t) => t.id === threadId);
+  const chat = s.chat?.threadId === threadId ? s.chat : null;
+  const first = chat?.messages.find((m) => m.kind === "user")?.text;
+  return [record?.context, chat?.threadContext?.context, first, record?.title].find((text) => text?.trim())?.trim() ?? "";
+}
+
+/**
+ * Asks the engine for a fresh name for [threadId] from its brief (name1), as a new thread is
+ * named, and titles it with the answer. A refusal (chatUnavailable: no name came back) leaves the
+ * title as it was and says so quietly at the window's foot. True when it was renamed.
+ */
+export async function regenerateThreadTitle(threadId: string, workspaceDir: string | null = state.workspaceDir): Promise<boolean> {
+  const brief = threadBrief(state, threadId);
+  if (!workspaceDir || !brief) return false;
+  const provider = state.threads.find((t) => t.id === threadId)?.provider;
+  try {
+    const { title } = await ask({ type: "nameThread", brief, workspaceDir, provider }, "threadName");
+    if (!title?.trim()) throw new Error(l10n.threadRegenerateTitleFailed);
+    await renameThread(threadId, title.trim(), workspaceDir);
+    return true;
+  } catch (e) {
+    recordQuiet("threads", "Could not regenerate a thread's title", e);
+    notify("error", [l10n.threadRegenerateTitleFailed], undefined, undefined, false);
+    return false;
+  }
 }
 
 export async function archiveThread(threadId: string, archived: boolean, workspaceDir: string | null = state.workspaceDir): Promise<void> {

@@ -125,6 +125,7 @@ The one agent on a Chat-only thread (`rust/engine/src/thread_brief.rs`).
 | `sub_agent_rule_budget.md` | the rule when an older thread carries a budget | `max`, `plural` |
 | `sub_agent_rule_none.md` | the sub-agent rule at a budget of zero (the default) | - |
 | `sub_agent_rule_per_repo.md` | the rule on several repos with no budget | `count`, `spawn_hint`, `agents`, `first_repo` |
+| `sub_agent_rule_coordinator.md` | the rule on a coordinator, whatever its budget or repos: no sub-agents, its pieces are sub-threads | - |
 
 ### `pane-launch/`
 
@@ -142,6 +143,17 @@ Sections the app adds to a thread's bootstrap (`rust/engine/src/thread_brief.rs`
 | --- | --- | --- |
 | `images_note.md` | under that context when it embeds photos | - |
 | `section.md` | the operator's thread context, appended to the director / thread agent bootstrap when the thread has one | `context` |
+
+### `coordinator/`
+
+A coordinator and the sub-threads it starts (`rust/engine/src/thread_brief.rs`; the mid-thread delivery is `rust/engine/src/thread_chat.rs`).
+
+| File | Who receives it, and when | Slots |
+| --- | --- | --- |
+| `coordinator.md` | a coordinator's section, after its briefing; when the operator makes a running thread a coordinator, sent with its next turn instead | `thread_id`, `finish` |
+| `finish_request.md` | in it, as `finish`, when the coordinator ends by opening the group's pull request | `thread_id` |
+| `converted_now.md` | after that section, sent into the turn a thread is on when the operator makes it a coordinator, so it stops running the work as sub-agents | - |
+| `sub_thread.md` | a sub-thread's section, after its briefing | `thread_id`, `parent_id`, `parent_title` |
 
 ### `new-space-coordinator/`
 

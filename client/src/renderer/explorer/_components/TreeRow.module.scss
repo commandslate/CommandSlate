@@ -28,8 +28,10 @@
   }
 }
 
+/* A repo at the top of the tree: a touch heavier and brighter than its files. */
 .root {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--cs-text-primary);
 }
 
 .chevron {

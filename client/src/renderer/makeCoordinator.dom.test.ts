@@ -48,7 +48,7 @@ test("making a thread a coordinator asks the engine and says what changes", asyn
   );
   assert.equal(getState().notice?.tone, "success");
   assert.deepEqual(getState().notice?.lines, [l10n.threadMadeCoordinator("Lead")]);
-  assert.match(l10n.threadMadeCoordinator("Lead"), /next turn.*sub-threads/);
+  assert.match(l10n.threadMadeCoordinator("Lead"), /told now.*next message.*sub-threads/);
 });
 
 test("a refused conversion says why", async () => {

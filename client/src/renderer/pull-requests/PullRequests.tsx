@@ -179,11 +179,6 @@ function Listed(props: { scopeKey: string }) {
           { tone: "running", count: tally.running, label: l10n.pullRequests.tallyRunning(tally.running) },
           { tone: "passed", count: tally.passing, label: l10n.pullRequests.tallyPassing(tally.passing) },
         ]}
-        actions={
-          <IconButton title={l10n.pullRequests.refresh} disabled={busy} data-action="prs-refresh" onClick={() => void reread()}>
-            <RefreshCw size={13} className={busy ? styles.spin : undefined} />
-          </IconButton>
-        }
         bulk={
           failures.length > 1 &&
               (onThread ? (
@@ -205,14 +200,18 @@ function Listed(props: { scopeKey: string }) {
         </div>
       )}
       <div className={styles.scroll} data-prs>
-        {repos.map((repo) => (
+        {repos.map((repo, r) => (
           <section key={repo.dir} className={styles.repo} data-prs-repo={repo.repo}>
             <div className={styles.repoHead}>
               <span className={styles.name}>{repo.repo}</span>
-              {repo.branch && (
-                <span className={styles.branch} title={repo.branch}>
-                  {repo.branch}
-                </span>
+              <span className={styles.branch} title={repo.branch}>
+                {repo.branch}
+              </span>
+              {/* The reread rides the first repo's line rather than a band of its own. */}
+              {r === 0 && (
+                <IconButton title={l10n.pullRequests.refresh} disabled={busy} data-action="prs-refresh" onClick={() => void reread()}>
+                  <RefreshCw size={13} className={busy ? styles.spin : undefined} />
+                </IconButton>
               )}
             </div>
             {repo.requests.length === 0 &&
@@ -233,6 +232,7 @@ function Listed(props: { scopeKey: string }) {
                 <RequestCard
                   key={request.number ?? `${request.branch}-${i}`}
                   request={request}
+                  repoBranch={repo.branch}
                   now={now}
                   startOpen={startOpen && (request.state === "open" || (i === 0 && (request.targetChecks?.length ?? 0) > 0))}
                   act={act}

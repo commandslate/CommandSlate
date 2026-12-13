@@ -20,11 +20,15 @@
   align-items: center;
   border-radius: var(--cs-radius-sm);
   color: var(--cs-text-secondary);
-  --tab-fill: var(--cs-surface-raised);
+  /* Flat washes of the text's colour, as the deck's own tabs, not a raised tile. */
+  --tab-fill: #{$soft-chip};
 
-  &:hover,
-  &[aria-selected="true"] {
+  &:hover {
     background: var(--tab-fill);
+  }
+
+  &[aria-selected="true"] {
+    background: color-mix(in srgb, var(--cs-text-primary) 11%, transparent);
   }
 
   &[aria-selected="true"] {
