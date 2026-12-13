@@ -17,7 +17,7 @@ thread to open a PR or merge. Currently in beta.
 [![MCP](https://img.shields.io/badge/MCP-native-6E56CF)](https://modelcontextprotocol.io)
 [![Bring your own agents](https://img.shields.io/badge/LLM%20calls-none%20%E2%80%94%20bring%20your%20own%20agents-2ea44f)](#how-it-works)
 
-[Website](https://commandslate.ai) · [Downloads](#downloads) · [Quick start](#quick-start) · [Development](#development) · [CI and releases](#ci-and-releases) · [Changelog](CHANGELOG.md)
+[Website](https://commandslate.ai) · [Downloads](#downloads) · [Open source](#open-source) · [Quick start](#quick-start) · [Development](#development) · [CI and releases](#ci-and-releases) · [Changelog](CHANGELOG.md)
 
 <img src="assets/screenshots/ship-flow.jpg" alt="A thread ships a change across two repos: the agent's summary on the left, a pipelines panel with every check passed on the right" width="900">
 
@@ -132,14 +132,39 @@ tool/             Build, package, publish and codegen scripts
 .github/          GitHub Actions workflows: checks and release
 ```
 
+## Open source
+
+CommandSlate is open source under the MIT licence: the app, the engine and the
+prompts every agent is given. Read it, run it, change it.
+
+- **Something bugs you? Fix it.** Fork the repo, make the change, open a pull
+  request. No sign-up, no contributor agreement.
+- **Want a feature?** [Open an issue](https://github.com/techavate/CommandSlate/issues/new/choose)
+  to talk it through first, or just send the pull request.
+- **Make it yours.** The MIT licence lets you keep a private fork, ship your
+  own build or learn from how it works.
+- **No tracking to remove.** CommandSlate collects no telemetry and makes no
+  LLM calls of its own, so there is nothing hidden to audit.
+
 ## Contributing
 
-Work on a branch and open a pull request into `main`; the `checks` workflow
-must pass before it merges. Commits follow
-[Conventional Commits](https://www.conventionalcommits.org)
-(`feat(desktop):`, `fix(engine):`, ...). Write for macOS, Linux and Windows.
-Keep comments short and in the present tense: say why, or what must stay
-true, rather than restating the code.
+1. **Fork** [techavate/CommandSlate](https://github.com/techavate/CommandSlate)
+   and clone your fork.
+2. **Branch** from `main`, for example `fix/diff-scroll`.
+3. **Build and run it** with the steps under [Development](#development).
+4. **Make one focused change** and run what you touched: `cd client && npm run
+   check && npm test`, and `cd rust/engine && cargo fmt && cargo test` for the
+   engine.
+5. **Open a pull request** into `main` from your fork. Say what changed and
+   what you ran. A maintainer approves the first run of the `checks` workflow
+   on a pull request from a fork, and the checks must pass before it merges.
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org)
+(`feat(desktop):`, `fix(engine):`, `docs:`). Write for macOS, Linux and
+Windows. Keep comments short and in the present tense: say why, or what must
+stay true, rather than restating the code. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for the short version and [SECURITY.md](https://github.com/techavate/.github/blob/main/SECURITY.md)
+to report a vulnerability privately.
 
 ## Licence
 
