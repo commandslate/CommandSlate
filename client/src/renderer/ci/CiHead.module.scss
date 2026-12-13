@@ -208,7 +208,7 @@
   }
 
   [data-tone="passed"] {
-    --tone: var(--cs-success-fill);
+    --tone: color-mix(in srgb, var(--cs-text-tertiary) 45%, transparent);
   }
 
   [data-tone="skipped"],
@@ -228,8 +228,13 @@
     --overall: var(--cs-info-text);
   }
 
+  /* All green is the usual case: no wash behind the head. */
   &[data-ci-overall="passed"] {
-    --overall: var(--cs-success-fill);
+    --overall: transparent;
+  }
+
+  .top[data-tone="passed"] {
+    --tone: var(--cs-text-tertiary);
   }
 
   .top[data-tone="pending"] {

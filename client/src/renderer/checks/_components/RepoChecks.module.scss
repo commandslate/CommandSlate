@@ -313,9 +313,15 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
   --tone: color-mix(in srgb, var(--cs-info-text) 45%, transparent);
 }
 
+/* Passing is the usual case, so it stays grey: colour is kept for a run that needs a look. */
 .repo[data-tone="passed"],
 .repo [data-tone="passed"] {
-  --tone: var(--cs-success-text);
+  --tone: var(--cs-text-tertiary);
+}
+
+/* A passed run's bars sit back further than its pill and dot. */
+.stages > button[data-tone="passed"] {
+  background: color-mix(in srgb, var(--cs-text-tertiary) 45%, transparent);
 }
 
 .repo[data-tone="skipped"],
