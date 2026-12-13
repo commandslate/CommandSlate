@@ -1,0 +1,85 @@
+@use "../styles/mixins" as *;
+
+/* Over the panels and the bottom bar, under dialogs, toasts and menus, which
+   a flyover's own contents open over it. */
+.layer {
+  @include no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: var(--cs-layer-flyover);
+}
+
+/* Dims what the flyover lies over, and takes the click that closes it. */
+.scrim {
+  @include no-drag;
+  position: absolute;
+  inset: 0;
+  background: var(--cs-scrim);
+  animation: fade 140ms ease-out;
+}
+
+/* Full height at its window edge, in the chat's tone, parted from the view by
+   its seam's line and a shadow. Nothing here makes a containing block (no
+   transform, filter or blur on the box itself), so a fixed popover inside
+   still places on the window. */
+.panel {
+  @include no-drag;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  outline: none;
+  /* Keeps a glass panel's frosting layer (`glass-blur`) under its own box rather than under the scrim. */
+  isolation: isolate;
+  background: var(--cs-panel-chat);
+  box-shadow: 0 0 32px rgba(0, 0, 0, 0.32);
+
+  @include over-backdrop {
+    @include glass-blur;
+    position: absolute;
+    background: linear-gradient(var(--cs-glass-surface), var(--cs-glass-surface)), var(--cs-glass-floor);
+  }
+
+  > :not([role="separator"]) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.left {
+  left: 0;
+  animation: from-left 160ms ease-out;
+}
+
+.right {
+  right: 0;
+  animation: from-right 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .left,
+  .right {
+    animation: none;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes from-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+@keyframes from-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

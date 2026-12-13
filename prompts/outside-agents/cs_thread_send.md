@@ -1,0 +1,1 @@
+Send a message to a thread's agent. It never interrupts: a busy thread takes it as its next turn, and a dormant one starts on it. The agent sees that it came from you. Set `wait` to wait for the reply to this message, which comes after any turn it was queued behind. Refused while a question or approval waits on the operator, since a message would answer it.

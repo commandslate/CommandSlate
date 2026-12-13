@@ -1,0 +1,18 @@
+/* The band and card of the app's own proposal cards: the chat's column, tinted with the accent. */
+.cards {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-md);
+}
+
+.card {
+  width: 100%;
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  background: var(--cs-accent-subtle);
+  border: 1px solid color-mix(in srgb, var(--cs-accent) 40%, transparent);
+  border-radius: var(--cs-radius-lg);
+}

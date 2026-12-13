@@ -1,0 +1,293 @@
+/* Lanes on the left, memory on the right; one column when narrow. */
+.home {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: var(--cs-space-xl);
+  padding: var(--cs-space-xl);
+  align-content: start;
+}
+
+.error {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 760px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Needs you across the top, what it is for; the other three lanes as columns under it. */
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xl);
+  min-width: 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--cs-space-md);
+  align-items: start;
+}
+
+.lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+/* The columns sit in a well, so each reads as one lane. */
+.board .lane {
+  padding: var(--cs-space-sm);
+  background: var(--cs-bg-alt);
+  border-radius: var(--cs-radius-lg);
+}
+
+.laneHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-xs) 0;
+  color: var(--cs-text-secondary);
+
+  h3 {
+    margin: 0;
+    font-size: var(--cs-text-small);
+    font-weight: 600;
+  }
+}
+
+/* A lane's own button, at the far end of its head. */
+.laneAction {
+  display: inline-flex;
+  margin: -4px 0 -4px auto;
+}
+
+.lane[data-loud] .laneHead {
+  color: var(--cs-warning-text);
+}
+
+.laneEmpty,
+.laneFoot {
+  margin: 0;
+  padding: 0 var(--cs-space-xs);
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-small);
+  line-height: 1.45;
+}
+
+.laneEmpty {
+  padding: var(--cs-space-lg) var(--cs-space-md);
+  text-align: center;
+  border: 1px dashed var(--cs-border);
+  border-radius: var(--cs-radius-md);
+}
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--cs-space-sm) var(--cs-space-md) var(--cs-space-md);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  min-width: 0;
+  transition: border-color 120ms ease;
+
+  &:hover {
+    border-color: var(--cs-border-strong);
+  }
+}
+
+/* What waits on the operator carries an edge in its colour, not a tinted card. */
+.lane[data-loud] .card {
+  padding-left: calc(var(--cs-space-md) + 3px);
+  overflow: hidden;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--cs-warning-text);
+  }
+}
+
+.lane[data-loud] .card[data-kind="refused"]::before {
+  background: var(--cs-danger-text);
+}
+
+.card[data-paused] {
+  opacity: 0.6;
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--cs-text-tertiary);
+}
+
+.lane[data-loud] .icon {
+  color: var(--cs-warning-text);
+}
+
+.lane[data-loud] .card[data-kind="refused"] .icon {
+  color: var(--cs-danger-text);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-height: 24px;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.kind {
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.when {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.tag {
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-bg-alt);
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+}
+
+.title,
+.titleLink {
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.titleLink {
+  all: unset;
+  cursor: pointer;
+  font-size: var(--cs-text-base);
+  font-weight: 500;
+  color: var(--cs-text-primary);
+
+  &:hover {
+    color: var(--cs-accent-text);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-accent);
+    outline-offset: 2px;
+  }
+}
+
+.detail {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Beside the time, or at the head's end when there is none; the title below keeps the card's width. */
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  margin: -2px -4px -2px auto;
+}
+
+.when ~ .actions {
+  margin-left: 0;
+}
+
+.memory {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-md);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+}
+
+.noteHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.noteAbout {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.noteText {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  color: var(--cs-text-secondary);
+}
+
+.noteEmpty {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  font-style: italic;
+}
+
+.noteEditor {
+  width: 100%;
+  font-size: var(--cs-text-small);
+}
+
+.noteButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--cs-space-sm);
+}

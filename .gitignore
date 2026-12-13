@@ -1,0 +1,58 @@
+# Miscellaneous
+*.log
+*.swp
+.DS_Store
+
+# Editors
+*.iml
+.idea/
+.vscode/
+
+/build/
+/coverage/
+
+# Claude Code / local machine settings
+.claude/settings.local.json
+# Subagent worktrees Claude Code makes inside the checkout.
+.claude/worktrees/
+
+# Board runtime coordination state
+.board/
+
+# Board runtime-generated files (regenerated on every launch/pane spawn)
+# Per-provider MCP config written by the app for Codex/Grok panes:
+.codex/
+.grok/
+config.toml
+# Worker worktrees, runner build dirs, caches, dropped attachments, UI state:
+/board/
+/builds/
+/cache/
+/dropped/
+/panel-config.json
+
+# Transcript exports (local artifacts)
+*-transcript.txt
+
+# GitLab runner per-machine system id (runtime, machine-specific)
+.runner_system_id
+
+# ConPTY shim copied next to the test cwd by native PTY tests
+/conpty_shim.dll
+/graphify-out
+/capture/*
+
+# CommandSlate local project settings (per-machine, not shared)
+.commandslate.json
+/rust/kokoro-synth/target/
+
+# Local secrets.
+.env
+.env.local
+
+# Scratch pads - throwaway, never committed.
+/scratch/
+
+# Build output left behind by the old clients/ layout and its bundled ripgrep.
+/clients/
+/assets/ripgrep/

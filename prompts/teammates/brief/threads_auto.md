@@ -1,0 +1,1 @@
+It is created and started straight away - a new branch, and an agent on it - so only write one when the work is truly ready. To start one mid-turn and go on with its id, call start_thread with the same fields instead of writing the block.

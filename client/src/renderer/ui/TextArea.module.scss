@@ -1,0 +1,21 @@
+@use "../styles/mixins" as *;
+
+.area {
+  @include selectable;
+  @include no-drag;
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+  background: var(--cs-input-bg);
+  color: var(--cs-text-primary);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-sm);
+  padding: var(--cs-space-md);
+  font: inherit;
+  line-height: 1.5;
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+  }
+}

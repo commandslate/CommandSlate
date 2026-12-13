@@ -1,0 +1,145 @@
+@use "../../styles/mixins" as *;
+
+.group {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The title bar's row, so the deck's top reads as one bar with the title beside it. */
+.strip {
+  @include bar($title-bar);
+  @include drag;
+  position: relative;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-md);
+
+  /* The hide stands where the title bar's own show button does, left of Linux's window buttons. */
+  &[data-corner] {
+    @include clear-window-controls(var(--cs-space-lg));
+  }
+
+  /* Below another group in a stack, a strip is the group's own bar, not the window's title bar.
+     A strip along the deck's top edge, side by side or first in a stack, still drags the window. */
+  &[data-split] {
+    @include no-drag;
+  }
+
+  button {
+    @include no-drag;
+  }
+}
+
+/* One leading group takes the slack, so the corner's buttons sit at the far right. */
+.tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+
+  /* Only the tabs give way to a narrow deck; the buttons after them keep their size. */
+  > :not(.scroller) {
+    flex: none;
+  }
+}
+
+/* Every tab at its full name, in a row that scrolls sideways with no bar;
+   the edge a tab is hidden past fades, so the strip says there is more. */
+.scroller {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  /* Room above and below, so a chip's outline is never clipped by the scroll box. */
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > [role="tab"] {
+    @include no-drag;
+    flex: none;
+  }
+
+  &[data-hides-start] {
+    mask-image: linear-gradient(to right, transparent, #000 24px);
+  }
+
+  &[data-hides-end] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  &[data-hides-start][data-hides-end] {
+    mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+}
+
+.hide {
+  color: var(--cs-text-tertiary);
+}
+
+/* Out of sight and out of the way: only its tabs' widths are read. */
+.measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  white-space: nowrap;
+}
+
+.body {
+  @include panel-card;
+  background: var(--cs-panel-chat);
+}
+
+.compass {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* The part of the group the dragged tab would take. */
+.zone {
+  position: absolute;
+  inset: var(--cs-space-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--cs-accent);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-selected-bg);
+  pointer-events: none;
+
+  &[data-zone="left"] {
+    right: 50%;
+  }
+
+  &[data-zone="right"] {
+    left: 50%;
+  }
+
+  &[data-zone="top"] {
+    bottom: 50%;
+  }
+
+  &[data-zone="bottom"] {
+    top: 50%;
+  }
+}
+
+.zoneLabel {
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-overlay);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}

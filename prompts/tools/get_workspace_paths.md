@@ -1,0 +1,1 @@
+Return absolute workspace paths: workspaceDir and panes/. The workspace state is not a file: read it with get_workspace_state. Live coordination lives under AppData commandslate/workspaces/<name>/ — never invent a project-local .board/ folder.

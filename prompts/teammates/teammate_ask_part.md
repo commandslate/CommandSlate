@@ -1,0 +1,1 @@
+Do the part that is yours, as your own job says, using what it passed on.

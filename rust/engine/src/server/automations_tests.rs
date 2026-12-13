@@ -1,0 +1,259 @@
+// Automations on a running engine: the Home requests, what the tick finds
+// due and how it settles a run, with a stand-in teammate that answers by
+// writing its transcript as its CLI would. No agent is launched.
+
+use super::*;
+use crate::async_client::AsyncClient;
+use crate::team_automations::{self as auto, HomeState};
+
+const MATE: &str = "m-ops";
+
+struct Bench {
+    engine: Arc<Engine>,
+    root: PathBuf,
+    ws: PathBuf,
+    given: String,
+    client: AsyncClient,
+}
+
+impl Drop for Bench {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+async fn bench(name: &str, automations: Value) -> Bench {
+    let root = std::env::temp_dir().join(format!("cs-engine-auto-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folder = root.join("src").join("app");
+    std::fs::create_dir_all(&folder).unwrap();
+    let folder_dir = folder.to_string_lossy().into_owned();
+    crate::workspaces::seed_workspaces(&root, &json!([{"boardDirName": "board", "name": "Board", "folders": [folder_dir]}]).to_string());
+    let ws = root.join("workspaces").join("board");
+    std::fs::create_dir_all(ws.join("chat")).unwrap();
+    let mate = json!({"id": MATE, "name": "Ops", "intent": "Keeps things tidy", "providerId": "claude", "folders": [folder_dir], "automations": automations});
+    std::fs::write(ws.join("team.json"), json!([mate]).to_string()).unwrap();
+    let engine =
+        Engine::new(Config { data_root: root.to_string_lossy().into_owned(), version: "test".into(), idle_shutdown: Duration::from_secs(600) });
+    engine.start().await.unwrap();
+    let (client, _events) = AsyncClient::connect(&engine.config.data_root).await.expect("the engine answers");
+    let given = ws.to_string_lossy().into_owned();
+    Bench { engine, root, ws, given, client }
+}
+
+impl Bench {
+    /// As hostOutsideAgents records a window with the workspace open.
+    fn open_window(&self) {
+        let mut st = self.engine.state.locked();
+        for conn in st.conns.values_mut() {
+            conn.hosts_outside = true;
+            conn.outside_open = vec![self.given.clone()];
+        }
+    }
+
+    async fn ask(&self, kind: &str, more: Value) -> Map<String, Value> {
+        let mut fields = json!({"workspaceDir": self.given, "teammateId": MATE});
+        for (k, v) in more.as_object().cloned().unwrap_or_default() {
+            fields[k] = v;
+        }
+        self.client.request_any(kind, fields).await.expect("an answer")
+    }
+
+    /// The stand-in's turn: [asked] then its [reply] and the turn's end.
+    fn answer(&self, asked: &str, reply: &str) {
+        let mate = team::read_team(&self.ws).unwrap().remove(0);
+        let target = team::chat_target(&self.ws, &mate);
+        let lines = [
+            json!({"v": 1, "ts": iso8601_now(), "provider": "claude", "kind": "turn", "role": "user", "text": asked}),
+            json!({"v": 1, "ts": iso8601_now(), "provider": "claude", "kind": "raw", "sid": "s", "seq": 1,
+                "line": json!({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}}).to_string()}),
+            json!({"v": 1, "ts": iso8601_now(), "provider": "claude", "kind": "raw", "sid": "s", "seq": 2,
+                "line": json!({"type": "result", "subtype": "success", "is_error": false, "result": ""}).to_string()}),
+        ];
+        if let Some(parent) = target.transcript().parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        let mut text = std::fs::read_to_string(target.transcript()).unwrap_or_default();
+        for l in lines {
+            text.push_str(&l.to_string());
+            text.push('\n');
+        }
+        std::fs::write(target.transcript(), text).unwrap();
+    }
+}
+
+fn daily() -> Value {
+    json!([{"id": "tidy", "name": "Tidy", "prompt": "Tidy the backlog.", "when": {"every": "daily", "at": "09:00"}}])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_home_reads_and_pauses_and_refuses_an_unknown_run() {
+    let b = bench("home", daily()).await;
+    let home = b.ask("teammateHome", json!({})).await;
+    assert_eq!(home["type"], "teammateHome", "{home:?}");
+    assert_eq!(home["automations"][0]["id"], "tidy");
+    assert!(home["automations"][0]["nextMs"].as_i64().is_some(), "{home:?}");
+
+    let paused = b.ask("setTeammateAutomation", json!({"automationId": "tidy", "paused": true})).await;
+    assert_eq!(paused["automations"][0]["paused"], true, "{paused:?}");
+    assert!(paused["automations"][0].get("nextMs").is_none());
+    let record = crate::team_store::record(&b.ws, MATE).unwrap();
+    assert_eq!(record["automations"][0]["paused"], true, "kept in team.json");
+
+    let unknown = b.ask("runTeammateAutomation", json!({"automationId": "nope"})).await;
+    assert_eq!(unknown["type"], "error", "{unknown:?}");
+    let nobody = b.client.request_any("teammateHome", json!({"workspaceDir": b.given, "teammateId": "m-none"})).await.unwrap();
+    assert_eq!(nobody["type"], "error");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_memory_requests_are_answered() {
+    let b = bench("memory", json!([])).await;
+    let within = |kind: &'static str, more: Value| {
+        let b = &b;
+        async move { tokio::time::timeout(Duration::from_secs(10), b.ask(kind, more)).await.unwrap_or_else(|_| panic!("no answer to {kind}")) }
+    };
+    let read = within("teammateMemory", json!({})).await;
+    assert_eq!(read["type"], "teammateMemory", "{read:?}");
+    let saved = within("saveTeammateMemory", json!({"file": "memory", "text": "The deploy key lives in 1Password."})).await;
+    assert_eq!(saved["type"], "teammateMemory", "{saved:?}");
+    assert_eq!(saved["memory"], "The deploy key lives in 1Password.");
+    let again = within("saveTeammateMemory", json!({"file": "memory", "text": "Deploys go out on Tuesdays."})).await;
+    assert_eq!(again["canUndoMemory"], true, "{again:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_team_order_request_is_answered() {
+    let b = bench("order", json!([])).await;
+    let ok = tokio::time::timeout(Duration::from_secs(10), b.ask("orderTeam", json!({"teammateIds": [MATE, "m-gone"]}))).await.expect("an answer");
+    assert_eq!(ok["type"], "ok", "{ok:?}");
+    let bad = b.ask("orderTeam", json!({})).await;
+    assert_eq!(bad["type"], "error", "{bad:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_tick_runs_only_with_a_window_open_and_settles_the_reply() {
+    let b = bench("tick", daily()).await;
+    // Seen two days ago: a slot was missed while the app was closed.
+    let two_days = chrono::Utc::now().timestamp_millis() - 2 * 24 * 3_600_000;
+    let key = crate::protocol::dart_json(&daily()[0]["when"]);
+    auto::update(&b.ws, MATE, |s| s.set_progress("tidy", json!({"key": key, "fromMs": two_days}).as_object().cloned().unwrap())).unwrap();
+
+    assert!(b.engine.outside_open().is_empty());
+    assert!(b.engine.automations_due(&b.engine.outside_open()).is_empty(), "closed, nothing runs");
+
+    b.open_window();
+    let due = b.engine.automations_due(&b.engine.outside_open());
+    assert_eq!(due.len(), 1);
+    assert!(due[0].fire.late, "caught up");
+    assert!(due[0].fire.skipped >= 1, "the slots missed collapse into one run");
+
+    // A run in flight, then the stand-in's reply: settled with its words.
+    let started = chrono::Utc::now().timestamp_millis() - 60_000;
+    auto::update(&b.ws, MATE, |s| {
+        s.push_run(
+            json!({"id": "run-1", "automationId": "tidy", "name": "Tidy", "trigger": "daily at 09:00", "startedMs": started, "status": "running"}),
+        )
+    })
+    .unwrap();
+    b.answer(&auto::turn_text("Tidy", "daily at 09:00", "Tidy the backlog.", "", true), "Closed three stale issues.");
+    b.engine.automations_due(&b.engine.outside_open());
+    let runs = HomeState::read(&b.ws, MATE).runs();
+    assert_eq!(runs[0]["status"], "done", "{runs:?}");
+    assert_eq!(runs[0]["result"], "Closed three stale issues.");
+
+    // Paused, the tick leaves it.
+    crate::team_automations::set_paused(&b.ws, MATE, "tidy", true).unwrap();
+    assert!(b.engine.automations_due(&b.engine.outside_open()).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mods_trigger_from_a_source_not_allowed_waits_on_the_home() {
+    let b = bench("trigger", json!([])).await;
+    let mods = b.root.join("plugins");
+    for (id, hooks) in [("issues", json!(["bot.trigger"])), ("quiet", json!([]))] {
+        std::fs::create_dir_all(mods.join(id)).unwrap();
+        std::fs::write(mods.join(id).join("plugin.json"), json!({"id": id, "contributes": {"hooks": hooks}}).to_string()).unwrap();
+    }
+    // Only a mod that lists bot.trigger may ask at all.
+    let quiet = b.ask("teammateTrigger", json!({"source": "quiet", "text": "Look at ENG-1"})).await;
+    assert_eq!(quiet["type"], "error", "{quiet:?}");
+
+    let asked = b.ask("teammateTrigger", json!({"source": "issues", "event": "issue.assigned", "text": "Look at ENG-1"})).await;
+    assert_eq!((asked["type"].as_str(), asked["status"].as_str()), (Some("teammateTriggered"), Some("refused")), "{asked:?}");
+    let home = b.ask("teammateHome", json!({})).await;
+    assert_eq!(home["refused"][0]["source"], "issues");
+    assert_eq!(home["refused"][0]["text"], "Look at ENG-1");
+    let record = crate::team_store::record(&b.ws, MATE).unwrap();
+    assert_eq!(auto::home_waiting(&b.ws, &record, &[]), 1, "the sidebar counts it");
+
+    let unknown = b.ask("answerRefusedTrigger", json!({"refusedId": "nope", "allow": false})).await;
+    assert_eq!(unknown["type"], "error");
+    let id = home["refused"][0]["id"].as_str().unwrap().to_string();
+    let dismissed = b.ask("answerRefusedTrigger", json!({"refusedId": id, "allow": false})).await;
+    assert_eq!(dismissed["type"], "teammateHome", "{dismissed:?}");
+    assert!(dismissed["refused"].as_array().unwrap().is_empty());
+    assert!(crate::team_store::record(&b.ws, MATE).unwrap().get("triggerSources").is_none(), "dismissing allows nothing");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_teammate_asks_for_a_request_only_for_a_thread_it_started() {
+    let b = bench("request", json!([])).await;
+    crate::threads::seed_threads(
+        &b.ws,
+        &json!([
+            {"id": "t-lead", "title": "Lead", "coordinator": true},
+            {"id": "t-sub", "title": "Part", "parentId": "t-lead"},
+            {"id": "t-other", "title": "Someone else's"}
+        ])
+        .to_string(),
+    );
+    b.open_window();
+    let mate = super::teammate_cli::Teammate { id: MATE, name: "Ops", workspace: &b.ws };
+    let own = vec!["t-lead".to_string()];
+    let ask = |id: Option<&str>| {
+        let mut args = Map::new();
+        if let Some(id) = id {
+            args.insert("id".into(), json!(id));
+        }
+        args
+    };
+    let sub = b.engine.builder_verb(&mate, &own, "builder.request", ask(Some("t-sub")), 20_000).await;
+    assert_eq!((sub.status, sub.text.contains("t-lead")), ("forbidden", true), "{}", sub.text);
+    let other = b.engine.builder_verb(&mate, &own, "builder.request", ask(Some("t-other")), 20_000).await;
+    assert_eq!(other.status, "notFound", "{}", other.text);
+    let none = b.engine.builder_verb(&mate, &own, "builder.request", ask(None), 20_000).await;
+    assert_eq!(none.status, "invalid", "{}", none.text);
+    // Its own thread goes to the request land, which finds no branch to push here.
+    let lead = b.engine.builder_verb(&mate, &own, "builder.request", ask(Some("t-lead")), 20_000).await;
+    assert_eq!(lead.status, "invalid", "{}", lead.text);
+    assert!(lead.text.contains("no branches of their own"), "{}", lead.text);
+    assert!(b.engine.lands.locked().is_empty(), "nothing was started");
+}
+
+#[tokio::test]
+async fn watch_threads_shows_a_plain_threads_report_as_it_shows_a_coordinators() {
+    let b = bench("plain-report", json!([])).await;
+    crate::threads::seed_threads(
+        &b.ws,
+        &json!([
+            {"id": "t-plain", "title": "Export", "finished": "Done: export added, cargo test passes."},
+            {"id": "t-lead", "title": "Lead", "coordinator": true}
+        ])
+        .to_string(),
+    );
+    b.open_window();
+    let mate = super::teammate_cli::Teammate { id: MATE, name: "Ops", workspace: &b.ws };
+    let own = vec!["t-plain".to_string(), "t-lead".to_string()];
+    let all = b.engine.builder_verb(&mate, &own, "builder.threads", Map::new(), 20_000).await;
+    assert_eq!(all.status, "ok", "{}", all.text);
+    assert!(all.text.contains("Export (t-plain)"), "{}", all.text);
+    assert!(all.text.contains("Status: finished - Done: export added, cargo test passes."), "{}", all.text);
+    assert!(all.text.contains("Coordinator:"), "the coordinator is listed as a group: {}", all.text);
+
+    let mut one = Map::new();
+    one.insert("id".into(), json!("t-plain"));
+    let read = b.engine.builder_verb(&mate, &own, "builder.threads", one, 20_000).await;
+    assert_eq!(read.status, "ok", "{}", read.text);
+    assert!(read.text.contains("Status: finished - Done: export added, cargo test passes."), "{}", read.text);
+}

@@ -1,0 +1,93 @@
+.plugin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+/* One line in the row; the whole of it is in Details. */
+.summary {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.reach {
+  margin: 0;
+  padding-left: var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.controls,
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.saved {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* A git-installed plugin's repo on the left, follow and its actions on the right: one line under its row, lined up with the row's words. */
+.source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-lg) var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.repo {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.repoText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.follow {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  cursor: pointer;
+}
+
+/* The git dialog's fields: label above, the field full width, a hint under it. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.label {
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.hint {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* A plugin's own settings sit under its row, set in a step. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--cs-space-xl);
+  padding-left: var(--cs-space-lg);
+  border-left: 1px solid var(--cs-border);
+}

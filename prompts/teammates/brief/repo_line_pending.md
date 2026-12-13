@@ -1,0 +1,1 @@
+- {{repo}}: your worktree is being prepared. Until it is, you can read the repo at {{path}} but must change nothing there; say so if asked to edit it now.

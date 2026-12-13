@@ -1,0 +1,1 @@
+The developer tagged these projects with @ in the request, so the work spans ALL of them: the thread gets its own checkout of each. Set repo to the one where most of the work is, and write the brief for the whole change, saying what each project needs.

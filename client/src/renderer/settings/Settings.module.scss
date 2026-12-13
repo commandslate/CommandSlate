@@ -1,0 +1,262 @@
+@use "../styles/mixins" as *;
+
+$rail-width: 232px;
+
+.scrim {
+  @include no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: var(--cs-layer-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--cs-space-xl);
+  background: var(--cs-scrim);
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 100%);
+  height: min(780px, 100%);
+  overflow: hidden;
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-xl);
+  container-type: inline-size;
+}
+
+.bar {
+  @include bar(60px);
+  gap: var(--cs-space-lg);
+  padding: 0 var(--cs-space-lg) 0 var(--cs-space-xl);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+/* Takes the slack, so the search and the close button sit at the far right. */
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.search {
+  @include row;
+  flex: 0 1 360px;
+  gap: var(--cs-space-md);
+  height: 34px;
+  padding: 0 var(--cs-space-lg);
+  background: var(--cs-input-bg);
+  border-radius: var(--cs-radius-md);
+  color: var(--cs-text-secondary);
+
+  svg {
+    flex: none;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    color: var(--cs-text-primary);
+
+    &::placeholder {
+      color: var(--cs-text-tertiary);
+    }
+  }
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.rail {
+  @include scroll-y;
+  flex: none;
+  width: $rail-width;
+  padding: var(--cs-space-md) 0 var(--cs-space-lg);
+  background: var(--cs-bg-alt);
+  border-right: 1px solid var(--cs-border);
+}
+
+.group {
+  padding: var(--cs-space-lg) var(--cs-space-xl) var(--cs-space-sm);
+}
+
+.category {
+  @include row;
+  width: 100%;
+  gap: var(--cs-space-lg);
+  min-height: 30px;
+  padding: 0 var(--cs-space-xl);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-current="true"] {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+    font-weight: 600;
+  }
+
+  svg {
+    flex: none;
+  }
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.page {
+  @include scroll-y;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xl);
+  padding: var(--cs-space-xl) var(--cs-space-xl) var(--cs-space-xxl);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+}
+
+/* Takes the slack, so the scope tag sits at the far right. */
+.crumbs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  font-size: 15px;
+  color: var(--cs-text-tertiary);
+
+  svg {
+    flex: none;
+  }
+}
+
+.crumb {
+  color: var(--cs-text-secondary);
+}
+
+.heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cs-text-primary);
+}
+
+.scope {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  height: 22px;
+  padding: 0 var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.resetNote {
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* One category's answers to a search: its heading, then its rows that answer. */
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xl);
+
+  /* A category that stops answering stays mounted, hidden, so its reads are not made again. */
+  &[hidden] {
+    display: none;
+  }
+
+  &:not([hidden]) ~ &:not([hidden]) {
+    padding-top: var(--cs-space-xl);
+    border-top: 1px solid var(--cs-border);
+  }
+}
+
+.page[hidden] {
+  display: none;
+}
+
+/*
+ * Once a row of the category answers, the rows that do not go, and with
+ * them every group, part and Advanced fold left with no answer. A category
+ * found only by its name or words has no row that answers, so it shows whole.
+ */
+.found:has([data-search="hit"]) {
+  [data-search="miss"],
+  section:not(:has([data-search="hit"])),
+  [data-settings-part]:not(:has([data-search="hit"])),
+  [data-advanced]:not(:has([data-search="hit"])) {
+    display: none;
+  }
+}
+
+.foundHeading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cs-text-primary);
+}
+
+.none {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.noneTitle {
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+/* In a narrow window (a half-screen tile) the rail takes less of the page. Last, so it outranks the rules above. */
+@container (max-width: 720px) {
+  .rail {
+    width: 172px;
+  }
+
+  .group,
+  .category {
+    padding-left: var(--cs-space-lg);
+    padding-right: var(--cs-space-lg);
+  }
+
+  .category {
+    gap: var(--cs-space-md);
+  }
+
+  .page {
+    padding-left: var(--cs-space-lg);
+    padding-right: var(--cs-space-lg);
+  }
+}

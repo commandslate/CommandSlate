@@ -1,0 +1,346 @@
+@use "../../styles/mixins" as *;
+
+/* Text wears the app's text inks; only the marks and swatches carry a series hue. */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-height: 20px;
+}
+
+.title {
+  @include selectable;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+/* The view switch is the last child of the head, flush right. */
+.toggle {
+  flex: none;
+  margin-left: auto;
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  border: 0;
+  border-radius: var(--cs-radius-xs);
+  background: transparent;
+  color: var(--cs-text-tertiary);
+  font: inherit;
+  font-size: var(--cs-text-tiny);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-surface-raised);
+    color: var(--cs-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-accent);
+    outline-offset: 1px;
+  }
+}
+
+.body {
+  position: relative;
+  min-width: 0;
+}
+
+.bodyEmpty {
+  padding: var(--cs-space-md) 0;
+}
+
+.empty {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.plot {
+  position: relative;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+  border-radius: var(--cs-radius-xs);
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring, var(--cs-accent));
+    outline-offset: 2px;
+  }
+}
+
+/* Gridlines are solid hairlines a step off the surface, never dashed. */
+.grid {
+  stroke: var(--cs-border);
+  stroke-width: 1;
+}
+
+/* A line's own label at its end, in a text ink (the line beside it carries the hue). */
+.endLabel {
+  fill: var(--cs-text-secondary);
+  font-weight: 500;
+}
+
+/* What the hover card says, for a screen reader only. */
+.readout {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.baseline {
+  stroke: var(--cs-border-strong, var(--cs-border));
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marks grow in once, as they first draw: bars up from the baseline, lines along their length, washes and slices fading in. */
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+$ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+.bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: opacity 140ms ease;
+  animation: grow 520ms $ease-out both;
+
+  &[data-down] {
+    transform-origin: top;
+  }
+}
+
+.stroke {
+  stroke-dasharray: 1;
+  animation: draw 700ms $ease-out both;
+}
+
+.wash {
+  animation: fade 700ms ease both;
+}
+
+.slice {
+  transition:
+    opacity 140ms ease,
+    transform 180ms $ease-out;
+  animation: bloom 520ms $ease-out both;
+
+  /* The slice pointed at stands a touch proud of the ring. */
+  &[data-hot] {
+    transform: scale(1.025);
+  }
+}
+
+/* Once the first draw has grown in, marks only glide with their numbers: one that comes later
+   never replays the grow-in, and a slice's lift on hover is a transition, not held by the animation. */
+.svg[data-arrived] {
+  .bar,
+  .stroke,
+  .wash,
+  .slice {
+    animation: none;
+  }
+}
+
+/* What is not pointed at steps back, so the one that is reads first. */
+.bar[data-dim],
+.slice[data-dim] {
+  opacity: 0.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .stroke,
+  .wash,
+  .slice {
+    animation: none;
+    transition: none;
+  }
+}
+
+.crosshair {
+  stroke: var(--cs-text-tertiary);
+  stroke-width: 1;
+}
+
+/* A hovered point's ring in the card's own surface, so it stands off the line. */
+.ring {
+  stroke: var(--cs-surface);
+  stroke-width: 2;
+}
+
+.total {
+  fill: var(--cs-text-primary);
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.totalCaption {
+  fill: var(--cs-text-tertiary);
+  font-size: var(--cs-text-tiny);
+}
+
+.tip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 120px;
+  max-width: 260px;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: color-mix(in srgb, var(--cs-surface-overlay) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+  font-size: var(--cs-text-tiny);
+  pointer-events: none;
+}
+
+.tipHead {
+  font-weight: 600;
+  color: var(--cs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.tipRow {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  color: var(--cs-text-secondary);
+}
+
+.tipLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The value leads, strong; the name follows it. */
+.tipValue {
+  color: var(--cs-text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* A short stroke of the series hue: a tooltip row's key, and a line chart's legend key. */
+.lineKey {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) var(--cs-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.legendValue {
+  color: var(--cs-text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  @include selectable;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cs-text-small);
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: var(--cs-space-sm) var(--cs-space-md);
+    border-bottom: 1px solid var(--cs-border);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    font-weight: 600;
+    color: var(--cs-text-secondary);
+  }
+
+  tbody th {
+    font-weight: 400;
+    color: var(--cs-text-primary);
+  }
+
+  td {
+    color: var(--cs-text-primary);
+  }
+}

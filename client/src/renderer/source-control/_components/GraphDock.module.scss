@@ -1,0 +1,85 @@
+@use "../../styles/mixins" as *;
+
+.dock {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--cs-border);
+}
+
+.head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--cs-space-md) 0 var(--cs-space-lg);
+  user-select: none;
+
+  /* The seam's light on the header's top edge, as the panel splitters light theirs. */
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -2px;
+    height: 3px;
+    background: var(--cs-accent);
+    opacity: 0;
+    transition: opacity 120ms;
+    pointer-events: none;
+  }
+
+  /* Revealed on hover and kept mounted, so the header never jumps. */
+  .refresh {
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+
+  &:hover .refresh,
+  .refresh:focus-visible {
+    opacity: 1;
+  }
+}
+
+.resizable {
+  cursor: row-resize;
+
+  &:hover::after,
+  &.held::after {
+    opacity: 1;
+  }
+}
+
+.held::after {
+  opacity: 1;
+}
+
+/* Takes the slack, so refresh sits at the far right. */
+.fold {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  text-align: left;
+  color: var(--cs-text-secondary);
+  cursor: inherit;
+}
+
+.count {
+  font-size: var(--cs-text-micro);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--cs-radius-xs);
+  background: var(--cs-surface-raised);
+  color: var(--cs-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}

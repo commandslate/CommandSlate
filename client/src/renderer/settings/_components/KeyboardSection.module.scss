@@ -1,0 +1,30 @@
+/* The chord as a keycap: accent-outlined while recording. */
+.chord {
+  min-width: 96px;
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-bottom-width: 2px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised, var(--cs-surface));
+  color: var(--cs-text-primary);
+  font-family: var(--cs-font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-size: var(--cs-text-small);
+  text-align: center;
+  cursor: pointer;
+
+  /* The recording outline is the focus mark; a second ring would double it. */
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.recording {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent);
+  font-family: inherit;
+}
+
+.warning {
+  border-color: var(--cs-state-waiting);
+}

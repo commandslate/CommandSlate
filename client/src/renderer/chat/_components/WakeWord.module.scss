@@ -1,0 +1,23 @@
+/* The first of the composer's foot to give way in a narrow window, cut with an ellipsis, so the controls beside it keep their size. */
+.word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+
+  /* A wake that is over in a moment never shows its word. */
+  &[data-wake="waking"] {
+    animation: settle 240ms ease-out 450ms both;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

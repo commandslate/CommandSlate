@@ -1,0 +1,7 @@
+# Staged by tool/fetch_whisper.ps1 on Windows (pinned whisper.cpp release,
+# SHA-256 verified) and tool/fetch_whisper.sh on macOS (built from the pinned
+# source - upstream ships no macOS CLI archive). Binaries are never committed:
+# CI re-stages them, installer/commandslate.iss places them beside the app
+# executable on Windows and tool/package_dmg.sh does the same on macOS.
+*
+!.gitignore

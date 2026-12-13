@@ -1,0 +1,86 @@
+@use "../../styles/mixins" as *;
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.row {
+  position: relative;
+  min-height: 32px;
+  padding: 0 var(--cs-space-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  cursor: grab;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+/* Where the dragged row lands: a line on the edge it would take. */
+.dropBefore::before,
+.dropAfter::after {
+  content: "";
+  position: absolute;
+  left: var(--cs-space-sm);
+  right: var(--cs-space-sm);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--cs-accent);
+}
+
+.dropBefore::before {
+  top: -1px;
+}
+
+.dropAfter::after {
+  bottom: -1px;
+}
+
+/* The gap reads as a divider between the two sides, not a choice. */
+.gap {
+  border-top: 1px dashed var(--cs-border-strong);
+  border-bottom: 1px dashed var(--cs-border-strong);
+  border-radius: 0;
+  margin: var(--cs-space-xs) 0;
+  color: var(--cs-text-tertiary);
+}
+
+.grip {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.gapLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+.hint {
+  @include truncate;
+  min-width: 0;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+/* The arrows take the slack's far side. */
+.arrows {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  gap: var(--cs-space-xs);
+}

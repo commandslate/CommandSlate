@@ -1,0 +1,59 @@
+@use "../styles/mixins" as *;
+
+/* Takes the keys once clicked: j, k, [, ], v and /. */
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+/* An empty state's words and the one button that gets out of it. */
+.stateBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+.filter {
+  flex: none;
+  padding: 0 var(--cs-space-lg) var(--cs-space-sm);
+}
+
+/* What was asked in the turn, two lines at most; the rest is a hover away. */
+.prompt {
+  flex: none;
+  margin: 0 var(--cs-space-lg) var(--cs-space-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.scroll {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md);
+  border-top: 1px solid var(--cs-border);
+}
+
+.repo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  color: var(--cs-text-tertiary);
+}
+
+.repoName {
+  @include truncate;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}

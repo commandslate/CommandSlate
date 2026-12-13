@@ -1,0 +1,129 @@
+@use "../../styles/mixins" as *;
+
+.lines {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  cursor: auto;
+
+  /* Lines keep their width, and the block scrolls sideways with its washes. */
+  &[data-wrap="false"] {
+    overflow-x: auto;
+  }
+}
+
+/* As wide as its longest line, so every row's wash runs the full width. */
+.rows {
+  display: inline-block;
+  min-width: 100%;
+  vertical-align: top;
+}
+
+.row {
+  @include mono;
+  @include code-tokens;
+  display: flex;
+  align-items: flex-start;
+  border-left: 3px solid transparent;
+  min-height: 1.5em;
+
+  &[data-kind="add"] {
+    background: var(--cs-success-subtle);
+    border-left-color: var(--cs-success-fill);
+
+    .number,
+    .glyph {
+      color: var(--cs-success-text);
+    }
+
+    mark {
+      background: color-mix(in srgb, var(--cs-success-fill) 35%, transparent);
+    }
+  }
+
+  &[data-kind="remove"] {
+    background: var(--cs-danger-subtle);
+    border-left-color: var(--cs-danger-fill);
+
+    .number,
+    .glyph {
+      color: var(--cs-danger-text);
+    }
+
+    mark {
+      background: color-mix(in srgb, var(--cs-danger-fill) 35%, transparent);
+    }
+  }
+
+  mark {
+    color: inherit;
+    border-radius: 2px;
+  }
+}
+
+.number {
+  flex: none;
+  width: 44px;
+  text-align: right;
+  color: var(--cs-text-disabled);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.glyph {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  color: var(--cs-text-tertiary);
+  user-select: none;
+}
+
+.code {
+  font: inherit;
+  padding-right: var(--cs-space-sm);
+  tab-size: 2;
+  white-space: pre;
+
+  [data-wrap="true"] & {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  & + & {
+    border-left: 1px solid var(--cs-border);
+  }
+
+  /* A short line beside a wrapped one still washes its whole side. */
+  .row {
+    flex: 1;
+  }
+}
+
+.blank {
+  flex: 1;
+  background: color-mix(in srgb, var(--cs-bg-alt) 50%, transparent);
+}
+
+.gap {
+  position: sticky;
+  left: 0;
+  padding: var(--cs-space-xs) 0;
+  text-align: center;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  background: var(--cs-bg-alt);
+  user-select: none;
+}

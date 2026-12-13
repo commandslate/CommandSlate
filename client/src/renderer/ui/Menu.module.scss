@@ -1,0 +1,123 @@
+@use "../styles/mixins" as *;
+
+.anchor {
+  @include no-drag;
+  position: relative;
+  min-width: 0;
+}
+
+/* Placed by Menu.tsx against the window, so no panel clips it. */
+.menu {
+  @include no-drag;
+  position: fixed;
+  z-index: var(--cs-layer-menu);
+  /* Fits its rows (fixed, so it shrinks to them); the floor only keeps a one-word menu from looking like a tooltip. */
+  min-width: 140px;
+  overflow-y: auto;
+  padding: var(--cs-space-sm);
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-md);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18), 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.bare {
+  /* A panel that lays itself out (a picker, a search field) keeps the old floor. */
+  min-width: 220px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.item {
+  @include row;
+  min-height: 28px;
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--cs-hover-strong);
+  }
+
+  &[aria-checked="true"] {
+    color: var(--cs-accent-text);
+  }
+
+  &:disabled {
+    color: var(--cs-text-disabled);
+    background: none;
+  }
+}
+
+.sub > .item[data-open] {
+  background: var(--cs-hover-strong);
+}
+
+.subLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--cs-text-tertiary);
+
+  .danger & {
+    color: inherit;
+  }
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-sm) 0;
+  min-width: 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+.hint {
+  max-width: 280px;
+  white-space: normal;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+/* A row's letter, at its end: what chooses it while the menu is open. */
+.shortcut {
+  margin-left: auto;
+  padding-left: var(--cs-space-lg);
+  font-family: inherit;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.hintWarning {
+  color: var(--cs-warning-text);
+}
+
+.danger {
+  color: var(--cs-danger-text);
+}
+
+.separator {
+  height: 1px;
+  margin: var(--cs-space-sm) 0;
+  background: var(--cs-border);
+}

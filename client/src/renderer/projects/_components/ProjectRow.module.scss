@@ -1,0 +1,193 @@
+@use "../../styles/mixins" as *;
+
+/* A row on the open page, as the sidebar's soft rows are: a faint tint of the
+   text, no rule between rows, a shade more on hover, and the key's fill for the chosen one. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding-right: var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  transition: background var(--cs-motion-fast) ease;
+
+  background: color-mix(in srgb, var(--cs-text-primary) 4%, transparent);
+
+  & + & {
+    margin-top: 4px;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--cs-text-primary) 7%, transparent);
+  }
+
+  // The project whose deck is beside the hub.
+  &[aria-current="true"] {
+    background: var(--cs-key-fill);
+
+    @include over-backdrop {
+      background: linear-gradient(var(--cs-selected-bg), var(--cs-selected-bg)), var(--cs-key-fill);
+    }
+  }
+}
+
+// The row's own click; the actions after it are its siblings.
+.open {
+  @include row;
+  flex: 1;
+  min-width: 0;
+  gap: var(--cs-space-lg);
+  min-height: 52px;
+  padding: var(--cs-space-md) var(--cs-space-md) var(--cs-space-md) var(--cs-space-lg);
+  border-radius: var(--cs-radius-md);
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.name {
+  @include truncate;
+  font-weight: 500;
+  font-size: var(--cs-text-base);
+}
+
+.when {
+  @include truncate;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.syncing {
+  margin-right: var(--cs-space-md);
+  color: var(--cs-accent-text);
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-warning-text);
+
+  svg {
+    flex: none;
+  }
+}
+
+.warningText {
+  @include truncate;
+}
+
+/* The open thread count, quiet words at the row's end. */
+.threads {
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* Shown on the row being pointed at, so the list stays quiet. */
+.new {
+  flex: none;
+  display: none;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-accent-text);
+
+  .row:hover &,
+  .open:focus-visible & {
+    display: inline-flex;
+  }
+}
+
+/* The row's own New thread once a click opens its deck. */
+.newButton {
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--cs-accent-text);
+  transition:
+    opacity var(--cs-motion-fast) ease,
+    max-width var(--cs-motion-fast) ease;
+}
+
+/* In a wide list it folds to nothing until the row is pointed at, focused or
+   chosen, so no empty space sits before the actions menu. It stays in the
+   tab order, so focus is what opens it from the keyboard. */
+@container (min-width: 561px) {
+  .row:not(:hover, :focus-within, [aria-current="true"]) .newButton {
+    max-width: 0;
+    padding-inline: 0;
+    opacity: 0;
+  }
+}
+
+.fix {
+  flex: none;
+}
+
+/* The thread count inside the "when" line, for a row too narrow to give it
+   its own column. */
+.threadsInline {
+  display: none;
+}
+
+/* A narrow list (the hub beside an open deck, or a small window): a shorter
+   row, the thread count folded under the name, and the actions down to
+   their icons, so the name keeps the room. */
+@container (max-width: 560px) {
+  .row {
+    gap: 0;
+    padding-right: var(--cs-space-sm);
+  }
+
+  .open {
+    gap: var(--cs-space-md);
+    min-height: 48px;
+    padding: var(--cs-space-md);
+  }
+
+  .when {
+    font-size: var(--cs-text-tiny);
+  }
+
+  .threads {
+    display: none;
+  }
+
+  .threadsInline {
+    display: inline;
+  }
+
+  .newLabel,
+  .fixLabel {
+    display: none;
+  }
+
+  // Under .row, to outweigh Button's own padding whichever sheet loads last.
+  .row .newButton,
+  .row .fix {
+    padding: 0;
+    width: var(--cs-button-height);
+    justify-content: center;
+  }
+}

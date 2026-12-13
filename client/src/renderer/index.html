@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: cs-file:; media-src https: cs-file:; font-src 'self' data:; frame-src cs-file:"
+    />
+    <!-- https: in img-src and media-src is for a user plugin's Image, Video and AudioPlayer (plugins/_components/Media.tsx); a plain http source stops here. -->
+    <!-- cs-file: is a file an agent showed in the chat (chat/_components/ShownFileCard.tsx), served from the chat's own folder by the main process, and the backdrop's image, video and page (backdrop/BackdropLayer.tsx) from the backdrops folder. -->
+
+    <title>CommandSlate</title>
+    <!-- The splash: the mark on the window's own colour (`backgroundColor` in main/main.ts), drawn with the page, before any script or stylesheet. -->
+    <!-- Only where the address asks for it (#splash, the workspace window); `lib/splash.ts` fades it out. It takes no clicks, so it never holds up a scripted check. -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: none;
+        place-items: center;
+        background: #060707;
+        pointer-events: none;
+        transition: opacity 240ms ease-out;
+      }
+      #splash:target {
+        display: grid;
+      }
+      #splash.leaving {
+        opacity: 0;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="splash" aria-hidden="true">
+      <img src="./onboarding/commandslate-mark.png" alt="" width="64" height="64" />
+    </div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

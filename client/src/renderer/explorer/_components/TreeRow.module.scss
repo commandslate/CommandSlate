@@ -1,0 +1,51 @@
+@use "../../styles/mixins" as *;
+
+.row {
+  @include row;
+  width: 100%;
+  height: 22px;
+  gap: var(--cs-space-sm);
+  /* Each level under the top indents by one step. */
+  padding: 0 var(--cs-space-md) 0 calc(var(--cs-space-md) + var(--depth, 0) * 12px);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  text-align: left;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  /* A folder files from this computer are dragged over, to be sent into. */
+  &[data-drop-over] {
+    background: var(--cs-accent-subtle);
+    box-shadow: inset 0 0 0 1px var(--cs-focus-ring);
+  }
+
+  /* The file in front, or the folder a chat link pointed at. */
+  &[aria-current] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+}
+
+.root {
+  font-weight: 600;
+}
+
+.chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--cs-text-tertiary);
+}
+
+.name {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+.detail {
+  margin-left: var(--cs-space-md);
+  color: var(--cs-text-tertiary);
+}

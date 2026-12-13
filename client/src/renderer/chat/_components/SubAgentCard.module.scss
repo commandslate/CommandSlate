@@ -1,0 +1,38 @@
+@use "../../styles/mixins" as *;
+
+/* One quiet card, as a group's is; in a group, the group's card holds it. */
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  @include soft-card;
+
+  &[data-grouped] {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
+
+/* The window and the chevron, at the row's far right, after its status. */
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: calc(var(--cs-space-sm) * -1);
+}
+
+.chevron {
+  transition: transform 120ms;
+
+  &[aria-expanded="true"] {
+    transform: rotate(180deg);
+  }
+}
+
+/* Opened: its brief, log and answer under the row, indented to the row's text. */
+.opened {
+  padding: var(--cs-space-sm) var(--cs-space-lg) var(--cs-space-lg) calc(var(--cs-space-lg) + 8px + var(--cs-space-lg));
+  border-top: 1px solid $soft-rule;
+}

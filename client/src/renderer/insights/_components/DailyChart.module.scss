@@ -1,0 +1,65 @@
+.chart {
+  position: relative;
+  width: 100%;
+  min-height: 180px;
+}
+
+.grid {
+  stroke: var(--cs-border);
+  stroke-dasharray: 2 4;
+}
+
+.baseline {
+  stroke: var(--cs-border-strong);
+}
+
+.tick {
+  font-size: 10.5px;
+  fill: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar,
+.barDim {
+  fill: var(--cs-accent);
+  transition: opacity var(--cs-motion-fast) ease;
+}
+
+.barDim {
+  opacity: 0.35;
+}
+
+.hit {
+  fill: transparent;
+  cursor: default;
+}
+
+.tip {
+  position: absolute;
+  top: -6px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-surface-overlay);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tipDay {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.tipValue {
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.tipSub {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}

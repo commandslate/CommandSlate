@@ -1,0 +1,1 @@
+Teach me how these repos work. Walk me through real code paths - trace a request end to end, explain why a design is the way it is - at my level. Keep a lesson note of what we covered so the next session picks up where this one stopped, and quiz me on it.

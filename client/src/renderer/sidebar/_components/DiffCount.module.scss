@@ -1,0 +1,20 @@
+@use "../../styles/mixins" as *;
+
+/* Muted beside the status word: the row's title is what is read first. */
+.diff {
+  @include mono;
+  flex: none;
+  display: inline-flex;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-micro);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.added {
+  color: var(--cs-success-text);
+}
+
+.deleted {
+  color: var(--cs-danger-text);
+}

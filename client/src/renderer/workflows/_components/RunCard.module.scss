@@ -1,0 +1,224 @@
+@use "../../styles/mixins" as *;
+
+.card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+
+  &[data-focused] {
+    border-color: var(--cs-border-strong);
+  }
+}
+
+/* The Stop button is the last child, flush right with nothing after it. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-md) var(--cs-space-md) 0;
+
+  &[data-stoppable] {
+    padding: var(--cs-space-xs) var(--cs-space-xs) 0 var(--cs-space-md);
+  }
+}
+
+.pulse {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cs-state-idle);
+
+  &[data-status="running"] {
+    background: var(--cs-state-working);
+    animation: pulse 1.4s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  &[data-status="completed"] {
+    background: var(--cs-state-done);
+  }
+
+  &[data-status="failed"] {
+    background: var(--cs-state-error);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.name {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+/* Lined up with the name, past the pulse. */
+.facts {
+  padding: 2px var(--cs-space-md) 0 calc(var(--cs-space-md) + 8px + var(--cs-space-sm));
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+
+.head[data-stoppable] + .facts {
+  padding-top: 0;
+}
+
+/* The state reads in the run's own colour once it ends. */
+.state {
+  color: var(--cs-text-secondary);
+
+  .card[data-status="completed"] & {
+    color: var(--cs-state-done);
+  }
+
+  .card[data-status="failed"] & {
+    color: var(--cs-state-error);
+  }
+
+  .card[data-status="stopped"] & {
+    color: var(--cs-state-idle);
+  }
+}
+
+.summary {
+  margin: 0;
+  padding: var(--cs-space-xs) var(--cs-space-md) 0 calc(var(--cs-space-md) + 8px + var(--cs-space-sm));
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+/* A part of the card under a hairline. */
+.section {
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border-top: 1px solid var(--cs-border);
+
+  .facts + &,
+  .summary + & {
+    margin-top: var(--cs-space-md);
+  }
+}
+
+.upNext {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  > span {
+    @include truncate;
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.hollow {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--cs-border-strong);
+}
+
+.dots {
+  padding: var(--cs-space-xs) 0;
+}
+
+/* A section label: small capitals, tracked out, apart from the data labels under it. */
+.eyebrow {
+  @include truncate;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+
+  & + :global([data-part="workflow-result"]) {
+    margin-top: var(--cs-space-sm);
+  }
+}
+
+.logHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  width: 100%;
+  padding: 2px 0;
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+  }
+
+  > .eyebrow {
+    flex: none;
+  }
+}
+
+.logCount {
+  padding-right: var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.logLast {
+  @include mono;
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.logLine {
+  @include mono;
+  @include selectable;
+  margin: 2px 0 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.failure {
+  @include selectable;
+  margin: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-state-error);
+  white-space: pre-wrap;
+}

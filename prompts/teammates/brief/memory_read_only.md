@@ -1,0 +1,1 @@
+You cannot change it in this chat; if something should be remembered, say so and the developer will add it.

@@ -1,0 +1,49 @@
+@use "../styles/mixins" as *;
+
+/* One panel for the thread and its deck, in the chat's fill. */
+/* Its floor is the chat's minimum (View's 240px), raised by the deck's
+   when one is docked (ThreadPanel.tsx), so in a small window the thread
+   list beside it gives way before the deck is crushed. */
+.joined {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  overflow: hidden;
+}
+
+/* A page (the Projects hub) is read over the scene unblurred, at the page's thinner glass. */
+.page {
+  @include over-backdrop {
+    &::before {
+      display: none;
+    }
+  }
+}
+
+/* The chat and a docked deck read as one card: the chat's card gives up its
+   right edge, the deck's its left, and the seam between them draws the one
+   line, from the card's top down, so the title row above stays unbroken. */
+.joined.docked {
+  > main [data-card="view"] {
+    margin-right: 0;
+    border-right: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  [data-card="deck"] {
+    border-left: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  > [role="separator"] {
+    background: linear-gradient(transparent #{$title-bar}, var(--cs-border) #{$title-bar}) no-repeat;
+    margin-bottom: $card-gap;
+  }
+}
+
+/* A maximized deck takes the chat's room; the chat keeps its state behind it. */
+.deckMax > main {
+  display: none;
+}

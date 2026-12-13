@@ -1,0 +1,126 @@
+// The thread's repos under the composer: one chip
+// with the count and how far behind the base it is (the lines changed are
+// on the sidebar's thread row), opening the repos. Each says its branch and state, opens its diff, and
+// merges its base when the base has moved on: at once while the agent is
+// idle, else once its reply ends.
+import { ChevronDown, ChevronUp, FileDiff, Folder, FolderPlus, FolderX, GitMerge } from "lucide-react";
+import { useState } from "react";
+
+import type { Checkout } from "../../../engine/wire.ts";
+import { leaf } from "../../lib/paths.ts";
+import { l10n } from "../../l10n.ts";
+import { DiffCount } from "../../sidebar/_components/DiffCount.tsx";
+import { DiffDialog } from "../../source-control/_components/DiffDialog.tsx";
+import { mergeBaseAfterReply, mergeQueued, refreshCheckouts, useStore } from "../../store.ts";
+import { cx } from "../../ui/cx.ts";
+import { Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
+import styles from "./RepoStrip.module.scss";
+
+const t = l10n.repoStrip;
+
+const canMerge = (c: Checkout) => !c.error && (c.behindBase ?? 0) > 0 && !!c.base && !!c.branch && c.branch !== c.base;
+
+export function RepoStrip(props: {
+  threadId: string;
+  checkouts: Checkout[];
+  /** Opens the thread folders dialog; no menu item without it. */
+  onEditRepos?: () => void;
+}) {
+  const busy = useStore((s) => s.chat?.threadId === props.threadId && s.chat.working);
+  const queued = useStore(() => mergeQueued(props.threadId));
+  const [showing, setShowing] = useState<string | null>(null);
+  const { checkouts } = props;
+
+  const behind = checkouts.reduce((most, c) => (!c.error && (c.behindBase ?? 0) > most ? c.behindBase! : most), 0);
+  const behindRepos = checkouts.filter(canMerge);
+  const bases = new Set(behindRepos.map((c) => c.base));
+  const shown = checkouts.find((c) => c.folder === showing);
+  const mergeHint = (idle: string) => (queued ? t.queued : busy ? t.queuesAfterReply : idle);
+  // One merge brings every repo's base in, so a row's merge and the all-repos one are the same request.
+  const merge = (close: () => void) => {
+    close();
+    mergeBaseAfterReply(props.threadId);
+  };
+
+  return (
+    <>
+      <Menu
+        up
+        trigger={(open, toggle) => (
+          <button
+            className={cx(styles.chip, behind > 0 && styles.behind)}
+            aria-expanded={open}
+            data-action="repo-strip"
+            onClick={() => {
+              if (!open) void refreshCheckouts();
+              toggle();
+            }}
+          >
+            <Folder size={13} />
+            <span className={styles.chipLabel}>{behind > 0 ? t.countBehind(checkouts.length, behind) : t.count(checkouts.length)}</span>
+            {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        )}
+      >
+        {(close) => (
+          <div className={styles.menu} data-panel="repo-strip">
+            {checkouts.map((c) =>
+              c.error ? (
+                <MenuItem key={c.folder} icon={<FolderX size={14} />} disabled hint={t.unreadable(leaf(c.folder), c.error)} onClick={() => {}}>
+                  {leaf(c.folder)}
+                </MenuItem>
+              ) : (
+                <div key={c.folder} className={styles.repo} data-repo={leaf(c.folder)}>
+                  <div className={styles.head}>
+                    <Folder size={14} className={styles.icon} />
+                    <span className={styles.lines}>
+                      <span className={styles.name}>{leaf(c.folder)}</span>
+                      <span className={styles.facts}>{c.base ? t.branchWithBase(c.branch ?? "?", c.base) : (c.branch ?? "?")}</span>
+                      <span className={styles.facts}>
+                        {(c.behindBase ?? 0) > 0 ? t.countsBehind(c.changed ?? 0, c.ahead ?? 0, c.behindBase!) : t.counts(c.changed ?? 0, c.ahead ?? 0)}
+                      </span>
+                    </span>
+                    {((c.added ?? 0) > 0 || (c.deleted ?? 0) > 0) && <DiffCount added={c.added ?? 0} deleted={c.deleted ?? 0} />}
+                  </div>
+                  <div className={styles.actions}>
+                    <MenuItem icon={<FileDiff size={14} />} data-action="repo-view-diff" onClick={() => (close(), setShowing(c.folder))}>
+                      {t.viewDiff}
+                    </MenuItem>
+                    {canMerge(c) && (
+                      <MenuItem
+                        icon={<GitMerge size={14} />}
+                        data-action="repo-merge-base"
+                        disabled={queued}
+                        hint={mergeHint(t.behind(c.branch!, c.behindBase!, c.base!))}
+                        onClick={() => merge(close)}
+                      >
+                        {t.merge(c.base!)}
+                      </MenuItem>
+                    )}
+                  </div>
+                </div>
+              ),
+            )}
+            {behindRepos.length > 1 && (
+              <>
+                <MenuSeparator />
+                <MenuItem icon={<GitMerge size={14} />} data-action="repo-merge-all" disabled={queued} hint={mergeHint(t.reposBehind(behindRepos.length))} onClick={() => merge(close)}>
+                  {bases.size === 1 ? t.mergeInEveryRepo([...bases][0]!) : t.mergeEveryBase}
+                </MenuItem>
+              </>
+            )}
+            {props.onEditRepos && (
+              <>
+                {checkouts.length > 0 && <MenuSeparator />}
+                <MenuItem icon={<FolderPlus size={14} />} data-action="repo-edit" onClick={() => (close(), props.onEditRepos!())}>
+                  {t.editRepos}
+                </MenuItem>
+              </>
+            )}
+          </div>
+        )}
+      </Menu>
+      {shown && <DiffDialog checkout={shown} onClose={() => setShowing(null)} />}
+    </>
+  );
+}

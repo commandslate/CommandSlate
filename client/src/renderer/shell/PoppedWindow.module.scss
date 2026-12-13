@@ -1,0 +1,5 @@
+/* The one panel, flush to the window as the workspace window's panels are. */
+.window {
+  height: 100%;
+  display: flex;
+}

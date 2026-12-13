@@ -1,0 +1,96 @@
+@use "../../styles/mixins" as *;
+
+/* Two lines, always: the row is the same height working or done. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  min-height: 52px;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  transition: background 120ms;
+
+  &[data-clickable] {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cs-hover);
+    }
+  }
+}
+
+/* Level with the title's line. */
+.dot {
+  flex: none;
+  display: flex;
+  align-self: flex-start;
+  padding-top: 7px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  @include truncate;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+}
+
+.meta {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.who {
+  @include mono;
+  flex: none;
+  font-size: var(--cs-text-tiny);
+}
+
+.progress {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  @include truncate;
+  min-width: 0;
+  color: var(--cs-text-secondary);
+}
+
+/* Its tokens and time, counting while it works. */
+.figures {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+}
+
+.word {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  font-weight: 500;
+  color: var(--cs-state-idle);
+
+  &[data-state="working"] {
+    color: var(--cs-state-working);
+  }
+
+  &[data-state="done"] {
+    color: var(--cs-state-done);
+  }
+
+  &[data-state="error"] {
+    color: var(--cs-state-error);
+  }
+}

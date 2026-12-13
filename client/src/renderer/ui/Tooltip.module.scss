@@ -1,0 +1,49 @@
+/* Placed by Tooltip.tsx against the window, so no panel clips it; the pointer passes through it. */
+.tip {
+  position: fixed;
+  z-index: var(--cs-layer-tooltip);
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.1);
+  color: var(--cs-text-primary);
+  font-size: var(--cs-text-small);
+  line-height: 1.35;
+  /* A title's own line breaks are kept; a long word breaks rather than widen it. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+  animation: tip-in var(--cs-motion-fast) ease-out;
+
+  &[data-side="above"] {
+    animation-name: tip-in-above;
+  }
+
+  /* Gliding from one tooltip to the next, it is simply there. */
+  &[data-instant] {
+    animation: none;
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes tip-in-above {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation: none;
+  }
+}

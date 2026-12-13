@@ -1,0 +1,1 @@
+Names the space: the name CommandSlate shows for it in the sidebar, the switcher and the title. Its folder keeps the name it was made with. Use it when the operator asks for a new name, or when a new space's briefing has you name a space that was named for its request alone.

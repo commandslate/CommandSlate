@@ -1,0 +1,133 @@
+@use "../../styles/mixins" as *;
+
+.row {
+  @include row;
+  gap: var(--cs-space-md);
+  padding: 1px 0;
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+
+  &:not(:disabled):hover {
+    background: var(--cs-hover);
+  }
+}
+
+.glyph {
+  flex: none;
+  width: 14px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--cs-text-tertiary);
+  @include mono;
+}
+
+.spinner {
+  color: var(--cs-state-working);
+  animation: spin 1s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.dim {
+  color: var(--cs-text-disabled);
+}
+
+.failed {
+  color: var(--cs-danger-text);
+}
+
+.passed {
+  color: var(--cs-success-text);
+}
+
+/* A column wide enough for the common tool names, so the targets line up. */
+.tool {
+  @include mono;
+  flex: none;
+  min-width: 72px;
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.target {
+  @include mono;
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-tertiary);
+}
+
+.took {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  transition: transform 120ms;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+}
+
+/* Indented to the tool's name, so the output reads as the call's. */
+.output {
+  @include mono;
+  @include selectable;
+  margin: var(--cs-space-sm) 0 var(--cs-space-sm) 22px;
+  padding: var(--cs-space-md);
+  max-height: 280px;
+  overflow: auto;
+  @include soft-card;
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  &[data-failed] {
+    color: var(--cs-danger-text);
+  }
+}
+
+.thinking {
+  @include row;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  padding: 1px 0;
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  font-style: italic;
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.thought {
+  @include mono;
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+.thoughtOpen {
+  @include mono;
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

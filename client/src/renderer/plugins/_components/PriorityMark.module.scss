@@ -1,0 +1,35 @@
+.mark,
+.urgent {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.mark {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+
+.bar {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--cs-border-strong);
+
+  &[data-on="true"] {
+    background: var(--cs-text-secondary);
+  }
+}
+
+.urgent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: var(--cs-warning-fill);
+  color: var(--cs-warning-on-fill);
+  font-size: var(--cs-text-micro);
+  font-weight: 700;
+  line-height: 1;
+}

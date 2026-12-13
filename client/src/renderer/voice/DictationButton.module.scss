@@ -1,0 +1,174 @@
+@use "../styles/mixins" as *;
+
+/* As tall as the composer's round buttons, so the row never jumps between states. */
+$height: 30px;
+
+/* Where the dictate shortcut finds the mic; adds no box of its own. */
+.anchor {
+  display: contents;
+}
+
+.mic {
+  @include no-drag;
+  width: $height;
+  height: $height;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cs-text-secondary);
+
+  &:hover:not(:disabled) {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:disabled {
+    color: var(--cs-text-disabled);
+    cursor: default;
+  }
+}
+
+/* The popover a problem opens: why, then the fix. */
+.problem {
+  width: 320px;
+  padding: var(--cs-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.problemTitle {
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.problemText {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  line-height: 1.45;
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-hover);
+
+  code {
+    flex: 1;
+    min-width: 0;
+    @include mono;
+    font-size: var(--cs-text-small);
+    overflow-wrap: anywhere;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--cs-space-sm);
+  margin-top: var(--cs-space-xs);
+}
+
+.micMenu {
+  @include no-drag;
+  height: $height;
+  padding: 0 2px;
+  border-radius: var(--cs-radius-sm);
+  display: flex;
+  align-items: center;
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    color: var(--cs-text-primary);
+  }
+}
+
+.waiting {
+  width: $height;
+  height: $height;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--cs-border-strong);
+  border-top-color: var(--cs-accent-solid);
+  animation: spin 0.8s linear infinite;
+}
+
+/* The halo breathes; under reduced motion it holds still and the meter still follows the mic. */
+.pill {
+  @include no-drag;
+  height: $height;
+  padding: 0 var(--cs-space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-accent);
+  color: var(--cs-on-accent);
+  white-space: nowrap;
+  animation: breathe 1.1s ease-in-out infinite alternate;
+
+  &:hover {
+    background: var(--cs-accent-solid);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--cs-accent) 18%, transparent);
+  }
+}
+
+.bars {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  height: 12px;
+}
+
+.bar {
+  width: 2px;
+  border-radius: var(--cs-radius-xs);
+  background: currentColor;
+  transition: height 90ms linear;
+}
+
+.label {
+  margin-left: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes breathe {
+  from {
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--cs-accent) 18%, transparent);
+  }
+  to {
+    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--cs-accent) 45%, transparent);
+  }
+}

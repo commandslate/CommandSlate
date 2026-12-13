@@ -1,0 +1,26 @@
+/* Fixed width, so the -/+ buttons stay put between one and two digits. */
+.size {
+  width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The terminal's own face, size and ligatures, on the terminal's colours. */
+.sample {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: var(--cs-space-md);
+  line-height: 1.2;
+  background: var(--cs-term-bg);
+  color: var(--cs-term-fg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xs);
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+
+  &[data-ligatures="true"] {
+    font-variant-ligatures: normal;
+    font-feature-settings: "liga" 1, "calt" 1;
+  }
+}

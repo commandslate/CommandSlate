@@ -1,0 +1,138 @@
+@use "../styles/mixins" as *;
+
+/* Inset 6px, so its text starts on the list's 16px gutter. */
+.row {
+  @include row-density;
+  @include card-row;
+  position: relative;
+  /* A long title truncates rather than widening the row in a grid or flex list. */
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-md);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-lines);
+  transition: background-color 120ms ease-out;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  /* A row's state colour: needs you, ready or merged. No edge is drawn; the
+     Toned fill tints the row with it. */
+  &[data-tone="needsYou"] {
+    --edge: var(--cs-state-waiting);
+  }
+
+  &[data-tone="ready"] {
+    --edge: var(--cs-success-text);
+  }
+
+  &[data-tone="merged"] {
+    --edge: var(--cs-info-text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--cs-border-strong);
+  }
+
+  /* The open thread is the deck's key held down: the key fill, no edge. A
+     marked row (Cmd/Shift-click) takes the same fill. */
+  &[aria-current="true"],
+  &[aria-selected="true"] {
+    background: var(--cs-key-fill);
+
+    /* A key's lift is lost in a moving scene, so it takes the selection wash too. */
+    @include over-backdrop {
+      background: linear-gradient(var(--cs-selected-bg), var(--cs-selected-bg)), var(--cs-key-fill);
+    }
+  }
+
+  &[data-offline="true"] {
+    opacity: 0.55;
+  }
+
+  @include row-fill;
+}
+
+/* Plugins' icon buttons, over the row's top right end while it is pointed at
+   or the keyboard is in it; out of the way, and out of the tab order's sight,
+   otherwise. A sub-thread row uses them too. */
+.pluginActions {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  padding: 1px;
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface-overlay);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+
+  :is(:hover, :focus-within) > & {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Read out with the row, never drawn. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Under a fork's lines: the thread it was forked from. */
+.fork {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-micro);
+  line-height: 1.3;
+  color: var(--cs-text-tertiary);
+
+  svg {
+    flex: none;
+  }
+}
+
+.forkOf {
+  @include truncate;
+  min-width: 0;
+}
+
+/* A coordinator's roll-up of its sub-threads, quiet unless one needs you. */
+.rollup {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  height: 16px;
+  font-size: var(--cs-text-micro);
+  line-height: 1.3;
+  color: var(--cs-text-tertiary);
+
+  &[data-needs-you] {
+    color: var(--cs-state-waiting);
+    font-weight: 600;
+  }
+}
+
+.rollupWords {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+
+/* Indented to a title that follows the provider's mark. */
+.indent {
+  padding-left: calc(14px + var(--cs-space-md));
+}
+

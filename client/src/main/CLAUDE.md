@@ -1,0 +1,144 @@
+# client/src/main
+
+The Electron main process. It holds the one engine connection every window
+shares and does what a window cannot: start processes, touch the OS, serve
+local files. State lives in the engine; nothing here outlives a quit.
+
+The renderer reaches this folder only through `src/shared/bridge.ts`
+(exposed by `src/preload/preload.ts` in a window, by `renderer/webBridge.ts`
+over the gateway in a browser tab). A new main-process ability is a new
+bridge entry, its handler here registered with `handle`/`on` from
+`handlers.ts` (never `ipcMain` directly), and a rule in `gateway/policy.ts`
+(`policy.test.ts` fails until it has one).
+
+A handler gets a `Caller`, not an IPC event: `{kind: "window", sender}` for
+an app window, `{kind: "tab", id, tell}` for a browser tab. Use
+`windowOf(caller)` for the window (null for a tab) and `tell(caller, event)`
+to answer only that caller. Anything that claims a window's role (outside
+agents, the Browser, the menu bar, operator prompts) must refuse a tab.
+
+## Files
+
+- `main.ts`: entry point. Windows (the workspace and popped-out threads),
+  the engine connection (`supervise` from `src/engine/engine.ts`), the IPC
+  handlers behind the bridge.
+- `engineUpgrade.ts`: keeps the running engine on this app's build; asks it
+  to hand over in place, or restarts it once nothing runs. While an in-place
+  upgrade waits it asks again every few seconds for `waitingOn`, and
+  `update()` is what `main.ts` puts in the status as `update`: the bottom
+  bar's engine segment and the tray show it, and their click is
+  `updateEngineNow` (stop the agents' turns and update, asked first).
+- `updates.ts`: electron-updater on the packaged channel's feed, and the
+  sidebar foot's update arrow and dialog.
+- `release_channel.ts`: the channel baked in at build time
+  (`src/shared/release_channels.ts` lists them).
+- `dataMove.ts`: moves an older stable build's data folder to the current one
+  on first start.
+- `contextMenu.ts`: `showContextMenu`, a right-click menu as a native popup
+  (macOS app windows; `nativeMenusOn` in `src/shared/bridge.ts` decides, and
+  `CS_DESKTOP_HTML_MENUS=1` keeps the page's menus for e2e). That is only
+  whether a window can: the page asks for one only with Settings > Appearance
+  > Menu style on macOS (`"system"`); the default, Themed, draws every menu on
+  the page. The rows come
+  from `ContextMenu` in `renderer/ui/Menu.tsx`, their icons as 32px PNGs
+  (`renderer/ui/menuIcons.ts`) shown as 16pt @2x template images;
+  `contextMenuItems.ts` checks the rows a page sent (an icon only as a small
+  base64 PNG data URL).
+- `webviewContextMenu.ts`: the native right-click menu on a Browser page
+  (each `<webview>` is its own webContents), attached in `main.ts` as each is
+  created; its rows are `webviewMenuItems.ts` (Back, Forward, Reload, Copy
+  Page Address, Inspect Element, around the edit menu's text/link/image rows).
+- `appearance.ts`: the OS's own menus, dialogs and title bars in the app's
+  theme, not the system's. Each window's page reports its deck's dark flag
+  (`nativeAppearance`) and `nativeTheme.themeSource` follows the window in
+  front (`appearanceFollow.ts`); this also sets `prefers-color-scheme` for
+  every page, the Browser's included.
+- `menu.ts`, `titleBar.ts`, `tray.ts`: the menus, the per-OS title bar, the
+  tray icon (the menu bar's on macOS, a template image from the design repo).
+- `notices.ts`: OS notifications, Dock badge and bounce for agent notices.
+- `capture.ts`: the window screenshot (View > Capture screenshot).
+- `diagnostics.ts`: the Settings > Diagnostics log file and its rotation.
+- `editors.ts`: opening a checkout or file in VS Code, a JetBrains IDE, the
+  file manager or a terminal.
+- `editableFiles.ts`: the Explorer's markdown/SVG read and save.
+- `loginItem.ts`: opening the app at sign-in (Settings > Environments), which
+  brings a shared computer back after a restart. The OS's own switch on macOS
+  and Windows; on Linux the autostart launcher `autostartEntry.ts` words.
+  Packaged builds only.
+- `nearbyPairing.ts`: finding sharing computers on the network (UDP) and
+  pairing with one by matching six digits, with no code carried between them.
+  `environmentManager.ts` holds the pairing under way and stores it only once
+  the operator says the digits match. See `docs/environments.md`.
+- `localFiles.ts`: serving and opening a file an agent showed in the chat
+  (`show_in_chat`), from the chat's own `shown/` folder.
+- `scratchPages.ts`: a loopback server for teammates' scratch folders.
+- `pluginMedia.ts`: anonymous web requests for user plugins' media components.
+- `registry.ts`: the bridge's handlers by channel, called by `ipcMain` and by
+  the gateway alike; `handlers.ts` is the app's one registry and the caller
+  helpers.
+
+## gateway/
+
+View > Open in Browser: the whole UI in the operator's browser, in any number
+of tabs, on this process's one engine connection. Loopback only; not for LAN
+or headless use.
+
+- `gateway.ts`: started on the first open, stopped on quit. A per-run token
+  and file key, the hello, each tab's calls through `policy.ts` then the
+  registry, and `broadcast` (called by `send()` in `main.ts`) with output as
+  binary frames. The port is kept in `<data>/gateway.json` so a tab's
+  localStorage origin stays the same across runs.
+- `server.ts`: the HTTP side. Checks Host on every request (DNS rebinding),
+  serves only the renderer build (the shell holds no data, so the first load
+  needs no token) and `cs-file:` under the file key, and accepts the
+  WebSocket only with a loopback Origin and the token as a subprotocol.
+- `security.ts`: the loopback bind, secrets and constant-time comparison,
+  Host and Origin checks.
+- `ws.ts`: a small RFC 6455 server (no dependency).
+- `policy.ts`: what a tab may call. Every channel is run, answered with a
+  quiet default, or refused.
+
+`CS_DESKTOP_GATEWAY_FILE` makes Open in Browser write the address to that
+file instead of opening a browser, for scripted checks.
+
+## browserDriver/
+
+Agents driving the in-app Browser (`browser_*` tools) over the DevTools
+Protocol.
+
+- `serve.ts`: the door between a window's Browser page and the driver.
+- `page.ts`: one page under CDP: console and network buffers, an isolated
+  world for the driver's scripts.
+- `driver.ts`: one agent action, as trusted CDP input.
+- `scripts.ts`: the scripts run in the isolated world.
+- `sizes.ts`: `browser_sizes`. The window opens the Browser's Sizes canvas
+  and names each frame's page; this waits for each to load and screenshots
+  each one at its own CSS size (clipped with `captureBeyondViewport`, since
+  the canvas draws frames scaled down).
+- `buffers.ts`, `keys.ts`, `viewport.ts`, `activity.ts`: console/network
+  buffers, key chords, viewport sizes (re-exported from
+  `shared/viewport.ts`, which the renderer's Sizes canvas reads too), the
+  "agent is driving" glow and Stop.
+
+## voice/
+
+Read-aloud (Kokoro or Piper voices; Settings > Voice > Speak with) and
+dictation (Apple Speech on macOS 26+, or whisper.cpp; Settings > Voice >
+Transcribe with). The processes run here; the window plays PCM, records the
+microphone and takes the skip words out.
+
+- `serve.ts`: the IPC side of voice.
+- `synth.ts`: a warm `kokoro-synth` sidecar; one per engine, only one kept warm.
+- `whisper.ts`: warm `whisper-server`s, falling back to `whisper-cli`.
+- `appleSpeech.ts`: the `apple-speech` helper (`swift/apple-speech`), one
+  process per take.
+- `paths.ts`, `whisperDirs.ts`: where the runtimes, helpers and models are found.
+- `downloads.ts`: model downloads with progress and size checks.
+
+## Tests
+
+`engineUpgrade.test.ts`, `registry.test.ts`, `gateway/server.test.ts` (the
+token, Host, Origin and loopback checks against a real server),
+`gateway/policy.test.ts`, `contextMenuItems.test.ts` and
+`voice/whisperDirs.test.ts`, run by `npm test`
+in `client/`.

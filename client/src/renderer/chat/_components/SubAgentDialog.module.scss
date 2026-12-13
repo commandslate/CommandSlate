@@ -1,0 +1,158 @@
+@use "../../styles/mixins" as *;
+
+.chip {
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-bg-alt);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+/* Under the title's row, edge to edge: the sidebar runs to the window's
+   left and bottom edges, as a desktop app's does. */
+.body,
+.bodyFull {
+  display: flex;
+  min-height: 0;
+  margin: 0 calc(var(--cs-space-xl) * -1) calc(var(--cs-space-xl) * -1);
+  border-top: 1px solid var(--cs-border);
+}
+
+.body {
+  height: 540px;
+}
+
+.bodyFull {
+  flex: 1;
+}
+
+.none {
+  margin: auto;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* The sidebar: one row per agent, by what it was asked. */
+.list {
+  flex: none;
+  width: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--cs-space-md);
+  background: var(--cs-bg-alt);
+  border-right: 1px solid var(--cs-border);
+}
+
+.row {
+  @include row;
+  align-items: baseline;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  text-align: left;
+  transition: background 120ms;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--cs-selected-bg);
+  }
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowTitle {
+  @include truncate;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+.rowMeta {
+  display: flex;
+  gap: var(--cs-space-md);
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  > span {
+    @include truncate;
+  }
+}
+
+.rowWord {
+  color: var(--cs-state-idle);
+
+  &[data-state="working"] {
+    color: var(--cs-state-working);
+  }
+
+  &[data-state="done"] {
+    color: var(--cs-state-done);
+  }
+
+  &[data-state="error"] {
+    color: var(--cs-state-error);
+  }
+}
+
+/* The picked agent: a title, a line of facts, then its brief and log. */
+.detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.detailHead {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xxl) var(--cs-space-xxl) var(--cs-space-xl);
+}
+
+.detailTitle {
+  margin: 0;
+  font-size: var(--cs-text-large);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--cs-text-primary);
+}
+
+.facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  > span + span::before {
+    content: "·";
+    margin-right: var(--cs-space-md);
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.factsName {
+  @include mono;
+  color: var(--cs-text-secondary);
+}
+
+.output {
+  @include scroll-y;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--cs-space-xxl) var(--cs-space-xxl);
+}

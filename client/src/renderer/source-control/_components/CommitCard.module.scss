@@ -1,0 +1,97 @@
+@use "../../styles/mixins" as *;
+@use "rails" as *;
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+}
+
+/* The commit's node colour, so the card is tied to the row it came from. */
+.dot {
+  @include rail-color(background);
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+}
+
+/* The whole subject: the row cuts it to one line. */
+.subject {
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--cs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  margin-top: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  line-height: 1.45;
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  margin-top: var(--cs-space-md);
+  padding-top: var(--cs-space-sm);
+  border-top: 1px solid var(--cs-border);
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  margin-top: var(--cs-space-sm);
+}
+
+/* One column for every label, so the values line up. */
+.label {
+  flex: none;
+  width: 58px;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  line-height: 1.6;
+  color: var(--cs-text-tertiary);
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.hash {
+  @include mono;
+  @include selectable;
+  color: var(--cs-accent-text);
+  word-break: break-all;
+}
+
+.shape {
+  margin-left: var(--cs-space-md);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) var(--cs-space-sm);
+}
+
+.ref {
+  @include ref-chip;
+}
+
+.hint {
+  margin-top: var(--cs-space-md);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}

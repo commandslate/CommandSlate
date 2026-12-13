@@ -1,0 +1,1 @@
+- DO THE WORK YOURSELF. Do not spawn sub-agents (Task, Agent, spawn_agent, spawn_subagent) unless the operator asks for them in chat - write the code and do the investigating here.

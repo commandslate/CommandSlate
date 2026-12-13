@@ -1,0 +1,91 @@
+@use "../styles/mixins" as *;
+
+.button {
+  @include no-drag;
+  --h: 24px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: var(--h);
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+  transition:
+    background-color var(--cs-motion-fast) ease,
+    color var(--cs-motion-fast) ease,
+    box-shadow var(--cs-motion-fast) ease,
+    transform var(--cs-motion-fast) ease;
+
+  > svg {
+    flex: none;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--cs-pressed);
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+
+  /* A failure going to an agent: the one loud key in a row of quiet ones,
+     tinted rather than filled so a list of failures does not shout. */
+  &[data-tone="fix"] {
+    background: color-mix(in srgb, var(--cs-danger-fill) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-danger-fill) 22%, transparent);
+    color: var(--cs-danger-text);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--cs-danger-fill) 20%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-danger-fill) 38%, transparent);
+      color: var(--cs-danger-text);
+    }
+
+    &:active:not(:disabled) {
+      background: color-mix(in srgb, var(--cs-danger-fill) 26%, transparent);
+    }
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+.small {
+  --h: 20px;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-xs);
+}
+
+.icon {
+  width: var(--h);
+  padding: 0;
+}

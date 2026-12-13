@@ -1,0 +1,1 @@
+List the git worktrees of the workspace repo: path, branch, dirty, push and ahead state, whether the branch is merged to main, and the attached pane. Worktrees are never removed automatically; the operator deletes them from the Worktrees panel.

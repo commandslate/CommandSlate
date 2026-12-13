@@ -1,0 +1,39 @@
+@use "../../styles/mixins" as *;
+
+.block {
+  padding: var(--cs-space-lg);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+}
+
+.about {
+  margin: 2px 0 var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.prompt {
+  min-height: 180px;
+  max-height: 380px;
+  font-size: var(--cs-text-small);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  margin-top: var(--cs-space-md);
+}
+
+/* Takes the slack, so Reset sits at the far right. */
+.note {
+  flex: 1;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

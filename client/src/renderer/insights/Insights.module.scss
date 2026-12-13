@@ -1,0 +1,283 @@
+@use "../styles/mixins" as *;
+
+.scroll {
+  @include scroll-y;
+  overflow-x: hidden;
+}
+
+/* Inside the dialog's own padding; the right keeps the cards clear of the scrollbar. */
+.page {
+  padding-right: var(--cs-space-sm);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+}
+
+.actions {
+  @include no-drag;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.spinning {
+  animation: turn 1s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The range's figures, five across, or two where the dialog is narrow. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+
+  @container (max-width: 520px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stat {
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  /* A hairline to the right and below; the grid clips the outer ones. */
+  box-shadow:
+    1px 0 0 var(--cs-border),
+    0 1px 0 var(--cs-border);
+}
+
+.statLabel {
+  @include truncate;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.statValue {
+  font-size: var(--cs-text-subhead);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--cs-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.statFoot {
+  @include truncate;
+  min-height: 1em;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ghost {
+  position: relative;
+  overflow: hidden;
+  background: var(--cs-surface);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--cs-hover) 50%, transparent 100%);
+    animation: shimmer 1.4s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      display: none;
+    }
+  }
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-lg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-md);
+  min-height: 26px;
+}
+
+.cardNote {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-alt);
+  border: 1px solid var(--cs-border);
+}
+
+.segment {
+  padding: 3px var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  transition:
+    background var(--cs-motion-fast) ease,
+    color var(--cs-motion-fast) ease;
+
+  &:hover:not(.segOn) {
+    color: var(--cs-text-primary);
+    background: var(--cs-hover);
+  }
+}
+
+.segOn {
+  background: var(--cs-surface-raised);
+  color: var(--cs-text-primary);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.segSmall .segment {
+  padding: 1px var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+}
+
+.modelName {
+  @include truncate;
+  @include mono;
+  color: var(--cs-text-primary);
+}
+
+.strong {
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cs-text-small);
+
+  th {
+    padding: 0 var(--cs-space-sm) var(--cs-space-sm);
+    font-weight: 500;
+    color: var(--cs-text-tertiary);
+    text-align: left;
+    border-bottom: 1px solid var(--cs-border);
+    white-space: nowrap;
+
+    /* A column of figures has its head over their right edge. */
+    &.num {
+      text-align: right;
+    }
+  }
+
+  td {
+    padding: var(--cs-space-sm);
+    border-bottom: 1px solid color-mix(in srgb, var(--cs-border) 60%, transparent);
+    color: var(--cs-text-secondary);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+.openable {
+  cursor: pointer;
+
+  &:hover td {
+    background: var(--cs-hover);
+  }
+}
+
+.colTask {
+  width: 100%;
+  max-width: 0;
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  font: inherit;
+
+  &:hover {
+    color: var(--cs-text-primary);
+  }
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.taskTitle {
+  @include truncate;
+  color: var(--cs-text-primary);
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+  border: 1px solid var(--cs-border);
+}
+
+.costCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cs-space-sm);
+  color: var(--cs-text-primary);
+}
+
+.mini {
+  height: 4px;
+  border-radius: var(--cs-radius-pill);
+  background: color-mix(in srgb, var(--cs-accent) 70%, transparent);
+}
+
+.when {
+  color: var(--cs-text-tertiary);
+}

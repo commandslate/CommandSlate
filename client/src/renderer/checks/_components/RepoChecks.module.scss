@@ -1,0 +1,362 @@
+@use "../../styles/mixins" as *;
+
+/* The gutter every line after the head starts on: under the branch's name, past its dot and glyph. */
+$gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
+
+/* A repo as a soft card, edged in a shade of its run's colour so a failing one reads first. */
+.repo {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 6px var(--cs-space-xs) var(--cs-space-xs);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--cs-text-primary)) 14%, $soft-rule);
+  border-radius: var(--cs-radius-lg);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone, var(--cs-text-primary)) 5%, transparent), color-mix(in srgb, var(--cs-text-primary) 2%, transparent) 64px);
+  animation: arrive var(--cs-motion-slow) ease-out both;
+  transition: border-color var(--cs-motion-slow) ease;
+
+  &:not([data-tone]) {
+    --tone: var(--cs-text-primary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transition: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 var(--cs-space-md);
+}
+
+/* The run's state as a lit dot before the branch, ringed in its own colour; it breathes while the run goes. */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone, var(--cs-text-disabled));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--cs-text-disabled)) 20%, transparent);
+
+  &:not([data-tone]) {
+    --tone: var(--cs-text-disabled);
+  }
+
+  &[data-tone="running"] {
+    animation: pulse 1.8s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 8%, transparent);
+  }
+}
+
+.branchIcon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.quiet {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.name {
+  @include truncate;
+  @include selectable;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--cs-text-primary);
+}
+
+.pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--tone);
+}
+
+/* Repo, PR/MR, when and how many jobs, under the branch where its name starts. */
+.facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) 0;
+  padding: 0 var(--cs-space-md) 0 $gutter;
+  font-size: var(--cs-text-tiny);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+
+  > * + *::before {
+    content: "·";
+    margin: 0 6px;
+    color: var(--cs-text-disabled);
+  }
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+/* The PR/MR as a link-like chip: it opens on the host. */
+.request {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  color: var(--cs-text-secondary);
+  font-weight: 550;
+  border-radius: var(--cs-radius-xs);
+  transition: color var(--cs-motion-fast) ease;
+
+  &[data-merged] svg {
+    color: var(--cs-accent-text);
+  }
+
+  &:hover:not(:disabled) {
+    color: var(--cs-accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+}
+
+/* A bar per job, in the run's order, coloured by how it stands. */
+.stages {
+  display: flex;
+  gap: 3px;
+  margin: var(--cs-space-md) var(--cs-space-md) var(--cs-space-xs) $gutter;
+
+  /* Each bar picks its job; the hit is taller than the bar. */
+  > button {
+    flex: 1;
+    min-width: 6px;
+    height: 14px;
+    margin: -4px 0;
+    padding: 4px 0;
+    background: var(--tone);
+    background-clip: content-box;
+    border-radius: var(--cs-radius-pill);
+    transition:
+      transform var(--cs-motion-fast) ease,
+      opacity var(--cs-motion-fast) ease;
+
+    &:hover {
+      transform: scaleY(1.5);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cs-focus-ring);
+      outline-offset: 1px;
+    }
+
+    &[data-tone="running"] {
+      animation: glow 1.6s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+      animation: none;
+    }
+  }
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* The checks, a group per state; each group's head folds it. */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  margin-top: var(--cs-space-xs);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A group's head: its colour, its name, how many, and its fold at the far right. */
+.groupHead {
+  @include row;
+  gap: var(--cs-space-md);
+  height: 24px;
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+  transition:
+    background-color var(--cs-motion-fast) ease,
+    color var(--cs-motion-fast) ease;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--tone);
+}
+
+.groupName {
+  font-size: var(--cs-text-tiny);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  .group[data-tone="failed"] & {
+    color: var(--cs-danger-text);
+  }
+}
+
+.chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--cs-text-tertiary);
+  transition: transform var(--cs-motion-normal) ease;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--cs-space-sm);
+  animation: unfold var(--cs-motion-normal) ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+.repo[data-tone="failed"],
+.repo [data-tone="failed"] {
+  --tone: var(--cs-danger-text);
+}
+
+.repo[data-tone="running"],
+.repo [data-tone="running"] {
+  --tone: var(--cs-info-text);
+}
+
+.repo[data-tone="pending"],
+.repo [data-tone="pending"] {
+  --tone: color-mix(in srgb, var(--cs-info-text) 45%, transparent);
+}
+
+.repo[data-tone="passed"],
+.repo [data-tone="passed"] {
+  --tone: var(--cs-success-text);
+}
+
+.repo[data-tone="skipped"],
+.repo [data-tone="skipped"] {
+  --tone: var(--cs-text-disabled);
+}
+
+/* Why a repo shows none: a quiet line with its glyph, under the branch. */
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  margin: 6px var(--cs-space-md) var(--cs-space-sm) $gutter;
+  padding: 6px var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  background: $soft-chip;
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  color: var(--cs-text-secondary);
+
+  > svg {
+    flex: none;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+// A missing or signed-out CLI, under the branch like the notes.
+.setup {
+  margin: 6px var(--cs-space-md) var(--cs-space-sm) $gutter;
+}
+
+.spin {
+  animation: turn 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

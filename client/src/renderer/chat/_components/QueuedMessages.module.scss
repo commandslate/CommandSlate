@@ -1,0 +1,169 @@
+@use "../../styles/mixins" as *;
+
+/* Sits on top of the composer's box, as part of it. */
+.queue {
+  margin: 0 var(--cs-space-lg);
+  padding: var(--cs-space-xs) 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--cs-surface-raised, var(--cs-input-bg));
+  border: 1px solid var(--cs-border);
+  border-bottom: 0;
+  border-radius: var(--cs-radius-lg) var(--cs-radius-lg) 0 0;
+}
+
+.head {
+  @include row;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+}
+
+.title {
+  flex: none;
+  color: var(--cs-text-secondary);
+}
+
+.hint {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* Rows past the cap scroll inside the box, so it never crowds the chat. */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--cs-space-sm);
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.message {
+  @include row;
+  gap: var(--cs-space-xs);
+  min-height: 28px;
+  padding: 0 var(--cs-space-xs);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.dragging {
+  opacity: 0.45;
+}
+
+/* Where the dragged row lands. */
+.over {
+  box-shadow: inset 0 2px 0 var(--cs-accent);
+}
+
+.handle,
+.handleSpace {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.handle {
+  color: var(--cs-text-tertiary);
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+/* Takes the slack, so the row's buttons sit at the far right. */
+.text {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--cs-space-xs);
+}
+
+/* Why the engine could not send it when its turn came: it waits first until dealt with. */
+.refused {
+  @include truncate;
+  flex: 0 1 auto;
+  max-width: 50%;
+  font-size: var(--cs-text-small);
+  color: var(--cs-danger-text);
+}
+
+.files {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  // Send now where the reply cannot take one: in place, off, its tooltip saying why.
+  &[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: default;
+
+    &:hover {
+      background: none;
+      color: var(--cs-text-tertiary);
+    }
+  }
+}
+
+.editRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+}
+
+.field {
+  width: 100%;
+  resize: none;
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  font: inherit;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+
+  &:focus {
+    outline: none;
+    border-color: var(--cs-accent);
+  }
+}
+
+.editFoot {
+  @include row;
+  gap: var(--cs-space-xs);
+}

@@ -1,0 +1,27 @@
+@use "../../styles/mixins" as *;
+
+/* The plugin's form: as tall as it is, scrolling inside a wide or full dialog. */
+.body {
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+/* Which plugin asks, quietly at the foot's left. */
+.from {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.label {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}

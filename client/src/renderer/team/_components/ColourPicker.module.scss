@@ -1,0 +1,37 @@
+@use "../../styles/mixins" as *;
+
+.picker {
+  @include no-drag;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-sm);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-checked="true"] {
+    border-color: var(--cs-border-strong);
+    background: var(--cs-selected-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+  }
+}
+
+.dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}

@@ -1,0 +1,39 @@
+@use "../../styles/mixins" as *;
+
+/* What a move takes and leaves, a short list under each heading. */
+.plan {
+  margin: 0 0 var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  line-height: 20px;
+  color: var(--cs-text-primary);
+}
+
+.head {
+  margin: var(--cs-space-md) 0 var(--cs-space-xs);
+  font-weight: 600;
+}
+
+.list {
+  margin: 0;
+  padding-left: var(--cs-space-xl);
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* A sub-thread sits under its coordinator. */
+.sub {
+  margin-left: var(--cs-space-lg);
+}
+
+.branch {
+  @include mono;
+  color: var(--cs-text-secondary);
+}
+
+.wip {
+  color: var(--cs-text-secondary);
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+}

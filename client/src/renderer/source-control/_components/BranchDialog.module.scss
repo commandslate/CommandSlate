@@ -1,0 +1,25 @@
+@use "../../styles/mixins" as *;
+
+.list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.branch {
+  @include row;
+  min-height: 28px;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.name {
+  @include truncate;
+  @include mono;
+  min-width: 0;
+}

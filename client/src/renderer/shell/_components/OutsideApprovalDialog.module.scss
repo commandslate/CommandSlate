@@ -1,0 +1,17 @@
+@use "../../styles/mixins" as *;
+
+.body {
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-lg) var(--cs-space-md);
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-small);
+  line-height: 1.45;
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

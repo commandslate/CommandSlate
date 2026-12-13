@@ -1,0 +1,288 @@
+@use "../../styles/mixins" as *;
+
+.band {
+  flex: none;
+  /* Clear of the window's bottom edge, so the card under the box does not sit on it. */
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-xl);
+}
+
+/* The same column as the timeline above it. */
+.column {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+}
+
+.box {
+  /* The `@` list hangs from it, and it covers the goal bar's foot. */
+  position: relative;
+  z-index: 1;
+  padding: var(--cs-space-md);
+  /* A light deck's raised grey (tinted on a light side) reads heavy under
+     the timeline: there the box is the input's own white, edged and lifted
+     by a soft shade. A dark deck keeps its raised step. */
+  background: light-dark(var(--cs-input-bg), var(--cs-surface-raised));
+  border: 1px solid light-dark(var(--cs-border-strong), var(--cs-border));
+  border-radius: var(--cs-radius-xl);
+  box-shadow:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.04), transparent),
+    0 4px 14px light-dark(rgb(0 0 0 / 0.05), transparent);
+
+  &:focus-within,
+  &[data-drag-over="true"] {
+    border-color: var(--cs-focus-ring);
+  }
+
+  &[data-drag-over="true"] {
+    background: var(--cs-accent-subtle);
+  }
+}
+
+/* The passages cited into the message, over its files and text. */
+.quotes {
+  /* Many quotes scroll here, so the box under them stays in reach. */
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 0 0 var(--cs-space-md);
+}
+
+/* What goes with the message, over the text: the modes, the threads it
+   refers to and the files, as one row. Each kind's list gives its chips to
+   this row, so they wrap together and are spaced by one gap. The row starts
+   where the text does. */
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: 0 0 var(--cs-space-md) var(--cs-space-sm);
+
+  > ul {
+    display: contents;
+  }
+}
+
+/* At rest one row: the field between the buttons. Open, the field takes the
+   whole width over a rail the buttons sit on. The insets and the field's
+   least height spring between the two. */
+.line {
+  --lead: 0px;
+  /* The mic and its device arrow, then send. */
+  --voice: 48px;
+  /* Room for plugins' buttons before the mic, set by the composer: 30px each. */
+  --plugins: 0px;
+  --trail: calc(30px + var(--voice) + var(--plugins) + var(--cs-space-md));
+  --rail: calc(30px + var(--cs-space-md));
+  --spring: 300ms cubic-bezier(0.22, 1.25, 0.36, 1);
+  position: relative;
+  padding: 0 var(--trail) 0 calc(var(--lead) + var(--cs-space-sm));
+  transition: padding var(--spring);
+
+  &[data-attach="true"] {
+    --lead: 30px;
+  }
+
+  /* The Listening pill is wider than the mic it stands in for. */
+  &[data-dictating="true"] {
+    --voice: 136px;
+  }
+
+  &[data-open="true"] {
+    padding: 0 0 var(--rail) var(--cs-space-sm);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    --spring: 0s;
+  }
+}
+
+/* As tall as the text in it, up to where it scrolls instead. */
+.field {
+  position: relative;
+  min-height: 30px;
+  max-height: 200px;
+  overflow: hidden;
+  transition: min-height var(--spring);
+
+  [data-open="true"] > & {
+    min-height: 80px;
+  }
+}
+
+.mirror {
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: var(--cs-text-large);
+  line-height: 20px;
+  padding: 5px 0;
+}
+
+.attach,
+.pluginButton {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}
+
+/* Dictation, just inside the send button. */
+.voice {
+  position: absolute;
+  right: calc(30px + var(--cs-space-xs));
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* Plugins' buttons, before the mic; each drawn as the paperclip is. */
+.pluginButtons {
+  position: absolute;
+  right: calc(30px + var(--cs-space-xs) + var(--voice));
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  transition: right var(--spring);
+}
+
+.pluginButton {
+  position: static;
+}
+
+/* A plugin's slash command at work: one quiet line over the text. */
+.pluginWait {
+  padding: 0 0 var(--cs-space-sm) var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* Where the + menu sits, the paperclip's place. */
+.plus {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+
+.input {
+  @include selectable;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--cs-text-primary);
+  font: inherit;
+  font-size: var(--cs-text-large);
+  line-height: 20px;
+  padding: 5px 0;
+  /* Still scrolls past the field's max height, just without a bar. */
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The box's border already shows focus; this outranks the global
+     `:focus-visible` ring, which ties `outline: 0` above on specificity. */
+  &:focus-visible {
+    outline: 0;
+  }
+
+  /* One line, cut with an ellipsis: the empty box is one line high, so in a narrow window a wrapped hint would show half its second line. */
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.send {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cs-accent-solid);
+  color: var(--cs-on-accent);
+
+  &:disabled {
+    background: var(--cs-disabled-bg);
+    color: var(--cs-text-disabled);
+  }
+}
+
+/* Takes the send button's place while the agent is on a turn and the box is empty. */
+.stop {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cs-text-primary);
+  color: var(--cs-input-bg);
+
+  &:hover {
+    opacity: 0.85;
+  }
+}
+
+/* The line under the box: repos, the model picker, a refusal. A card of its
+   own, inset from the box's sides and tucked under its bottom edge, so only
+   its rounded bottom shows: the box sits on it as on a tray. */
+.foot {
+  /* Its chips' `@container` rules measure the foot: they drop their words, then fold into its overflow, as it narrows. */
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  min-height: 26px;
+  margin: calc(-1 * var(--cs-radius-xl)) var(--cs-space-lg) 0;
+  padding: calc(var(--cs-radius-xl) + var(--cs-space-xs)) var(--cs-space-md) var(--cs-space-xs);
+  /* Sunk below the box: a step toward the window's own ground, with the
+     box's edge casting a soft shade on it, so the two read as layers. */
+  background: color-mix(in srgb, var(--cs-surface-raised) 55%, var(--cs-bg));
+  border: 1px solid var(--cs-border);
+  border-top: 0;
+  border-radius: 0 0 var(--cs-radius-lg) var(--cs-radius-lg);
+  box-shadow: inset 0 calc(var(--cs-radius-xl) + 6px) 10px -10px rgb(0 0 0 / 0.28);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  /* Nothing under the box: no empty card either. */
+  &:empty {
+    display: none;
+  }
+
+  /* A menu's chip keeps its width unless its words can be cut: the wake word
+     gives way first (WakeWord.module.scss), then the host, repo and model
+     chips truncate, barely, so none draws over the next. */
+  > [data-menu-anchor] {
+    flex-shrink: 0;
+  }
+
+  > [data-menu-anchor]:has(> [data-action="host-chip"], > [data-action="repo-strip"], > [data-action="model"]) {
+    flex-shrink: 0.01;
+  }
+}

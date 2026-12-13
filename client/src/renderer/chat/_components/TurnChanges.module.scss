@@ -1,0 +1,210 @@
+@use "../../styles/mixins" as *;
+
+.card {
+  /* How much air a line has, by the card's density (Settings > Chat). */
+  --pad: var(--cs-space-md);
+
+  /* The sidebar's soft row: a tint of the text on whatever is under it, no edge, a shade more on hover. */
+  --soft: color-mix(in srgb, var(--cs-text-primary) 4%, transparent);
+  --soft-up: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
+
+  margin: var(--cs-space-xs) 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  background: var(--soft);
+  overflow: hidden;
+  font-size: var(--cs-text-small);
+  transition: background var(--cs-motion-fast);
+
+  &:hover {
+    background: color-mix(in srgb, var(--cs-text-primary) 5.5%, transparent);
+  }
+
+  &[data-density="compact"] {
+    --pad: var(--cs-space-xs);
+  }
+
+  &[data-density="roomy"] {
+    --pad: var(--cs-space-lg);
+  }
+}
+
+/* A line: what reads from its start, and what is held at its far end, which wraps under when narrow. */
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm) var(--cs-space-lg);
+  padding: var(--pad) var(--cs-space-md);
+
+  /* Lines after the first share the card's ground: no rule, no band, only less air between. */
+  & + & {
+    padding-top: 0;
+  }
+}
+
+.start,
+.end {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm) var(--cs-space-md);
+  min-width: 0;
+}
+
+.end {
+  margin-left: auto;
+  gap: var(--cs-space-sm);
+}
+
+/* The card's mark, quiet as a sidebar row's icon. */
+.mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: -2px;
+  color: var(--cs-text-tertiary);
+}
+
+.title {
+  font-size: var(--cs-text-base);
+  font-weight: 500;
+  color: var(--cs-text-primary);
+}
+
+/* The turn's lines added and removed, as figures. */
+.total {
+  @include mono;
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--cs-button-height);
+  padding: 0 9px;
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  font-weight: 400;
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+  transition:
+    background var(--cs-motion-fast),
+    color var(--cs-motion-fast);
+
+  &:not(:disabled):hover {
+    background: var(--soft-up);
+    color: var(--cs-text-primary);
+  }
+
+  &:disabled {
+    color: var(--cs-text-disabled);
+  }
+
+  /* The card's main answer: a soft key, a shade up from the card, its icon in the accent. */
+  &[data-kind="main"] {
+    background: var(--soft-up);
+    color: var(--cs-text-primary);
+
+    &:not(:disabled):hover {
+      background: color-mix(in srgb, var(--cs-text-primary) 12%, transparent);
+    }
+
+    > svg:first-child {
+      color: var(--cs-accent-text);
+    }
+  }
+}
+
+.repos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm) 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  height: var(--cs-button-height);
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  background: var(--soft);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+  transition:
+    background var(--cs-motion-fast),
+    color var(--cs-motion-fast);
+
+  > svg {
+    flex: none;
+    color: var(--cs-text-tertiary);
+  }
+
+  &:is(button):hover {
+    background: var(--soft-up);
+    color: var(--cs-text-primary);
+  }
+
+  &[data-state="gone"] {
+    color: var(--cs-text-tertiary);
+  }
+
+  &[data-state="failed"] {
+    background: var(--cs-warning-subtle);
+    color: var(--cs-warning-text);
+
+    > svg {
+      color: inherit;
+    }
+  }
+}
+
+.count {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  [data-state="failed"] > & {
+    color: inherit;
+  }
+}
+
+.bar {
+  display: inline-flex;
+  gap: 1.5px;
+
+  > i {
+    width: 7px;
+    height: 7px;
+    border-radius: 1.5px;
+    background: var(--cs-border-strong);
+  }
+}
+
+/* One rule split by how much was added against removed. */
+.split {
+  display: inline-flex;
+  width: 72px;
+  height: 6px;
+  gap: 2px;
+
+  > i {
+    min-width: 4px;
+    border-radius: 3px;
+  }
+}
+
+.bar > i,
+.split > i {
+  &[data-cell="added"] {
+    background: var(--cs-success-fill);
+  }
+
+  &[data-cell="removed"] {
+    background: var(--cs-danger-fill);
+  }
+}

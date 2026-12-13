@@ -1,0 +1,117 @@
+@use "../styles/mixins" as *;
+
+.scrim {
+  @include no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: var(--cs-layer-dialog);
+  background: var(--cs-scrim);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.modal {
+  width: min(680px, 92vw);
+  max-height: 64vh;
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-xl);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.field {
+  @include bar(48px);
+  width: 100%;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-xl);
+  border-bottom: 1px solid var(--cs-border);
+  color: var(--cs-text-tertiary);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+
+  /* Outranks the global `:focus-visible` ring, which ties `outline: none`
+     above on specificity: the open palette already shows where typing goes. */
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+/* Back to the search, where the search's own mark sits; the box keeps its place beside it. */
+/* The space the search is narrowed to: a soft chip before the words, cleared by its x or Backspace. */
+.scope {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 2px 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  background: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
+  font-size: var(--cs-text-small);
+  font-weight: 500;
+  color: var(--cs-text-primary);
+}
+
+.scopeName {
+  @include truncate;
+}
+
+.scopeClear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    background: color-mix(in srgb, var(--cs-text-primary) 10%, transparent);
+    color: var(--cs-text-primary);
+  }
+}
+
+.back {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0 -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+
+  &:hover:not(:disabled) {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}
+
+.results {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-md);
+  overflow-x: hidden;
+  outline: none;
+  /* The rows drop their detail when this is narrow. */
+  container-type: inline-size;
+}

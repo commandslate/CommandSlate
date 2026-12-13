@@ -1,0 +1,242 @@
+@use "../../styles/mixins" as *;
+
+/* Flat until opened: an open request takes the soft card's wash, so what is being read stands apart from the list. */
+.card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--cs-radius-md);
+  transition: background-color var(--cs-motion-fast) ease;
+
+  &[data-open] {
+    background: color-mix(in srgb, var(--cs-text-primary) 4%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The whole head opens and shuts the card. */
+.row {
+  display: grid;
+  grid-template-columns: 12px 15px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--cs-space-md);
+  padding: 9px var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  text-align: left;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+
+  > svg {
+    margin-top: 1px;
+  }
+
+  > .chevron {
+    margin-top: 2px;
+  }
+}
+
+.chevron {
+  color: var(--cs-text-tertiary);
+  transition: transform var(--cs-motion-normal);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.standing {
+  &[data-standing="open"] {
+    color: var(--cs-success-fill);
+  }
+
+  &[data-standing="draft"] {
+    color: var(--cs-text-tertiary);
+  }
+
+  &[data-standing="merged"] {
+    color: var(--cs-accent-text);
+  }
+
+  &[data-standing="closed"] {
+    color: var(--cs-danger-text);
+  }
+}
+
+.main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.title {
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--cs-text-primary);
+  overflow-wrap: anywhere;
+
+  [data-pr-state="merged"] &,
+  [data-pr-state="closed"] & {
+    color: var(--cs-text-secondary);
+  }
+}
+
+.ref {
+  @include mono;
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+}
+
+/* The chips, then who, where from and to, and when on one line that clips rather than wraps. */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--cs-radius-xs);
+  background: var(--cs-hover-strong);
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+
+  &[data-review="approved"] {
+    background: var(--cs-success-subtle);
+    color: var(--cs-success-text);
+  }
+
+  &[data-review="changesRequested"] {
+    background: var(--cs-danger-subtle);
+    color: var(--cs-danger-text);
+  }
+
+  &[data-standing="merged"] {
+    background: color-mix(in srgb, var(--cs-accent-text) 16%, transparent);
+    color: var(--cs-accent-text);
+  }
+
+  &[data-standing="closed"] {
+    background: var(--cs-danger-subtle);
+    color: var(--cs-danger-text);
+  }
+}
+
+.facts {
+  @include truncate;
+  min-width: 0;
+
+  > span + span::before {
+    content: "·";
+    margin: 0 5px;
+  }
+}
+
+.branches {
+  @include mono;
+}
+
+/* Under the head, set in a step from the card's edge. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-sm) var(--cs-space-md) var(--cs-space-xl);
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.targetSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+
+  .checks + & {
+    margin-block-start: var(--cs-space-xs);
+    padding-block-start: var(--cs-space-sm);
+    border-block-start: 1px solid var(--cs-border);
+  }
+}
+
+.targetHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding-inline: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-tertiary);
+}
+
+.targetBranch {
+  @include mono;
+  @include truncate;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: var(--cs-space-xs) 0 0 var(--cs-space-sm);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.none {
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.spin {
+  animation: turn 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

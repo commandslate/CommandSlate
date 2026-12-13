@@ -1,0 +1,149 @@
+@use "../../styles/mixins" as *;
+
+/* The same column as the timeline above it and the composer under it. */
+.band {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-md);
+}
+
+.card {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  padding: var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  background: var(--cs-surface-raised, var(--cs-input-bg));
+  border: 1px solid color-mix(in srgb, var(--cs-focus-ring) 45%, transparent);
+  border-radius: var(--cs-radius-md);
+}
+
+.head {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-accent);
+}
+
+.title {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* A long question scrolls inside the card, so the answers stay on screen. */
+.words {
+  @include selectable;
+  @include scroll-y;
+  margin: 0;
+  max-height: 160px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.options {
+  @include scroll-y;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.option {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md);
+  text-align: left;
+  font: inherit;
+  color: var(--cs-text-primary);
+  background: $soft-chip;
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-sm);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--cs-text-primary) 10%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &.on {
+    border-color: var(--cs-accent);
+  }
+}
+
+.number {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  border: 1px solid var(--cs-border);
+  border-radius: 50%;
+
+  .on & {
+    color: var(--cs-bg-deep);
+    background: var(--cs-accent);
+    border-color: var(--cs-accent);
+  }
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.label {
+  font-size: var(--cs-text-base);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.own {
+  padding: var(--cs-space-md);
+  font: inherit;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+
+  &:focus {
+    outline: none;
+    border-color: var(--cs-focus-ring);
+  }
+}
+
+.answers {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+.answers > button:first-of-type {
+  margin-left: auto;
+}

@@ -1,0 +1,101 @@
+@use "../../styles/mixins" as *;
+
+.markdown {
+  @include selectable;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  line-height: 1.4;
+  color: var(--cs-text-primary);
+  overflow-wrap: anywhere;
+
+  &.plain p {
+    white-space: pre-wrap;
+  }
+  > :first-child {
+    margin-top: 0;
+  }
+  > :last-child {
+    margin-bottom: 0;
+  }
+  p,
+  ul,
+  ol,
+  pre,
+  blockquote,
+  table {
+    margin: 0 0 var(--cs-space-md);
+  }
+  ul,
+  ol {
+    padding-left: var(--cs-space-xl);
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0 0 var(--cs-space-sm);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  h1 {
+    font-size: var(--cs-text-subhead);
+  }
+  h2 {
+    font-size: var(--cs-text-large);
+  }
+  h3,
+  h4 {
+    font-size: var(--cs-text-base);
+  }
+  h5,
+  h6 {
+    font-size: var(--cs-text-small);
+  }
+  code {
+    @include mono;
+    background: var(--cs-surface-raised);
+    border-radius: var(--cs-radius-xs);
+    padding: 0 var(--cs-space-xs);
+  }
+  pre {
+    background: var(--cs-surface-raised);
+    border-radius: var(--cs-radius-sm);
+    padding: var(--cs-space-md);
+    overflow-x: auto;
+
+    code {
+      padding: 0;
+    }
+  }
+  blockquote {
+    color: var(--cs-text-secondary);
+    border-left: 2px solid var(--cs-border);
+    padding-left: var(--cs-space-md);
+  }
+  table {
+    border-collapse: collapse;
+    display: block;
+    overflow-x: auto;
+  }
+  th,
+  td {
+    border: 1px solid var(--cs-border);
+    padding: var(--cs-space-xs) var(--cs-space-sm);
+    text-align: left;
+  }
+  th {
+    font-weight: 600;
+  }
+}
+
+.caption {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+}
+
+.link {
+  text-decoration: underline;
+}

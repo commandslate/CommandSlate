@@ -1,0 +1,146 @@
+@use "../../styles/mixins" as *;
+
+// The tool-result cards (ready for review, setup): a surface
+// bordered in the card's tone.
+// A card's tone is set on it as --tone (accent by default).
+
+.frame {
+  padding: var(--cs-space-xs) 0;
+}
+
+.card {
+  --tone: var(--cs-accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  @include soft-card(var(--tone), 7%);
+
+  &[data-tone="waiting"] {
+    --tone: var(--cs-state-waiting);
+  }
+  &[data-tone="danger"] {
+    --tone: var(--cs-danger-fill);
+  }
+  &[data-tone="warning"] {
+    --tone: var(--cs-warning-fill);
+  }
+  &[data-tone="success"] {
+    --tone: var(--cs-success-fill);
+  }
+  &[data-tone="quiet"] {
+    --tone: var(--cs-text-primary);
+    background: color-mix(in srgb, var(--cs-text-primary) 4%, transparent);
+  }
+}
+
+/* The icon's tile, the title and its line, then anything flush right. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--cs-radius-md);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+}
+
+.bigTile {
+  width: 34px;
+  height: 34px;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  @include truncate;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-small);
+}
+
+.metaClamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.quiet {
+  color: var(--cs-text-secondary);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.spinner {
+  flex: none;
+  animation: spin 1s linear infinite;
+  color: var(--cs-text-tertiary);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// --- the setup step ---
+
+/* Under the step's row, level with its verb. */
+.install {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) 0 var(--cs-space-sm) calc(15px + var(--cs-space-md));
+}
+
+.installFailed {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.output {
+  @include mono;
+  @include selectable;
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  font-size: var(--cs-text-small);
+  white-space: pre-wrap;
+  color: var(--cs-text-secondary);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}

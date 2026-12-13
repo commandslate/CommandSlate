@@ -1,0 +1,1 @@
+- {{path}}: still {{state}} when you started: {{steps}}. CommandSlate is running these for you; do not run them yourself. Before you build or test there, check they have finished (the folder they fill, such as node_modules, is in place).
