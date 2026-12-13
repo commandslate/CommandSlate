@@ -6,18 +6,17 @@
 
 **The agent development environment: your coding agents, every repo, in parallel.**
 
-CommandSlate is a free desktop app that manages a local team of AI coding
-agents (Claude Code, Codex, Grok and Antigravity). Each thread is an agent
-that works on its own git branch and worktree in every repo it touches. Run as
-many as you like in parallel, review every diff yourself, then just ask a
-thread to open a PR or merge. Currently in beta.
+Run Claude Code, Codex, Grok and Antigravity side by side, each on its own
+branch and worktree, across every repo you ship. Review every diff, then say
+"ship it" and watch the pull requests open, the checks go green and the merges
+land in order. Free, open source, no extra AI bill. Currently in beta.
 
 [![Electron](https://img.shields.io/badge/Electron-React-47848F?logo=electron&logoColor=white)](client)
 [![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)](https://rustup.rs)
 [![MCP](https://img.shields.io/badge/MCP-native-6E56CF)](https://modelcontextprotocol.io)
-[![Bring your own agents](https://img.shields.io/badge/LLM%20calls-none%20%E2%80%94%20bring%20your%20own%20agents-2ea44f)](#how-it-works)
+[![Bring your own agents](https://img.shields.io/badge/LLM%20calls-none%20--%20bring%20your%20own%20agents-2ea44f)](#why-commandslate)
 
-[Website](https://commandslate.ai) · [Downloads](#downloads) · [Privacy](#privacy) · [Open source](#open-source) · [Quick start](#quick-start) · [Development](#development) · [CI and releases](#ci-and-releases) · [Changelog](CHANGELOG.md)
+[Website](https://commandslate.ai) · [Downloads](#downloads) · [Why CommandSlate](#why-commandslate) · [Shipping](#shipping-your-way) · [Quick start](#quick-start) · [Privacy](#privacy) · [Open source](#open-source) · [Development](#development) · [Changelog](CHANGELOG.md)
 
 <img src="assets/screenshots/ship-flow.jpg" alt="A thread ships a change across two repos: the agent's summary on the left, a pipelines panel with every check passed on the right" width="900">
 
@@ -25,30 +24,93 @@ thread to open a PR or merge. Currently in beta.
 
 ---
 
-## How it works
+## Why CommandSlate
 
-- **One thread per piece of work.** Start a thread from a prompt or a ticket.
-  Its agent works in the thread's worktrees, when it has any, and fans out to
-  its own sub-agents when the work calls for it.
-- **Isolated when it edits code.** A thread that touches a project works on its
-  own git branch and worktree, so parallel agents never edit the same checkout.
-  A thread that references no project starts without one, and CommandSlate can
-  find the right repo and create the worktree when the work needs it.
-- **Your agents, your subscriptions.** Threads run the real CLIs: Claude Code,
-  OpenAI Codex, xAI Grok and Google Antigravity, picked per thread.
-  CommandSlate makes no LLM API calls of its own, so there is no extra AI bill
-  and no API key to give it. It is free, collects no telemetry, and needs no
-  account to download.
-- **One space per product.** A space is one product and all its repos: app,
-  API, website, design. A thread can span any of them, with a worktree in each repo it edits,
-  and the space keeps its own team, settings and insights.
-- **Across repos.** One thread can open PRs in several repos and merge them in
-  order, reading failing checks and review comments. Per thread, shipping is a
-  Push card (the default), Auto, or Auto + merge; production deploys always
-  need a click.
-- **CommandSlateMCP.** The app's own MCP server gives agents structured tools for
-  the space (the browser, ports, tickets, PRs, CI checks, deploys and more)
-  instead of raw file writes.
+One coding agent in one terminal is easy. Several agents, across several repos,
+without them trampling each other's files, without losing track of what each
+one changed, and without a second AI bill, is not. CommandSlate is the desktop
+app that makes it routine. You describe the work, agents do it in parallel in
+isolated worktrees, and nothing reaches your repos until you have read the diff.
+
+- **Parallel by design.** Every thread is an agent with its own branch and
+  worktree in each repo it edits, and each worktree gets its own block of
+  ports. Two threads never share a folder or fight over `localhost`, so you can
+  run as many as you like at once.
+- **One change, every repo.** A thread can span your app, API, website and
+  design repos together. It writes a checklist and ticks it off as it goes,
+  opens a pull request in each repo, reads a failing check and fixes it, then
+  merges them one by one in the order you asked.
+- **The agents you already use.** Claude Code, OpenAI Codex, xAI Grok and
+  Google Antigravity, picked per thread. CommandSlate runs the real CLIs on your
+  own subscriptions and makes no LLM calls of its own: no API key to hand over,
+  no extra bill, no account, and no telemetry.
+- **You stay in charge.** Agents only ever commit. Each turn has its own live
+  diff against your working tree, and every push, pull request and merge waits
+  on your say-so unless you choose otherwise. Production deploys always need a
+  click, in every mode.
+- **Built for triage.** The sidebar groups threads by Needs you, Working,
+  Pinned and Recent, with sub-threads under the thread that started them, so the
+  one waiting on you never sinks under the ones still at work.
+- **Tools, not just a terminal.** CommandSlateMCP, the app's own MCP server,
+  hands agents structured tools for the space: a browser, their own ports,
+  tickets, pull requests, CI checks and deploys. They show you the result, not
+  only the code.
+
+## One ask, start to finish
+
+Here is what a single message does on **Auto + merge**: *"Ship it: push, open
+the PRs, get the checks green, deal with any review, merge in order and deploy
+to production."*
+
+1. The thread pushes each repo's branch and opens a pull request in each, with a
+   **Close PR** undo if you change your mind.
+2. Each repo's pipeline runs in the deck, job by job, while the thread waits.
+3. A reviewer asks for a change. The thread reads the comment, makes the change,
+   runs the tests and pushes again.
+4. The pull requests merge in order, with a one-line reason for the order and
+   every check green first.
+5. A card lists each repo's commit on `main`, once `main`'s staging deploy and
+   smoke tests pass.
+6. It reads the version on `main` and asks to deploy. **You click Deploy.** It
+   never takes that step itself.
+7. The release pipeline runs, and the thread reports what went live.
+
+## Shipping, your way
+
+What happens when you ask an agent to push is set per thread, from a chip beside
+the model picker.
+
+| Mode | What it does |
+| --- | --- |
+| **Push card** (the default) | Every push, pull request and merge waits on a card that says what will happen. A merge's order is agreed in chat first. |
+| **Auto** | When you ask, it pushes and opens the pull request for you. A toast says what it opened, with Close PR to undo it. |
+| **Auto + merge** | It merges as well, with no card. The agent picks the order and says why, and every check must be green first. |
+
+Only your own message counts: a teammate, an automation, a ticket or a plugin
+still gets the card. Only the thread's own branches are ever pushed, never a
+base branch, and force pushes, releases and pushes to `main` happen only when
+you ask.
+
+## Everything around the chat
+
+- **Spaces.** A space is one product and all its repos. Keep each product,
+  client or side project in its own, with its own threads, settings and icon,
+  and switch between them in a keystroke. One hub shows every repo, its threads
+  and its history, with the commit graph built in.
+- **Teammates.** Standing agents that work for the space. The Scoper takes a
+  rough idea, reads the repo and hands back a thread with a title, a branch and
+  a brief, ready for you to start.
+- **Review comments, answered.** Each pull request's reviews and line notes show
+  under its checks. Ask the thread to deal with them and it reads every one,
+  fixes the code and commits. Nothing is pushed until you say so.
+- **A browser beside the chat.** The built-in browser opens what the agent
+  serves, so you check the result without leaving the thread.
+- **Source control, built in.** Source Control, History, worktrees and a file
+  explorer with a read-only viewer, for every repo in the space.
+- **Highly customisable.** Eight themes, each with a light and a dark side,
+  scenes that set a backdrop behind the app, and mods you can add or write.
+- **Yours to change.** MIT licensed and built in the open: fork it, theme it,
+  or change the app itself.
 
 ## Downloads
 
