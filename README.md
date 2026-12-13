@@ -17,7 +17,7 @@ thread to open a PR or merge. Currently in beta.
 [![MCP](https://img.shields.io/badge/MCP-native-6E56CF)](https://modelcontextprotocol.io)
 [![Bring your own agents](https://img.shields.io/badge/LLM%20calls-none%20%E2%80%94%20bring%20your%20own%20agents-2ea44f)](#how-it-works)
 
-[Website](https://commandslate.ai) · [Downloads](#downloads) · [Open source](#open-source) · [Quick start](#quick-start) · [Development](#development) · [CI and releases](#ci-and-releases) · [Changelog](CHANGELOG.md)
+[Website](https://commandslate.ai) · [Downloads](#downloads) · [Privacy](#privacy) · [Open source](#open-source) · [Quick start](#quick-start) · [Development](#development) · [CI and releases](#ci-and-releases) · [Changelog](CHANGELOG.md)
 
 <img src="assets/screenshots/ship-flow.jpg" alt="A thread ships a change across two repos: the agent's summary on the left, a pipelines panel with every check passed on the right" width="900">
 
@@ -131,6 +131,30 @@ assets/           Voice runtimes, file-type and provider marks, MCP icons
 tool/             Build, package, publish and codegen scripts
 .github/          GitHub Actions workflows: checks and release
 ```
+
+## Privacy
+
+CommandSlate is built privacy first, and the app collects **no telemetry**:
+
+- **No analytics, no crash reports, no usage tracking.** Nothing about how you
+  use the app, your code, your prompts or your repos is sent to us or to anyone
+  we work with. There is no account to create and no sign-in to download.
+- **Your code stays with your agents.** Threads run the real Claude Code, Codex,
+  Grok and Antigravity CLIs on your own subscriptions, so your code and prompts
+  go only to the provider whose CLI you chose. CommandSlate makes no LLM calls
+  of its own and holds no API keys.
+- **Everything is local.** Threads, chats, settings and teammates' memory live
+  on your machine.
+- **The only call it makes on its own is the update check**, a plain request
+  for a public manifest at `updates.commandslate.ai`. The server counts file
+  requests (which file, platform and channel) with no IP address or identifier
+  stored. Past that, it connects only to what you ask for: your agent CLIs,
+  your git host, MCP servers you add, and downloads you start.
+- **Check it yourself.** It is open source, so the claim above is one you can
+  verify in the code.
+
+The [website](https://commandslate.ai) counts page views with a cookieless,
+self-hosted analytics tool, with no ad trackers.
 
 ## Open source
 
