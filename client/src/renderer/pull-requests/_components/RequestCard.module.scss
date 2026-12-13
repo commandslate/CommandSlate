@@ -58,21 +58,14 @@
   }
 }
 
+/* The state's icon carries its shape, not a colour: an open request is the usual case and a merged or closed one needs nothing done. */
 .standing {
-  &[data-standing="open"] {
-    color: var(--cs-success-fill);
-  }
+  color: var(--cs-text-secondary);
 
-  &[data-standing="draft"] {
-    color: var(--cs-text-tertiary);
-  }
-
-  &[data-standing="merged"] {
-    color: var(--cs-accent-text);
-  }
-
+  &[data-standing="draft"],
+  &[data-standing="merged"],
   &[data-standing="closed"] {
-    color: var(--cs-danger-text);
+    color: var(--cs-text-tertiary);
   }
 }
 
@@ -129,28 +122,13 @@
   height: 18px;
   padding: 0 6px;
   border-radius: var(--cs-radius-xs);
-  background: var(--cs-hover-strong);
-  font-weight: 600;
+  background: $soft-chip;
+  font-weight: 500;
   color: var(--cs-text-secondary);
   white-space: nowrap;
 
-  &[data-review="approved"] {
-    background: var(--cs-success-subtle);
-    color: var(--cs-success-text);
-  }
-
+  /* Only changes asked for want the operator: its text alone turns red, on the same flat chip. */
   &[data-review="changesRequested"] {
-    background: var(--cs-danger-subtle);
-    color: var(--cs-danger-text);
-  }
-
-  &[data-standing="merged"] {
-    background: color-mix(in srgb, var(--cs-accent-text) 16%, transparent);
-    color: var(--cs-accent-text);
-  }
-
-  &[data-standing="closed"] {
-    background: var(--cs-danger-subtle);
     color: var(--cs-danger-text);
   }
 }
@@ -191,7 +169,7 @@
   .checks + & {
     margin-block-start: var(--cs-space-xs);
     padding-block-start: var(--cs-space-sm);
-    border-block-start: 1px solid var(--cs-border);
+    border-block-start: 1px solid $soft-rule;
   }
 }
 
@@ -201,7 +179,7 @@
   gap: var(--cs-space-xs);
   padding-inline: var(--cs-space-sm);
   font-size: var(--cs-text-tiny);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--cs-text-tertiary);
 }
 
