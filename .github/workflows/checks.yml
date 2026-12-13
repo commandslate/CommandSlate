@@ -5,6 +5,10 @@ name: checks
 on:
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: read
+
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
