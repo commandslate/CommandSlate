@@ -8,7 +8,7 @@
 
 CommandSlate is a free desktop app that manages a local team of AI coding
 agents (Claude Code, Codex, Grok and Antigravity). Each thread is an agent
-working on its own git branch and worktree in every repo it touches. Run as
+that works on its own git branch and worktree in every repo it touches. Run as
 many as you like in parallel, review every diff yourself, then just ask a
 thread to open a PR or merge. Currently in beta.
 
@@ -28,17 +28,19 @@ thread to open a PR or merge. Currently in beta.
 ## How it works
 
 - **One thread per piece of work.** Start a thread from a prompt or a ticket.
-  Its agent works in the thread's worktrees and fans out to its own sub-agents
-  when the work calls for it.
-- **Isolated by default.** Every thread gets its own git branch and worktree, so
-  parallel agents never edit the same checkout.
+  Its agent works in the thread's worktrees, when it has any, and fans out to
+  its own sub-agents when the work calls for it.
+- **Isolated when it edits code.** A thread that touches a project works on its
+  own git branch and worktree, so parallel agents never edit the same checkout.
+  A thread that references no project starts without one, and CommandSlate can
+  find the right repo and create the worktree when the work needs it.
 - **Your agents, your subscriptions.** Threads run the real CLIs: Claude Code,
   OpenAI Codex, xAI Grok and Google Antigravity, picked per thread.
   CommandSlate makes no LLM API calls of its own, so there is no extra AI bill
   and no API key to give it. It is free, collects no telemetry, and needs no
   account to download.
 - **One space per product.** A space is one product and all its repos: app,
-  API, website, design. A thread can span any of them, with a worktree in each,
+  API, website, design. A thread can span any of them, with a worktree in each repo it edits,
   and the space keeps its own team, settings and insights.
 - **Across repos.** One thread can open PRs in several repos and merge them in
   order, reading failing checks and review comments. Per thread, shipping is a
@@ -74,8 +76,9 @@ version and each file's SHA-512. The nightly is the same layout under
    your product, add its repos (or choose **Add later**), and read what a space
    holds. It opens on the space's board.
 4. Start a thread from the board's idea box: describe the task (or pick a
-   ticket) and choose the repos it touches. It gets its own branch and worktree
-   in each.
+   ticket) and choose the repos it touches, or leave them out. A thread that
+   names repos gets its own branch and worktree in each; without any it starts
+   plain and can find and create them as it goes.
 5. Start more threads in parallel, review each one's diff, and ask for a PR
    or a merge when it's right.
 6. Another product? Add another space with **New space** in the sidebar.
