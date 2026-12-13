@@ -138,8 +138,8 @@ export type PanelName = "sidebar" | "dock" | "terminal" | "terminalList" | "runT
 /** How small and large a drag may make each panel, and where it starts. */
 export const PANEL_LIMITS: Record<PanelName, { min: number; max: number; initial: number }> = {
   sidebar: { min: 240, max: 520, initial: 296 },
-  // Wide enough for three columns of groups side by side.
-  dock: { min: 300, max: 1500, initial: 420 },
+  // No fixed cap worth having: the window bounds it (panelRoom leaves the chat its CHAT_FLOOR), so on an ultrawide it can take most of the screen.
+  dock: { min: 300, max: 8000, initial: 420 },
   terminal: { min: 120, max: 700, initial: 300 },
   terminalList: { min: 140, max: 420, initial: 200 },
   runTools: { min: 220, max: 560, initial: 300 },
