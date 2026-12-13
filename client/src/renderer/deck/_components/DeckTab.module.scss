@@ -50,11 +50,13 @@
   }
 }
 
+/* The 14px icon is centred 12px in, on the centre of the pill's rounded end
+   (26px tall, less its 1px border), where the close takes its place. */
 .show {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--cs-space-lg) 0 10px;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-lg) 0 5px;
   font-size: var(--cs-text-base);
   white-space: nowrap;
   color: inherit;
@@ -65,9 +67,9 @@
   font-weight: 500;
 }
 
-/* Its icon alone: square, the name in its tooltip. */
+/* Its icon alone: a circle as wide as it is tall, the icon at its centre, the name in its tooltip. */
 .tab[data-icon] .show {
-  padding: var(--cs-space-sm);
+  padding: 0 5px;
 }
 
 /* The icon, and the corner its badge rides when the tab is the icon alone. */
@@ -135,12 +137,14 @@
   }
 }
 
-/* The close, on hover, in the icon's place: the rest of the tab still shows it. */
+/* The close, on hover, in the icon's place: the rest of the tab still shows it.
+   A 20px circle centred 12px in, concentric with the pill's rounded end, so an
+   even 3px ring of the tab shows round its left, top and bottom. */
 .closeBox {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 8px;
+  left: 2px;
   display: flex;
   align-items: center;
   opacity: 0;
@@ -162,8 +166,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: var(--cs-radius-pill);
   color: var(--cs-text-secondary);
 
