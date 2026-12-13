@@ -49,7 +49,7 @@ export function Splitter(props: {
   edge?: boolean;
   /** The panel after the seam is a rounded card under a title row; the light traces the card's rounded edge. */
   card?: boolean;
-  /** A short pill on the seam, midway down the card under the title row, so the handle can be seen before a hover. */
+  /** A short hairline on the seam in the title row above the card, so the handle can be seen before a hover. */
   grip?: boolean;
   /** A size of its own within [panel]'s limits, kept by [own.resize]; null from a double click puts the default back. */
   own?: { size: number; resize: (size: number | null) => void };

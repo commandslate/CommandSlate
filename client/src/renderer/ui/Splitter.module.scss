@@ -112,17 +112,17 @@
   mask-image: linear-gradient(to right, #000 var(--cs-radius-xl), transparent);
 }
 
-/* The handle's pill, centred on the seam midway down the card under the
-   title row. It takes the light's colour on hover and through a drag, and
-   the light (::after) paints over it. */
+/* The handle's short hairline, centred on the seam in the title row above
+   the card, where the seam's own line does not run. It takes the light's
+   colour on hover and through a drag. */
 .grip {
   position: absolute;
-  top: calc((100% + #{$title-bar}) / 2);
-  left: 50%;
-  width: 4px;
-  height: 32px;
-  transform: translate(-50%, -50%);
-  border-radius: 2px;
+  top: calc(#{$title-bar} / 2);
+  left: 0;
+  width: 1px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 1px;
   background: var(--cs-border-strong);
   pointer-events: none;
   transition: background 120ms;

@@ -23,7 +23,7 @@
 /* The chat and a docked deck read as one card: the chat's card gives up its
    right edge, the deck's its left, and the seam between them draws the one
    line, from the card's top down, so the title row above stays unbroken,
-   with a grip midway down it. */
+   and a short grip line on the seam in the title row. */
 .joined.docked {
   > main [data-card="view"] {
     margin-right: 0;
@@ -42,9 +42,11 @@
     background: linear-gradient(transparent #{$title-bar}, var(--cs-border) #{$title-bar}) no-repeat;
     margin-bottom: $card-gap;
 
-    /* Its light, too, starts under the title row. */
+    /* Its light, too, starts under the title row, as thin as the thread list's. */
     &::after {
       top: $title-bar;
+      left: -0.25px;
+      width: 1.5px;
     }
   }
 }
