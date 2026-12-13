@@ -1,0 +1,110 @@
+@use "../../styles/mixins" as *;
+
+$row-height: 26px;
+
+/* Inset from the panel's edges, so a highlighted row stands clear of them. */
+.list {
+  @include scroll-y;
+  height: 100%;
+  padding: var(--cs-space-xs) var(--cs-space-md) 0 var(--cs-space-sm);
+}
+
+.row {
+  @include row;
+  height: $row-height;
+  margin: 0 var(--cs-space-xs);
+  padding: 0 var(--cs-space-xs) 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[data-on-screen="true"] {
+    color: var(--cs-text-primary);
+  }
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+}
+
+/* The group's line: down from its first row, through the middle ones and into the last, with a tick to each name. */
+.tree {
+  flex: none;
+  position: relative;
+  width: 14px;
+  height: $row-height;
+  margin-right: var(--cs-space-sm);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    background: var(--cs-text-tertiary);
+  }
+
+  &::before {
+    left: 4px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+
+  &::after {
+    left: 4px;
+    right: 0;
+    top: 13px;
+    height: 1px;
+  }
+
+  &[data-tree="first"]::before {
+    top: 13px;
+  }
+
+  &[data-tree="last"]::before {
+    bottom: 12px;
+  }
+}
+
+/* Takes the slack, so the chip and the close button sit at the far right. */
+.name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.exited {
+  flex: 0 1 auto;
+  @include truncate;
+  margin-left: var(--cs-space-sm);
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-xs);
+  background: var(--cs-hover-strong);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+/* Kept in the row while hidden, so pointing at a row does not move its chip. */
+.close {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--cs-radius-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+
+  .row:hover & {
+    opacity: 1;
+  }
+
+  &:hover {
+    background: var(--cs-hover-strong);
+  }
+}

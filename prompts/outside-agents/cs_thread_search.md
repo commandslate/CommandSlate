@@ -1,0 +1,1 @@
+Search thread titles and briefs across every open workspace, or one with `workspace`, along with the transcripts of threads opened since CommandSlate started. Returns the matching threads with a line of context each.

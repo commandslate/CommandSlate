@@ -1,0 +1,96 @@
+@use "../../styles/mixins" as *;
+
+.frame {
+  @include row;
+  container-type: inline-size;
+  padding: var(--cs-space-xs);
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cs-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cs-focus-ring);
+    }
+  }
+}
+
+/* Wide: the label and its state over the line, the numbers on the right. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label word . numbers"
+    "line line line .";
+  align-items: center;
+  column-gap: var(--cs-space-sm);
+  width: 100%;
+  min-width: 0;
+}
+
+.label {
+  @include mono;
+  @include truncate;
+  grid-area: label;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.word {
+  grid-area: word;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-tertiary);
+
+  &[data-tone="running"] {
+    color: var(--cs-state-working);
+  }
+
+  &[data-tone="failed"] {
+    color: var(--cs-state-error);
+  }
+
+  &[data-tone="finished"] {
+    color: var(--cs-text-secondary);
+  }
+}
+
+.line {
+  @include truncate;
+  grid-area: line;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.numbers {
+  grid-area: numbers;
+  align-self: start;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow: the label, the line, then the state and the numbers under them. */
+@container (max-width: 240px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "label label"
+      "line line"
+      "word numbers";
+  }
+
+  .numbers {
+    align-self: center;
+  }
+}

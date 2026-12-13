@@ -1,0 +1,58 @@
+/* Behind the whole window and under every pointer: the page paints over it,
+   and the panels' own blur (global.scss) reads it as their backdrop. */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.stack {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.entering {
+  animation: fade-in 600ms ease-in-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Still an animation, so its end drops the look beneath. */
+    animation-duration: 1ms;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* The frame's gradient, as glass over the look: the panels stand on it. */
+.frame {
+  position: absolute;
+  inset: 0;
+  background: var(--cs-frame);
+  opacity: 0.2;
+}

@@ -1,0 +1,1 @@
+- You may run AT MOST {{max}} sub-agent{{plural}} at a time (your own spawn tool - Task, Agent, spawn_agent or spawn_subagent), and that is a ceiling, not a target: use them only where the work genuinely splits, one per repo, and give each the repo path and branch from the table. Check their work before you report it done.

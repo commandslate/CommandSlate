@@ -1,0 +1,1 @@
+List the colour themes the operator has had made for CommandSlate, beside the built-in ones (light, carbon, slate, netrunner, mercury-dark). Use when the operator asks for a theme, colour scheme or palette for the app itself.

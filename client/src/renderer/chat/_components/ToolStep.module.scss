@@ -1,0 +1,178 @@
+@use "../../styles/mixins" as *;
+
+.output {
+  @include mono;
+  margin: 0;
+  padding: 0 var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.failed {
+  flex: none;
+  color: var(--cs-danger-text);
+}
+
+.passed {
+  flex: none;
+  color: var(--cs-success-fill);
+}
+
+/* An answered question's card, indented to the verb as an opened step's body is. */
+.answered {
+  margin: var(--cs-space-xs) 0 var(--cs-space-md) 26px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.question {
+  @include soft-card;
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-lg);
+}
+
+.questionHead {
+  @include row;
+  gap: 6px;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+.picked {
+  margin-left: auto;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.questionWords {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--cs-text-primary);
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+/* An option not picked fades back, so the picks (a green tick, bold) read at a glance. */
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  padding: 3px 0;
+  color: var(--cs-text-tertiary);
+  opacity: 0.7;
+
+  &[data-picked] {
+    opacity: 1;
+    color: var(--cs-text-primary);
+  }
+}
+
+/* ask_operator's own kind of question, beside its kind. */
+.tag {
+  padding: 0 6px;
+  border-radius: var(--cs-radius-pill);
+  background: $soft-chip;
+  color: var(--cs-text-secondary);
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 500;
+}
+
+.mark {
+  flex: none;
+  margin-top: 2px;
+
+  [data-picked] > & {
+    color: var(--cs-success-fill);
+  }
+}
+
+.optionText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optionLabel {
+  font-size: var(--cs-text-base);
+  overflow-wrap: anywhere;
+
+  [data-picked] & {
+    font-weight: 600;
+  }
+}
+
+.optionDescription {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+/* The operator's own words, set apart from the options as a quote. */
+.theirWords {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  background: $soft-chip;
+  border-left: 2px solid var(--cs-accent);
+  border-radius: 0 var(--cs-radius-sm) var(--cs-radius-sm) 0;
+}
+
+.theirWordsHead {
+  @include row;
+  gap: 6px;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-accent);
+}
+
+.theirWordsText {
+  font-size: var(--cs-text-base);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--cs-text-primary);
+}
+
+.noChoice {
+  @include row;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.took {
+  @include mono;
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}

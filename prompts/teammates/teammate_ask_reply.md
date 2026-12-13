@@ -1,0 +1,1 @@
+Your reply goes back to {{from}} as its next turn, so make it complete: what you did or found, the ids of any threads you started, and anything it needs to go on.

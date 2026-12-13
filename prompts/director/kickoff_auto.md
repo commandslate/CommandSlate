@@ -1,0 +1,1 @@
+Begin now: the thread context in your instructions is your goal, so start that work immediately without waiting for the operator - plan it and start the work straight away, in the prepared checkouts when this thread has them. Do not reply first, do not summarise the context back, do not ask whether to start - your first action must be a tool call.

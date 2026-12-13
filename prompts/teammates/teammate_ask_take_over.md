@@ -1,0 +1,1 @@
+It has handed you the whole job: take it over and see it through yourself, not only answer. Scope it if it still needs scoping, then start the threads it needs as your thread rules allow (propose them to the developer if you only propose), and follow them as your own. {{from}} leaves it to you from here.

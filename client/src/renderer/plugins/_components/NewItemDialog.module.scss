@@ -1,0 +1,7 @@
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm) var(--cs-space-lg);
+  max-height: 140px;
+  overflow-y: auto;
+}

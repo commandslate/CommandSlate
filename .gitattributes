@@ -1,0 +1,5 @@
+# Prompt text is compared byte-for-byte against what the composers render, so
+# it must not pick up CRLF on a Windows checkout (git's global core.autocrlf is
+# commonly true there). The loader normalises line endings as well - this keeps
+# the working tree honest so a diff of a prompt edit is readable.
+prompts/**/*.md text eol=lf

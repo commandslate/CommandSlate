@@ -1,0 +1,10 @@
+/* A one-colour mark: black where the surface around it is light, white where
+   it is dark, read from the nearest color-scheme each theme sets. */
+.mask {
+  display: inline-block;
+  flex: none;
+  background-color: light-dark(#000, #fff);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}

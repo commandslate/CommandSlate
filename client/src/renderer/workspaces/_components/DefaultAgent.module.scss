@@ -1,0 +1,18 @@
+/* The picker as wide as the name field above it, so the right-hand controls line up. */
+.control {
+  display: flex;
+  width: 300px;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-action="model"] {
+    width: 100%;
+  }
+}
+
+.warning {
+  color: var(--cs-warning-text);
+}

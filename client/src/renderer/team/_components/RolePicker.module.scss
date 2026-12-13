@@ -1,0 +1,48 @@
+@use "../../styles/mixins" as *;
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--cs-space-md);
+}
+
+.card {
+  @include no-drag;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  text-align: left;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--cs-focus-ring);
+    background: var(--cs-selected-bg);
+  }
+}
+
+.name {
+  @include row;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.blurb {
+  font-size: var(--cs-text-small);
+  line-height: 1.4;
+  color: var(--cs-text-tertiary);
+}

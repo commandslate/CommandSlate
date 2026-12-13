@@ -1,0 +1,52 @@
+@use "../styles/mixins" as *;
+
+.code {
+  @include mono;
+  @include selectable;
+  display: flex;
+  min-width: max-content;
+  font-size: var(--cs-text-small);
+  line-height: 1.55;
+  cursor: auto;
+  position: relative;
+}
+
+/* The line a link pointed at, lit across the whole width. */
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cs-space-md) + var(--line) * 1.55em);
+  height: 1.55em;
+  background: var(--cs-accent-subtle);
+  pointer-events: none;
+}
+
+.numbers,
+.text {
+  margin: 0;
+  padding: var(--cs-space-md) 0;
+  font: inherit;
+  tab-size: 2;
+}
+
+/* Stays put while the text scrolls sideways under it. */
+.numbers {
+  position: sticky;
+  left: 0;
+  flex: none;
+  min-width: 44px;
+  padding-left: var(--cs-space-md);
+  padding-right: var(--cs-space-md);
+  text-align: right;
+  user-select: none;
+  color: var(--cs-text-tertiary);
+  background: var(--cs-surface);
+  border-right: 1px solid var(--cs-border);
+}
+
+.text {
+  @include code-tokens;
+  padding-left: var(--cs-space-lg);
+  padding-right: var(--cs-space-xl);
+}

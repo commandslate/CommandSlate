@@ -1,0 +1,190 @@
+@use "../../styles/mixins" as *;
+
+.file {
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.row {
+  @include row;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  svg {
+    flex: none;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.letter {
+  @include mono;
+  flex: none;
+  width: 12px;
+  font-weight: 700;
+  color: var(--cs-warning-text);
+
+  &[data-status="A"] {
+    color: var(--cs-success-text);
+  }
+
+  &[data-status="D"] {
+    color: var(--cs-danger-text);
+  }
+}
+
+/* Takes the slack, so the counts and the chevron sit at the far right. */
+.path {
+  @include truncate;
+  @include mono;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.status {
+  flex: 1;
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+}
+
+.chip {
+  flex: none;
+  padding: 1px var(--cs-space-md);
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-border-strong);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+}
+
+/* Both sides always show, so a column of rows lines up: "+12 -0". */
+.counts {
+  @include mono;
+  flex: none;
+  display: inline-flex;
+  gap: var(--cs-space-md);
+}
+
+.plusCount {
+  color: var(--cs-success-text);
+}
+
+.minusCount {
+  color: var(--cs-danger-text);
+}
+
+.lines {
+  @include mono;
+  background: var(--cs-bg-deep);
+  border-top: 1px solid var(--cs-border);
+  font-size: var(--diff-text, 12px);
+  overflow-x: auto;
+}
+
+.line {
+  display: flex;
+  align-items: stretch;
+  min-height: 1.5em;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.hunk {
+  padding: 0 var(--cs-space-lg);
+  color: var(--cs-info-text);
+  background: var(--cs-info-subtle);
+}
+
+.added {
+  @include diff-add;
+}
+
+.removed {
+  @include diff-del;
+}
+
+.picked {
+  box-shadow: inset 3px 0 0 var(--cs-accent);
+  background: var(--cs-accent-subtle);
+}
+
+/* Dragging down the numbers picks a run of lines. */
+.number {
+  flex: none;
+  width: 5ch;
+  padding-right: var(--cs-space-md);
+  text-align: right;
+  color: var(--cs-text-tertiary);
+  cursor: ns-resize;
+  user-select: none;
+}
+
+.plus {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-on-accent);
+  background: var(--cs-accent-solid);
+  visibility: hidden;
+
+  .line:hover & {
+    visibility: visible;
+  }
+}
+
+.code {
+  @include selectable;
+  flex: 1;
+  padding: 0 var(--cs-space-md);
+  cursor: text;
+}
+
+.comment {
+  margin: var(--cs-space-sm) var(--cs-space-lg) var(--cs-space-md) 7ch;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-md);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: var(--cs-text-small);
+  white-space: normal;
+}
+
+.commentHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+/* Takes the slack, so Delete sits at the far right. */
+.who {
+  flex: 1;
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.remove {
+  height: auto;
+  padding: 0 var(--cs-space-sm);
+}
+
+.commentBody {
+  @include selectable;
+  white-space: pre-wrap;
+}
+
+.commentActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--cs-space-md);
+}

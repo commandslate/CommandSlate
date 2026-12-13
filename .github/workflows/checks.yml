@@ -1,0 +1,109 @@
+# The checks a change must pass, on pull requests only (ported from ci/checks.yml).
+# Nothing here starts an agent, reaches a host or needs a secret.
+name: checks
+
+on:
+  pull_request:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI_PROJECT_DIR: ${{ github.workspace }}
+  RUSTUP_HOME: ${{ github.workspace }}/.tool/rustup
+  CARGO_HOME: ${{ github.workspace }}/.tool/cargo
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.tool/playwright
+  npm_config_cache: ${{ github.workspace }}/.tool/npm
+  npm_config_prefer_offline: "true"
+  npm_config_fetch_retries: "5"
+  electron_config_cache: ${{ github.workspace }}/.tool/electron
+  CARGO_NET_RETRY: "10"
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      client: ${{ steps.f.outputs.client }}
+      engine: ${{ steps.f.outputs.engine }}
+      rust: ${{ steps.f.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: f
+        with:
+          filters: |
+            client: ['client/**', 'rust/engine/**', 'protocol/**', 'prompts/**', 'ci/**', '.github/**', 'tool/**']
+            engine: ['rust/engine/**', 'protocol/**', 'prompts/**', 'ci/**', '.github/**', 'tool/**']
+            rust: ['rust/**', 'ci/**', '.github/**', 'tool/**']
+
+  check-client:
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .tool
+          key: tool-${{ runner.os }}-client-${{ hashFiles('client/package-lock.json', 'rust/engine/Cargo.lock') }}
+          restore-keys: tool-${{ runner.os }}-client-
+      - uses: actions/cache@v4
+        with:
+          path: rust/engine/target
+          key: target-engine-${{ hashFiles('rust/engine/Cargo.lock') }}
+          restore-keys: target-engine-
+      - run: bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl unzip xz-utils ca-certificates libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxkbcommon0 libcups2 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libcairo2 libpango-1.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 xvfb xauth dbus-x11
+      - run: |
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          export PATH="$CARGO_HOME/bin:$PATH"
+          command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+          cargo --version
+      - run: |
+          source tool/fetch_node.sh
+          echo "$node_dir/bin" >> "$GITHUB_PATH"
+          (cd client && npm ci --no-audit --no-fund && node node_modules/electron/install.js && node node_modules/esbuild/install.js)
+      - run: |
+          node tool/gen_engine_wire.mjs --check
+          (cd rust/engine && cargo build)
+          cd client
+          npm run check
+          npm run check-stories
+          npm test
+
+  check-engine:
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .tool/cargo
+            .tool/rustup
+            rust/engine/target
+          key: engine-${{ hashFiles('rust/engine/Cargo.lock') }}
+          restore-keys: engine-
+      - run: bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl ca-certificates
+      - run: |
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          export PATH="$CARGO_HOME/bin:$PATH"
+          command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+      - run: |
+          git config --global user.name "CommandSlate CI" && git config --global user.email "ci@commandslate.invalid"
+          cd rust/engine && cargo test
+
+  check-rust-fmt:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup component add rustfmt
+          for crate in engine git-probe kokoro-synth; do (cd "rust/$crate" && cargo fmt --check) || exit 1; done

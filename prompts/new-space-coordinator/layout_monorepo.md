@@ -1,0 +1,1 @@
+The operator chose all in one folder: make a single monorepo, its short name alone, with a folder for each part that is built and run on its own (`apps/web`, `apps/api`, `apps/mobile`) and shared code in `packages/`, under the workspace tool that suits the stack.

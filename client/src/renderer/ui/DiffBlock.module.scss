@@ -1,0 +1,103 @@
+@use "../styles/mixins" as *;
+
+/* The room a line's number takes at its start. */
+$number: 44px;
+
+.diff {
+  @include mono;
+  margin: 0;
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  /* Lines keep their width, so a long one scrolls the block and its tint with it. */
+  min-width: max-content;
+
+  &[data-density="compact"] {
+    line-height: 1.3;
+  }
+
+  &[data-density="roomy"] {
+    line-height: 1.75;
+  }
+
+  &[data-wrap] {
+    min-width: 0;
+  }
+
+  &[data-colors] {
+    @include code-tokens;
+  }
+}
+
+.line {
+  position: relative;
+  display: block;
+  /* A line with no code keeps its row where its sign is left out. */
+  min-height: 1lh;
+  padding: 0 var(--cs-space-lg);
+  white-space: pre;
+
+  [data-wrap] > & {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* The number is drawn, not text: a selection copies and cites the code alone. */
+  [data-numbers] > & {
+    padding-left: calc($number + var(--cs-space-lg));
+
+    &::before {
+      content: attr(data-number);
+      position: absolute;
+      left: 0;
+      width: $number;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.6;
+    }
+  }
+
+  [data-marks="bars"] > & {
+    border-left: 3px solid transparent;
+
+    &[data-kind="add"] {
+      border-left-color: var(--cs-success-fill);
+    }
+
+    &[data-kind="remove"] {
+      border-left-color: var(--cs-danger-fill);
+    }
+  }
+
+  &[data-change="added"] {
+    @include diff-add;
+  }
+
+  &[data-change="removed"] {
+    @include diff-del;
+  }
+
+  &[data-change="hunk"] {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+/* A line's `+`, `-` or space. Under bars the edge says it, and the code starts the line. */
+.sign {
+  [data-marks="bars"] & {
+    display: none;
+  }
+}
+
+/* Coloured by its language, the code keeps the text's own colour where no token sets one; the line's tint still says how it changed. */
+.code {
+  [data-colors] & {
+    color: var(--cs-text-primary);
+  }
+}
+
+/* Where a hunk's header would be, with the headers left out: the lines under it are from further down the file. */
+.skip {
+  display: block;
+  margin: var(--cs-space-xs) 0;
+  border-top: 1px dashed var(--cs-border-strong);
+}

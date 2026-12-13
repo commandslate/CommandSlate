@@ -1,0 +1,18 @@
+.count {
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  // Trimmed to the digits' cap height, so centring the box centres the figure, whatever the font's ascent and descent.
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+  border: 1px solid var(--cs-border);
+  color: var(--cs-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

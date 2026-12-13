@@ -1,0 +1,412 @@
+@use "../../styles/mixins" as *;
+
+.intro {
+  margin-block: 0 var(--cs-space-md);
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-small);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  flex-wrap: wrap;
+}
+
+.grow {
+  flex: 1;
+  min-inline-size: 12rem;
+}
+
+.hint {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// macOS keeping the app off the network: above both groups, since it stops both.
+.banner {
+  display: flex;
+  gap: var(--cs-space-lg);
+  margin-block-end: var(--cs-space-xl);
+  padding-block: var(--cs-space-lg);
+  padding-inline: var(--cs-space-xl);
+  border: 1px solid color-mix(in srgb, var(--cs-warning-text) 35%, transparent);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-warning-subtle);
+}
+
+.bannerIcon {
+  flex: none;
+  margin-block-start: 1px;
+  color: var(--cs-warning-text);
+}
+
+.bannerWords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-inline-size: 0;
+
+  .row {
+    margin-block-start: var(--cs-space-sm);
+  }
+}
+
+.bannerTitle {
+  font-weight: 600;
+}
+
+.bannerBody {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  padding-block: var(--cs-space-md);
+  padding-inline: var(--cs-space-md) var(--cs-space-lg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+}
+
+// The computer's mark: a soft square, so a list of them reads as a list of machines.
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--cs-radius-md);
+  background: color-mix(in srgb, var(--cs-text-primary) 6%, transparent);
+  color: var(--cs-text-secondary);
+}
+
+.cardMeta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-inline-size: 0;
+}
+
+.name {
+  @include truncate;
+  font-weight: 500;
+}
+
+.cardSub {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.why {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding-block: 1px;
+  padding-inline: var(--cs-space-md);
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-small);
+  background: color-mix(in srgb, var(--cs-text-primary) 6%, transparent);
+  color: var(--cs-text-secondary);
+
+  &[data-state="ready"] {
+    background: var(--cs-success-subtle);
+    color: var(--cs-success-text);
+  }
+
+  &[data-state="cert_mismatch"],
+  &[data-state="auth_failed"],
+  &[data-state="version_mismatch"] {
+    background: var(--cs-danger-subtle);
+    color: var(--cs-danger-text);
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  flex-shrink: 0;
+}
+
+// Nobody found yet: a quiet dashed well rather than a stray line of text.
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding-block: var(--cs-space-xl);
+  padding-inline: var(--cs-space-xxl);
+  border: 1px dashed var(--cs-border-strong);
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  text-align: center;
+  text-wrap: balance;
+
+  &[data-scanning] .emptyIcon {
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+}
+
+.emptyIcon {
+  color: var(--cs-text-tertiary);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .empty[data-scanning] .emptyIcon {
+    animation: none;
+  }
+}
+
+// The code route, folded away: most pairings use the nearby list.
+.disclosure {
+  border-block-start: 1px solid var(--cs-border);
+  padding-block-start: var(--cs-space-md);
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cs-space-sm);
+    font-size: var(--cs-text-small);
+    color: var(--cs-text-secondary);
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: "";
+      inline-size: 0;
+      block-size: 0;
+      border-block: 4px solid transparent;
+      border-inline-start: 5px solid currentColor;
+      transition: transform 120ms ease;
+    }
+
+    &:hover {
+      color: var(--cs-text-primary);
+    }
+  }
+
+  &[open] summary::before {
+    transform: rotate(90deg);
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  margin-block-start: var(--cs-space-md);
+}
+
+// An SSH port is five digits at most.
+.port {
+  inline-size: 5.5rem;
+}
+
+// Two computers comparing a number: its own panel, so it is the one thing to look at.
+.ceremony {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-xl);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: color-mix(in srgb, var(--cs-text-primary) 3%, transparent);
+
+  &[data-attention] {
+    border-color: color-mix(in srgb, var(--cs-accent) 55%, transparent);
+    background: var(--cs-accent-subtle);
+  }
+}
+
+.ceremonyTitle {
+  font-weight: 600;
+}
+
+.digits {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.digit {
+  @include mono;
+  @include selectable;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 48px;
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface);
+  font-size: var(--cs-text-headline);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  // Read as two groups of three.
+  &:nth-child(3) {
+    margin-inline-end: var(--cs-space-lg);
+  }
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  li[data-done] {
+    color: var(--cs-text-tertiary);
+    text-decoration: line-through;
+  }
+
+  li[data-current] {
+    color: var(--cs-text-primary);
+    font-weight: 500;
+  }
+}
+
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+// This computer's sharing state, with the one action that matters beside it.
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  flex-wrap: wrap;
+}
+
+.statusWords {
+  @include selectable;
+  flex: 1;
+  font-weight: 500;
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-xl);
+  border: 1px solid color-mix(in srgb, var(--cs-accent) 40%, transparent);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-accent-subtle);
+}
+
+.windowHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cs-space-md);
+}
+
+.countdown {
+  font-size: var(--cs-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-secondary);
+}
+
+// Time left in the pairing window; the second-by-second tick eases rather than jumps.
+.timer {
+  display: block;
+  block-size: 3px;
+  border-radius: var(--cs-radius-pill);
+  background: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
+  overflow: hidden;
+
+  span {
+    display: block;
+    block-size: 100%;
+    background: var(--cs-accent);
+    transform-origin: left;
+    transition: transform 1s linear;
+  }
+}
+
+.codeBox {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  flex-wrap: wrap;
+
+  code {
+    @include mono;
+    @include selectable;
+    flex: 1;
+    min-inline-size: 12rem;
+    padding-block: var(--cs-space-md);
+    padding-inline: var(--cs-space-lg);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-sm);
+    background: var(--cs-surface);
+    font-size: var(--cs-text-small);
+    overflow-wrap: anywhere;
+  }
+}
+
+.fingerprintLine {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.fingerprint {
+  @include mono;
+  @include selectable;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}

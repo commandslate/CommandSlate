@@ -1,0 +1,49 @@
+@use "../styles/mixins" as *;
+
+.chip {
+  @include no-drag;
+  height: 16px;
+  padding: 0 var(--cs-space-xs);
+  border-radius: var(--cs-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  line-height: 1.3;
+  color: var(--cs-text-tertiary);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--cs-hover);
+  }
+}
+
+/* Out of usage: amber, with a dot. */
+.limited {
+  color: var(--cs-warning-text);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cs-warning-fill);
+}
+
+.name {
+  @include truncate;
+  max-width: 160px;
+  padding-left: 2px;
+}
+
+.chevron {
+  color: var(--cs-text-tertiary);
+}
+
+.menu {
+  min-width: 280px;
+}
+
+.heading {
+  padding: var(--cs-space-xs) var(--cs-space-md) var(--cs-space-sm);
+}

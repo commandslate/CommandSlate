@@ -1,0 +1,34 @@
+@use "../styles/mixins" as *;
+
+.iconButton {
+  @include no-drag;
+  width: var(--cs-button-height);
+  height: var(--cs-button-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+  flex: none;
+
+  // CsIconButton's quiet-chrome wash, a step stronger than a list row's.
+  &:hover:not(:disabled) {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+
+  &:disabled {
+    color: var(--cs-text-disabled);
+    background: none;
+  }
+}

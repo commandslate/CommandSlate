@@ -1,0 +1,122 @@
+/* Settings > Git > Writing: a row of tiles, one lit. */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: var(--cs-space-sm);
+
+  &[aria-disabled] {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 84px;
+  padding: var(--cs-space-md);
+  text-align: left;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+  color: var(--cs-text-primary);
+  cursor: pointer;
+  transition:
+    border-color var(--cs-motion-fast) ease,
+    background-color var(--cs-motion-fast) ease,
+    box-shadow var(--cs-motion-fast) ease;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+div.tile {
+  cursor: default;
+}
+
+.on {
+  border-color: color-mix(in srgb, var(--cs-accent) 60%, var(--cs-border));
+  background: color-mix(in oklab, var(--cs-accent-subtle) 70%, var(--cs-surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cs-accent) 14%, transparent);
+
+  &:hover {
+    background: var(--cs-accent-subtle);
+  }
+}
+
+.tileTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--cs-space-xs);
+}
+
+.tileIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cs-text-secondary);
+
+  .on & {
+    color: var(--cs-accent-text);
+  }
+}
+
+.tierIcon {
+  color: var(--cs-text-tertiary);
+
+  .on & {
+    color: var(--cs-accent-text);
+  }
+}
+
+/* The tile's radio: a ring, filled when it is the pick. */
+.radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--cs-border-strong, var(--cs-text-tertiary));
+  transition: border-width var(--cs-motion-fast) ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.radioOn {
+  border: 4px solid var(--cs-accent);
+}
+
+.tileTitle {
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.tileHint {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.tileControl {
+  margin-top: var(--cs-space-sm);
+}

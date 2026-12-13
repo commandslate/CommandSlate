@@ -1,0 +1,1 @@
+Deploy status for a checkout ({{names}}): which CLI is used, whether it is signed in and as whom, what the repo deploys as, the branch, and the latest preview and production deploy CommandSlate recorded. Read-only.

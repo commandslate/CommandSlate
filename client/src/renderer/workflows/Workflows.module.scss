@@ -1,0 +1,32 @@
+@use "../styles/mixins" as *;
+
+.list {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md);
+}
+
+/* Small capitals, tracked out, as the cards' own section labels. */
+.heading {
+  @include truncate;
+  flex: none;
+  padding-top: var(--cs-space-sm);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--cs-space-lg);
+  text-align: center;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

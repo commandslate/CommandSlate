@@ -1,0 +1,81 @@
+@use "../../styles/mixins" as *;
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm);
+
+  &[data-align="right"] {
+    justify-content: flex-end;
+  }
+}
+
+.chip {
+  @include chip;
+  max-width: 240px;
+}
+
+/* The composer's chip: a 40px picture or file mark, its name, and remove. */
+.chip[data-large="true"] {
+  height: auto;
+  max-width: none;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-sm) var(--cs-space-sm) var(--cs-space-sm) var(--cs-space-md);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-bg-alt);
+
+  .name {
+    max-width: 120px;
+    font-weight: 400;
+  }
+
+  .remove {
+    width: var(--cs-button-height);
+    height: var(--cs-button-height);
+    margin: 0;
+  }
+}
+
+.lead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+}
+
+.thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.broken {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-fill);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.name {
+  @include chip-label;
+}
+
+.remove {
+  @include chip-remove;
+}

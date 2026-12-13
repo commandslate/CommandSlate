@@ -1,0 +1,84 @@
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.question {
+  font-size: var(--cs-text-subhead);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.about {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* Chunky and full width: the one thing this step asks. */
+.name {
+  width: 100%;
+  height: 56px;
+  padding: 0 var(--cs-space-lg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xl);
+  background: var(--cs-input-bg);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--cs-text-primary);
+  outline: none;
+  transition: border-color 120ms;
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+    font-weight: 500;
+  }
+
+  &:focus {
+    border-color: color-mix(in srgb, var(--cs-text-primary) 40%, transparent);
+  }
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-height: 34px;
+}
+
+.thinking {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.chip {
+  height: 32px;
+  padding: 0 var(--cs-space-lg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-base);
+  font-weight: 500;
+  color: var(--cs-text-secondary);
+  transition:
+    background 120ms,
+    color 120ms,
+    border-color 120ms;
+
+  &:hover {
+    background: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
+    color: var(--cs-text-primary);
+  }
+
+  &[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--cs-text-primary) 14%, transparent);
+    border-color: color-mix(in srgb, var(--cs-text-primary) 28%, transparent);
+    color: var(--cs-text-primary);
+  }
+}

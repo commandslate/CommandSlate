@@ -1,0 +1,32 @@
+# CommandSlate CI: the desktop app (client, Electron over cs-engine).
+#
+# A merge request (and nothing else: not a push to main) runs the checks in
+# ci/checks.yml (types, unit tests, the engine's tests): nothing is built to ship, no agent is started and no secret is read.
+#
+# A release tag builds, verifies and publishes; every one of those jobs is in
+# ci/react.yml, included only for its tags:
+#
+#   v<X.Y.Z>-stable           the stable channel
+#   v<X.Y.Z>-nightly[.<n>]    the nightly
+include:
+  - local: ci/checks.yml
+  - local: ci/react.yml
+    rules:
+      - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+-stable$/'
+      - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+-nightly(\.\d+)?$/'
+
+stages:
+  # ci/checks.yml: merge requests only.
+  - check
+  - package
+  # Linux only: install what package produced into clean images and start
+  # it, since only a from-scratch install sees a missing runtime dependency.
+  - verify
+  - publish
+
+variables:
+  # Keep the pre-job `git clean` off the cached dirs. target/ is every cargo
+  # crate's output (rust/engine, rust/kokoro-synth, rust/git-probe): kept, so
+  # cargo rebuilds only what changed. If a runner's disk fills, `cargo clean`
+  # there is always safe.
+  GIT_CLEAN_FLAGS: "-ffdx -e build/ -e target/"

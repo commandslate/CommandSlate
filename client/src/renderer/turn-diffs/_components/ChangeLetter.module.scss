@@ -1,0 +1,19 @@
+@use "../../styles/mixins" as *;
+
+.letter {
+  @include mono;
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-size: var(--cs-text-tiny);
+  font-weight: 700;
+  color: var(--cs-text-tertiary);
+
+  &[data-change="added"] {
+    color: var(--cs-success-text);
+  }
+
+  &[data-change="deleted"] {
+    color: var(--cs-danger-text);
+  }
+}

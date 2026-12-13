@@ -1,0 +1,32 @@
+@use "../../styles/mixins" as *;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-lg);
+  color: var(--cs-text-secondary);
+
+  p {
+    margin: 0;
+  }
+}
+
+.files {
+  margin: 0;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  list-style: none;
+  background: var(--cs-surface-raised);
+  border-radius: var(--cs-radius-sm);
+}
+
+.file {
+  @include mono;
+  @include truncate;
+  color: var(--cs-text-primary);
+}
+
+.more {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}

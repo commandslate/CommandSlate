@@ -1,0 +1,75 @@
+@use "../styles/mixins" as *;
+
+/* The centre takes the slack and keeps room for a chat; the element name outranks the panel's own minimum. */
+main.view {
+  flex: 1;
+  min-width: 240px;
+  background: transparent;
+}
+
+/* The view under its title row, in the chat's fill. */
+.card {
+  @include panel-card;
+  background: var(--cs-panel-chat);
+
+  /* Over a backdrop a page on its own (Issues, Insights) is read over the scene unblurred, at the page's glass. */
+  @include over-backdrop {
+    background: linear-gradient(var(--cs-glass-page-surface), var(--cs-glass-page-surface)), var(--cs-glass-floor);
+
+    &::before {
+      display: none;
+    }
+  }
+}
+
+.bar {
+  @include bar($title-bar);
+  @include drag;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-md) 0 var(--cs-space-xl);
+}
+
+/* With no deck beside it, the bar runs to the window's top right, under Linux's window buttons.
+   Its end keeps the deck strip's gap, so the show button stands where the open deck's hide does. */
+main.view:last-child > .bar {
+  @include clear-window-controls(var(--cs-space-lg));
+}
+
+/* With the thread list folded on macOS the bar starts under the traffic lights. */
+.underLights {
+  padding-left: $lights-inset;
+}
+
+/* A popped thread's bar has no show button after the lights, so its title gets the gap the button's own padding gave. */
+.underLights.titleFirst {
+  padding-left: calc(#{$lights-inset} + var(--cs-space-sm));
+}
+
+/* The card's edge sets the title off from the chat; no rule is drawn. */
+.ruled {
+  height: $title-bar;
+}
+
+.lead {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  @include truncate;
+  font-size: var(--cs-text-large);
+  font-weight: 700;
+}
+
+.sub {
+  @include truncate;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}

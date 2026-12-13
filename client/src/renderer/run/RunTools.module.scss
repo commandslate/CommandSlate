@@ -1,0 +1,22 @@
+@use "../styles/mixins" as *;
+
+.runTools {
+  @include scroll-y;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-xs) var(--cs-space-sm) var(--cs-space-md);
+  border-right: 1px solid var(--cs-border);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.head {
+  @include bar(24px);
+  padding: 0 var(--cs-space-xs);
+}

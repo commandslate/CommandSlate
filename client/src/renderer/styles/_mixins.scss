@@ -1,0 +1,368 @@
+// What more than one component's stylesheet needs. Every colour and step
+// still comes from tokens.css.
+
+/* Where a top row's content starts on macOS, clear of the traffic lights.
+   At `trafficLightPosition` x 20 the lights end near 80px on macOS 26 (72px
+   before it); this keeps a 12px gap on both. `store.ts`'s FLYOVER_GAP matches. */
+$lights-inset: 92px;
+
+/* The title bar's height: every panel's top row, and the macOS lights and
+   Linux window buttons `main/titleBar.ts` centres on it. */
+$title-bar: 38px;
+
+/* Under its title row the centre's content is a rounded card on the window's
+   ground, which the thread list and the title rows share. The card meets the
+   thread list's edge and stands a gap off the window's right and foot; the
+   chat and a docked deck join into one card (ThreadPanel.module.scss). */
+$card-gap: 6px;
+
+@mixin panel-card {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  margin: 0 $card-gap $card-gap 0;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xl);
+  overflow: hidden;
+}
+
+@mixin truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A theme may set its own code font (`--cs-font-mono`). */
+@mixin mono {
+  font-family: var(--cs-font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+}
+
+/* The page is not selectable, as a desktop app's chrome is not; text a person may want to copy is. */
+@mixin selectable {
+  user-select: text;
+}
+
+/* A fixed-height strip laid out in a row: a panel's head, its foot, a tab strip. */
+@mixin bar($height) {
+  height: $height;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+/* The part of a panel that scrolls under its head. */
+@mixin scroll-y {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The sidebar's rows on one scale. Settings > Appearance's row density is
+   one step, --cs-row-step (compact 0, comfortable 1, roomy 2), set wherever
+   data-density is: the sidebar itself, or a row drawn alone as the settings
+   preview draws one. */
+@mixin row-density {
+  &[data-density="compact"] {
+    --cs-row-step: 0;
+  }
+
+  &[data-density="roomy"] {
+    --cs-row-step: 2;
+  }
+}
+
+/* A thread row's own fill (rowFill.ts), set on the row as data-fill. A filled
+   row stands a pixel further from the next, so the blocks read apart; hover
+   lifts the fill, and the open or marked row keeps the key fill with an
+   inset hairline (a shadow, so no row changes size), so it still outranks
+   its neighbours. Translucent throughout, so a
+   backdrop shows through. Include after the row's own hover and current rules. */
+@mixin row-fill {
+  &[data-fill="soft"],
+  &[data-fill="card"],
+  &[data-fill="tone"] {
+    --row-gap: calc(2px + var(--row-step) * 1px);
+    background: var(--row-fill);
+
+    &:hover {
+      background: var(--row-fill-hover);
+    }
+
+    &[aria-current="true"],
+    &[aria-selected="true"] {
+      background: var(--cs-key-fill);
+      box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+    }
+  }
+
+  &[data-fill="soft"] {
+    --row-fill: color-mix(in srgb, var(--cs-text-primary) 4%, transparent);
+    --row-fill-hover: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
+  }
+
+  &[data-fill="card"] {
+    --row-fill: color-mix(in srgb, light-dark(var(--cs-surface), var(--cs-surface-raised)) 85%, transparent);
+    --row-fill-hover: color-mix(in srgb, var(--cs-text-primary) 5%, light-dark(var(--cs-surface), var(--cs-surface-raised)));
+    box-shadow: inset 0 0 0 1px var(--cs-border);
+  }
+
+  &[data-fill="tone"] {
+    --row-fill: color-mix(in srgb, var(--edge, var(--cs-text-primary)) var(--tone-wash, 4%), transparent);
+    --row-fill-hover: color-mix(in srgb, var(--edge, var(--cs-text-primary)) calc(var(--tone-wash, 4%) + 4%), transparent);
+
+    &[data-tone="needsYou"],
+    &[data-tone="ready"],
+    &[data-tone="merged"] {
+      --tone-wash: 10%;
+    }
+  }
+}
+
+/* A sidebar card row: inset --cs-row-inset from the panel, its text on the
+   list's 16px gutter. Its gap to the next, its padding and the gap between
+   its lines all follow --cs-row-step: at comfortable 1px apart, 6px padding
+   and 4px between lines, the 4px rhythm; compact takes 3px off the padding
+   and roomy adds it. Declared on the row, so a row's own data-density counts;
+   a row of stacked lines sets `gap: var(--row-lines)` itself. */
+@mixin card-row($pad-x: 9px) {
+  --row-step: var(--cs-row-step, 1);
+  --row-gap: calc(var(--row-step) * 1px);
+  --row-pad: calc(3px + var(--row-step) * 3px);
+  --row-lines: calc(2px + var(--row-step) * 2px);
+  width: calc(100% - 2 * var(--cs-row-inset, 6px));
+  margin: var(--row-gap) var(--cs-row-inset, 6px);
+  padding: var(--row-pad) $pad-x;
+}
+
+/* A sidebar row's needs-you dot, the loudest thing a row shows: filled, a
+   size up from the other lights, and ringed in its own colour so it holds
+   over a moving backdrop in either theme. */
+@mixin needs-you-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--cs-state-waiting);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cs-state-waiting) 22%, transparent);
+}
+
+/* A nav card: 28px in its 32px row, 4px apart, on the same inset. */
+@mixin nav-row {
+  width: calc(100% - 2 * var(--cs-row-inset, 6px));
+  height: var(--cs-nav-height, 28px);
+  margin: calc((var(--cs-nav-pitch, 32px) - var(--cs-nav-height, 28px)) / 2) var(--cs-row-inset, 6px);
+}
+
+/* A full-width row that is a button. */
+@mixin row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+
+/* The clean card, as the sidebar's soft rows are: a faint wash of [tone] on
+   whatever is under it, no edge. */
+@mixin soft-card($tone: var(--cs-text-primary), $wash: 4%) {
+  border: 0;
+  border-radius: var(--cs-radius-md);
+  background: color-mix(in srgb, #{$tone} #{$wash}, transparent);
+}
+
+/* A rule inside a soft card: a shade of the text, so it holds on any ground. */
+$soft-rule: color-mix(in srgb, var(--cs-text-primary) 7%, transparent);
+
+/* A chip on a soft card: a shade more than the card, no edge. */
+$soft-chip: color-mix(in srgb, var(--cs-text-primary) 6%, transparent);
+
+/* A chip in a row of them (the composer's threads, files and modes, and the
+   same under a sent message): a button's height, so it lines up with the
+   composer's controls; the same padding, icon-to-label gap and edge on each
+   kind; a long name gives way (`chip-label`). */
+@mixin chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  height: var(--cs-button-height);
+  padding: 0 var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface);
+  font-size: var(--cs-text-small);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* A chip's name: truncated with an ellipsis rather than pushing the chip past its cap. */
+@mixin chip-label {
+  @include truncate;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* A chip's remove ×: a square most of the chip's height, so it is easy to hit,
+   drawn into the chip's right padding so the × sits as far from the edge as
+   the icon does on the left. */
+@mixin chip-remove {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--cs-button-height) - var(--cs-space-sm));
+  height: calc(var(--cs-button-height) - var(--cs-space-sm));
+  margin-right: calc(var(--cs-space-xs) - var(--cs-space-md));
+  margin-left: calc(-1 * var(--cs-space-xs));
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* A block of code or output set into the surface. */
+@mixin inset-block {
+  background: var(--cs-bg-deep);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xs);
+}
+
+@mixin diff-add {
+  color: var(--cs-success-text);
+  background: var(--cs-success-subtle);
+}
+
+@mixin diff-del {
+  color: var(--cs-danger-text);
+  background: var(--cs-danger-subtle);
+}
+
+/* What holds a DiffBlock scrolls past the height the diff's look asks for
+   (ui/diffLook.ts); anything else it holds gets the middle one. */
+@mixin diff-heights {
+  max-height: 360px;
+  overflow: auto;
+
+  &:has(> [data-diff-height="short"]) {
+    max-height: 200px;
+  }
+
+  &:has(> [data-diff-height="tall"]) {
+    max-height: 640px;
+  }
+
+  &:has(> [data-diff-height="full"]) {
+    max-height: none;
+  }
+}
+
+/* highlight.js token classes, coloured from the theme's own tokens. Include
+   it on whatever holds highlighted code. */
+@mixin code-tokens {
+  :global {
+    .hljs-comment,
+    .hljs-quote {
+      color: var(--cs-text-tertiary);
+      font-style: italic;
+    }
+
+    .hljs-keyword,
+    .hljs-selector-tag,
+    .hljs-literal,
+    .hljs-meta {
+      color: var(--cs-accent-text);
+    }
+
+    .hljs-string,
+    .hljs-regexp,
+    .hljs-addition {
+      color: var(--cs-success-text);
+    }
+
+    .hljs-number,
+    .hljs-built_in,
+    .hljs-type,
+    .hljs-attr,
+    .hljs-attribute {
+      color: var(--cs-warning-text);
+    }
+
+    .hljs-title,
+    .hljs-section,
+    .hljs-name {
+      color: var(--cs-text-primary);
+      font-weight: 600;
+    }
+
+    .hljs-deletion {
+      color: var(--cs-danger-text);
+    }
+  }
+}
+
+/* A flat 28px title-bar control: the workspace pill, the folders button,
+   the sidebar toggle. Hover fills it. */
+@mixin title-button {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}
+
+/* Wraps rules that hold only while a backdrop plays. */
+@mixin over-backdrop {
+  :global(html[data-backdrop]) & {
+    @content;
+  }
+}
+
+/* The scene frosted under a panel, as a layer beneath its
+   floor rather than a filter on it, so nothing inside the panel is drawn
+   through the blur and fixed popovers inside it still place on the window. */
+@mixin glass-blur {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    /* The look's frost, set with the glass (BackdropLayer.tsx). */
+    backdrop-filter: blur(var(--cs-glass-frost, 14px));
+  }
+}
+
+/* The window drags by its bars; what is clicked inside one must opt out. */
+@mixin drag {
+  -webkit-app-region: drag;
+}
+
+@mixin no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* A bar at the window's top right, with $pad at its end, kept clear of the
+   minimize, maximize and close Electron draws over it on Linux (the window
+   controls overlay). Where there is no overlay the env() fallbacks make the
+   room zero. */
+@mixin clear-window-controls($pad) {
+  padding-right: calc(#{$pad} + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+}

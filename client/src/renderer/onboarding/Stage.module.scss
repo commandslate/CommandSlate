@@ -1,0 +1,101 @@
+@use "../styles/mixins" as *;
+
+/* See-through, so the window's frame runs behind the whole screen. */
+.stage {
+  @include drag;
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  padding: var(--cs-space-xxl);
+}
+
+/* margin: auto centres the column and still lets a short window scroll it. */
+.column {
+  width: min(640px, 100%);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The mark eases in once. */
+.mark {
+  align-self: center;
+  margin-bottom: var(--cs-space-xxl);
+  animation: arrive 520ms cubic-bezier(0.215, 0.61, 0.355, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.eyebrow {
+  text-align: center;
+  font-size: var(--cs-text-tiny);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-accent-text);
+}
+
+.title {
+  margin: var(--cs-space-md) 0 0;
+  text-align: center;
+  font-size: var(--cs-text-display);
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+
+.subtitle {
+  @include selectable;
+  margin: var(--cs-space-md) 0 calc(var(--cs-space-xxl) + var(--cs-space-md));
+  text-align: center;
+  font-size: var(--cs-text-lead);
+  color: var(--cs-text-secondary);
+}
+
+.card {
+  @include no-drag;
+  display: flex;
+  flex-direction: column;
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xl);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-xl);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-xl);
+  border-top: 1px solid var(--cs-border);
+}
+
+.count {
+  flex: 1;
+  margin-right: var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.note {
+  margin: var(--cs-space-lg) 0 0;
+  text-align: center;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}

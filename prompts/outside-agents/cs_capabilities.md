@@ -1,0 +1,1 @@
+The workspaces open in CommandSlate (id, name, repos), the providers a thread can run on with their models, and the options cs_thread_start takes. With `cwd`, it marks the workspace and repo that folder is in (`here`, `hereRepo`). Call it before starting a thread.

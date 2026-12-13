@@ -1,0 +1,87 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--cs-space-xs) + 1px) 0;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-xs);
+}
+
+.toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cs-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+@mixin mono {
+  font-family: var(--cs-font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-size: var(--cs-text-small);
+  line-height: 1.4;
+}
+
+.time {
+  @include mono;
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.area {
+  @include mono;
+  flex: none;
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-text);
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clipped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.detail {
+  @include mono;
+  margin: var(--cs-space-xs) 0 var(--cs-space-xs) calc(15px + var(--cs-space-sm));
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

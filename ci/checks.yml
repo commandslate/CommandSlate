@@ -1,0 +1,145 @@
+# The checks a change must pass: on merge requests only, never on a push to a
+# branch (main included), so a change is checked once, in its merge request.
+# None starts an agent, reaches a host or needs a secret.
+#
+#   check-client    types, tokens, stories' types, unit tests, wire drift
+#   check-engine    cs-engine's unit and integration tests
+#   check-rust-fmt  every rust crate formatted by rust/rustfmt.toml (cargo fmt --check)
+#
+# The agent-free app run (npm run e2e:shell in client/) and the stories run
+# (npm run test-stories) are local only: run them before a change that needs
+# them.
+#
+# All on the self-hosted linux-x64 runner in the react-linux image
+# (ci/images/react-linux.Dockerfile, built there by tool/build_ci_image.sh),
+# which already holds the libraries Electron and Chromium link.
+
+.checks_rules: &checks_rules
+  - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# Each job also runs only when its merge request changes what it checks (its
+# own rules: changes), so a docs-only change starts none of them. A change to
+# the CI or its tools runs them all.
+
+.checks_linux:
+  stage: check
+  tags: [linux-x64]
+  image:
+    name: commandslate-ci/react-linux:jammy-1
+    docker:
+      platform: linux/amd64
+  rules: *checks_rules
+  interruptible: true
+  timeout: 45m
+  retry:
+    max: 2
+    when: [runner_system_failure]
+  variables:
+    # Kept between jobs by the runner, as the release jobs keep them.
+    RUSTUP_HOME: "$CI_PROJECT_DIR/.tool/rustup"
+    CARGO_HOME: "$CI_PROJECT_DIR/.tool/cargo"
+    PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.tool/playwright"
+    # npm's download cache, kept like the toolchains: npm ci then fetches only
+    # what changed, rather than every package on each job, where a slow read
+    # from the registry failed the job (ETIMEDOUT).
+    npm_config_cache: "$CI_PROJECT_DIR/.tool/npm"
+    npm_config_prefer_offline: "true"
+    npm_config_fetch_retries: "5"
+    npm_config_fetch_retry_mintimeout: "20000"
+    npm_config_fetch_retry_maxtimeout: "120000"
+    # Electron's download, kept like npm's, so its install script copies
+    # rather than fetches (12 to 30s a job).
+    electron_config_cache: "$CI_PROJECT_DIR/.tool/electron"
+    # Crates come from CARGO_HOME's kept registry (.checks_crates); online
+    # only for what it lacks, with more retries than cargo's 3.
+    CARGO_NET_RETRY: "10"
+    GIT_CLEAN_FLAGS: "-ffdx -e build/ -e .tool/ -e target/"
+    DEBIAN_FRONTEND: "noninteractive"
+
+.checks_node: &checks_node
+  - source tool/fetch_node.sh
+  # npm 11 skips Electron's and esbuild's install scripts unless allowed (client/README.md).
+  - (cd client && npm ci --no-audit --no-fund && node node_modules/electron/install.js && node node_modules/esbuild/install.js)
+
+.checks_rust: &checks_rust
+  - export PATH="$CARGO_HOME/bin:$PATH"
+  - |
+    if ! command -v cargo >/dev/null 2>&1; then
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+    fi
+  - cargo --version
+
+# The engine's crates, from the kept registry when it has them all, so a job
+# whose crates are cached needs no network: a runner that could not reach
+# index.crates.io failed a job's `cargo build` before any test ran. Only
+# a crate the registry lacks is fetched; the jobs then build --offline.
+.checks_crates: &checks_crates
+  - (cd rust/engine && { cargo fetch --locked --offline --target x86_64-unknown-linux-gnu >/dev/null 2>&1 || cargo fetch --locked --target x86_64-unknown-linux-gnu; })
+  # Every later cargo in the job (build.mjs's too) then stays off the network.
+  - export CARGO_NET_OFFLINE=true
+
+# The engine merges with `git merge-tree --write-tree` (git 2.38); jammy's own
+# git is 2.34, on which the overlap radar can try no merge and marks nothing.
+# The image holds a newer git once rebuilt (tool/build_ci_image.sh); until
+# then a job adds it.
+.checks_git: &checks_git
+  - |
+    if ! git merge-tree --write-tree HEAD HEAD >/dev/null 2>&1; then
+      # The PPA by its archive and key, not add-apt-repository, which asks
+      # api.launchpad.net and failed the job when that name did not resolve.
+      install -d -m 0755 /etc/apt/keyrings
+      curl -fsSL --retry 5 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xE1DD270288B4E6030699E45FA1715D88E1DF1F24" | gpg --dearmor --yes -o /etc/apt/keyrings/git-core.gpg
+      echo "deb [signed-by=/etc/apt/keyrings/git-core.gpg] https://ppa.launchpadcontent.net/git-core/ppa/ubuntu jammy main" > /etc/apt/sources.list.d/git-core.list
+      apt-get update -qq -o Acquire::Retries=3 && apt-get install -y -qq -o Acquire::Retries=3 git
+    fi
+  - git --version
+
+check-client:
+  extends: .checks_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [client/**/*, rust/engine/**/*, protocol/**/*, prompts/**/*, ci/**/*, .gitlab-ci.yml, tool/**/*]
+  before_script:
+    - *checks_rust
+    - *checks_crates
+    - *checks_node
+  script:
+    - node tool/gen_engine_wire.mjs --check
+    # The two-engine tests (src/engine/environments.e2e.test.ts) run
+    # rust/engine/target/debug/cs-engine, and target/ outlives a job: build it
+    # from this commit, or they test whichever engine a job before left there.
+    - (cd rust/engine && cargo build --offline)
+    - cd client
+    - npm run check
+    - npm run check-stories
+    - npm test
+
+check-engine:
+  extends: .checks_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [rust/engine/**/*, protocol/**/*, prompts/**/*, ci/**/*, .gitlab-ci.yml, tool/**/*]
+  before_script:
+    - *checks_git
+    - *checks_rust
+    - *checks_crates
+  script:
+    # The integration tests commit in scratch repos.
+    - git config --global user.name "CommandSlate CI" && git config --global user.email "ci@commandslate.invalid"
+    - cd rust/engine
+    - cargo test --offline
+
+# Fix a failure with `cargo fmt` in the crate it names.
+check-rust-fmt:
+  extends: .checks_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: [rust/**/*, ci/**/*, .gitlab-ci.yml, tool/**/*]
+  timeout: 10m
+  before_script:
+    - *checks_rust
+    # The minimal rustup profile leaves rustfmt out.
+    - rustup component add rustfmt
+  script:
+    - for crate in engine git-probe kokoro-synth; do (cd "rust/$crate" && cargo fmt --check) || exit 1; done
+

@@ -1,0 +1,1 @@
+- Reply tersely: the result first, each thing once, in the fewest words that keep its meaning. No preamble, no restating the request, no closing offers. Keep every fact, file, error and open item.

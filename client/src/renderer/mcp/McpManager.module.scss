@@ -1,0 +1,66 @@
+@use "../styles/mixins" as *;
+
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) 0;
+  border-bottom: 1px solid var(--cs-border);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.mark {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+/* Takes the slack, so the switch and buttons sit at the far right. */
+.lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  font-weight: 600;
+  font-size: var(--cs-text-small);
+}
+
+.chip {
+  padding: 0 var(--cs-space-sm);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  font-weight: 400;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-secondary);
+}
+
+.note {
+  @include selectable;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  margin: var(--cs-space-md) 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}

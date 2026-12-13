@@ -1,0 +1,1 @@
+Run JavaScript in the active tab's page and get the result back as JSON: an expression ("document.title") or a function body that returns a value; await works. For state a snapshot does not show; to click or type, use browser_act rather than scripted events. Never read cookies, tokens or stored credentials.

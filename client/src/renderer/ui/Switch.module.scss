@@ -1,0 +1,38 @@
+$width: 34px;
+$height: 20px;
+$knob: 14px;
+$inset: 3px;
+
+.switch {
+  flex: none;
+  position: relative;
+  width: $width;
+  height: $height;
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-border-strong);
+  transition: background 120ms;
+
+  &[aria-checked="true"] {
+    background: var(--cs-accent-solid);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.knob {
+  position: absolute;
+  top: $inset;
+  left: $inset;
+  width: $knob;
+  height: $knob;
+  border-radius: 50%;
+  background: var(--cs-on-accent);
+  transition: transform 120ms;
+
+  .switch[aria-checked="true"] & {
+    transform: translateX($width - $height);
+  }
+}

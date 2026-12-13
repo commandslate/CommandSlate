@@ -1,0 +1,50 @@
+@use "../styles/mixins" as *;
+
+$knob: 14px;
+
+.slider {
+  @include row;
+  gap: var(--cs-space-lg);
+}
+
+/* Every label in a column of sliders is as wide, so the tracks line up. */
+.label {
+  flex: none;
+  width: 72px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* The slider sets --filled to how far along the knob is. */
+.track {
+  @include no-drag;
+  flex: 1;
+  min-width: 0;
+  height: $knob;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: var(--cs-radius-pill);
+    background: linear-gradient(to right, var(--cs-accent-solid) var(--filled), var(--cs-border-strong) var(--filled));
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: $knob;
+    height: $knob;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--cs-accent-solid);
+    border: 2px solid var(--cs-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--cs-radius-pill);
+  }
+}

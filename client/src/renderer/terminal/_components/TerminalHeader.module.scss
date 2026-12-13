@@ -1,0 +1,21 @@
+@use "../../styles/mixins" as *;
+
+.header {
+  @include bar(34px);
+  gap: 2px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+/* Takes the slack, so the actions sit at the far right. */
+.lead {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.none {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}

@@ -1,0 +1,82 @@
+@use "../../styles/mixins" as *;
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+/* One quote: where it is from and how it starts, then its comment, behind a rule as a quotation has. */
+.chip {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--cs-space-xs) var(--cs-space-xs) var(--cs-space-xs) var(--cs-space-md);
+  border-left: 3px solid var(--cs-accent);
+  border-radius: var(--cs-radius-xs) var(--cs-radius-md) var(--cs-radius-md) var(--cs-radius-xs);
+  background: var(--cs-bg-alt);
+  font-size: var(--cs-text-small);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  height: 24px;
+}
+
+.mark {
+  flex: none;
+  display: flex;
+  color: var(--cs-text-secondary);
+}
+
+.where {
+  @include truncate;
+  flex: none;
+  max-width: 45%;
+  font-weight: 600;
+}
+
+.passage {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-secondary);
+}
+
+.remove {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+}
+
+.comment {
+  @include selectable;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--cs-text-primary);
+  font: inherit;
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+  }
+}

@@ -1,0 +1,200 @@
+@use "../../styles/mixins" as *;
+
+/* The title's line: the row's own, at full size. */
+.line {
+  position: relative;
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  line-height: 1.4;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+
+  [aria-current="true"] > & {
+    font-weight: 600;
+  }
+}
+
+/* Any other line: the facts around the title, smaller and quieter. */
+.quiet {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-micro);
+  line-height: 1.3;
+  color: var(--cs-text-tertiary);
+}
+
+/* Under a title that follows the provider's mark: starts where the title does. */
+.indent {
+  padding-left: calc(14px + var(--cs-space-md));
+}
+
+/* The provider's mark, the same width with or without one so titles line up. */
+.mark {
+  flex: none;
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  opacity: 0.85;
+}
+
+.name {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Words that give way to the row's width. */
+.text {
+  @include truncate;
+  min-width: 0;
+}
+
+/* A figure or a reference: never cut short. */
+.fixed {
+  flex: none;
+}
+
+.figure {
+  @include mono;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A small glyph and its words. */
+.glyphed {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  svg {
+    flex: none;
+  }
+}
+
+/* Close session putting its agent to sleep: the moon breathes until the row says asleep. */
+.sleeping {
+  color: var(--cs-accent-text);
+  animation: sleeping 1.4s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+@keyframes sleeping {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+}
+
+/* What the row's edge means, in the edge's colour. */
+.state {
+  &[data-row-state="needsYou"] {
+    color: var(--cs-state-waiting);
+  }
+
+  &[data-row-state="ready"] {
+    color: var(--cs-success-text);
+  }
+
+  &[data-row-state="merged"] {
+    color: var(--cs-info-text);
+  }
+
+  &[data-row-state="working"] {
+    color: var(--cs-state-working);
+  }
+}
+
+/* Another open thread it meets (olap1): quiet for a clean overlap, warning for a predicted conflict. */
+.overlap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--cs-radius-xs);
+  background: none;
+  cursor: pointer;
+  color: var(--cs-text-tertiary);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background: var(--cs-hover);
+  }
+
+  &[data-row-overlap="conflict"] {
+    color: var(--cs-warning-text);
+  }
+}
+
+.overlapRing {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--cs-radius-pill);
+}
+
+/* Gently pulses a working thread's title on the compositor. */
+.busy {
+  animation: pulse 1.8s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* On Auto-push: pushes and opens PRs with no card when asked. */
+.ship {
+  color: var(--cs-success-text);
+}
+
+/* A running turn: a small spinner, where the moon goes. */
+.working {
+  color: var(--cs-state-working);
+
+  svg {
+    animation: turn 0.9s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      animation: none;
+    }
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,49 @@
+@use "../../styles/mixins" as *;
+
+.frame {
+  padding: var(--cs-space-xs) 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  @include soft-card;
+  overflow: hidden;
+}
+
+/* The button is the last child, flush right; the title takes the slack. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-sm) var(--cs-space-sm) var(--cs-space-sm) var(--cs-space-md);
+  border-bottom: 1px solid $soft-rule;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  flex: 1;
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-accent-text);
+}
+
+.name {
+  @include truncate;
+  font-weight: 600;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  > p {
+    padding: var(--cs-space-md);
+  }
+}

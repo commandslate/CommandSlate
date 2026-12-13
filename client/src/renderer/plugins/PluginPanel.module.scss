@@ -1,0 +1,49 @@
+@use "../styles/mixins" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.body {
+  @include scroll-y;
+  flex: 1;
+  min-height: 0;
+  padding: var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+/* In the chat: as tall as it needs, up to 480px, then it scrolls inside. */
+.panel[data-in-chat] {
+  height: auto;
+  max-height: 480px;
+
+  .body {
+    padding: var(--cs-space-md);
+  }
+}
+
+/* In the thread sidebar: a narrow column shared with the threads, so shorter and tighter. */
+.panel[data-in-sidebar] {
+  height: auto;
+  max-height: 240px;
+
+  .body {
+    padding: var(--cs-space-sm) var(--cs-space-md) var(--cs-space-md);
+    gap: var(--cs-space-sm);
+  }
+}
+
+.foot {
+  @include truncate;
+  flex: none;
+  padding: var(--cs-space-sm) var(--cs-space-lg);
+  border-top: 1px solid var(--cs-border);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

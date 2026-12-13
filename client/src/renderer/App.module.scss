@@ -1,0 +1,34 @@
+@use "./styles/mixins" as *;
+
+/* The window as the workspace screen lays it out: each panel's title row on
+   the window's ground, its content a rounded card under it. The thread
+   list sits at the left, the view beside it, the dock at the right, the
+   terminal panel and the bottom bar across the foot. */
+.window {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--cs-panel-list);
+
+  /* Over a backdrop the ground is the list's faint tint on the frosted scene. */
+  @include over-backdrop {
+    background: var(--cs-glass-list);
+  }
+}
+
+/* Holds the folded thread list's edge strip. */
+.body {
+  flex: 1;
+  min-height: 180px;
+  position: relative;
+  display: flex;
+
+  /* With the thread list folded the card stands a gap off the window's left too. */
+  &:not([data-sidebar]) {
+    padding-left: $card-gap;
+  }
+}
+
+.behind {
+  display: none;
+}

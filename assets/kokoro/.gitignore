@@ -1,0 +1,8 @@
+# The kokoro-synth sidecar exe is large (~40MB, ONNX Runtime statically
+# linked) - built at release time by tool/build_kokoro_synth.ps1 from
+# rust/kokoro-synth, never committed. Keep the folder so the discovery paths
+# resolve even before building.
+*
+!.gitignore
+!.gitkeep
+!README.md

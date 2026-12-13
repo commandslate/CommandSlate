@@ -1,0 +1,49 @@
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-tertiary);
+}
+
+.glyph {
+  flex: none;
+}
+
+/* Gently pulses the status label on the compositor while the turn is live. */
+.shimmer {
+  color: var(--cs-text-secondary);
+  animation: pulse 1.8s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* What the agent waits on, one line however long the command. */
+.task {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cs-text-secondary);
+}
+
+.figures {
+  flex: none;
+
+  font-size: var(--cs-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}

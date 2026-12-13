@@ -1,0 +1,1 @@
+No repos are set for you, so every repo in the workspace is yours to read. For any idea or bug, search across all of them first - code, config, docs - to find where the work lives and which repos it touches, and name them. Ask the developer only when the search leaves it genuinely unclear.

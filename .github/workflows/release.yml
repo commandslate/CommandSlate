@@ -1,0 +1,124 @@
+# Release builds, ported from ci/react.yml. A tag builds, verifies and publishes:
+#   v<X.Y.Z>-stable          the stable channel
+#   v<X.Y.Z>-nightly[.<n>]   the nightly
+# The scripts under tool/ still read the GitLab names, mapped here.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+-stable'
+      - 'v[0-9]+.[0-9]+.[0-9]+-nightly'
+      - 'v[0-9]+.[0-9]+.[0-9]+-nightly.[0-9]+'
+
+env:
+  CI_COMMIT_TAG: ${{ github.ref_name }}
+  CI_PIPELINE_IID: ${{ github.run_number }}
+  CI_PROJECT_DIR: ${{ github.workspace }}
+  PROJECT_SLUG: command-slate
+  RCLONE_CONFIG_R2_TYPE: s3
+  RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+  RCLONE_CONFIG_R2_REGION: auto
+  RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+  UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  # Signing and notarization read the Mac's ~/Developer/.env.secrets and keychain,
+  # so this runs on the self-hosted Mac: register it with the labels self-hosted, macOS.
+  react-macos-package:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          export PATH="$HOME/.cargo/bin:$PATH"
+          node --version && npm --version
+          bash tool/package_react_macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: react-macos
+          path: |
+            client/release/*.dmg
+            client/release/*.zip
+            client/release/*.blockmap
+            client/release/latest-mac.yml
+          retention-days: 28
+
+  react-macos-publish:
+    needs: react-macos-package
+    runs-on: [self-hosted, macOS]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: react-macos, path: client/release }
+      - run: bash tool/publish_react.sh macos
+
+  # ubuntu-22.04 keeps the glibc floor the packages target.
+  react-linux-package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .tool
+          key: tool-release-${{ hashFiles('rust/engine/Cargo.lock', 'client/package-lock.json') }}
+          restore-keys: tool-release-
+      - run: |
+          export CARGO_HOME="$GITHUB_WORKSPACE/.tool/cargo" RUSTUP_HOME="$GITHUB_WORKSPACE/.tool/rustup"
+          bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev dpkg-dev curl git unzip xz-utils ca-certificates
+          bash tool/ci_apt_install.sh libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxkbcommon0 libcups2 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libcairo2 libpango-1.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2
+          export PATH="$CARGO_HOME/bin:$PATH"
+          command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+          source tool/fetch_node.sh
+          bash tool/package_react_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: react-linux
+          path: |
+            client/release/*.AppImage
+            client/release/*.deb
+            client/release/*.blockmap
+            client/release/latest-linux.yml
+          retention-days: 28
+
+  react-linux-verify:
+    needs: react-linux-package
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:trixie']
+    container: ${{ matrix.image }}
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git ca-certificates curl
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: react-linux, path: client/release }
+      - run: bash tool/verify_react_linux.sh 20
+
+  react-linux-publish:
+    needs: [react-linux-package, react-linux-verify]
+    runs-on: ubuntu-22.04
+    env:
+      # Signed checksum manifest (tool/sign_linux_manifest.sh); skipped if unset.
+      SSL_COM_USERNAME: ${{ secrets.SSL_COM_USERNAME }}
+      SSL_COM_PASSWORD: ${{ secrets.SSL_COM_PASSWORD }}
+      SSL_COM_CREDENTIAL_ID: ${{ secrets.SSL_COM_CREDENTIAL_ID }}
+      SSL_COM_TOTP_SECRET: ${{ secrets.SSL_COM_TOTP_SECRET }}
+      CODESIGNTOOL_PATH: ${{ secrets.CODESIGNTOOL_PATH }}
+      REQUIRE_SIGNED_INSTALLER: ${{ vars.REQUIRE_SIGNED_INSTALLER }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: react-linux, path: client/release }
+      - run: |
+          bash tool/ci_apt_install.sh curl unzip xz-utils ca-certificates dpkg
+          source tool/fetch_node.sh
+          bash tool/publish_react.sh linux

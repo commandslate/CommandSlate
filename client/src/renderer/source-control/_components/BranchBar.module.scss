@@ -1,0 +1,49 @@
+@use "../../styles/mixins" as *;
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--cs-space-sm) var(--cs-space-lg);
+}
+
+/* Takes the slack, so the buttons sit at the far right. */
+.branch {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  color: var(--cs-text-secondary);
+}
+
+.name {
+  @include truncate;
+  @include mono;
+  @include selectable;
+  min-width: 0;
+  color: var(--cs-text-primary);
+  font-size: var(--cs-text-small);
+}
+
+.badge {
+  margin-left: 1px;
+  font-size: var(--cs-text-micro);
+  font-weight: 700;
+}
+
+.spin {
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

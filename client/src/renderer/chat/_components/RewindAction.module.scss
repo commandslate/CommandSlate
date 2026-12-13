@@ -1,0 +1,27 @@
+.action {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-tertiary);
+
+  &:hover,
+  &[data-on] {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+}
+
+.menu {
+  min-width: 300px;
+  max-width: 360px;
+}
+
+.note {
+  margin: 0;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}

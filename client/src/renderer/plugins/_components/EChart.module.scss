@@ -1,0 +1,38 @@
+@use "../../styles/mixins" as *;
+
+/* The frame draws on transparent, so the chart sits on whatever surface holds it. */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  margin: 0;
+}
+
+.title {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.body {
+  position: relative;
+  min-width: 0;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
+
+.note {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  overflow-wrap: anywhere;
+}

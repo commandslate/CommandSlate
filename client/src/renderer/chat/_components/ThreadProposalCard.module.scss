@@ -1,0 +1,84 @@
+@use "../../styles/mixins" as *;
+
+/* The same column as the timeline above it and the composer under it. */
+.band {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-md);
+}
+
+/* Tinted with the accent. */
+.card {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  @include soft-card(var(--cs-accent), 10%);
+}
+
+.head {
+  @include row;
+  gap: var(--cs-space-sm);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-accent);
+}
+
+.spinner {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  animation: spin 1s linear infinite;
+}
+
+.title {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.sub {
+  @include truncate;
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* Three lines of the brief; the rest is cut. */
+.body {
+  @include selectable;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-base);
+  line-height: 1.35;
+  color: var(--cs-text-secondary);
+}
+
+.error {
+  @include selectable;
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-state-error);
+}
+
+.actions {
+  @include row;
+  justify-content: flex-end;
+  gap: var(--cs-space-sm);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

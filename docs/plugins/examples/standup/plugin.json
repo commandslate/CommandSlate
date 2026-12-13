@@ -1,0 +1,23 @@
+{
+  "format": "commandslate.plugin/1",
+  "id": "standup",
+  "name": "Standup",
+  "version": "1.0.0",
+  "description": "Writes a standup: a form from the palette, notes picked from any menu, and /standup in the composer.",
+  "icon": { "lucide": "calendar-check", "material": "event_available", "phosphor": "calendar-check" },
+  "main": "main.js",
+  "permissions": { "threads": "read" },
+  "contributes": {
+    "commands": [{ "id": "write-standup", "title": "Standup: write today's" }],
+    "menus": [
+      { "id": "note", "title": "Add to standup", "icon": "list-plus", "where": ["thread", "message", "file", "repo", "teammate", "terminal"] },
+      { "id": "blocker", "title": "Mark as a blocker", "where": ["thread"] }
+    ],
+    "rowActions": [{ "id": "note", "title": "Add to standup", "icon": "list-plus" }],
+    "composer": [{ "id": "insert", "title": "Insert standup", "icon": "calendar-check" }],
+    "slashCommands": [
+      { "name": "standup", "description": "Puts today's standup in the box, asking for it if there's none yet" },
+      { "name": "standup-note", "description": "Adds a line to today's notes", "args": "<line>" }
+    ]
+  }
+}

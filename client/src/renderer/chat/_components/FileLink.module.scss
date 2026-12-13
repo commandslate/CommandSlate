@@ -1,0 +1,33 @@
+.link {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  color: var(--cs-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &[data-missing] {
+    color: var(--cs-text-tertiary);
+    text-decoration: line-through;
+  }
+}
+
+/* The file's mark leads the name, a third of its size apart. */
+.link img,
+.code img {
+  margin-right: 4px;
+}
+
+/* Code that opens a file: underlined, so it reads as something to click. */
+.code {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--cs-text-tertiary);
+  text-underline-offset: 2px;
+
+  &:hover {
+    color: var(--cs-accent-text);
+    text-decoration-color: currentColor;
+  }
+}

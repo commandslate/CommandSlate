@@ -1,0 +1,75 @@
+@use "../styles/mixins" as *;
+
+/* A 32px row: a 28px card inset 6px, its icon on the list's 16px gutter
+   where the thread titles start. */
+.row {
+  @include row;
+  @include nav-row;
+  padding: 0 var(--cs-space-md) 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-md);
+  gap: 10px;
+  font-size: var(--cs-text-base);
+  font-weight: 500;
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:disabled {
+    color: var(--cs-text-disabled);
+    background: none;
+  }
+
+  &[aria-current="true"] {
+    background: var(--cs-key-fill);
+    color: var(--cs-on-selected);
+    font-weight: 600;
+
+    /* A key's lift is lost in a moving scene, so it takes the selection wash too. */
+    @include over-backdrop {
+      background: linear-gradient(var(--cs-selected-bg), var(--cs-selected-bg)), var(--cs-key-fill);
+    }
+  }
+}
+
+/* Takes the slack, so the count sits at the far right. */
+.name {
+  @include truncate;
+  flex: 1;
+  text-align: left;
+}
+
+/* A page's marks before its count, overlapping, each ringed in the list's ground. */
+.trail {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+
+  > * {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--cs-surface-raised);
+    box-shadow: 0 0 0 1.5px var(--cs-panel-list);
+  }
+
+  > * + * {
+    margin-left: -5px;
+  }
+
+  i {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.quiet {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}

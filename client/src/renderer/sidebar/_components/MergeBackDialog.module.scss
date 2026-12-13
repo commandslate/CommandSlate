@@ -1,0 +1,10 @@
+/* Tall enough to read a reply in, and no taller than leaves the buttons on screen. */
+.summary {
+  max-height: 50vh;
+}
+
+.quiet {
+  margin: var(--cs-space-sm) 0 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}

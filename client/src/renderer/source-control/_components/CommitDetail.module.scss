@@ -1,0 +1,145 @@
+@use "../../styles/mixins" as *;
+
+.scroll {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-height: 0;
+}
+
+.message {
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.subject {
+  font-weight: 600;
+}
+
+.body {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+}
+
+.refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm);
+}
+
+.ref {
+  @include mono;
+  padding: 1px 6px;
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-border-strong);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-secondary);
+
+  &[data-kind="head"] {
+    border-color: transparent;
+    background: var(--cs-accent-subtle);
+    color: var(--cs-accent-text);
+  }
+
+  &[data-kind="tag"] {
+    border-color: transparent;
+    background: var(--cs-warning-subtle);
+    color: var(--cs-warning-text);
+  }
+}
+
+.facts {
+  @include selectable;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--cs-space-xs) var(--cs-space-lg);
+  margin: 0;
+  font-size: var(--cs-text-small);
+
+  dt {
+    color: var(--cs-text-tertiary);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+}
+
+.mono {
+  @include mono;
+}
+
+.filesHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-md);
+  padding-top: var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  font-weight: 500;
+}
+
+.file {
+  @include row;
+  min-height: 26px;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.status {
+  @include mono;
+  flex: none;
+  width: 1.2em;
+  text-align: center;
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+
+  &[data-status="added"] {
+    color: var(--cs-success-text);
+  }
+
+  &[data-status="deleted"] {
+    color: var(--cs-danger-text);
+  }
+
+  &[data-status="renamed"] {
+    color: var(--cs-info-text);
+  }
+}
+
+.path {
+  @include truncate;
+  @include mono;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.old {
+  @include truncate;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) 0 var(--cs-space-md) var(--cs-space-xl);
+}

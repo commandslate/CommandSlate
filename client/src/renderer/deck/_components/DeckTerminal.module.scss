@@ -1,0 +1,31 @@
+/* The strip over the terminals, which fill the group below it. All of it in
+   the terminals' own background, so the room round a screen reads as part of
+   it rather than as a border, as in the bottom panel. */
+.terminal {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--cs-term-bg);
+}
+
+.screens {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  padding: var(--cs-space-sm);
+}
+
+.screen {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+/* Kept at the full size while hidden, so xterm keeps its grid. */
+.behind {
+  position: absolute;
+  inset: var(--cs-space-sm);
+  visibility: hidden;
+}

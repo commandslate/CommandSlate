@@ -1,0 +1,1 @@
+Review what has changed: the threads you started, or a branch I name. Read the diff against its base, run the tests, look for bugs, missing tests and anything that breaks the repo conventions, and tell me plainly what you would fix before it merges.

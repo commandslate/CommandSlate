@@ -1,0 +1,144 @@
+@use "../../styles/mixins" as *;
+
+.toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-md);
+  /* Clear of the view's bar above it, as a page's own content sits. */
+  padding: var(--cs-space-lg) var(--cs-space-xl);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.search {
+  flex: 0 1 220px;
+  min-width: 160px;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  color: var(--cs-text-tertiary);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.chip,
+.clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-small);
+  font-weight: 500;
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+  transition:
+    background-color var(--cs-motion-fast) ease,
+    border-color var(--cs-motion-fast) ease,
+    color var(--cs-motion-fast) ease,
+    transform var(--cs-motion-fast) ease;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* A soft pill, raised a step off the bar; set, it takes the accent whole. */
+.chip {
+  max-width: 200px;
+  border: 1px solid var(--cs-border);
+  background: color-mix(in srgb, var(--cs-text-primary) 3%, transparent);
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--cs-text-primary) 18%, transparent);
+  }
+
+  /* A toggle with its count: the count pill sits in the chip's own curve. */
+  &:has(.chipCount) {
+    padding-right: 4px;
+  }
+
+  &[data-set="true"] {
+    border-color: color-mix(in srgb, var(--cs-accent) 70%, transparent);
+    background: var(--cs-accent-subtle);
+    color: var(--cs-accent-text);
+  }
+}
+
+/* How many a toggle would show: a pill inside the pill, its curve the chip's. */
+.chipCount {
+  flex: none;
+  min-width: 20px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-pill);
+  background: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  // Trimmed to the digits' cap height, so centring the pill centres the figure.
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+
+  [data-set="true"] > & {
+    background: color-mix(in srgb, var(--cs-accent) 22%, transparent);
+    color: var(--cs-accent-text);
+  }
+}
+
+/* A toggle's value as its group in the list wears it. */
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.chevron {
+  flex: none;
+  margin-right: -2px;
+  opacity: 0.6;
+  transition: transform var(--cs-motion-fast) ease;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.rule {
+  width: 1px;
+  height: 16px;
+  background: var(--cs-border);
+}
+
+.chipName,
+.facet {
+  @include truncate;
+}
+
+.facet {
+  flex: 1;
+}
+
+/* The view's own controls, after the filters. */
+.end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}

@@ -1,0 +1,415 @@
+@use "../../styles/mixins" as *;
+
+/* A row's text lines up past its radio: the row's padding, the radio, the gap. */
+$indent: calc(var(--cs-space-md) + 14px + var(--cs-space-sm));
+
+.panel {
+  width: 380px;
+  max-height: min(560px, calc(100vh - 80px));
+  overflow-y: auto;
+  padding: var(--cs-space-xs) 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.divided {
+  border-top: 1px solid var(--cs-border);
+}
+
+/* Across a dialog, as Settings > Connections lays out accounts: full width, on
+   the dialog's left edge, an agent's logo and name over its accounts, each
+   account a row between hairlines. A row's hover reaches a little past the
+   edge, so the radio itself stays on it. */
+.roomy {
+  $edge: var(--cs-space-sm);
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+
+  .section {
+    padding-bottom: var(--cs-space-sm);
+  }
+
+  .header {
+    gap: var(--cs-space-md);
+    padding: var(--cs-space-lg) 0 var(--cs-space-sm);
+  }
+
+  .eyebrow {
+    font-size: var(--cs-text-small);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cs-text-secondary);
+  }
+
+  .rowLine {
+    min-height: 44px;
+    margin: 0 calc(-1 * $edge);
+    padding-right: $edge;
+    border-radius: var(--cs-radius-sm);
+  }
+
+  .row {
+    gap: var(--cs-space-md);
+    padding: var(--cs-space-sm) 0 var(--cs-space-sm) $edge;
+  }
+
+  .radio {
+    width: 16px;
+    height: 16px;
+  }
+
+  .radioDot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .name {
+    font-size: var(--cs-text-base);
+  }
+
+  [data-slot] + [data-slot] {
+    border-top: 1px solid var(--cs-border);
+  }
+
+  .note,
+  .indented {
+    padding-left: calc(16px + var(--cs-space-md));
+    padding-right: 0;
+  }
+
+  .stale,
+  .notice,
+  .footer {
+    padding-inline: 0;
+  }
+
+  .add {
+    margin-left: calc(-1 * var(--cs-space-md));
+    padding: var(--cs-space-xs) 0;
+  }
+
+  .footer {
+    padding-block: var(--cs-space-md) 0;
+  }
+}
+
+/* The account this space is pinned to, badged as Settings badges the default. */
+.pinnedBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  height: 22px;
+  padding: 0 var(--cs-space-md) 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: var(--cs-space-md);
+  display: flex;
+  justify-content: center;
+  font-size: var(--cs-text-small);
+  line-height: 1.4;
+  color: var(--cs-text-secondary);
+}
+
+.section {
+  padding-bottom: var(--cs-space-xs);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-sm) var(--cs-space-md) var(--cs-space-xs);
+}
+
+.eyebrow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+.pinned {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-accent-text);
+  white-space: nowrap;
+}
+
+.spin {
+  color: var(--cs-text-tertiary);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.rowLine {
+  display: flex;
+  align-items: center;
+  padding-right: var(--cs-space-md);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:has(.rowIdle):hover {
+    background: transparent;
+  }
+}
+
+.row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) 0 var(--cs-space-xs) var(--cs-space-md);
+  cursor: pointer;
+  text-align: left;
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.rowIdle {
+  cursor: default;
+}
+
+.radio {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--cs-text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radioOn {
+  border-color: var(--cs-accent);
+}
+
+.radioDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cs-accent);
+}
+
+.names {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.name,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+.nameInUse {
+  font-weight: 600;
+}
+
+.detail {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.chip {
+  flex: none;
+  padding: 0 var(--cs-space-sm);
+  border: 1px solid var(--cs-border);
+  border-radius: 999px;
+  font-size: var(--cs-text-micro);
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--cs-text-tertiary);
+}
+
+.state {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  white-space: nowrap;
+}
+
+.stateBusy {
+  color: var(--cs-text-secondary);
+}
+
+.stateOut {
+  color: var(--cs-warning-fill);
+}
+
+.stateUnknown {
+  color: var(--cs-text-tertiary);
+}
+
+.more {
+  flex: none;
+  margin-left: var(--cs-space-xs);
+}
+
+.note,
+.signInText,
+.confirmText {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.4;
+  color: var(--cs-text-secondary);
+}
+
+.note {
+  padding: 0 var(--cs-space-md) var(--cs-space-xs) $indent;
+}
+
+.noteWarning {
+  color: var(--cs-warning-text);
+}
+
+.indented {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: 0 var(--cs-space-md) var(--cs-space-sm) $indent;
+}
+
+.url {
+  @include selectable;
+  font-size: var(--cs-text-tiny);
+  line-height: 1.4;
+  color: var(--cs-text-tertiary);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-xs);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cs-space-xs);
+  }
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  height: var(--cs-button-height);
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-accent-text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.stale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  line-height: 1.4;
+  color: var(--cs-text-secondary);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cs-space-xs);
+  }
+}
+
+.notice {
+  @include selectable;
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  line-height: 1.4;
+  white-space: pre-line;
+  color: var(--cs-text-secondary);
+}
+
+.noticeError {
+  color: var(--cs-danger-text);
+}
+
+.add {
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cs-space-xs);
+  }
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) var(--cs-space-md) var(--cs-space-sm);
+}
+
+.manage {
+  margin-left: calc(var(--cs-space-sm) - var(--cs-space-md));
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cs-space-xs);
+  }
+}
+
+.footnote {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.4;
+  color: var(--cs-text-tertiary);
+}

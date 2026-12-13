@@ -1,0 +1,5 @@
+# Format for every crate under rust/ (engine, git-probe, kokoro-synth).
+# Chosen as the closest fit to the hand-wrapped code it replaced.
+# CI runs `cargo fmt --check` in each crate (ci/checks.yml, check-rust-fmt).
+max_width = 150
+use_small_heuristics = "Max"

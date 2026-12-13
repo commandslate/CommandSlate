@@ -1,0 +1,172 @@
+@use "../../styles/mixins" as *;
+
+/* As the repo chip beside it; the name gives way first when the bar is tight. */
+.chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--cs-hover);
+  }
+
+  > svg {
+    flex: none;
+  }
+}
+
+/* Out of reach: said in the chip itself, not only in its dot. */
+.away {
+  color: var(--cs-warning-text);
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A narrow composer foot keeps the laptop and drops the name; the title still says it. */
+@container (max-width: 400px) {
+  .chip .label {
+    display: none;
+  }
+}
+
+.menu {
+  min-width: 300px;
+  max-width: 420px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-sm) var(--cs-space-md);
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cs-text-tertiary);
+}
+
+.lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.name {
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding-block: 1px;
+  padding-inline: var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-micro);
+  background: color-mix(in srgb, var(--cs-text-primary) 6%, transparent);
+  color: var(--cs-text-secondary);
+
+  &[data-state="ready"] {
+    background: var(--cs-success-subtle);
+    color: var(--cs-success-text);
+  }
+
+  &[data-state="cert_mismatch"],
+  &[data-state="auth_failed"],
+  &[data-state="version_mismatch"] {
+    background: var(--cs-danger-subtle);
+    color: var(--cs-danger-text);
+  }
+}
+
+.facts {
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.why {
+  @include selectable;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-danger-text);
+}
+
+/* The space's folder there, in line with the name above. */
+.place {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--cs-space-md) var(--cs-space-sm) calc(14px + 2 * var(--cs-space-md));
+}
+
+.repo {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+.repoName {
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+.path {
+  @include selectable;
+  font-family: var(--cs-font-mono);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Over the composer while the computer is away, in the composer's column (as the goal bar). */
+.note {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-sm);
+}
+
+.noteRow {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-sm) var(--cs-space-xs) var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-warning-subtle);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.noteMark {
+  flex: none;
+  color: var(--cs-warning-text);
+}
+
+.noteText {
+  flex: 1;
+  min-width: 0;
+}

@@ -1,0 +1,1 @@
+A FILE THE OPERATOR ASKS FOR (a report, a document, a spreadsheet): write it in this thread's scratch folder, then `show_in_chat` it, so the chat keeps its own copy and the operator can open or save it from your reply. The scratch folder goes when the thread is closed. A mock-up, a design or a diagram to look at goes the same way: `show_in_chat` it, so the chat draws it.

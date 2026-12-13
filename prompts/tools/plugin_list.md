@@ -1,0 +1,1 @@
+List the plugins (deck panels agents made) in this workspace: id, name, whether the operator has it on, and whether this thread made it (mine). Use it before making one, to change an existing plugin instead of adding a near copy.

@@ -1,0 +1,38 @@
+@use "../../styles/mixins" as *;
+
+.plan {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A step's row, as StepRow draws one, with the counts after the verb. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-height: 24px;
+  padding: 2px var(--cs-space-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.verb {
+  flex: none;
+  color: var(--cs-text-primary);
+}
+
+.counts {
+  @include truncate;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+}
+
+/* Indented to the verb, as a step's body is. */
+.list {
+  margin: var(--cs-space-xs) 0 var(--cs-space-sm) 26px;
+}

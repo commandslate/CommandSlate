@@ -1,0 +1,28 @@
+/* The workspace's letter on its own colour, or its icon filling the square. */
+.tile {
+  position: relative;
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  border-radius: var(--cs-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--tile) * 0.5);
+  line-height: 1;
+  font-weight: 700;
+  color: #0c0d0e;
+
+  /* The Mod Space's wrench: on nothing, in the theme's quiet text colour. */
+  &[data-mod-space] {
+    color: var(--cs-text-secondary);
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    /* A logo that is not square shows whole. */
+    object-fit: contain;
+  }
+}

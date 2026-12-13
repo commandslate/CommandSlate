@@ -1,0 +1,70 @@
+@use "../../styles/mixins" as *;
+
+.builder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-xl);
+  background: var(--cs-bg-alt);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+}
+
+.row {
+  @include row;
+  gap: var(--cs-space-lg);
+}
+
+/* As wide as a slider's label, so the choices line up with the tracks. */
+.label {
+  flex: none;
+  width: 72px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm);
+}
+
+.choice {
+  @include no-drag;
+  padding: var(--cs-space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-md);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--cs-border-strong);
+    background: var(--cs-selected-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+  }
+}
+
+.dials {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.head {
+  @include row;
+  gap: var(--cs-space-md);
+  margin-top: var(--cs-space-sm);
+}
+
+/* Takes the slack, so Randomise sits at the far right. */
+.heading {
+  flex: 1;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}

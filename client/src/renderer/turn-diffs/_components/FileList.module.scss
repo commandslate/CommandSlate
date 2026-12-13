@@ -1,0 +1,52 @@
+@use "../../styles/mixins" as *;
+
+.list {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-xs) 0;
+  background: var(--cs-bg-alt);
+  border-radius: var(--cs-radius-sm);
+}
+
+.row {
+  @include row;
+  @include mono;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.path {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-secondary);
+
+  &[data-viewed] {
+    color: var(--cs-text-tertiary);
+  }
+
+  &[data-reverted] {
+    text-decoration: line-through;
+  }
+}
+
+.tick {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.added {
+  flex: none;
+  color: var(--cs-success-text);
+}
+
+.removed {
+  flex: none;
+  color: var(--cs-danger-text);
+}

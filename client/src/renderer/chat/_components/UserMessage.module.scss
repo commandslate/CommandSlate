@@ -1,0 +1,125 @@
+@use "../../styles/mixins" as *;
+
+.row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* The quotes the message carried, under its words and as wide as a bubble. */
+.quotes {
+  max-width: min(88%, 560px);
+  min-width: 0;
+  margin-top: var(--cs-space-sm);
+
+  &[data-first="true"] {
+    margin-top: 0;
+  }
+}
+
+/* Pictures, then other files, then the threads referred to, under the bubble. */
+.files {
+  max-width: 88%;
+  margin-top: var(--cs-space-sm);
+
+  &[data-first="true"] {
+    margin-top: 0;
+  }
+}
+
+.bubble {
+  max-width: min(88%, 560px);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  background: var(--cs-surface-overlay);
+  /* Round, with a tighter corner at the foot by the actions: a pill radius bulges on a long brief. */
+  border-radius: var(--cs-radius-xxl) var(--cs-radius-xxl) var(--cs-radius-sm) var(--cs-radius-xxl);
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  /* `code` as typed, set as the agent's answers set it. */
+  code {
+    @include mono;
+    font-size: 0.88em;
+    background: var(--cs-surface-raised);
+    border-radius: var(--cs-radius-xs);
+    padding: 1px 5px;
+  }
+
+  /* A long paste shows its start and fades out. */
+  &[data-folded="true"] {
+    max-height: 300px;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  }
+}
+
+/* A bubble that did not go keeps its words, set back a little. */
+.bubble[data-unsent="true"] {
+  border-style: dashed;
+  color: var(--cs-text-secondary);
+}
+
+/* The one line under a pending bubble. */
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--cs-space-xs) var(--cs-space-md);
+  max-width: min(88%, 560px);
+  margin-top: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  /* A wake that is over in a moment never shows its word. */
+  &[data-state="waking"] {
+    animation: settle 240ms ease-out 450ms both;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.notSent {
+  color: var(--cs-warning-text);
+  font-weight: 500;
+}
+
+.reason {
+  color: var(--cs-text-secondary);
+  text-align: right;
+}
+
+.act {
+  padding: 0 var(--cs-space-xs);
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}
+
+.more {
+  margin-top: var(--cs-space-sm);
+  padding: 2px var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}

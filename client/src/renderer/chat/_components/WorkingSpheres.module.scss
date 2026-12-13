@@ -1,0 +1,107 @@
+/* Sized in em, so the font size is the mark's side. */
+.spheres {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  color: var(--cs-accent);
+}
+
+/* One orbit: the same tipped ellipse for each sphere, turned a different way. */
+.orbit {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--turn));
+
+  /* The sphere rides the ellipse on the compositor (transform + opacity only), swelling at the front. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: currentColor;
+    animation: orbit 2s linear infinite var(--way, normal);
+    animation-delay: var(--delay);
+
+    /* Still, the four rest where their orbits begin. */
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      transform: translate(0.29em, 0);
+      opacity: 0.8;
+    }
+  }
+
+  &:nth-child(1) {
+    --turn: 0deg;
+    --size: 0.26em;
+    --delay: 0s;
+  }
+
+  &:nth-child(2) {
+    --turn: 95deg;
+    --size: 0.22em;
+    --delay: -0.6s;
+  }
+
+  &:nth-child(3) {
+    --turn: 190deg;
+    --size: 0.24em;
+    --delay: -1.2s;
+    --way: reverse;
+  }
+
+  &:nth-child(4) {
+    --turn: 280deg;
+    --size: 0.2em;
+    --delay: -1.75s;
+    --way: reverse;
+  }
+}
+
+/* Eight points on the 0.29em x 0.14em ellipse, front at 25% and back at 75%. */
+@keyframes orbit {
+  0%,
+  100% {
+    transform: translate(0.29em, 0) scale(1);
+    opacity: 0.8;
+  }
+
+  12.5% {
+    transform: translate(0.205em, 0.099em) scale(1.15);
+    opacity: 0.94;
+  }
+
+  25% {
+    transform: translate(0, 0.14em) scale(1.22);
+    opacity: 1;
+  }
+
+  37.5% {
+    transform: translate(-0.205em, 0.099em) scale(1.15);
+    opacity: 0.94;
+  }
+
+  50% {
+    transform: translate(-0.29em, 0) scale(1);
+    opacity: 0.8;
+  }
+
+  62.5% {
+    transform: translate(-0.205em, -0.099em) scale(0.79);
+    opacity: 0.59;
+  }
+
+  75% {
+    transform: translate(0, -0.14em) scale(0.7);
+    opacity: 0.5;
+  }
+
+  87.5% {
+    transform: translate(0.205em, -0.099em) scale(0.79);
+    opacity: 0.59;
+  }
+}

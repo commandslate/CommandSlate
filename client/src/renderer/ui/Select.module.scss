@@ -1,0 +1,34 @@
+@use "../styles/mixins" as *;
+
+.select {
+  @include row;
+  gap: var(--cs-space-md);
+  min-width: 132px;
+  height: 28px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-md);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    background: var(--cs-hover);
+  }
+
+  &:disabled {
+    color: var(--cs-text-tertiary);
+  }
+
+  svg {
+    flex: none;
+    color: var(--cs-text-secondary);
+  }
+}
+
+/* Takes the slack, so the chevron sits at the far right. */
+.picked {
+  @include truncate;
+  flex: 1;
+  text-align: left;
+}

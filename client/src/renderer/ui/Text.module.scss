@@ -1,0 +1,18 @@
+@use "../styles/mixins" as *;
+
+.note {
+  @include selectable;
+  padding: var(--cs-space-md) var(--cs-space-xl);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.refusal {
+  @include selectable;
+  color: var(--cs-danger-text);
+  font-size: var(--cs-text-small);
+}
+
+.spacer {
+  flex: 1;
+}

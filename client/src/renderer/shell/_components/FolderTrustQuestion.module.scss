@@ -1,0 +1,37 @@
+@use "../../styles/mixins" as *;
+
+.body {
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-small);
+  line-height: 1.45;
+
+  p {
+    margin: 0;
+  }
+}
+
+.path {
+  @include mono;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  background: var(--cs-surface-raised);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-text-primary);
+  word-break: break-all;
+}
+
+.files {
+  @include mono;
+  margin: 0;
+  padding-left: var(--cs-space-lg);
+  list-style: none;
+  color: var(--cs-text-primary);
+}
+
+.later {
+  color: var(--cs-text-tertiary);
+}

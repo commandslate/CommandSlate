@@ -1,0 +1,354 @@
+@use "../../styles/mixins" as *;
+
+/* Settings > Connections > Git hosts: a card per host CLI, its setup steps under it while it is not connected. */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+
+  p {
+    margin: 0;
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cs-space-lg);
+}
+
+.intro {
+  max-width: 62ch;
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  color: var(--cs-text-secondary);
+}
+
+.checkAll {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--cs-space-md);
+  align-items: start;
+}
+
+/* ── A host's card ── */
+
+.card {
+  position: relative;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+  overflow: hidden;
+  transition: border-color var(--cs-motion-fast) ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Git sits on a row of its own above the hosts. */
+.own {
+  grid-column: 1 / -1;
+}
+
+/* A connected host carries a thin lit edge along its top. */
+.ready {
+  border-color: color-mix(in oklab, var(--cs-success-text) 30%, var(--cs-border));
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cs-success-text), transparent);
+    opacity: 0.7;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-md) var(--cs-space-md) var(--cs-space-lg);
+}
+
+.logo {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-md);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-surface-raised);
+}
+
+.inkMark {
+  display: inline-block;
+  background: var(--cs-text-primary);
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  mask-position: center;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nameLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-sm);
+}
+
+.name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: var(--cs-text-primary);
+}
+
+.cli {
+  @include mono;
+  padding: 0 5px;
+  border-radius: var(--cs-radius-xs);
+  background: var(--cs-surface-raised);
+  border: 1px solid var(--cs-border);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.subline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--cs-text-tiny);
+  line-height: 1.4;
+  color: var(--cs-text-tertiary);
+}
+
+/* ── Its state ── */
+
+.pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--cs-text-tertiary);
+  background: color-mix(in oklab, var(--cs-text-tertiary) 12%, transparent);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pill[data-pill="ready"] {
+  color: var(--cs-success-text);
+  background: var(--cs-success-subtle);
+}
+
+.pill[data-pill="signedOut"],
+.pill[data-pill="unnamed"] {
+  color: var(--cs-warning-text);
+  background: var(--cs-warning-subtle);
+}
+
+.pill[data-pill="unknown"] .dot {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill[data-pill="unknown"] .dot {
+    animation: none;
+  }
+}
+
+.version {
+  @include mono;
+  padding: 0 var(--cs-space-lg) var(--cs-space-md) calc(var(--cs-space-lg) + 38px + var(--cs-space-md));
+  margin-top: calc(-1 * var(--cs-space-xs));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+/* ── Its setup ── */
+
+.setup {
+  border-top: 1px solid var(--cs-border);
+  background: color-mix(in oklab, var(--cs-surface-raised) 55%, var(--cs-surface));
+}
+
+.steps {
+  margin: 0;
+  padding: var(--cs-space-md) var(--cs-space-lg) var(--cs-space-xs);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The steps hang off one rail, each number a stop on it. */
+.step {
+  position: relative;
+  display: flex;
+  gap: var(--cs-space-md);
+  padding-bottom: var(--cs-space-md);
+
+  &:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 24px;
+    bottom: 2px;
+    width: 1px;
+    background: var(--cs-border);
+  }
+}
+
+.stepNumber {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--cs-accent) 40%, transparent);
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding-top: 1px;
+}
+
+.stepTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.stepAbout {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.45;
+  color: var(--cs-text-secondary);
+}
+
+.guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--cs-text-tiny);
+  font-weight: 500;
+  color: var(--cs-accent-text);
+  text-decoration: none;
+  border-radius: var(--cs-radius-sm);
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.command {
+  @include inset-block;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: 5px 5px 5px var(--cs-space-md);
+}
+
+.commandText {
+  @include mono;
+  @include selectable;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+
+  &::before {
+    content: "$ ";
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.setupFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-sm) var(--cs-space-lg) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  > button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cs-space-xs);
+  }
+}

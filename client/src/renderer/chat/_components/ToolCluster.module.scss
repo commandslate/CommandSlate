@@ -1,0 +1,66 @@
+@use "../../styles/mixins" as *;
+
+.cluster {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  @include row;
+  min-height: 24px;
+  gap: var(--cs-space-md);
+  padding: 2px var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.label {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The run's time and its failures share one slot, so the label does not shift as steps land. */
+.took,
+.failed {
+  @include mono;
+  flex: none;
+  min-width: 5ch;
+  text-align: right;
+  font-size: var(--cs-text-tiny);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+}
+
+.failed {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  transition: transform 120ms;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+}
+
+/* The steps hang off a rule, so where the run ends is plain. */
+.steps {
+  margin-left: 11px;
+  padding-left: var(--cs-space-md);
+  border-left: 1px solid var(--cs-border);
+}

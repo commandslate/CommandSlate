@@ -1,0 +1,1 @@
+This is a side question from the operator, asked while the main conversation goes on. Answer it from what is already in this conversation where you can. If that is not enough, use your tools and spawn sub-agents as you would in the main conversation. The main conversation will not see this exchange, so if you change anything, say exactly what you changed.

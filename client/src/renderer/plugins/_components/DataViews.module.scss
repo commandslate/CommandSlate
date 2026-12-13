@@ -1,0 +1,749 @@
+// The deck catalog's interactive data components: Table, Tree, SortableList,
+// Board and Calendar. All in the app's own inks, type and spacing.
+@use "../../styles/mixins" as *;
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.title {
+  @include selectable;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.caption {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+}
+
+.nodeLabel {
+  @include truncate;
+  min-width: 0;
+  color: var(--cs-text-primary);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--cs-space-md) 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.selectedRow {
+  background: var(--cs-selected-bg);
+}
+
+.end {
+  text-align: end;
+}
+
+/* Table */
+
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.tableScroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cs-text-small);
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: var(--cs-space-xs) var(--cs-space-sm);
+    border-bottom: 1px solid var(--cs-border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  th {
+    font-size: var(--cs-text-tiny);
+    font-weight: 600;
+    color: var(--cs-text-secondary);
+    white-space: nowrap;
+  }
+
+  td {
+    @include selectable;
+    color: var(--cs-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  th.end,
+  td.end {
+    text-align: end;
+  }
+
+  td.empty {
+    padding: var(--cs-space-md) var(--cs-space-sm);
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.pickable {
+  cursor: default;
+
+  &:hover:not(.selectedRow) {
+    background: var(--cs-hover);
+  }
+}
+
+.pickCell {
+  width: 1%;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cs-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  // A sortable header not sorted yet shows a faint both-ways arrow, which
+  // firms up on hover and focus.
+  &:hover .sortIdle,
+  &:focus-visible .sortIdle {
+    color: var(--cs-text-secondary);
+  }
+}
+
+.sortIdle {
+  color: var(--cs-text-disabled);
+}
+
+.radio {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--cs-border-strong);
+  border-radius: 50%;
+  background: var(--cs-input-bg);
+  cursor: pointer;
+
+  &[aria-checked="true"] {
+    border-color: var(--cs-accent-solid);
+    background: radial-gradient(circle, var(--cs-accent-solid) 0 3px, var(--cs-input-bg) 4px);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.rowActions {
+  white-space: nowrap;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cs-space-xs);
+}
+
+/* Tree */
+
+.tree {
+  min-width: 0;
+}
+
+.treeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.treeItem {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  min-height: var(--cs-min-target);
+  padding-inline-end: var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  cursor: default;
+  @include focus-ring;
+
+  &:hover:not(.selectedRow) {
+    background: var(--cs-hover);
+  }
+}
+
+.twist {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--cs-text-tertiary);
+}
+
+.twistOpen svg {
+  transform: rotate(90deg);
+}
+
+.nodeIcon {
+  flex: none;
+  color: var(--cs-text-secondary);
+}
+
+/* The room an icon takes, kept by a node without one beside siblings with one. */
+.iconSlot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+/* SortableList */
+
+.sortable {
+  min-width: 0;
+}
+
+.sortList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sortItem {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-sm) var(--cs-space-xs) var(--cs-space-xs);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface);
+  font-size: var(--cs-text-small);
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.handle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  color: var(--cs-text-tertiary);
+  cursor: grab;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-secondary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+/* An item or card picked up, by the keyboard or a drag. */
+.carried {
+  border-color: var(--cs-accent-solid);
+  background: var(--cs-surface-raised);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.over {
+  border-color: var(--cs-accent-solid);
+}
+
+/* Board */
+
+/* Fills what its run leaves, so every column runs to the bottom of the view as a lane. */
+.board {
+  flex: 1 0 auto;
+  min-height: 240px;
+  display: flex;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.boardColumn {
+  display: flex;
+  flex: 1 0 160px;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 160px;
+  padding: var(--cs-space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-alt);
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+}
+
+.count {
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--cs-space-sm);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface);
+  font-size: var(--cs-text-small);
+  cursor: grab;
+  @include focus-ring;
+
+  &:hover:not(.carried) {
+    border-color: var(--cs-border-strong);
+  }
+}
+
+/* A card's title runs to two lines before it is cut. */
+.cardTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  color: var(--cs-text-primary);
+}
+
+.kicker {
+  @include mono;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+/* Where a dragged card would land: a line above the card it goes before. */
+.dropBefore {
+  box-shadow: 0 -2px 0 var(--cs-accent-solid);
+}
+
+.emptyColumn {
+  padding: var(--cs-space-sm);
+  border: 1px dashed var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  text-align: center;
+}
+
+/* Calendar */
+
+.calendar {
+  container: calendar / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.calendarHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-sm);
+}
+
+.calendarNav {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.viewSwitch {
+  display: inline-flex;
+  margin-inline-start: var(--cs-space-xs);
+  padding: 2px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+}
+
+.viewButton {
+  padding: 2px var(--cs-space-sm);
+  border: 0;
+  border-radius: var(--cs-radius-xs);
+  background: none;
+  color: var(--cs-text-secondary);
+  font: inherit;
+  font-size: var(--cs-text-tiny);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.viewOn {
+  background: var(--cs-surface);
+  color: var(--cs-text-primary);
+}
+
+.monthGrid {
+  // One line of an event: a chip, or a multi-day bar, and the step between bar lanes.
+  --bar-h: calc(var(--cs-text-tiny) * 1.4 + 2px);
+  --bar-step: calc(var(--bar-h) + 2px);
+  // Where the first bar lane sits in a day: under the day number in a month.
+  --bar-top: calc(var(--cs-space-xs) + var(--bar-step));
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  overflow: hidden;
+
+  &[data-view="week"] {
+    --bar-top: var(--cs-space-xs);
+  }
+}
+
+.weekRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+
+  & + & {
+    border-top: 1px solid var(--cs-border);
+  }
+}
+
+.weekday {
+  padding: var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  text-align: center;
+}
+
+.day {
+  // A multi-day bar is drawn from its first day's cell across the next ones.
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--cs-space-xs);
+  cursor: default;
+  @include focus-ring;
+
+  & + & {
+    border-left: 1px solid var(--cs-border);
+  }
+
+  &:hover {
+    background: var(--cs-hover-wash, var(--cs-hover));
+  }
+}
+
+.weekDay {
+  min-height: 140px;
+}
+
+.outside .dayNumber {
+  color: var(--cs-text-disabled);
+}
+
+.dayNumber {
+  height: var(--bar-h);
+  line-height: var(--bar-h);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.today .dayNumber,
+.weekday.today {
+  color: var(--cs-accent-text);
+  font-weight: 600;
+}
+
+.focusDay {
+  background: var(--cs-hover);
+}
+
+.dayEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+  min-height: var(--bar-h);
+  padding: 1px var(--cs-space-xs);
+  line-height: 1.4;
+  border: 0;
+  border-radius: var(--cs-radius-xs);
+  background: var(--cs-surface-raised);
+  color: var(--cs-text-primary);
+  font: inherit;
+  font-size: var(--cs-text-tiny);
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 0;
+  }
+
+  &.info {
+    background: var(--cs-info-subtle);
+    color: var(--cs-info-text);
+  }
+  &.success {
+    background: var(--cs-success-subtle);
+    color: var(--cs-success-text);
+  }
+  &.warning {
+    background: var(--cs-warning-subtle);
+    color: var(--cs-warning-text);
+  }
+  &.danger {
+    background: var(--cs-danger-subtle);
+    color: var(--cs-danger-text);
+  }
+}
+
+.eventTime {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.eventTitle {
+  @include truncate;
+  min-width: 0;
+}
+
+/* A multi-day event: one bar across its days in the week, on its lane. */
+.bar {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--bar-top) + var(--lane) * var(--bar-step));
+  inset-inline-start: 2px;
+  width: calc(var(--span) * 100% + (var(--span) - 1) * 1px - 4px);
+  height: var(--bar-h);
+}
+
+/* A bar that began last week or goes on next week runs to the row's edge, square. */
+.barBefore {
+  inset-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.barAfter {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* The room the week's bar lanes take in every day of it. */
+.barSpace {
+  flex: none;
+  height: calc(var(--lanes) * var(--bar-step) - 2px);
+}
+
+.dayDots {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cs-text-tertiary);
+
+  &.info {
+    background: var(--cs-info-text);
+  }
+  &.success {
+    background: var(--cs-success-text);
+  }
+  &.warning {
+    background: var(--cs-warning-text);
+  }
+  &.danger {
+    background: var(--cs-danger-text);
+  }
+}
+
+.dotCount {
+  font-size: var(--cs-text-tiny);
+  line-height: 1;
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The focused day's events in full, under the grid at narrow widths. */
+.agenda {
+  display: none;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.agendaTitle {
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.agendaList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agendaEvent {
+  width: 100%;
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for readable chips: a day shows dots, and its events are listed under the grid. */
+@container calendar (max-width: 479px) {
+  .bar,
+  .barSpace,
+  .dayEvents {
+    display: none;
+  }
+
+  .dayDots,
+  .agenda {
+    display: flex;
+  }
+
+  .day {
+    min-height: 44px;
+  }
+
+  .weekDay {
+    min-height: 56px;
+  }
+}
+
+.more {
+  align-self: flex-start;
+  padding: 0 var(--cs-space-xs);
+  border: 0;
+  border-radius: var(--cs-radius-xs);
+  background: none;
+  color: var(--cs-text-secondary);
+  font: inherit;
+  font-size: var(--cs-text-tiny);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 0;
+  }
+}
+
+/* Motion only for readers who have not asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  .twist svg,
+  .carried,
+  .card,
+  .sortItem {
+    transition:
+      transform var(--cs-motion-fast) ease,
+      box-shadow var(--cs-motion-fast) ease,
+      border-color var(--cs-motion-fast) ease;
+  }
+}

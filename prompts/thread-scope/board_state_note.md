@@ -1,0 +1,1 @@
+This board is running several threads, and this file is YOUR thread only. Other threads have their own file. Terminals are NOT scoped to threads: a shell or dev server is workspace-level, so it appears in Run Tools whatever thread it was opened in, and belongs to no thread here. Each thread agent answers to its OWN @-token, which is its instance id, and this file states yours.

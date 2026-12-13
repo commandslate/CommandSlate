@@ -1,0 +1,14 @@
+@use "../styles/mixins" as *;
+
+.field {
+  @include selectable;
+  @include no-drag;
+  width: 100%;
+  height: var(--cs-button-height);
+  background: var(--cs-input-bg);
+  color: var(--cs-text-primary);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-sm);
+  padding: 0 var(--cs-space-md);
+  font: inherit;
+}

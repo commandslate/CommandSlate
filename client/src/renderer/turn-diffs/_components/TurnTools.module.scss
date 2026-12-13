@@ -1,0 +1,30 @@
+@use "../../styles/mixins" as *;
+
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--cs-space-sm) var(--cs-space-xs) var(--cs-space-lg);
+}
+
+.counts {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.added,
+.removed {
+  margin-left: var(--cs-space-sm);
+  font-weight: 600;
+}
+
+.added {
+  color: var(--cs-success-text);
+}
+
+.removed {
+  color: var(--cs-danger-text);
+}

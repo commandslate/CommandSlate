@@ -1,0 +1,51 @@
+@use "../../styles/mixins" as *;
+
+/* The title bar, on the window's ground above the list's card.
+
+   Its measures are set here once:
+   --top-gutter     from the list's edge to the bar's buttons, left and right
+   --top-control    a bar button's side */
+.top {
+  --top-gutter: var(--cs-space-md);
+  --top-control: 28px;
+
+  flex: none;
+}
+
+/* The full title bar, flush to the window's top, so its controls
+   centre on the traffic lights' line. */
+.bar {
+  @include bar($title-bar);
+  @include drag;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--top-gutter);
+}
+
+/* macOS draws the traffic lights over this row's left end. */
+.underLights {
+  padding-left: $lights-inset;
+}
+
+/* A button on the bar: a square of the control size round its icon. */
+.control {
+  @include title-button;
+  @include no-drag;
+  flex: none;
+  width: var(--top-control);
+  height: var(--top-control);
+  justify-content: center;
+
+  &:disabled {
+    color: var(--cs-text-disabled);
+    background: none;
+  }
+}
+
+/* Back and forward, side by side; the rest of the row stays a drag handle. */
+.lead {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}

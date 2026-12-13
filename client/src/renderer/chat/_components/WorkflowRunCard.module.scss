@@ -1,0 +1,95 @@
+@use "../../styles/mixins" as *;
+
+.frame {
+  padding: var(--cs-space-xs) 0;
+}
+
+/* Softly rounded where the board's other cards are square. */
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: var(--cs-space-lg);
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--cs-surface-raised), var(--cs-hover-strong));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--cs-focus-ring);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.name {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cs-space-lg);
+  row-gap: var(--cs-space-xs);
+  padding-top: var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  [data-status="completed"] {
+    color: var(--cs-state-done);
+  }
+
+  [data-status="failed"] {
+    color: var(--cs-state-error);
+  }
+
+  [data-status="stopped"] {
+    color: var(--cs-state-idle);
+  }
+}
+
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.card > :global([data-part="workflow-dots"]) {
+  margin-top: var(--cs-space-sm);
+}
+
+.outcome {
+  margin: var(--cs-space-sm) 0 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+
+  &[data-failed] {
+    color: var(--cs-state-error);
+  }
+}
