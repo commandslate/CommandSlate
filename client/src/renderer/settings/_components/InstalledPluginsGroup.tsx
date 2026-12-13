@@ -264,11 +264,11 @@ function PluginSource(props: { plugin: InstalledPlugin; onRefused: (why: string 
             onChange={(on) => void window.commandslate.setPluginFollow(manifest.id, on).then(() => loadPlugins())}
           />
         </label>
-        <Button variant="subtle" disabled={updating} data-action={`plugin-update-${manifest.id}`} onClick={() => void update()}>
+        <Button variant="quiet" disabled={updating} data-action={`plugin-update-${manifest.id}`} onClick={() => void update()}>
           {updating ? w.updating : w.update}
         </Button>
         {isGitSource(source) && (
-          <Button variant="subtle" title={w.maintainAbout} data-action={`plugin-maintain-${manifest.id}`} onClick={() => void maintain()}>
+          <Button variant="quiet" title={w.maintainAbout} data-action={`plugin-maintain-${manifest.id}`} onClick={() => void maintain()}>
             <Bot size={14} aria-hidden />
             {w.maintain}
           </Button>
@@ -357,14 +357,14 @@ export function InstalledPluginsGroup() {
       action={
         <div className={styles.inline}>
           {removedBundled.length > 0 && (
-            <Button variant="subtle" disabled={restoring} data-action="plugin-restore-included" onClick={() => void restoreIncluded()}>
+            <Button variant="quiet" disabled={restoring} data-action="plugin-restore-included" onClick={() => void restoreIncluded()}>
               {w.restoreIncluded}
             </Button>
           )}
-          <Button variant="subtle" data-action="plugin-install-git" onClick={() => setFromGit(true)}>
+          <Button variant="quiet" data-action="plugin-install-git" onClick={() => setFromGit(true)}>
             {w.fromGit}
           </Button>
-          <Button variant="subtle" disabled={busy} data-action="plugin-install" onClick={() => void install()}>
+          <Button variant="quiet" disabled={busy} data-action="plugin-install" onClick={() => void install()}>
             {busy ? w.installing : w.install}
           </Button>
         </div>
