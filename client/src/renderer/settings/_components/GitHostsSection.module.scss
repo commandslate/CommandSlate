@@ -76,18 +76,9 @@
   grid-column: 1 / -1;
 }
 
-/* A connected host carries a thin lit edge along its top. */
+/* A connected host: a faint green in its edge, no lit band. */
 .ready {
   border-color: color-mix(in oklab, var(--cs-success-text) 30%, var(--cs-border));
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, var(--cs-success-text), transparent);
-    opacity: 0.7;
-  }
 }
 
 .head {

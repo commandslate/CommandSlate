@@ -1,5 +1,6 @@
-// Settings: a bar with the search across the top, a rail of categories in
-// their sections, and the picked one's settings beside it. A category is a
+// Settings: a slim bar with the title and close, a rail with the search at
+// its top over the categories in their sections, and the picked one's
+// settings beside it. A category is a
 // row in CATEGORIES and a section component; a page made of several parts
 // (Agents, Connections, Privacy & Diagnostics) composes them, and a
 // deep link to `<page>#<part>` scrolls to one. Settings are read and written
@@ -15,7 +16,6 @@ import { ask, CAPABILITIES, loadSpaceSharing, reshareSpace, showSettings, useSto
 import { Button } from "../ui/Button.tsx";
 import { Confirm } from "../ui/Confirm.tsx";
 import { Count } from "../ui/Count.tsx";
-import { Eyebrow } from "../ui/Eyebrow.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
 import { Refusal } from "../ui/Text.tsx";
 import { AboutSection } from "./_components/AboutSection.tsx";
@@ -360,23 +360,19 @@ export function Settings() {
       <div className={styles.settings} role="dialog" aria-label={l10n.settings} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && close()}>
         <header className={styles.bar}>
           <h2 className={styles.title}>{l10n.settings}</h2>
-          <label className={styles.search}>
-            <Search size={15} />
-            <input value={query} placeholder={l10n.settingsSearch} spellCheck={false} data-field="settings-search" autoFocus onChange={(e) => setQuery(e.target.value)} />
-          </label>
           <IconButton title={l10n.close} onClick={close}>
             <X size={16} />
           </IconButton>
         </header>
         <div className={styles.body}>
           <nav className={styles.rail}>
+            <label className={styles.search}>
+              <Search size={13} />
+              <input value={query} placeholder={l10n.settingsSearch} spellCheck={false} data-field="settings-search" autoFocus onChange={(e) => setQuery(e.target.value)} />
+            </label>
             {found.map((category, index) => (
               <div key={category.id}>
-                {category.group !== found[index - 1]?.group && (
-                  <div className={styles.group}>
-                    <Eyebrow>{category.group}</Eyebrow>
-                  </div>
-                )}
+                {category.group !== found[index - 1]?.group && <div className={styles.group}>{category.group}</div>}
                 <button className={styles.category} aria-current={!searching && category === picked} data-category={category.id} onClick={() => open(category)}>
                   <category.icon size={15} />
                   <span className={styles.label}>{category.name}</span>
@@ -414,7 +410,7 @@ export function Settings() {
               <div className={styles.head}>
                 <div className={styles.crumbs}>
                   <span className={styles.crumb}>{picked.group}</span>
-                  <ChevronRight size={15} />
+                  <ChevronRight size={13} />
                   <h3 className={styles.heading}>{picked.name}</h3>
                 </div>
                 {picked.workspaceKeys.length > 0 && (
