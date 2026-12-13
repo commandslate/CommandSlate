@@ -63,7 +63,7 @@ export const Regenerating: Story = {
     const el = title();
     if (!el) return;
     fireEvent.contextMenu(el, { clientX: 40, clientY: 40 });
-    const item = await new Promise<HTMLElement | null>((done) => setTimeout(() => done(document.querySelector('[data-action="regenerate-thread-title"]')), 50));
+    const item = await new Promise<HTMLElement | null>((done) => setTimeout(() => done(document.querySelector<HTMLElement>('[data-action="regenerate-thread-title"]')), 50));
     if (item) await userEvent.click(item);
   },
 };
