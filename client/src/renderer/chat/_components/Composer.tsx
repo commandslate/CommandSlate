@@ -134,6 +134,8 @@ export const Composer = memo(function Composer(props: {
   /** The thread or teammate the chat is on, as plugins name it: their commands and buttons come with it. */
   pluginTarget?: CardTarget;
   foot?: ReactNode;
+  /** A quiet line under the foot, for what need not crowd it: the computer a thread runs on. */
+  under?: ReactNode;
 }) {
   const { chatKey } = props;
   const [text, setText] = useState(() => draftFor(chatKey));
@@ -673,6 +675,7 @@ export const Composer = memo(function Composer(props: {
           </div>
         </div>
         <div className={styles.foot}>{props.foot}</div>
+        <div className={styles.under}>{props.under}</div>
       </div>
       {adding !== null && (
         <Confirm

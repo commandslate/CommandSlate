@@ -99,7 +99,7 @@ const MACBOOK_AIR: EnvironmentStatus = {
 const onAir = (env: EnvironmentStatus) =>
   mocked({ store: { environments: [env], remoteThreadHosts: { "t-rate": { environmentId: env.id, workspaceDir: "/Users/sample/Library/Application Support/commandslate/workspaces/acme-1", hostName: env.name } } } });
 
-/** Runs on another computer: its name and connection lead the bar under the composer, before the repos. */
+/** Runs on another computer: its name and connection sit on their own line under the composer's bar. */
 export const OnAnotherComputer: Story = { parameters: onAir(MACBOOK_AIR) };
 
 /** That computer is out of reach: the chip says so, and a note over the composer offers Reconnect. */

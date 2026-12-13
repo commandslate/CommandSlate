@@ -1,4 +1,4 @@
-// The computer a remote thread runs on, beside its repos under the composer:
+// The computer a remote thread runs on, on its own line under the composer's bar:
 // its name and how its connection is, opening what is known of it and the
 // ways to bring it back (env1). A local thread has none.
 import { ChevronDown, ChevronUp, Laptop, RefreshCw, Settings, Unplug } from "lucide-react";

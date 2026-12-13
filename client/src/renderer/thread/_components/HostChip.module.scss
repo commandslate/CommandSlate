@@ -1,6 +1,6 @@
 @use "../../styles/mixins" as *;
 
-/* As the repo chip beside it; the name gives way first when the bar is tight. */
+/* As the repo chip in the bar over it; the name gives way when the line is tight. */
 .chip {
   flex: 0 1 auto;
   min-width: 0;
@@ -34,8 +34,8 @@
   text-overflow: ellipsis;
 }
 
-/* A narrow composer foot keeps the laptop and drops the name; the title still says it. */
-@container (max-width: 400px) {
+/* A very narrow composer keeps the laptop and drops the name; the title still says it. */
+@container (max-width: 200px) {
   .chip .label {
     display: none;
   }

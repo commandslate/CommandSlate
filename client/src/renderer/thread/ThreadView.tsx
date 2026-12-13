@@ -246,8 +246,6 @@ export function ThreadView() {
     () =>
       threadId === undefined ? null : (
         <>
-          {/* The computer a remote thread runs on, ahead of its repos there. */}
-          <HostChip threadId={threadId} />
           {/* Shown even with no repos ("0 repos"): its menu is where a thread gets them. */}
           <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
           {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
@@ -268,6 +266,9 @@ export function ThreadView() {
       ),
     [threadId, checkouts, canAddRepos, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
+
+  // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.
+  const under = useMemo(() => (threadId === undefined ? null : <HostChip threadId={threadId} />), [threadId]);
 
   // Any sign-in the thread's agent needs sits right over the composer, as does a remote thread's computer being away.
   const needs = useMemo(
@@ -400,6 +401,7 @@ export function ThreadView() {
           onTyping={onTyping}
           needs={needs}
           foot={foot}
+          under={under}
           extras={extras}
           subThreads={subThreads}
           landed={landed}
