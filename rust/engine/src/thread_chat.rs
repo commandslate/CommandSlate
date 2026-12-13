@@ -580,6 +580,10 @@ pub fn owed_turn(briefing: Option<String>, owed: Owed, words: &str) -> String {
     }
 }
 
+/// The `from.kind` of that relay in the transcript, which the chat draws as
+/// a "made a coordinator" card ([crate::team]'s `madeCoordinator`).
+pub const MADE_COORDINATOR: &str = "coordinator";
+
 /// What a conversation on a turn is sent the moment the operator makes it a
 /// coordinator (setCoordinator): coordinator [section], which it would
 /// otherwise see only with the operator's next message, while it may be
@@ -650,6 +654,25 @@ mod briefed_turn_tests {
         assert!(sent.contains("SUB-THREADS, NEVER SUB-AGENTS"), "{sent}");
         assert!(sent.ends_with("end your turn once those are started."), "{sent}");
         assert!(!sent.contains("{{"), "{sent}");
+    }
+
+    #[test]
+    fn the_relay_that_makes_a_thread_a_coordinator_reads_as_its_card() {
+        let marked = |text: &str, kind: &str| {
+            let line = threads::relay_turn_line("claude", text, "2026-12-05T10:00:01.000Z");
+            let mut r: serde_json::Value = serde_json::from_str(&line).unwrap();
+            r["from"] = serde_json::json!({"kind": kind, "threadId": "t-1"});
+            r.to_string()
+        };
+        let lines =
+            [user_turn_record("claude", "Clean up the widgets.", Some("u-1")), marked("Coordinate.", MADE_COORDINATOR), marked("Other.", "other")];
+        let chat = crate::team::project_desk_chat("claude", &lines.join("\n"), None, Vec::new()).unwrap();
+        let relays: Vec<_> = chat.messages.iter().filter(|m| m.kind == crate::link_chat::Kind::Relay).collect();
+        assert_eq!(relays.len(), 2);
+        assert_eq!(relays[0].text, "Coordinate.");
+        assert_eq!(chat.extras[&relays[0].id]["madeCoordinator"], serde_json::json!({"threadId": "t-1"}));
+        // Any other relay stays a plain one.
+        assert!(chat.extras.get(&relays[1].id).is_none_or(|e| !e.contains_key("madeCoordinator")));
     }
 
     #[test]

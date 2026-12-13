@@ -2131,6 +2131,18 @@ export type ChatMessage = {
     toComputer?: string;
   };
   /**
+   * readThreadChat only, on a relay message. The operator made the thread a
+   * coordinator (setCoordinator) while it was on a turn, and the engine sent it
+   * its coordinator section here: the chat draws a card for it in place of the
+   * section's text.
+   */
+  madeCoordinator?: {
+    /**
+     * The thread made a coordinator.
+     */
+    threadId?: string;
+  };
+  /**
    * readThreadChat only. An operator message's turn id, which rewindThread goes
    * back to (rwd1).
    */

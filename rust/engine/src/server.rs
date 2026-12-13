@@ -3616,7 +3616,8 @@ impl Engine {
         let Ok(ws) = threads::known_workspace(Path::new(&self.config.data_root), dir) else { return };
         let (w, i) = (ws.clone(), id.to_string());
         let Ok(Some(section)) = tokio::task::spawn_blocking(move || thread_chat::owed_coordinator_section(&w, &i)).await else { return };
-        if let Err(why) = self.deliver_line(dir, id, &thread_chat::converted_now(&section), false, true).await {
+        let from = json!({"kind": thread_chat::MADE_COORDINATOR, "threadId": id});
+        if let Err(why) = self.deliver_marked(dir, id, &thread_chat::converted_now(&section), from, true).await {
             log(format!("thread {id} was not told it is a coordinator now ({why}); it is told at its next turn"));
             let i = id.to_string();
             if let Ok(Err((_, e))) = tokio::task::spawn_blocking(move || threads::owe_coordinator_brief(&ws, &i)).await {
