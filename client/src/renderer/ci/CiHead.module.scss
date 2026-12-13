@@ -180,10 +180,6 @@
     align-items: center;
     gap: 6px;
   }
-
-  > [data-tone="failed"] {
-    color: var(--cs-danger-text);
-  }
 }
 
 .swatch {
@@ -219,21 +215,25 @@
 
 /* The tile reads stronger than a segment: pending keeps its full info colour, a quiet head the tertiary text. */
 .overview {
-  &[data-ci-overall="failed"] {
-    --overall: var(--cs-danger-text);
-  }
-
   &[data-ci-overall="running"],
   &[data-ci-overall="pending"] {
     --overall: var(--cs-info-text);
   }
 
-  /* All green is the usual case: no wash behind the head. */
-  &[data-ci-overall="passed"] {
+  /* No wash behind the head when all is green or something failed: the failing repo's card says it, the head stays calm. */
+  &[data-ci-overall="passed"],
+  &[data-ci-overall="failed"] {
     --overall: transparent;
   }
 
-  .top[data-tone="passed"] {
+  /* A failure's share of the bar reads lighter than the passed grey, not red. */
+  .bar [data-tone="failed"],
+  .legend [data-tone="failed"] {
+    --tone: var(--cs-text-secondary);
+  }
+
+  .top[data-tone="passed"],
+  .top[data-tone="failed"] {
     --tone: var(--cs-text-tertiary);
   }
 
