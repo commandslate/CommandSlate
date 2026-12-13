@@ -55,7 +55,7 @@
 }
 
 .name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--cs-text-base);
   flex: none;
 }
@@ -63,5 +63,5 @@
 .where {
   @include truncate;
   min-width: 0;
-  color: var(--cs-text-secondary);
+  color: var(--cs-text-tertiary);
 }
