@@ -26,8 +26,13 @@ RUN bash /opt/ci/ci_apt_install.sh \
  && install -d -m 0755 /etc/apt/keyrings \
  && curl -fsSL --retry 5 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xE1DD270288B4E6030699E45FA1715D88E1DF1F24" | gpg --dearmor -o /etc/apt/keyrings/git-core.gpg \
  && echo "deb [signed-by=/etc/apt/keyrings/git-core.gpg] https://ppa.launchpadcontent.net/git-core/ppa/ubuntu jammy main" > /etc/apt/sources.list.d/git-core.list \
- && bash /opt/ci/ci_apt_install.sh git \
+ && apt-get update -qq -o Acquire::Retries=3 \
+ && apt-get install -y -qq -o Acquire::Retries=3 --only-upgrade git \
+ && git merge-tree -h 2>&1 | grep -q -- --write-tree \
+ && git --version \
  && rm -rf /var/lib/apt/lists/*
+# (git is upgraded straight from the PPA: ci_apt_install.sh would skip it, as
+# jammy's 2.34 is installed above, and the build fails without --write-tree.)
 # Rust: the toolchain in RUSTUP_HOME, the cargo/rustc proxies on PATH. Jobs set
 # CARGO_HOME to the runner's cache for the registry; the proxies stay here.
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo
