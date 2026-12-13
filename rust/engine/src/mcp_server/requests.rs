@@ -4,7 +4,7 @@
 // `thread request open` / `thread request merge`)
 // for the thread's own id, so the engine runs it as it does for the CLI: the
 // operator approves a card in the app first, showing what will happen, unless
-// the thread is on Auto-push and the operator typed the ask (ship1, decided by
+// the thread is on Full access and the operator typed the ask (ship1, decided by
 // the engine from the turn, never here). The agent never pushes or merges itself; a teammate has its own
 // `open_pull_request` for the threads it started (`builder.rs`).
 
@@ -61,7 +61,7 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
                         "type": "array",
                         "items": {"type": "string"},
                         "minItems": 1,
-                        "description": "The repos whose requests to merge, by folder name, in the order agreed with the operator (or, on Auto-push with merges, the order you chose and stated).",
+                        "description": "The repos whose requests to merge, by folder name, in the order agreed with the operator (or, on Full access, the order you chose and stated).",
                     },
                     "method": {"type": "string", "enum": ["squash", "merge", "rebase"], "description": "How each is merged; squash when left out."},
                 },
@@ -74,13 +74,12 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
     Some(json!({"name": name, "description": description, "inputSchema": schema}))
 }
 
-/// ship1: the thread's shipping setting as the tools are listed, so the
-/// agent says what will happen; a sub-thread's is its coordinator's. The
-/// agent reads it, and only the operator's chip changes it.
+/// ship1: how the thread ships as the tools are listed, so the agent says
+/// what will happen: it follows the thread's access (Full access or Ask each
+/// time), which only the operator changes.
 fn ship_mode(ctx: &Ctx) -> String {
     let id = own_thread_record(ctx).and_then(|r| r.get("id").and_then(Value::as_str).map(String::from)).unwrap_or_default();
-    let all: Vec<Value> = super::tools::records(ctx.workspace_root_dir()).into_iter().map(Value::Object).collect();
-    crate::thread_brief::ship_rule_for(crate::threads::Ship::of_thread(&all, &id))
+    crate::thread_brief::ship_rule_for(crate::thread_chat::ships_on_ask(std::path::Path::new(ctx.workspace_root_dir()), &id))
 }
 
 pub fn call(ctx: &Ctx, name: &str, args: &Map<String, Value>) -> Answer {

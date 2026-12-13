@@ -7,9 +7,9 @@ import { App } from "./App.tsx";
 
 /**
  * The whole window, staged for the website's shipping stills and recording
- * (e2e/stills/ship.spec.ts): a thread on Auto + merge asked to push,
+ * (e2e/stills/ship.spec.ts): a thread on Full access asked to push,
  * get checks green, answer a review, merge in order and deploy, and the same
- * thread on Ask first with its push waiting on the card. No engine and no
+ * thread on Ask each time with its push waiting on the card. No engine and no
  * agent, so they cost no tokens and come out the same every time.
  */
 const meta = {
@@ -62,7 +62,7 @@ const moment = (name: MomentName): Story => ({
   ],
 });
 
-/** Committed in both repos, on Auto + merge: the chip on the composer's foot. */
+/** Committed in both repos, on Full access: the access chip on the composer's foot. */
 export const Ready: Story = moment("ready");
 
 /** The ask sent: the thread says it pushes with no card, and starts. */
@@ -92,7 +92,7 @@ export const Release: Story = moment("release-3");
 /** Live: the summary of the whole run. */
 export const Live: Story = moment("live");
 
-/** The same thread on Ask first: its push waits on the card. */
+/** The same thread on Ask each time: its push waits on the card. */
 export const Guard: Story = moment("guard");
 
 /** The whole flow, played: the recording's story. */

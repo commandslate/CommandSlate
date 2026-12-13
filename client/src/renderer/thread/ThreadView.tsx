@@ -22,7 +22,6 @@ import { PoppedActions } from "../shell/PoppedActions.tsx";
 import { View } from "../shell/View.tsx";
 import { HostAwayNote, HostChip } from "./_components/HostChip.tsx";
 import { RepoStrip } from "./_components/RepoStrip.tsx";
-import { ShipChip } from "./_components/ShipChip.tsx";
 import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
 import { ThreadTitle } from "./_components/ThreadTitle.tsx";
 import { WatchingChip } from "./_components/WatchingChip.tsx";
@@ -250,8 +249,6 @@ export function ThreadView() {
           <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
           {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
           <Spacer />
-          {/* How it ships when asked, before the model chip and its access; an overflow on a narrow foot. */}
-          <ShipChip threadId={threadId} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
           {/* The account its chat runs on, beside the model it runs. */}
           {chatProvider && (
             <ThreadAccountChip

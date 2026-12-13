@@ -6556,43 +6556,6 @@ export async function setLandOrder(threadId: string, order: string[], workspaceD
   await rereadSpace(workspaceDir);
 }
 
-/** A thread's shipping mode (ship1): Push guard, or Auto-push with or without merges. */
-export type ShipMode = { mode: "guard" | "auto"; merge: boolean };
-
-/** [thread]'s shipping mode: a sub-thread's is its coordinator's ([threads] holds both); absent is Push guard. */
-export function shipOf(thread: ThreadRecord, threads: readonly ThreadRecord[]): ShipMode {
-  const owner = thread.parentId ? (threads.find((t) => t.id === thread.parentId) ?? null) : thread;
-  const auto = owner?.ship?.mode === "auto";
-  return { mode: auto ? "auto" : "guard", merge: auto && owner?.ship?.merge === true };
-}
-
-/** A thread row's push mark for [thread]'s own setting: none on the guard. */
-export function shipMark(thread: Pick<ThreadRecord, "ship">): "auto" | "autoMerge" | undefined {
-  if (thread.ship?.mode !== "auto") return undefined;
-  return thread.ship.merge ? "autoMerge" : "auto";
-}
-
-/** Whether [capabilities] can store a thread's shipping mode (ship1); an older engine has no chip. */
-export function shipServed(capabilities: readonly string[] | undefined): boolean {
-  return capabilities?.includes("ship1") ?? false;
-}
-
-/**
- * Sets [threadId]'s shipping mode, as the operator picks it from its chip
- * (setThreadShip): no confirm either way. A sub-thread follows its
- * coordinator's, so the chip never sends one.
- */
-export async function setThreadShip(threadId: string, ship: ShipMode, workspaceDir: string | null = state.workspaceDir): Promise<void> {
-  if (!workspaceDir) return;
-  try {
-    await ask({ type: "setThreadShip", workspaceDir, threadId, mode: ship.mode, merge: ship.mode === "auto" && ship.merge }, "thread");
-  } catch (e) {
-    notify("error", [l10n.shipMode.setFailed((e as Error).message)]);
-    return;
-  }
-  await rereadSpace(workspaceDir);
-}
-
 /**
  * The toast after a thread on Auto-push shipped with no card (threadShipped):
  * opened requests offer Close PR, which closes them on the host through the

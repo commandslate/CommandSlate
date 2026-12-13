@@ -173,11 +173,6 @@
   }
 }
 
-/* On Auto-push: pushes and opens PRs with no card when asked. */
-.ship {
-  color: var(--cs-success-text);
-}
-
 /* A running turn: a small spinner, where the moon goes. */
 .working {
   color: var(--cs-state-working);

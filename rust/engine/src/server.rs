@@ -1627,7 +1627,6 @@ impl Engine {
             | "putThreadGroups"
             | "setLandOrder"
             | "setCoordinator"
-            | "setThreadShip"
             | "closeThreadRequest"
             | "setThreadProvider"
             | "deleteThread"
@@ -2086,8 +2085,7 @@ impl Engine {
             "pullRequests" | "pullRequestLog" | "pullRequestComments" => self.pull_requests(cid, kind, m, rid).await,
             "runTargets" | "runList" | "runStart" | "runStop" | "runRestart" | "runDismiss" => self.run_tools(cid, kind, m, rid).await,
             "sendToThread" => self.send_to_thread(cid, m, rid).await,
-            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "setLandOrder" | "setCoordinator" | "setThreadShip"
-            | "setThreadProvider" => self.write_thread(cid, kind, m, rid).await,
+            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "setLandOrder" | "setCoordinator" | "setThreadProvider" => self.write_thread(cid, kind, m, rid).await,
             "threadGroups" | "createThreadGroup" | "renameThreadGroup" | "deleteThreadGroup" | "moveThreadGroup" | "setThreadGroup"
             | "putThreadGroups" => self.thread_groups(cid, kind, m, rid).await,
             "closeThreadRequest" => self.close_thread_request(cid, m, rid).await,
@@ -3387,8 +3385,6 @@ impl Engine {
         let land_order: Option<Vec<String>> =
             m.get("order").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect());
         let coordinator = m.get("coordinator") == Some(&Value::Bool(true));
-        let ship = threads::Ship { auto: field("mode").as_deref() == Some("auto"), merge: m.get("merge") == Some(&Value::Bool(true)) };
-        let ship_mode_known = matches!(field("mode").as_deref(), Some("guard" | "auto"));
         let opens_request = m.get("opensRequest") == Some(&Value::Bool(true));
         // A new space's first thread, from its composer: its coordinator makes the space's repos itself.
         let new_space = coordinator && m.get("newSpace") == Some(&Value::Bool(true));
@@ -3487,16 +3483,6 @@ impl Engine {
                     if let Ok(target) = threads::resolve_chat(&ws, &thread_id) {
                         if let Err(e) = crate::thread_chat::brief(&root, &ws, &target) {
                             log(format!("thread {thread_id}: the coordinator briefing was not rewritten: {e}"));
-                        }
-                    }
-                }),
-                // ship1: only the operator's chip sends it; an agent reads the setting, never sets it.
-                "setThreadShip" if !ship_mode_known => Err((ERROR_BAD_REQUEST, "mode must be guard or auto".into())),
-                "setThreadShip" => threads::set_ship(&ws, &thread_id, ship).inspect(|_| {
-                    // The briefing says what a push will do, so a reread after a clear matches.
-                    if let Ok(target) = threads::resolve_chat(&ws, &thread_id) {
-                        if let Err(e) = crate::thread_chat::brief(&root, &ws, &target) {
-                            log(format!("thread {thread_id}: the shipping briefing was not rewritten: {e}"));
                         }
                     }
                 }),

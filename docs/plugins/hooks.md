@@ -86,7 +86,7 @@ cs.hooks.on("turn.sending", async ({ threadId }) => {
 
 These are asked before a thread's branches are pushed (`push_branches`, `slatectl thread
 push`) and before its requests are merged (`merge_pull_requests`, `slatectl thread request
-merge`). They're asked whether a confirm card follows or Auto-push skips it, after the
+merge`). They're asked whether a confirm card follows or Full access skips it, after the
 engine's own checks and before the card.
 
 | Hook | Payload | Answer |

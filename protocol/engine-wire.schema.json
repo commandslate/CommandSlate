@@ -807,7 +807,7 @@
     {
       "value": "ship1",
       "x-rust": "CAP_THREAD_SHIP",
-      "description": "A thread's shipping setting: setThreadShip writes ThreadRecord.ship (Push guard, the default, or Auto-push, with merges too when ticked); a sub-thread follows its coordinator's. On Auto-push a thread's push_branches and open_pull_requests (and merge_pull_requests with merges ticked) go through with no operatorConfirm card, but only on a turn the operator typed in that thread; any other turn (a relay, teammate, coordinator, automation or plugin) still gets the card. Base branches, force and releases are unchanged. threadShipped tells the apps what went out, and closeThreadRequest closes a request the thread opened."
+      "description": "How a thread ships follows its access: on Full access a thread's push_branches, open_pull_requests and merge_pull_requests go through with no operatorConfirm card, but only on a turn the operator typed in that thread; on Ask each time, and on any other turn (a relay, teammate, coordinator, automation or plugin), each gets the card. Base branches, force, deploys and releases always ask. threadShipped tells the apps what went out, and closeThreadRequest closes a request the thread opened."
     },
     {
       "value": "nbr1",
@@ -1250,7 +1250,6 @@
         },
         "mergedBackAt": { "type": "string", "description": "side1: when the fork's summary was last merged back into the thread it came from." },
         "coordinator": { "type": "boolean", "description": "The thread starts and gathers sub-threads." },
-        "ship": { "$ref": "#/$defs/ThreadShip" },
         "plugin": { "type": "boolean", "description": "The thread makes a plugin or theme for CommandSlate." },
         "provisionalTitle": { "type": "boolean", "description": "Still titled from its request's first line, with its agent asked to name it (name_thread); gone once anyone renames it." },
         "ownWorktrees": { "type": "boolean", "description": "A sub-thread on worktrees of its own, cut from its coordinator's branches, rather than in its parent's." },
@@ -1311,15 +1310,6 @@
         "threadIds": { "type": "array", "items": { "type": "string" }, "description": "Its open top-level threads, in the order they joined; with tgrp2, those on other computers of the space too." }
       },
       "required": ["id", "name", "threadIds"]
-    },
-    "ThreadShip": {
-      "type": "object",
-      "description": "ship1: a thread's shipping setting, set by setThreadShip only; absent means Push guard. A sub-thread's own is ignored: it follows its coordinator's.",
-      "properties": {
-        "mode": { "type": "string", "enum": ["guard", "auto"], "description": "guard: each push, request and merge the operator asks for waits on its card. auto: a push and a request open go straight through when the operator typed the ask in this thread." },
-        "merge": { "type": "boolean", "description": "On auto, a merge goes through without its card too (checks still must be green)." }
-      },
-      "required": ["mode", "merge"]
     },
     "ShipItem": {
       "type": "object",
@@ -4041,19 +4031,8 @@
       "required": ["workspaceDir", "threadId"]
     },
     {
-      "type": "setThreadShip",
-      "description": "Set a top-level thread's shipping setting, as the operator picks it from its chip (ship1): mode guard (the default, written as no ship field) or auto, and merge, which counts only on auto. No confirm either way. Refused for a sub-thread, which follows its coordinator's; never sent for an agent, which can read the setting but not change it. The thread's briefing is rewritten so its agent says what will happen. Replies thread.",
-      "properties": {
-        "workspaceDir": { "type": "string" },
-        "threadId": { "type": "string" },
-        "mode": { "type": "string", "enum": ["guard", "auto"] },
-        "merge": { "type": "boolean" }
-      },
-      "required": ["workspaceDir", "threadId", "mode"]
-    },
-    {
       "type": "closeThreadRequest",
-      "description": "Close a pull or merge request a thread opened (ship1, the undo on an Auto-push toast), with the operator's signed-in gh or glab in the repo's checkout. Only a URL on the thread's record (its requested requests) is closed; its branch is kept. Replies ok.",
+      "description": "Close a pull or merge request a thread opened (ship1, the undo on the toast after a thread on Full access opened it), with the operator's signed-in gh or glab in the repo's checkout. Only a URL on the thread's record (its requested requests) is closed; its branch is kept. Replies ok.",
       "properties": {
         "workspaceDir": { "type": "string" },
         "threadId": { "type": "string" },
@@ -5903,7 +5882,7 @@
     },
     {
       "type": "threadShipped",
-      "description": "ship1: a thread on Auto-push shipped with no card, told to every app that shows the confirm cards. kind opened: its branches were pushed and requests opened (the app offers Close PR, closeThreadRequest). kind merged: its requests merged in order (a link, no undo).",
+      "description": "ship1: a thread on Full access shipped with no card, told to every app that shows the confirm cards. kind opened: its branches were pushed and requests opened (the app offers Close PR, closeThreadRequest). kind merged: its requests merged in order (a link, no undo).",
       "properties": {
         "workspaceDir": { "type": "string" },
         "threadId": { "type": "string" },

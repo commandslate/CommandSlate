@@ -5,7 +5,7 @@ import type { ThreadRecord } from "../../engine/wire.ts";
 import { requestRef } from "../ci/ci.ts";
 import { l10n } from "../l10n.ts";
 import { modelName, providerName } from "../providers/providers.ts";
-import { environmentOfThread, getState, isPuttingToSleep, openSpaceThread, providerById, renameThread, selectThread, sendKey, shipMark, threadById, useStore, workspaceByDir, type Workspace } from "../store.ts";
+import { environmentOfThread, getState, isPuttingToSleep, openSpaceThread, providerById, renameThread, selectThread, sendKey, threadById, useStore, workspaceByDir, type Workspace } from "../store.ts";
 import { anyWaking, notSent } from "../chat/_lib/pendingSends.ts";
 import { cx } from "../ui/cx.ts";
 import { Field } from "../ui/Field.tsx";
@@ -159,7 +159,6 @@ export const ThreadRow = memo(function ThreadRow(props: {
     request: request && { ref: requestRef(request), merged: request.merged },
     tickets: badges.length > 0 ? <TicketChips badges={badges} /> : undefined,
     model,
-    ship: shipMark(thread),
     lastActiveAt: thread.lastActiveAt,
     pinned: !!thread.pinned && !thread.archivedAt,
     overlap,

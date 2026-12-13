@@ -121,7 +121,6 @@ The one agent on a Chat-only thread (`rust/engine/src/thread_brief.rs`).
 | `edit_tools_codex.md` | the same on Codex | - |
 | `edit_tools.md` | the same on any other CLI | - |
 | `reply_rule.md` | the reply-style rule, as `reply_rule`, on every CLI but Claude Code (whose own system prompt says it) | - |
-| `ship_changed.md` | ahead of a running conversation's next turn when the operator changes the shipping setting, with `tools/ship_mode_*` as `ship_rule` (`rust/engine/src/thread_chat.rs`) | `ship_rule` |
 | `sub_agent_rule_budget.md` | the rule when an older thread carries a budget | `max`, `plural` |
 | `sub_agent_rule_none.md` | the sub-agent rule at a budget of zero (the default) | - |
 | `sub_agent_rule_per_repo.md` | the rule on several repos with no budget | `count`, `spawn_hint`, `agents`, `first_repo` |
@@ -428,9 +427,8 @@ One file per tool CommandSlateMCP (`cs-engine mcp`) lists, holding its descripti
 | `merge_pull_requests.md` | `merge_pull_requests` description in `tools/list`: director, thread agent (Chat only), worker; not teammates or review sub-threads | - |
 | `open_pull_requests.md` | `open_pull_requests` description in `tools/list`: director, thread agent (Chat only), worker; not teammates or review sub-threads | - |
 | `push_branches.md` | `push_branches` description in `tools/list`: director, thread agent (Chat only), worker; not teammates or review sub-threads | - |
-| `ship_mode_guard.md` | after the `push_branches`, `open_pull_requests` and `merge_pull_requests` descriptions on Push guard (ship1; a sub-thread's is its coordinator's); the one place the shipping rule is written, also sent in `chat-only/ship_changed.md` | - |
-| `ship_mode_auto.md` | the same on Auto-push | - |
-| `ship_mode_auto_merge.md` | the same on Auto-push with merges | - |
+| `ship_mode_ask_each_time.md` | after the `push_branches`, `open_pull_requests` and `merge_pull_requests` descriptions on a thread on Ask each time (ship1, which follows the thread's access); the one place the shipping rule is written | - |
+| `ship_mode_full_access.md` | the same on Full access | - |
 | `pull_request_log.md` | `pull_request_log` description in `tools/list`: director, thread agent (Chat only), worker | - |
 | `pull_requests.md` | `pull_requests` description in `tools/list`: director, thread agent (Chat only), worker | - |
 | `read_image_as_png.md` | `read_image_as_png` description in `tools/list`: director, thread agent (Chat only), worker | - |

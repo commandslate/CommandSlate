@@ -45,7 +45,7 @@ product. Create one and import your repos, or start from scratch.
 
 ## One ask, start to finish
 
-On **Auto + merge**, one message does it all: *"Ship it: push, open the PRs,
+On **Full access**, one message does it all: *"Ship it: push, open the PRs,
 get the checks green, deal with any review, merge in order and deploy."*
 
 1. Pushes each repo's branch and opens a PR in each.
@@ -56,16 +56,15 @@ get the checks green, deal with any review, merge in order and deploy."*
 
 ## Shipping, your way
 
-Set per thread, from a chip beside the model picker.
+It follows the access you set in the model picker. There is no separate setting.
 
-| Mode | What it does |
+| Access | What happens when you ask it to ship |
 | --- | --- |
-| **Ask first** (default) | Every push, PR and merge waits on a card. |
-| **Auto** | Pushes and opens the PR when you ask, with Close PR to undo. |
-| **Auto + merge** | Merges too, in order, once every check is green. |
+| **Full access** (default) | Pushes, opens the PR (with Close PR to undo) and merges in order once every check is green. No cards. |
+| **Ask each time** | Every push, PR and merge waits on a card. |
 
-Only the thread's own branches are pushed, never a base branch. Force pushes,
-releases and pushes to `main` happen only when you ask.
+Deploying to production and cutting a release always wait on your click.
+Only the thread's own branches are pushed, never a base branch, and never forced.
 
 ## Also in the box
 

@@ -1,1 +1,0 @@
-The operator has changed this thread's shipping setting. It holds from now on, in place of what the `push_branches`, `open_pull_requests` and `merge_pull_requests` descriptions say about it: {{ship_rule}}

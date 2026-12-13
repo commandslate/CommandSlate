@@ -885,14 +885,12 @@ pub const CAP_THREAD_MOVE: &str = "tmove1";
 /// while a paired app watches.
 pub const CAP_PROMPT_WATCH: &str = "prompt1";
 
-/// A thread's shipping setting: setThreadShip writes ThreadRecord.ship (Push
-/// guard, the default, or Auto-push, with merges too when ticked); a sub-thread
-/// follows its coordinator's. On Auto-push a thread's push_branches and
-/// open_pull_requests (and merge_pull_requests with merges ticked) go through
-/// with no operatorConfirm card, but only on a turn the operator typed in that
-/// thread; any other turn (a relay, teammate, coordinator, automation or
-/// plugin) still gets the card. Base branches, force and releases are
-/// unchanged. threadShipped tells the apps what went out, and
+/// How a thread ships follows its access: on Full access a thread's
+/// push_branches, open_pull_requests and merge_pull_requests go through with no
+/// operatorConfirm card, but only on a turn the operator typed in that thread;
+/// on Ask each time, and on any other turn (a relay, teammate, coordinator,
+/// automation or plugin), each gets the card. Base branches, force, deploys and
+/// releases always ask. threadShipped tells the apps what went out, and
 /// closeThreadRequest closes a request the thread opened.
 pub const CAP_THREAD_SHIP: &str = "ship1";
 
@@ -1769,19 +1767,11 @@ pub mod request {
     /// sent for an agent on its own. Replies thread.
     pub const SET_COORDINATOR: &str = "setCoordinator";
 
-    /// Set a top-level thread's shipping setting, as the operator picks it from
-    /// its chip (ship1): mode guard (the default, written as no ship field) or
-    /// auto, and merge, which counts only on auto. No confirm either way.
-    /// Refused for a sub-thread, which follows its coordinator's; never sent
-    /// for an agent, which can read the setting but not change it. The thread's
-    /// briefing is rewritten so its agent says what will happen. Replies
-    /// thread.
-    pub const SET_THREAD_SHIP: &str = "setThreadShip";
-
-    /// Close a pull or merge request a thread opened (ship1, the undo on an
-    /// Auto-push toast), with the operator's signed-in gh or glab in the repo's
-    /// checkout. Only a URL on the thread's record (its requested requests) is
-    /// closed; its branch is kept. Replies ok.
+    /// Close a pull or merge request a thread opened (ship1, the undo on the
+    /// toast after a thread on Full access opened it), with the operator's
+    /// signed-in gh or glab in the repo's checkout. Only a URL on the thread's
+    /// record (its requested requests) is closed; its branch is kept. Replies
+    /// ok.
     pub const CLOSE_THREAD_REQUEST: &str = "closeThreadRequest";
 
     /// Close a thread as the app does: its sessions are ended, its record and
@@ -2888,7 +2878,7 @@ pub mod reply {
     /// waiting (answered in any window, or it ran out), so its card closes.
     pub const OPERATOR_CONFIRM_CLOSED: &str = "operatorConfirmClosed";
 
-    /// ship1: a thread on Auto-push shipped with no card, told to every app
+    /// ship1: a thread on Full access shipped with no card, told to every app
     /// that shows the confirm cards. kind opened: its branches were pushed and
     /// requests opened (the app offers Close PR, closeThreadRequest). kind
     /// merged: its requests merged in order (a link, no undo).

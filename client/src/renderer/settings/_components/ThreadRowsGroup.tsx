@@ -54,7 +54,6 @@ export function samples(now: number): { tone?: RowTone; current?: boolean; facts
         branch: "feature/rate-limit",
         tickets: <TicketChips badges={[["sample", { label: l10n.prefs.threadRows.sampleTicket, status: l10n.prefs.threadRows.sampleTicketStatus, color: "#3b82f6" }]]} />,
         model: "Opus 5.5",
-        ship: "auto",
         lastActiveAt: ago(0),
       },
     },
