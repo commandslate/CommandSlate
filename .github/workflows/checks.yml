@@ -25,7 +25,11 @@ env:
 
 jobs:
   changes:
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: commandslate-ci/react-linux:jammy-1
+      # github.workspace is the host path; mount it so the env paths above resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     outputs:
       client: ${{ steps.f.outputs.client }}
       engine: ${{ steps.f.outputs.engine }}
@@ -43,7 +47,11 @@ jobs:
   check-client:
     needs: changes
     if: needs.changes.outputs.client == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: commandslate-ci/react-linux:jammy-1
+      # github.workspace is the host path; mount it so the env paths above resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +85,11 @@ jobs:
   check-engine:
     needs: changes
     if: needs.changes.outputs.engine == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: commandslate-ci/react-linux:jammy-1
+      # github.workspace is the host path; mount it so the env paths above resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -100,10 +112,16 @@ jobs:
   check-rust-fmt:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: commandslate-ci/react-linux:jammy-1
+      # github.workspace is the host path; mount it so the env paths above resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: |
+          export PATH="$CARGO_HOME/bin:$PATH"
+          command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
           rustup component add rustfmt
           for crate in engine git-probe kokoro-synth; do (cd "rust/$crate" && cargo fmt --check) || exit 1; done
