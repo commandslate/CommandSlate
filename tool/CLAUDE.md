@@ -31,8 +31,7 @@ Build, release and code-generation scripts. Run them from the repo root.
   platform (signing and notarizing on macOS).
 - `smoke_test_react_macos.sh`, `verify_react_linux.sh`: start the packaged
   app and fail if it does not stay up.
-- `sign_linux_manifest.sh`, `deb_depends.sh`: the Linux manifest signature
-  and the `.deb` Depends field.
+- `deb_depends.sh`: the `.deb` Depends field.
 - `publish_react.sh`: uploads one platform to its channel's update feed.
   Each `latest-*.yml` carries `engineBuildId` (stamped at packaging), and
   the log says "engine unchanged since vX" or "engine changed" against the
