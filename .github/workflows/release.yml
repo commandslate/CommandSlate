@@ -44,7 +44,7 @@ jobs:
     runs-on: [self-hosted, macOS-release]
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           command -v cargo >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           export PATH="$HOME/.cargo/bin:$PATH"
@@ -74,7 +74,7 @@ jobs:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: react-macos, path: client/release }
       - run: bash tool/publish_react.sh macos
@@ -89,7 +89,7 @@ jobs:
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/cache@v4
         with:
           path: .tool
@@ -126,7 +126,7 @@ jobs:
     container: ${{ matrix.image }}
     steps:
       - run: apt-get update -qq && apt-get install -y -qq git ca-certificates curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: react-linux, path: client/release }
       - run: bash tool/verify_react_linux.sh 20
@@ -149,7 +149,7 @@ jobs:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: react-linux, path: client/release }
       - run: |

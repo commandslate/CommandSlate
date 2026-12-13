@@ -39,7 +39,7 @@ jobs:
       engine: ${{ steps.f.outputs.engine }}
       rust: ${{ steps.f.outputs.rust }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v3
         id: f
         with:
@@ -58,7 +58,7 @@ jobs:
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/cache@v4
         with:
           path: .tool
@@ -98,7 +98,7 @@ jobs:
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/cache@v4
         with:
           path: |
@@ -141,7 +141,7 @@ jobs:
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           apt-get update -qq && apt-get install -y -qq curl ca-certificates gcc
           command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
