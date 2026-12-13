@@ -19,6 +19,8 @@ thread to open a PR or merge. Currently in beta.
 
 [Website](https://commandslate.ai) · [Downloads](#downloads) · [Quick start](#quick-start) · [Development](#development) · [CI and releases](#ci-and-releases) · [Changelog](CHANGELOG.md)
 
+<img src="assets/screenshots/ship-flow.jpg" alt="A thread ships a change across two repos: the agent's summary on the left, a pipelines panel with every check passed on the right" width="900">
+
 </div>
 
 ---
