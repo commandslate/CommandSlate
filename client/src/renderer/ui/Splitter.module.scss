@@ -113,8 +113,8 @@
 }
 
 /* The handle's short hairline, centred on the seam in the title row above
-   the card, where the seam's own line does not run. It takes the light's
-   colour on hover and through a drag. */
+   the card, where the seam's own line does not run. It stays unlit: only
+   the line under the title row lights on hover and through a drag. */
 .grip {
   position: absolute;
   top: calc(#{$title-bar} / 2);
@@ -125,13 +125,6 @@
   border-radius: 1px;
   background: var(--cs-border-strong);
   pointer-events: none;
-  transition: background 120ms;
-
-  .splitter:hover &,
-  .splitter:focus-visible &,
-  .held & {
-    background: var(--cs-accent);
-  }
 }
 
 /* Over a backdrop the line is see-through and nothing is behind it, so the
