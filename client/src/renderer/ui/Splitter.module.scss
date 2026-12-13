@@ -109,6 +109,28 @@
   border-radius: var(--cs-radius-xl) 0 0 var(--cs-radius-xl);
 }
 
+/* The handle's pill, centred on the seam midway down the card under the
+   title row. It takes the light's colour on hover and through a drag, and
+   the light (::after) paints over it. */
+.grip {
+  position: absolute;
+  top: calc((100% + #{$title-bar}) / 2);
+  left: 50%;
+  width: 4px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--cs-border-strong);
+  pointer-events: none;
+  transition: background 120ms;
+
+  .splitter:hover &,
+  .splitter:focus-visible &,
+  .held & {
+    background: var(--cs-accent);
+  }
+}
+
 /* Over a backdrop the line is see-through and nothing is behind it, so the
    scene showed through it as a raw stripe: the panels' glass floor under it. */
 :global(html[data-backdrop]) .seam {
