@@ -3,12 +3,12 @@
 #   v<X.Y.Z>-nightly[.<n>]   the nightly
 # The scripts under tool/ still read the GitLab names, mapped here.
 #
-# Releases are GitHub Releases: stable is the release of its own tag (GitHub's
-# `latest` is its feed), and the nightly is the one rolling `nightly` release.
+# Releases publish to the R2 bucket behind updates.commandslate.ai, under
+# command-slate/desktop/<channel>/, which the installed app and the website read.
 #
 # Only the owner can run it: every job chain starts with an actor check, and the
 # two publish jobs also sit behind the `release` environment, the only place the
-# signing secrets are readable (limited to v* tags).
+# R2 and signing secrets are readable (limited to v* tags).
 name: release
 
 on:
@@ -29,6 +29,7 @@ env:
   CI_COMMIT_TAG: ${{ github.ref_name }}
   CI_PIPELINE_IID: ${{ github.run_number }}
   CI_PROJECT_DIR: ${{ github.workspace }}
+  PROJECT_SLUG: command-slate
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
@@ -59,10 +60,15 @@ jobs:
     needs: react-macos-package
     runs-on: [self-hosted, macOS-release]
     environment: release
-    permissions:
-      contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -129,10 +135,15 @@ jobs:
       # github.workspace is the host path; mount it so the env paths resolve.
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     environment: release
-    permissions:
-      contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
       # Signed checksum manifest (tool/sign_linux_manifest.sh); skipped when its
       # tool or JDK is missing.
       SSL_COM_USERNAME: ${{ secrets.SSL_COM_USERNAME }}
@@ -140,12 +151,6 @@ jobs:
       SSL_COM_CREDENTIAL_ID: ${{ secrets.SSL_COM_CREDENTIAL_ID }}
       SSL_COM_TOTP_SECRET: ${{ secrets.SSL_COM_TOTP_SECRET }}
     steps:
-      - run: |
-          apt-get update -qq && apt-get install -y -qq sudo git curl ca-certificates gpg
-          install -d -m 0755 /etc/apt/keyrings
-          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
-          apt-get update -qq && apt-get install -y -qq gh
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: react-linux, path: client/release }

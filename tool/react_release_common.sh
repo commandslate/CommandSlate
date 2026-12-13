@@ -18,7 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/nightly_common.sh"
 
 # Sets react_channel and react_version from CI_COMMIT_TAG, then the channel's
 # names from release_channels.ts: react_product, react_stem, react_linux_name,
-# react_app_id, react_feed_url and react_rolling_tag. Fails on any other tag, or on a tag whose
+# react_app_id and react_feed_path. Fails on any other tag, or on a tag whose
 # version is not client/package.json's.
 react_release_init() {
   local tag="${CI_COMMIT_TAG:-}" base
@@ -55,9 +55,9 @@ react_release_init() {
     const { RELEASE_CHANNELS } = await import("./src/shared/release_channels.ts");
     const c = RELEASE_CHANNELS[process.env.CHANNEL];
     if (!c) process.exit(1);
-    console.log([c.productName, c.artifactStem, c.linuxName, c.appId, c.feedUrl, c.rollingTag ?? ""].join("\t"));
+    console.log([c.productName, c.artifactStem, c.linuxName, c.appId, c.feedPath].join("\t"));
   ')" || { echo "react: no channel '$react_channel' in release_channels.ts" >&2; return 1; }
-  IFS=$'\t' read -r react_product react_stem react_linux_name react_app_id react_feed_url react_rolling_tag <<<"$names"
+  IFS=$'\t' read -r react_product react_stem react_linux_name react_app_id react_feed_path <<<"$names"
   export CS_RELEASE_CHANNEL="$react_channel"
   echo "react: $react_channel $react_version ($react_product)"
 }
@@ -95,7 +95,7 @@ react_stamp_engine_build_id() {
 react_engine_since_last() {
   local platform="$1" yml="$2" prefix="$3" id previous prev_version prev_id
   id="$(sed -n 's/^engineBuildId: //p' "$yml")"
-  previous="$(curl -fsSL --retry 2 "$react_feed_url/engine-build-id-$platform.txt" 2>/dev/null || true)"
+  previous="$("$rclone_exe" cat "r2:$R2_BUCKET/$prefix/engine-build-id-$platform.txt" 2>/dev/null || true)"
   read -r prev_version prev_id <<<"$previous" || true
   if [[ -z "$prev_version" ]]; then
     echo "react: engine changed (no earlier release's engine build id on this feed)"
@@ -110,33 +110,12 @@ react_engine_since_last() {
   fi
 }
 react_engine_record() {
-  local platform="$1" yml="$2" id dir
+  local platform="$1" yml="$2" prefix="$3" id file
   id="$(sed -n 's/^engineBuildId: //p' "$yml")"
-  dir="$(mktemp -d)"
-  echo "$react_version $id" >"$dir/engine-build-id-$platform.txt"
-  react_gh_upload "$dir/engine-build-id-$platform.txt"
-  rm -rf "$dir"
-}
-
-# Uploads files to this release's GitHub release, making the release first:
-# the channel's rolling one (`nightly`), else the tag's own. A file already
-# there is replaced. The mac and linux publishes race to make it, so a failed
-# create is fine once the release exists. Needs gh, GH_TOKEN and
-# GITHUB_REPOSITORY.
-#
-#   react_gh_upload <file>...
-react_gh_upload() {
-  local tag="${react_rolling_tag:-$CI_COMMIT_TAG}" repo="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}" args=()
-  if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
-    if [[ "$react_channel" == nightly ]]; then
-      args=(--prerelease --title "CommandSlate Nightly" --notes "The latest nightly build. Each publish replaces this release's feed files." --target "${GITHUB_SHA:-main}")
-    else
-      args=(--title "CommandSlate $react_version" --generate-notes --verify-tag)
-    fi
-    gh release create "$tag" --repo "$repo" "${args[@]}" >/dev/null 2>&1 \
-      || gh release view "$tag" --repo "$repo" >/dev/null || { echo "react: could not create release $tag" >&2; return 1; }
-  fi
-  gh release upload "$tag" --repo "$repo" --clobber "$@"
+  file="$(mktemp)"
+  echo "$react_version $id" >"$file"
+  nightly_upload "$file" "$prefix/engine-build-id-$platform.txt"
+  rm -f "$file"
 }
 
 # Fails unless node on PATH is 23.6 or later (client's engines field).

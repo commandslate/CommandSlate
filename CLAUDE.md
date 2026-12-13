@@ -22,8 +22,8 @@ Shipping: macOS (Apple Silicon, signed and notarized) and Linux (x86_64
 AppImage and .deb), on a `v<X.Y.Z>-stable` tag (the `release-a-react-version`
 skill) or a `v<X.Y.Z>-nightly[.<n>]` one (`release-a-nightly`). The version
 is `client/package.json`'s. `.github/workflows/release.yml` is the pipeline; each
-platform publishes only after its own verify passes, to a GitHub release. Installed apps update
-from `releases/latest/download` (stable) or the rolling `nightly` release (`src/shared/release_channels.ts`).
+platform publishes only after its own verify passes. Installed apps update
+from `https://updates.commandslate.ai/command-slate/desktop/<channel>/`.
 Windows is a real target but does not ship yet.
 
 ## Orientation
