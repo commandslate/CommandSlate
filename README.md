@@ -25,15 +25,6 @@ thread to open a PR or merge. Currently in beta.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    you([You]) -->|task or ticket| t1[Thread 1<br/>branch + worktree]
-    you -->|task or ticket| t2[Thread 2<br/>branch + worktree]
-    you -->|task or ticket| t3[Thread 3<br/>branch + worktree]
-    t1 & t2 & t3 -.->|diff| review{{You review}}
-    review -->|ask for a PR or merge| main[(main)]
-```
-
 - **One thread per piece of work.** Start a thread from a prompt or a ticket.
   Its agent works in the thread's worktrees and fans out to its own sub-agents
   when the work calls for it.
