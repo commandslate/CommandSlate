@@ -12,6 +12,8 @@ import styles from "./View.module.scss";
 
 export function View(props: {
   title: string;
+  /** Drawn in the title's place when given, like the open thread's editable title; it handles its own overflow. */
+  titleAs?: ReactNode;
   /** What stands before the title, like a bot's face. */
   icon?: ReactNode;
   sub?: string;
@@ -35,7 +37,7 @@ export function View(props: {
         )}
         {props.icon}
         <div className={styles.lead}>
-          <div className={styles.title}>{props.title}</div>
+          {props.titleAs ? <div className={styles.titleSlot}>{props.titleAs}</div> : <div className={styles.title}>{props.title}</div>}
           {props.caption ? (
             <div className={styles.caption}>
               {props.sub && <div className={styles.sub}>{props.sub}</div>}
