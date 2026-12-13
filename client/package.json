@@ -65,7 +65,7 @@
     "electron": "^45.5.0",
     "electron-builder": "26.18.0",
     "esbuild": "^0.28.0",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
     "sass": "^1.108.2",
     "storybook": "10.6.9",
     "typescript": "^5.9.0",
