@@ -88,6 +88,12 @@
   color: var(--cs-text-tertiary);
 }
 
+/* FileCard.tsx names each count; both stay grey with the rest. */
+.added,
+.removed {
+  color: var(--cs-text-tertiary);
+}
+
 .viewed {
   display: inline-flex;
   align-items: center;
