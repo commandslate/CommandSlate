@@ -17,17 +17,48 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
+# The runner keeps its caches in CI_CACHE between runs (tool/ci_cache.sh): the
+# cargo registry, npm, Electron and Playwright downloads, and each runner's
+# engine target/. actions/checkout's clean wipes anything kept in the
+# workspace, and actions/cache spent minutes uploading target/ to GitHub, so
+# neither is used.
 env:
   CI_PROJECT_DIR: ${{ github.workspace }}
-  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.tool/playwright
-  npm_config_cache: ${{ github.workspace }}/.tool/npm
+  CI_CACHE: /opt/actions-runner/_work/_ci-cache
+  CARGO_HOME: /opt/actions-runner/_work/_ci-cache/cargo
+  PLAYWRIGHT_BROWSERS_PATH: /opt/actions-runner/_work/_ci-cache/playwright
+  npm_config_cache: /opt/actions-runner/_work/_ci-cache/npm
   npm_config_prefer_offline: "true"
   npm_config_fetch_retries: "5"
-  electron_config_cache: ${{ github.workspace }}/.tool/electron
+  electron_config_cache: /opt/actions-runner/_work/_ci-cache/electron
   CARGO_NET_RETRY: "10"
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
+  # The image the other jobs run in (ci/images/linux.Dockerfile), built on this
+  # runner's host only when its inputs changed; otherwise a second's check.
+  # It runs on the host, as the runner's user, so it never checks out: container jobs
+  # leave root's files in the workspace, which a host checkout could not clean. It
+  # takes the three files the image is made from through the API instead.
+  ci-image:
+    runs-on: [self-hosted, linux-x64]
+    timeout-minutes: 30
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src="$(mktemp -d)"
+          trap 'rm -rf "$src"' EXIT
+          for f in ci/images/linux.Dockerfile tool/ci_apt_install.sh tool/fetch_node.sh tool/ci_image.sh; do
+            mkdir -p "$src/$(dirname "$f")"
+            curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/$f?ref=$GITHUB_SHA" -o "$src/$f"
+          done
+          bash "$src/tool/ci_image.sh" >> "$GITHUB_OUTPUT"
+
   changes:
     runs-on: [self-hosted, linux-x64]
     container:
@@ -49,34 +80,20 @@ jobs:
             rust: ['rust/**', '.github/**', 'tool/**']
 
   check-client:
-    needs: changes
+    needs: [ci-image, changes]
     if: needs.changes.outputs.client == 'true'
     runs-on: [self-hosted, linux-x64]
     container:
-      image: ubuntu:22.04
+      image: ${{ needs.ci-image.outputs.image }}
       # github.workspace is the host path; mount it so the env paths above resolve.
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: .tool
-          key: tool-${{ runner.os }}-client-${{ hashFiles('client/package-lock.json', 'rust/engine/Cargo.lock') }}
-          restore-keys: tool-${{ runner.os }}-client-
-      - uses: actions/cache@v4
-        with:
-          path: rust/engine/target
-          key: target-engine-${{ hashFiles('rust/engine/Cargo.lock') }}
-          restore-keys: target-engine-
+      - run: bash tool/ci_cache.sh
       - run: bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl unzip xz-utils ca-certificates libgtk-3-0 libnss3 libnspr4 libasound2 libgbm1 libxkbcommon0 libcups2 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libcairo2 libpango-1.0-0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 xvfb xauth dbus-x11
       - run: |
-          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup default stable
           cargo --version
-      - run: |
           source tool/fetch_node.sh
           echo "$node_dir/bin" >> "$GITHUB_PATH"
           (cd client && npm ci --no-audit --no-fund && node node_modules/electron/install.js && node node_modules/esbuild/install.js)
@@ -89,37 +106,22 @@ jobs:
           npm test
 
   check-engine:
-    needs: changes
+    needs: [ci-image, changes]
     if: needs.changes.outputs.engine == 'true'
     runs-on: [self-hosted, linux-x64]
     container:
-      image: ubuntu:22.04
+      image: ${{ needs.ci-image.outputs.image }}
       # github.workspace is the host path; mount it so the env paths above resolve.
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            rust/engine/target
-          key: engine-${{ hashFiles('rust/engine/Cargo.lock') }}
-          restore-keys: engine-
+      - run: bash tool/ci_cache.sh
       - run: bash tool/ci_apt_install.sh clang cmake pkg-config libssl-dev git curl ca-certificates
+      # The engine merges with `git merge-tree --write-tree` (git 2.38); the image has
+      # git-core's, jammy's own is 2.34.
       - run: |
-          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup default stable
           cargo --version
-      # The engine merges with `git merge-tree --write-tree` (git 2.38); jammy's own git is 2.34.
-      - run: |
-          apt-get update -qq && apt-get install -y -qq gnupg
-          install -d -m 0755 /etc/apt/keyrings
-          curl -fsSL --retry 5 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xE1DD270288B4E6030699E45FA1715D88E1DF1F24" | gpg --dearmor --yes -o /etc/apt/keyrings/git-core.gpg
-          echo "deb [signed-by=/etc/apt/keyrings/git-core.gpg] https://ppa.launchpadcontent.net/git-core/ppa/ubuntu jammy main" > /etc/apt/sources.list.d/git-core.list
-          apt-get update -qq && apt-get install -y -qq git
           git --version
       - run: |
           git config --global user.name "CommandSlate CI" && git config --global user.email "ci@commandslate.invalid"
@@ -128,20 +130,15 @@ jobs:
           cd rust/engine && cargo test -- --skip git::tests::refuses_a_write
 
   check-rust-fmt:
-    needs: changes
+    needs: [ci-image, changes]
     if: needs.changes.outputs.rust == 'true'
     runs-on: [self-hosted, linux-x64]
     container:
-      image: ubuntu:22.04
+      image: ${{ needs.ci-image.outputs.image }}
       # github.workspace is the host path; mount it so the env paths above resolve.
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: |
-          apt-get update -qq && apt-get install -y -qq curl ca-certificates gcc
-          command -v rustup >/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup component add rustfmt
           for crate in engine git-probe kokoro-synth; do (cd "rust/$crate" && cargo fmt --check) || exit 1; done

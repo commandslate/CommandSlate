@@ -39,9 +39,17 @@ Build, release and code-generation scripts. Run them from the repo root.
 
 ## CI images
 
-- `build_ci_image.sh`: the prebaked Linux packaging image.
+- `ci_image.sh`: the image every Linux CI job runs in
+  (`ci/images/linux.Dockerfile`: apt packages, git 2.38+, pinned Rust and
+  Node). The runner builds it on its host when a run needs a version it hasn't
+  got; the tag is a hash of its inputs, so editing them is all a change takes.
+  Bump Rust with `RUST_VERSION` there.
+- `ci_cache.sh`: points a check job's `rust/engine/target` at the runner's own
+  build folder and keeps the cargo, npm, Electron and Playwright downloads in
+  `/opt/actions-runner/_work/_ci-cache` between runs. Release builds don't use
+  it.
 - `ci_apt_install.sh`, `fetch_node.sh`: apt packages and a pinned Node for
-  Linux jobs.
+  Linux jobs (both no-ops in the CI image).
 
 ## Website changelog
 
