@@ -125,6 +125,9 @@ jobs:
           # A file of its own: the container's $HOME is not the euid's home, which git refuses to write.
           export GIT_CONFIG_GLOBAL="$RUNNER_TEMP/gitconfig"
           git config --global user.name "CommandSlate CI" && git config --global user.email "ci@commandslate.invalid"
+          # The workspace is owned by the runner's user, not the container's root: without this git
+          # (and the engine's in-process reads) will not open it as a repository.
+          git config --global --add safe.directory '*'
           cd rust/engine && cargo test
 
   check-rust-fmt:
