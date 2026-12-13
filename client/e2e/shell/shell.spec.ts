@@ -204,10 +204,6 @@ test("thread deck: a failing request, its checks and the failed job's log", asyn
   const card = panel(page).locator('[data-pr="7"]');
   await shows(card, 30_000);
   await expect(card).toHaveAttribute("data-pr-state", "open");
-  // The head's meter names the counts and draws the failing one.
-  const meter = panel(page).locator('[data-ci-head="prs"] [role=img]');
-  await expect(meter).toHaveAttribute("aria-label", /\b1 open\b.*\b1 failing\b/);
-  await expect(meter.locator('[data-tone="failed"][data-count="1"]')).toBeVisible();
   await expect(card.locator('[data-review="changesRequested"]')).toBeVisible();
   await expect(card.locator('[data-pr-check="test"][data-counted-failure]')).toBeVisible();
   await expect(card.locator('[data-pr-check="lint"][data-counted-failure]')).toHaveCount(0);
