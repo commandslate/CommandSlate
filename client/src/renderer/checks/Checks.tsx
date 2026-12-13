@@ -88,27 +88,10 @@ export function Checks() {
   return <ScopedChecks key={key} scopeKey={key} />;
 }
 
-/** The first read: the panel's shape drawn faintly, so it fills in rather than jumps. */
+/** The first read: a quiet spinner and its words, centred; no skeleton of lines. */
 function Reading() {
   return (
     <div className={styles.reading} data-empty="checks-reading" role="status" aria-label={l10n.ciReadingRepo}>
-      <div className={styles.ghostHead}>
-        <i className={styles.ghostBadge} />
-        <div className={styles.ghostLines}>
-          <i style={{ width: "46%" }} />
-          <i style={{ width: "28%" }} />
-        </div>
-      </div>
-      <i className={styles.ghostBar} />
-      {[0, 1].map((n) => (
-        <div key={n} className={styles.ghostCard}>
-          <i style={{ width: "52%" }} />
-          <i style={{ width: "34%" }} />
-          <i className={styles.ghostBar} />
-          <i style={{ width: "78%" }} />
-          <i style={{ width: "64%" }} />
-        </div>
-      ))}
       <span className={styles.readingSaid}>
         <LoaderCircle size={12} className={styles.spin} />
         {l10n.ciReadingRepo}
