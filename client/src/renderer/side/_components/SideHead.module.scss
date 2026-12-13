@@ -22,7 +22,7 @@
   padding: 0 var(--cs-space-md);
   border-radius: var(--cs-radius-sm);
   font-size: var(--cs-text-small);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--cs-text-primary);
 
   &:hover:not(:disabled) {
@@ -45,10 +45,11 @@
   min-width: 0;
 }
 
+/* Brought in is done, so its tick stays grey: nothing here needs a look. */
 .brought {
   flex: none;
   display: inline-flex;
-  color: var(--cs-success-text);
+  color: var(--cs-text-tertiary);
 }
 
 .grow {

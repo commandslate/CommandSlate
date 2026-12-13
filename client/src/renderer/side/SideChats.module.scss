@@ -21,7 +21,7 @@
   flex-direction: column;
   gap: var(--cs-space-xl);
   padding: var(--cs-space-lg);
-  border-top: 1px solid var(--cs-border);
+  border-top: 1px solid $soft-rule;
 }
 
 /* Holds the room over the box while there is no side chat to show. */
@@ -29,5 +29,5 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  border-top: 1px solid var(--cs-border);
+  border-top: 1px solid $soft-rule;
 }
