@@ -97,16 +97,19 @@
 
 /* Before a rounded card (panel-card) the light traces the card's edge, from
    under its title row to the gap at its foot, round both corners, rather
-   than running the window's height straight across them. */
+   than running the window's height straight across them. Past each curve
+   it runs on along the card's top and bottom border and fades into it, so
+   the lit edge tucks under the border instead of stopping at the corner. */
 .x.card::after {
   top: $title-bar;
   bottom: $card-gap;
   left: 1px;
-  width: var(--cs-radius-xl);
+  width: calc(var(--cs-radius-xl) * 4);
   background: none;
   border: 1.5px solid var(--cs-accent);
   border-right: none;
   border-radius: var(--cs-radius-xl) 0 0 var(--cs-radius-xl);
+  mask-image: linear-gradient(to right, #000 var(--cs-radius-xl), transparent);
 }
 
 /* The handle's pill, centred on the seam midway down the card under the
