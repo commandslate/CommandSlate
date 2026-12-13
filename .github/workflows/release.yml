@@ -69,13 +69,12 @@ jobs:
         with: { name: react-macos, path: client/release }
       - run: bash tool/publish_react.sh macos
 
-  # The self-hosted Linux runner, in the prebaked jammy image (ci/images/react-linux.Dockerfile,
-  # built there by tool/build_ci_image.sh), so every bundled binary links glibc 2.35.
+  # The self-hosted Linux runner, in ubuntu:22.04, so every bundled binary links glibc 2.35.
   react-linux-package:
     if: github.actor == 'krnblds'
     runs-on: [self-hosted, linux-x64]
     container:
-      image: commandslate-ci/react-linux:jammy-1
+      image: ubuntu:22.04
       # github.workspace is the host path; mount it so the env paths resolve.
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 120
@@ -126,7 +125,7 @@ jobs:
     needs: [react-linux-package, react-linux-verify]
     runs-on: [self-hosted, linux-x64]
     container:
-      image: commandslate-ci/react-linux:jammy-1
+      image: ubuntu:22.04
       # github.workspace is the host path; mount it so the env paths resolve.
       options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     environment: release
@@ -142,6 +141,7 @@ jobs:
       SSL_COM_TOTP_SECRET: ${{ secrets.SSL_COM_TOTP_SECRET }}
     steps:
       - run: |
+          apt-get update -qq && apt-get install -y -qq sudo git curl ca-certificates gpg
           install -d -m 0755 /etc/apt/keyrings
           curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli.gpg
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
