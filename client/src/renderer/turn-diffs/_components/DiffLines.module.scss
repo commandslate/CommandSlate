@@ -24,34 +24,30 @@
   @include code-tokens;
   display: flex;
   align-items: flex-start;
-  border-left: 3px solid transparent;
   min-height: 1.5em;
 
+  /* The wash and the +/- glyph say it; the line number stays grey and no edge bar repeats it. */
   &[data-kind="add"] {
     background: var(--cs-success-subtle);
-    border-left-color: var(--cs-success-fill);
 
-    .number,
     .glyph {
       color: var(--cs-success-text);
     }
 
     mark {
-      background: color-mix(in srgb, var(--cs-success-fill) 35%, transparent);
+      background: color-mix(in srgb, var(--cs-success-fill) 25%, transparent);
     }
   }
 
   &[data-kind="remove"] {
     background: var(--cs-danger-subtle);
-    border-left-color: var(--cs-danger-fill);
 
-    .number,
     .glyph {
       color: var(--cs-danger-text);
     }
 
     mark {
-      background: color-mix(in srgb, var(--cs-danger-fill) 35%, transparent);
+      background: color-mix(in srgb, var(--cs-danger-fill) 25%, transparent);
     }
   }
 
@@ -103,7 +99,7 @@
   min-width: 0;
 
   & + & {
-    border-left: 1px solid var(--cs-border);
+    border-left: 1px solid $soft-rule;
   }
 
   /* A short line beside a wrapped one still washes its whole side. */
