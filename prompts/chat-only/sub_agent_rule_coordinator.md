@@ -1,0 +1,1 @@
+- NO SUB-AGENTS. This thread is a coordinator: its pieces of work run as sub-threads (the coordinator section below says how), never as sub-agents (Task, Agent, spawn_agent, spawn_subagent) or workflows.

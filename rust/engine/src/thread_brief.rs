@@ -55,6 +55,7 @@ fn source(key: &str) -> &'static str {
         "chat-only/ship_changed" => prompt!("chat-only/ship_changed"),
         "chat-only/sub_agent_rule_budget" => prompt!("chat-only/sub_agent_rule_budget"),
         "chat-only/sub_agent_rule_per_repo" => prompt!("chat-only/sub_agent_rule_per_repo"),
+        "chat-only/sub_agent_rule_coordinator" => prompt!("chat-only/sub_agent_rule_coordinator"),
         "director/unresolved_workspace_dir" => prompt!("director/unresolved_workspace_dir"),
         "director/autostart_discuss" => prompt!("director/autostart_discuss"),
         "director/autostart_auto" => prompt!("director/autostart_auto"),
@@ -299,6 +300,10 @@ pub fn ship_changed_note_for(rule: &str) -> String {
 }
 
 fn sub_agent_rule(input: &Input, per_repo: bool) -> String {
+    // A coordinator's pieces are sub-threads: no budget rule invites sub-agents beside them.
+    if matches!(input.coordination, Some(Coordination::Coordinator { .. })) {
+        return render("chat-only/sub_agent_rule_coordinator", &[]);
+    }
     if per_repo {
         let hint = match input.provider_id.as_str() {
             "codex" => render("repo-sub-agents/spawn_hint_codex", &[]),
@@ -428,7 +433,9 @@ fn solo_bootstrap(input: &Input) -> String {
         [only] => only.to_string(),
         _ => render("chat-only/main_mode_any_base", &[]),
     };
-    let per_repo = input.repos.len() >= 2 && input.max_sub_agents <= 0;
+    // A coordinator is offered no per-repo sub-agents: its pieces are sub-threads.
+    let coordinates = matches!(input.coordination, Some(Coordination::Coordinator { .. }));
+    let per_repo = input.repos.len() >= 2 && input.max_sub_agents <= 0 && !coordinates;
     let main_mode = if input.merge_to_main { render("chat-only/main_mode", &[("base", &base_name)]) } else { String::new() };
     let custom = if input.custom_system_prompt.trim().is_empty() { String::new() } else { format!("\n{}\n", input.custom_system_prompt) };
     let intro = if per_repo { "chat-only/intro_per_repo" } else { "chat-only/intro" };
@@ -708,6 +715,24 @@ mod tests {
             autostart: "off".into(),
             ..Input::default()
         }
+    }
+
+    #[test]
+    fn a_coordinator_is_offered_no_sub_agents_only_sub_threads() {
+        let lead = Some(Coordination::Coordinator { thread_id: "t-1".into(), opens_request: false });
+        let budgeted = Input { max_sub_agents: 3, coordination: lead.clone(), ..input(vec![repo("App")]) };
+        let per_repo = Input { coordination: lead, ..input(vec![repo("App"), repo("Api")]) };
+        for coordinator in [budgeted, per_repo] {
+            let text = briefing(&coordinator);
+            assert!(text.contains("- NO SUB-AGENTS. This thread is a coordinator"), "{text}");
+            assert!(text.contains("SUB-THREADS, NEVER SUB-AGENTS"), "{text}");
+            assert!(!text.contains("unless the operator asks for them"), "no opening for sub-agents: {text}");
+            assert!(!text.contains("its own sub-agent"), "{text}");
+            assert!(!text.contains("AT MOST"), "{text}");
+        }
+        // A thread that does not coordinate keeps its own rule.
+        assert!(solo_bootstrap(&input(vec![repo("App")])).contains("DO THE WORK YOURSELF. Do not spawn sub-agents"));
+        assert!(solo_bootstrap(&input(vec![repo("App"), repo("Api")])).contains("its own sub-agent"));
     }
 
     #[test]
