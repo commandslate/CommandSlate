@@ -17,7 +17,7 @@ export const DOCS = `${SAMPLE_ROOT}/acme-docs`;
 export const READY: EngineStatus = {
   state: "ready",
   dataDir: "/Users/sample/.commandslate",
-  engineVersion: "1.4.0",
+  engineVersion: "0.1.1",
   capabilities: ["thr2", "res1", "usage1", "run1", "wt1", "mcp1", "slash2", "diag1", "acct1", "wset1"],
 };
 
