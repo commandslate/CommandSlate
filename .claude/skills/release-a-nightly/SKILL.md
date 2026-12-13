@@ -12,7 +12,7 @@ Nightly is its own release stream beside the stable channel
   `client/package.json` already says.
 - **Any branch.** Tag the commit to ship where it is; it need not be on
   `main`.
-- **Its own tag and feed.** A nightly tag runs `ci/react.yml` for the nightly
+- **Its own tag and feed.** A nightly tag runs `.github/workflows/release.yml` for the nightly
   channel and publishes to `command-slate/desktop/nightly/`; the stable feed
   is never written.
 
@@ -34,7 +34,7 @@ v<X.Y.Z>-nightly[.<n>]
 - **Annotated** (`git tag -a`). Its message is the release notes: a few plain
   operator-facing lines on what this nightly is for and what to try, not
   commit subjects.
-- The build number is the pipeline's (`CI_PIPELINE_IID`), not part of the
+- The build number is the workflow run number (mapped to `CI_PIPELINE_IID`), not part of the
   tag: the app version is `X.Y.Z-nightly.<build>`, so a later nightly is an
   update to an earlier one.
 
@@ -61,7 +61,7 @@ v<X.Y.Z>-nightly[.<n>]
    ```
    Push the tag only; if the tag's commit is not on the remote yet, pushing
    the tag carries it.
-6. **Watch the pipeline** (`ci/react.yml`), each platform on its own:
+6. **Watch the workflow run** (`gh run watch`, `.github/workflows/release.yml`), each platform on its own:
    `react-macos-package` → `-verify` → `-publish`, and
    `react-linux-package` → `-verify` (three clean images) → `-publish`.
 
@@ -86,7 +86,7 @@ next one through their own updater.
 - **`tag version (...) != client/package.json version (...)`**:
   retag with the version at that commit (next `.<n>`; never move or delete a
   pushed tag).
-- **R2 or signing variables empty in publish**: the tag is not protected.
+- **R2 variables empty in publish**: the job didn't run in the `release` environment (the tag must match `v*`, pushed by the owner).
   `v*` tags are; check the tag matches that pattern.
 - **`needs Node 23.6 or later`**: the runner's PATH; tell the user, it is
   machine setup.

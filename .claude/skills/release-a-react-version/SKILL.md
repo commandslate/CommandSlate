@@ -18,7 +18,7 @@ channel table, what ships in the app, signing, and the Linux packaging.
 | Version | `client/package.json` `version` |
 | Installs as | CommandSlate, data root `commandslate` (earlier stables' `commandslate-react` is moved in on first start) |
 | Platforms | macOS arm64 (signed, notarized), Linux x64 AppImage and .deb |
-| Pipeline | `ci/react.yml` |
+| Pipeline | `.github/workflows/release.yml` (GitHub Actions) |
 | Feed | `https://updates.commandslate.ai/command-slate/desktop/stable/` |
 
 The stable and nightly rules are anchored with `$`, so neither tag runs the
@@ -28,7 +28,7 @@ other's channel.
 
 - `X.Y.Z` must equal `client/package.json`'s `version`:
   `node -p 'require("./client/package.json").version'`.
-  `react_release_init` (`tool/react_release_common.sh`) fails the pipeline on
+  `react_release_init` (`tool/react_release_common.sh`) fails the workflow run on
   a mismatch.
 - A stable `X.Y.Z` ships once. An installed app on `X.Y.Z` never takes a
   second `X.Y.Z`, so there's no `.2`. Check the tag is free first:
@@ -82,9 +82,11 @@ other's channel.
    ```
    git push origin main v<X.Y.Z>-stable
    ```
-   `v*` tags are protected, and that protection is what gives the publish jobs
-   the R2 and signing variables.
-7. **Watch `ci/react.yml`.** Each platform runs on its own:
+   Only the repository owner's tag push starts the release, and the publish
+   jobs read the R2 secrets from the `release` environment, which only `v*`
+   tags can use.
+7. **Watch the `release` workflow** (`gh run watch`, or the Actions tab).
+   Each platform runs on its own:
    - macOS: `react-macos-package` (build, sign, notarize, staple), then
      `react-macos-publish`. There is no verify job.
    - Linux: `react-linux-package` (built on jammy, for the glibc floor), then
@@ -119,8 +121,8 @@ mention it.
   or delete it: bump to the next patch and tag again.
 - **`'...' is not a desktop release tag`**: the tag isn't `v<X.Y.Z>-stable`.
   Check for a stray `.`, a missing `v` or a `.<n>` suffix.
-- **R2 or signing variables empty in publish**: the tag isn't protected.
-  Check it matches `v*`.
+- **R2 variables empty in publish**: the job didn't run in the `release`
+  environment. Check the tag matches `v*` and the push came from the owner.
 - **`needs Node 23.6 or later`**: the runner's PATH is wrong. That's machine
   setup, so tell the user.
 - **Notarization or signing errors**: use the `macos-signing-setup` skill.

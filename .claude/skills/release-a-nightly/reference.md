@@ -11,7 +11,7 @@ to its own channel so it can be installed and tried beside the stable app.
 It is the preview of the `stable` channel (tag `v<X.Y.Z>-stable`), which
 `client/README.md` ("Releasing") covers. Both are versioned by
 `client/package.json`, published under
-`command-slate/desktop/<channel>/`, and run `ci/react.yml`.
+`command-slate/desktop/<channel>/`, and run `.github/workflows/release.yml`.
 
 ## Cutting one
 
@@ -20,8 +20,8 @@ It is the preview of the `stable` channel (tag `v<X.Y.Z>-stable`), which
    checks it.
 2. Tag the commit with an annotated tag; its message is the release notes.
    A second nightly of the same version adds a number: `v0.1.10-nightly.2`.
-3. Push the tag. It must be a protected tag (`v*` already is), or the R2
-   and signing variables are not given to the publish jobs.
+3. Push the tag. It must match `v*` and be pushed by the owner, or the publish
+   jobs don't run in the `release` environment and get no R2 variables.
 
 The stable and nightly rules are anchored with `$`, so a nightly tag never
 publishes a stable release, and a stable tag never runs a nightly.
@@ -43,7 +43,7 @@ Codex and Grok configs in your home folder, and anything they register there.
 ## Versions and updates
 
 The app version is `<X.Y.Z>-nightly.<build>` (`<X.Y.Z>~nightly.<build>` in the
-.deb), with the pipeline's number (`CI_PIPELINE_IID`) as the build, so a later
+.deb), with the workflow run number (`CI_PIPELINE_IID`) as the build, so a later
 nightly of the same version is still an update, and every nightly sorts before
 the stable `<X.Y.Z>`. electron-updater reads `latest-mac.yml` or
 `latest-linux.yml` from the feed baked into the app. On macOS it installs the

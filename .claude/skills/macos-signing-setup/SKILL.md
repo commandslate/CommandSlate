@@ -13,7 +13,7 @@ A macOS release goes through two trust steps, each with its own secret:
 | **Notarization** | Apple scanned it; Gatekeeper opens it without warning | App Store Connect API key (`.p8`) | A file on the runner, named in `~/Developer/.env.secrets` |
 
 Both run in `tool/package_react_macos.sh` (the `react-macos-*` jobs in
-`ci/react.yml`). It reads the secrets file (`nightly_read_signing_secrets` in
+`.github/workflows/release.yml`). It reads the secrets file (`nightly_read_signing_secrets` in
 `tool/nightly_common.sh`), hands the identity and notary credentials to
 electron-builder, which signs with the hardened runtime
 (`client/build/entitlements.mac.plist`) and notarizes the app, then signs,
@@ -30,7 +30,7 @@ ID signature, so there is no separate update key.
   them.
 - Keychain, CI variable and runner changes alter machine and account state.
   Say what you are about to change and get the operator's go-ahead.
-- The operator does every step that needs an Apple or GitLab login, or the
+- The operator does every step that needs an Apple or GitHub login, or the
   keychain password. You prepare the commands, run the checks and read the
   results.
 
@@ -54,11 +54,12 @@ Get these before starting. The Apple certificate alone is not enough.
    password + team ID. Prefer the API key: it needs no unlocked login keychain
    and no 2FA.)
 3. **The macOS runner's details**: which Mac, and **which user account
-   `gitlab-runner` runs as**. That decides whose `$HOME`, whose keychain and
+   the GitHub Actions runner service runs as** (`actions.runner.*` in `launchctl list`). That decides whose `$HOME`, whose keychain and
    which secrets file the job sees.
 4. **The login (or build) keychain password** on the runner, typed by them,
    and how it gets unlocked for unattended builds.
-5. **GitLab access**, and confirmation that `v*` tags are **Protected tags**.
+5. **GitHub access**, and confirmation that the repo's `release` environment
+   is limited to `v*` tags.
 
 ## Setup
 
@@ -99,7 +100,7 @@ MACOS_NOTARY_KEY_ID=<KEYID>
 MACOS_NOTARY_ISSUER=<issuer-uuid>
 ```
 
-If `gitlab-runner` runs as a different account, either put the file in *that*
+If the runner service runs as a different account, either put the file in *that*
 account's home, or set `MACOS_SECRETS_ENV` to an absolute path in the runner's
 environment.
 
@@ -151,5 +152,5 @@ to open the packaged app on a scratch home; CI no longer does.
 | "User interaction is not allowed" | Keychain locked, or no `set-key-partition-list` for codesign |
 | Notarization "Invalid" | `xcrun notarytool log <id>` with the same credentials; usually an unsigned nested binary, missing hardened runtime or timestamp |
 | A bundled binary exits 137 | The hardened runtime killed it; check `client/build/entitlements.mac.plist` |
-| Job killed around 60 min | Notarization queue; the runner's `maximum_timeout` caps the job timeout |
-| Protected variables empty in the job | The tag is not a Protected tag |
+| Job killed around 60 min | Notarization queue; the workflow's `timeout-minutes` caps the job |
+| Environment secrets empty in the job | The job didn't run in the `release` environment (tag not `v*`, or not pushed by the owner) |
