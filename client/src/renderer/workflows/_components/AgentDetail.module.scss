@@ -52,10 +52,8 @@
 
 .eyebrow {
   @include truncate;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
   color: var(--cs-text-tertiary);
 }
 
@@ -129,7 +127,7 @@
   row-gap: var(--cs-space-xs);
   margin-top: var(--cs-space-lg);
   padding-top: var(--cs-space-sm);
-  border-top: 1px solid var(--cs-border);
+  border-top: 1px solid $soft-rule;
   font-size: var(--cs-text-tiny);
   color: var(--cs-text-tertiary);
 }

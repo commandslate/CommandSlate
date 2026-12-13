@@ -8,15 +8,13 @@
   padding: var(--cs-space-md);
 }
 
-/* Small capitals, tracked out, as the cards' own section labels. */
+/* A quiet group label in tertiary text, as the cards' own section labels. */
 .heading {
   @include truncate;
   flex: none;
   padding-top: var(--cs-space-sm);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
   color: var(--cs-text-tertiary);
 }
 

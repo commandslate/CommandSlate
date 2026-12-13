@@ -46,12 +46,12 @@
   border-radius: 4px;
   font-size: var(--cs-text-tiny);
   color: var(--cs-text-secondary);
-  background: var(--cs-hover);
+  background: $soft-chip;
   overflow-wrap: anywhere;
 
+  /* A yes reads in plain text, a no fades: no green. */
   &[data-tone="yes"] {
-    color: var(--cs-success-text);
-    background: var(--cs-success-subtle);
+    color: var(--cs-text-primary);
   }
 
   &[data-tone="no"] {
@@ -63,36 +63,28 @@
   padding: 1px 6px;
   border-radius: 4px;
   font-size: var(--cs-text-tiny);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--cs-text-tertiary);
-  background: var(--cs-hover);
+  background: $soft-chip;
 
+  /* Only the gravest severity takes colour; a warning is a shade stronger grey. */
   &[data-tone="danger"] {
     color: var(--cs-danger-text);
     background: var(--cs-danger-subtle);
   }
 
   &[data-tone="warning"] {
-    color: var(--cs-warning-text);
-    background: var(--cs-warning-subtle);
+    color: var(--cs-text-secondary);
   }
 }
 
-/* The rail takes the severity's colour. */
+/* The severity pill tells the tone; the rail stays a neutral rule. */
 .record {
   display: flex;
   flex-direction: column;
   gap: 1px;
   padding-left: var(--cs-space-md);
-  border-left: 2px solid var(--cs-border-strong);
-
-  &[data-tone="danger"] {
-    border-left-color: var(--cs-danger-text);
-  }
-
-  &[data-tone="warning"] {
-    border-left-color: var(--cs-warning-text);
-  }
+  border-left: 2px solid $soft-rule;
 
   > .wrap {
     padding-bottom: var(--cs-space-xs);
@@ -180,7 +172,7 @@
   min-width: 56px;
   padding: var(--cs-space-xs) var(--cs-space-sm);
   border-radius: var(--cs-radius-sm);
-  background: var(--cs-hover);
+  background: $soft-chip;
 }
 
 .statValue {
@@ -227,10 +219,11 @@
 .track {
   height: 4px;
   border-radius: 2px;
-  background: var(--cs-border);
+  background: $soft-chip;
   overflow: hidden;
 }
 
+/* The top bar stands out by weight of grey, not by the accent. */
 .fill {
   height: 100%;
   border-radius: 2px;
@@ -238,7 +231,7 @@
   opacity: 0.55;
 
   &[data-top] {
-    background: var(--cs-accent);
+    background: var(--cs-text-secondary);
     opacity: 1;
   }
 }
