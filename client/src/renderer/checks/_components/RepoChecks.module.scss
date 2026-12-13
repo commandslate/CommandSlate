@@ -1,22 +1,22 @@
 @use "../../styles/mixins" as *;
 
-/* The gutter every line after the head starts on: under the branch's name, past its dot and glyph. */
-$gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
+/* The gutter every line after the head starts on: under the branch's name, past its glyph. */
+$gutter: calc(var(--cs-space-md) + 13px + 6px);
 
-/* A repo as a soft card, edged in a shade of its run's colour so a failing one reads first. */
+/* A repo as a flat card; only a failing one takes a shade of red on its edge. */
 .repo {
   flex: none;
   display: flex;
   flex-direction: column;
   padding: 6px var(--cs-space-xs) var(--cs-space-xs);
-  border: 1px solid color-mix(in srgb, var(--tone, var(--cs-text-primary)) 14%, $soft-rule);
+  border: 1px solid $soft-rule;
   border-radius: var(--cs-radius-lg);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tone, var(--cs-text-primary)) 5%, transparent), color-mix(in srgb, var(--cs-text-primary) 2%, transparent) 64px);
+  background: color-mix(in srgb, var(--cs-text-primary) 2%, transparent);
   animation: arrive var(--cs-motion-slow) ease-out both;
   transition: border-color var(--cs-motion-slow) ease;
 
-  &:not([data-tone]) {
-    --tone: var(--cs-text-primary);
+  &[data-tone="failed"] {
+    border-color: color-mix(in srgb, var(--cs-danger-text) 22%, $soft-rule);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -39,34 +39,6 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
   min-width: 0;
   min-height: 24px;
   padding: 0 var(--cs-space-md);
-}
-
-/* The run's state as a lit dot before the branch, ringed in its own colour; it breathes while the run goes. */
-.dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tone, var(--cs-text-disabled));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone, var(--cs-text-disabled)) 20%, transparent);
-
-  &:not([data-tone]) {
-    --tone: var(--cs-text-disabled);
-  }
-
-  &[data-tone="running"] {
-    animation: pulse 1.8s ease-in-out infinite;
-
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
-  }
-}
-
-@keyframes pulse {
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 8%, transparent);
-  }
 }
 
 .branchIcon {
@@ -97,7 +69,6 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
   height: 20px;
   padding: 0 var(--cs-space-md);
   border-radius: var(--cs-radius-pill);
-  border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
   font-size: var(--cs-text-tiny);
   font-weight: 600;
@@ -170,8 +141,8 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
     flex: 1;
     min-width: 6px;
     height: 14px;
-    margin: -4px 0;
-    padding: 4px 0;
+    margin: -5px 0;
+    padding: 5px 0;
     background: var(--tone);
     background-clip: content-box;
     border-radius: var(--cs-radius-pill);
@@ -218,7 +189,7 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
   flex-direction: column;
 }
 
-/* A group's head: its colour, its name, how many, and its fold at the far right. */
+/* A group's head: its name, how many, and its fold at the far right. */
 .groupHead {
   @include row;
   gap: var(--cs-space-md);
@@ -245,19 +216,9 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
   }
 }
 
-.swatch {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--tone);
-}
-
 .groupName {
   font-size: var(--cs-text-tiny);
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 600;
 
   .group[data-tone="failed"] & {
     color: var(--cs-danger-text);
@@ -321,7 +282,7 @@ $gutter: calc(var(--cs-space-md) + 8px + 6px + 13px + 6px);
 
 /* A passed run's bars sit back further than its pill and dot. */
 .stages > button[data-tone="passed"] {
-  background: color-mix(in srgb, var(--cs-text-tertiary) 45%, transparent);
+  background-color: color-mix(in srgb, var(--cs-text-tertiary) 45%, transparent);
 }
 
 .repo[data-tone="skipped"],

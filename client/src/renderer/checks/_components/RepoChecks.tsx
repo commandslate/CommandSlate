@@ -1,4 +1,4 @@
-// One repo in the Checks panel, as a card: its branch and how its run stands,
+// One repo in the Checks panel, as a flat card: its branch and how its run stands (a pill),
 // a line of its repo, PR/MR, when it last moved and how many jobs are done, a
 // bar per job in the run's order, then its checks in a group per state, worst
 // first, each group folding open or shut. In a failing run the groups that
@@ -70,7 +70,6 @@ export function RepoChecks(props: {
   return (
     <section className={styles.repo} data-ci-repo={repo.repo} data-tone={repo.state}>
       <div className={styles.head}>
-        <span className={styles.dot} data-tone={repo.state} aria-hidden />
         <BranchIcon size={13} className={styles.branchIcon} aria-hidden />
         <span className={styles.name} title={`${repo.repo} · ${repo.branch}`}>
           {repo.branch.replace(/^refs\/tags\//, "")}
@@ -110,7 +109,8 @@ export function RepoChecks(props: {
         )}
         {repo.checks.length > 0 && <span className={styles.fact}>{l10n.ciJobsDone(done, repo.checks.length)}</span>}
       </div>
-      {repo.checks.length > 0 && (
+      {/* One job's bar would only repeat the pill. */}
+      {repo.checks.length > 1 && (
         <div className={styles.stages} data-ci-stages>
           {repo.checks.map((check, i) => {
             const said = l10n.ciStage(check.name, l10n.ciRunState[countedState(check)], checkDuration(check, now));
@@ -147,7 +147,6 @@ export function RepoChecks(props: {
                   data-action="ci-group"
                   onClick={() => setOpened((was) => ({ ...was, [group.state]: !open }))}
                 >
-                  <span className={styles.swatch} aria-hidden />
                   <span className={styles.groupName}>{l10n.ciGroup[group.state]}</span>
                   <Count value={group.checks.length} />
                   <ChevronRight size={13} className={styles.chevron} aria-hidden />
