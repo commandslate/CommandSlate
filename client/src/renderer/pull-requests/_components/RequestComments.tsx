@@ -4,7 +4,7 @@
 // accordion: its row says how many there are and opens them. Read-only; what
 // other people wrote is drawn as markdown with no HTML and no remote images.
 import { ChevronRight, FileCode, LoaderCircle, MessageSquare, RotateCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { PullRequestComment } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
@@ -20,7 +20,8 @@ const LATEST = 8;
 
 type Shown = { kind: "reading" } | { kind: "read"; comments: PullRequestComment[] } | { kind: "failed"; error: string };
 
-export function RequestComments(props: { now: number; read: () => Promise<CommentsRead> }) {
+/** [end] sits at the right of the fold's line, so the card's footer is one line. */
+export function RequestComments(props: { now: number; read: () => Promise<CommentsRead>; end?: ReactNode }) {
   const t = l10n.pullRequests;
   const [shown, setShown] = useState<Shown>({ kind: "reading" });
   const [attempt, setAttempt] = useState(0);
@@ -55,10 +56,11 @@ export function RequestComments(props: { now: number; read: () => Promise<Commen
           <span>{label}</span>
         </button>
         {shown.kind !== "reading" && (
-          <IconButton className={styles.again} title={t.commentsAgain} aria-label={t.commentsAgain} data-action="read-pr-comments" onClick={() => setAttempt((n) => n + 1)}>
+          <IconButton title={t.commentsAgain} aria-label={t.commentsAgain} data-action="read-pr-comments" onClick={() => setAttempt((n) => n + 1)}>
             <RotateCw size={11} />
           </IconButton>
         )}
+        {props.end && <span className={styles.end}>{props.end}</span>}
       </div>
       {shown.kind === "failed" && <div className={styles.note}>{t.commentsUnreadable(shown.error)}</div>}
       {shown.kind === "read" && opens && (
