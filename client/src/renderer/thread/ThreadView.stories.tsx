@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { CLAUDE, CODEX, engine, view, WORK } from "../../../.storybook/fixtures/accounts.ts";
 import { mocked } from "../../../.storybook/mocks/index.ts";
+import { PROVIDERS } from "../../../.storybook/samples/sidebar.tsx";
 import { API, BOARD, CHAT, CHECKOUTS, MESSAGES, READY, sampleThreadWork } from "../../../.storybook/mocks/sampleBoard.ts";
 import type { EnvironmentStatus } from "../../shared/bridge.ts";
 import { l10n } from "../l10n.ts";
@@ -101,6 +103,27 @@ const onAir = (env: EnvironmentStatus) =>
 
 /** Runs on another computer: its name and connection sit on their own line under the composer's bar. */
 export const OnAnotherComputer: Story = { parameters: onAir(MACBOOK_AIR) };
+
+/**
+ * The whole bar on a thread on another computer: repos, shipping, the
+ * account and the model in the bar, and the computer on its line under it.
+ */
+export const OnAnotherComputerFullBar: Story = {
+  parameters: (() => {
+    const air = onAir({ ...MACBOOK_AIR, capabilities: [...(READY.capabilities ?? []), "ship1", "hacct1"] });
+    // The account chip reads this computer's accounts view, so this one serves it too.
+    const accounts = engine(view([{ ...CLAUDE, threadSlotId: WORK.id }, CODEX]));
+    return mocked({
+      store: {
+        ...air.store,
+        status: { ...READY, capabilities: [...(READY.capabilities ?? []), "hacct1"] },
+        providers: PROVIDERS,
+        tuning: { type: "tuning", provider: "claude", model: "sonnet", effort: "high", picked: true },
+      },
+      bridge: { ask: { threadWork: sampleThreadWork, ...accounts.bridge?.ask } },
+    });
+  })(),
+};
 
 /** That computer is out of reach: the chip says so, and a note over the composer offers Reconnect. */
 export const OnAnotherComputerOffline: Story = { parameters: onAir({ ...MACBOOK_AIR, state: "offline" }) };
