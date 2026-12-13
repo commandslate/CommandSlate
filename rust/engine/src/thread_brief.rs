@@ -49,10 +49,8 @@ fn source(key: &str) -> &'static str {
         "chat-only/edit_tools_claude" => prompt!("chat-only/edit_tools_claude"),
         "chat-only/edit_tools_codex" => prompt!("chat-only/edit_tools_codex"),
         "chat-only/reply_rule" => prompt!("chat-only/reply_rule"),
-        "tools/ship_mode_guard" => prompt!("tools/ship_mode_guard"),
-        "tools/ship_mode_auto" => prompt!("tools/ship_mode_auto"),
-        "tools/ship_mode_auto_merge" => prompt!("tools/ship_mode_auto_merge"),
-        "chat-only/ship_changed" => prompt!("chat-only/ship_changed"),
+        "tools/ship_mode_ask_each_time" => prompt!("tools/ship_mode_ask_each_time"),
+        "tools/ship_mode_full_access" => prompt!("tools/ship_mode_full_access"),
         "chat-only/sub_agent_rule_budget" => prompt!("chat-only/sub_agent_rule_budget"),
         "chat-only/sub_agent_rule_per_repo" => prompt!("chat-only/sub_agent_rule_per_repo"),
         "chat-only/sub_agent_rule_coordinator" => prompt!("chat-only/sub_agent_rule_coordinator"),
@@ -283,21 +281,11 @@ fn branch_rule(input: &Input) -> String {
     format!("{branch}{title}")
 }
 
-/// ship1: the rule for shipping setting [ship]. It lives once, after the
-/// push, request and merge tool descriptions (`mcp_server/requests.rs`); the
-/// briefing does not repeat it, and a mid-thread change is sent with it.
-pub fn ship_rule_for(ship: crate::threads::Ship) -> String {
-    match (ship.auto, ship.merge) {
-        (false, _) => render("tools/ship_mode_guard", &[]),
-        (true, false) => render("tools/ship_mode_auto", &[]),
-        (true, true) => render("tools/ship_mode_auto_merge", &[]),
-    }
-}
-
-/// ship1: what a conversation is told when the operator changes the thread's
-/// shipping setting (setThreadShip) mid-thread: [rule], the setting as it is now.
-pub fn ship_changed_note_for(rule: &str) -> String {
-    render("chat-only/ship_changed", &[("ship_rule", rule)])
+/// ship1: the shipping rule for a thread on Full access ([on_ask]) or Ask
+/// each time. It lives once, after the push, request and merge tool
+/// descriptions (`mcp_server/requests.rs`); the briefing does not repeat it.
+pub fn ship_rule_for(on_ask: bool) -> String {
+    render(if on_ask { "tools/ship_mode_full_access" } else { "tools/ship_mode_ask_each_time" }, &[])
 }
 
 fn sub_agent_rule(input: &Input, per_repo: bool) -> String {

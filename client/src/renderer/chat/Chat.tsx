@@ -110,6 +110,8 @@ export function Chat(props: {
   cards?: CommandCard[];
   /** The line under the composer. */
   foot?: ReactNode;
+  /** The quiet line under that one: the computer a thread runs on. */
+  under?: ReactNode;
   /** The chat's finished turns the messages reach, and how many it has had, for its usage line. */
   turns?: ChatTurnEnd[];
   turnCount?: number;
@@ -314,6 +316,7 @@ export function Chat(props: {
         onTyping={props.onTyping}
         pluginTarget={props.pluginTarget}
         foot={props.foot}
+        under={props.under}
       />
       )}
       {props.quotes && <CiteToolbar key={`cite:${props.chatKey}`} chatKey={props.chatKey} />}

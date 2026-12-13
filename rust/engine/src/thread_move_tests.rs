@@ -115,14 +115,8 @@ fn a_coordinator_moves_with_its_sub_threads_their_branches_and_uncommitted_work(
 
     // A coordinator on feature/lead with a staged and an untracked change, and a
     // sub-thread on worktrees of its own with a change not committed.
-    let (lead, lead_tree) = thread_with_worktree(
-        &root,
-        &a,
-        &here,
-        "feature/lead",
-        "Lead the work",
-        json!({"coordinator": true, "pinned": true, "ticket": "GA-7", "ship": {"mode": "auto", "merge": true}}),
-    );
+    let (lead, lead_tree) =
+        thread_with_worktree(&root, &a, &here, "feature/lead", "Lead the work", json!({"coordinator": true, "pinned": true, "ticket": "GA-7"}));
     fs::write(lead_tree.join("staged.txt"), "staged\n").unwrap();
     sh(&lead_tree, &["add", "staged.txt"]);
     fs::write(lead_tree.join("draft.txt"), "draft\n").unwrap();
@@ -174,7 +168,6 @@ fn a_coordinator_moves_with_its_sub_threads_their_branches_and_uncommitted_work(
     assert_eq!(lead_there["title"], "Lead the work");
     assert_eq!(lead_there["pinned"], true);
     assert_eq!(lead_there["ticket"], "GA-7");
-    assert_eq!(lead_there[threads::SHIP], json!({"mode": "auto", "merge": true}), "its shipping setting goes with it (ship1)");
     assert_eq!(lead_there["coordinator"], true);
     assert_eq!(lead_there["landOrder"], json!([new_sub]));
     assert!(lead_there.get(MOVING).is_none());

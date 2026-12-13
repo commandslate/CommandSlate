@@ -2,9 +2,9 @@
 // src/assets/shots/en/dark/ship-*.png and public/media/ship-flow.*): the
 // whole window drawn in Storybook from .storybook/samples/ship.ts, with no
 // engine and no agent, so they cost no tokens and come out the same every
-// time. A thread on Auto + merge is asked to push, get the checks green,
+// time. A thread on Full access is asked to push, get the checks green,
 // answer a review, merge in order and deploy, and its release pipeline runs;
-// the same thread on Push card waits on its card.
+// the same thread on Ask each time waits on its card.
 //
 //   npm run stills:ship       # builds Storybook, then takes them (about two minutes)
 //
@@ -95,14 +95,14 @@ const STILL_SCENES: {
   ready: (page: Page) => Promise<void>;
 }[] = [
   {
-    // The chip's menu open on Auto + merge, over the committed thread.
+    // The model menu open on Full access, over the committed thread: how it ships follows it.
     id: "ready",
     file: "ship-modes.png",
     ready: async (page) => {
-      const chip = page.locator('[data-action="ship-chip"]');
-      await expect(chip).toHaveText("Auto + merge", { timeout: 30_000 });
-      await chip.click();
-      await expect(page.locator('[data-part="ship-menu"]')).toBeVisible();
+      const model = page.locator('[data-action="model"]');
+      await expect(model).toBeVisible({ timeout: 30_000 });
+      await model.click();
+      await expect(page.locator('[data-action="access-full"]')).toHaveAttribute("aria-checked", "true");
     },
   },
   {
@@ -192,7 +192,9 @@ const STILL_SCENES: {
     file: "ship-guard.png",
     ready: async (page) => {
       await expect(page.getByText("Push 2 branches and open 2 PRs?").first()).toBeVisible({ timeout: 30_000 });
-      await expect(page.locator('[data-action="ship-chip"]')).toHaveText("Push card");
+      await page.locator('[data-action="model"]').click();
+      await expect(page.locator('[data-action="access-ask"]')).toHaveAttribute("aria-checked", "true");
+      await page.keyboard.press("Escape");
     },
   },
 ];
@@ -373,7 +375,6 @@ test("ship-flow recording", async ({ page }) => {
   await story(page, "flow");
   const compose = page.locator('[data-action="compose"]');
   await expect(compose).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-action="ship-chip"]')).toHaveText("Auto + merge");
   await page.evaluate(() => document.body.dataset.shipMoment).then(async (m) => m ?? (await page.waitForFunction(() => document.body.dataset.shipMoment === "ready")));
   await page.evaluate((html) => document.body.insertAdjacentHTML("beforeend", html), LIGHTS + POINTER);
   await settle(page);
@@ -396,12 +397,12 @@ test("ship-flow recording", async ({ page }) => {
   });
   await page.waitForTimeout(1200);
 
-  // The chip first: the modes, Auto + merge ticked.
-  const chip = page.locator('[data-action="ship-chip"]');
+  // The model menu first: Full access ticked, which is how the thread ships.
+  const chip = page.locator('[data-action="model"]');
   const chipAt = (await chip.boundingBox())!;
   cam(1.4, chipAt.x, chipAt.y - 230);
   await press(page, chip);
-  await expect(page.locator('[data-part="ship-menu"]')).toBeVisible();
+  await expect(page.locator('[data-action="access-full"]')).toHaveAttribute("aria-checked", "true");
   await page.waitForTimeout(2600);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);

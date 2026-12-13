@@ -95,6 +95,38 @@
   }
 }
 
+/* Before a rounded card (panel-card) the light traces the card's edge, from
+   under its title row to the gap at its foot, round both corners, rather
+   than running the window's height straight across them. Past each curve
+   it runs on along the card's top and bottom border and fades into it, so
+   the lit edge tucks under the border instead of stopping at the corner. */
+.x.card::after {
+  top: $title-bar;
+  bottom: $card-gap;
+  left: 1px;
+  width: calc(var(--cs-radius-xl) * 4);
+  background: none;
+  border: 1.5px solid var(--cs-accent);
+  border-right: none;
+  border-radius: var(--cs-radius-xl) 0 0 var(--cs-radius-xl);
+  mask-image: linear-gradient(to right, #000 var(--cs-radius-xl), transparent);
+}
+
+/* The handle's short hairline, centred on the seam in the title row above
+   the card, where the seam's own line does not run. It stays unlit: only
+   the line under the title row lights on hover and through a drag. */
+.grip {
+  position: absolute;
+  top: calc(#{$title-bar} / 2);
+  left: 0;
+  width: 1px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: var(--cs-border-strong);
+  pointer-events: none;
+}
+
 /* Over a backdrop the line is see-through and nothing is behind it, so the
    scene showed through it as a raw stripe: the panels' glass floor under it. */
 :global(html[data-backdrop]) .seam {

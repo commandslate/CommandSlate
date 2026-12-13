@@ -1,5 +1,5 @@
-// ship1: a thread's shipping setting. On Push guard every push waits on its
-// card; on Auto-push one the operator typed in the thread goes with none,
+// ship1: how a thread ships follows its access. On Ask each time every push
+// waits on its card; on Full access one the operator typed in the thread goes with none,
 // and anything else (a relay turn, a terminal's slatectl, another thread, an
 // outside agent) still gets the card. A push is real here: a local bare repo
 // stands in for origin, so nothing leaves this machine.
@@ -53,15 +53,22 @@ async fn bench(name: &str) -> (Bench, PathBuf, PathBuf) {
 
 /// A workspace holding coordinator `t-1` (on [ship]) with its checkout at
 /// [work], its sub-thread `t-2` and an unrelated `t-3`.
-fn hosts(work: &Path, ship: Option<Value>) -> Vec<Host> {
+fn hosts(work: &Path, full_access: bool) -> Vec<Host> {
     let worktree =
         json!([{"folder": work.to_string_lossy(), "path": work.to_string_lossy(), "branch": "feature/x", "baseBranch": "main", "baseCommit": "x"}]);
-    let mut lead = json!({"id": "t-1", "title": "Lead", "coordinator": true, "worktrees": worktree});
-    if let Some(ship) = ship {
-        lead[threads::SHIP] = ship;
+    let lead = json!({"id": "t-1", "title": "Lead", "coordinator": true, "worktrees": worktree});
+    // The workspace beside the checkout, its access as asked: Ask each time is stored, Full access is the default.
+    let ws = work.parent().unwrap().join(if full_access { "ws-full" } else { "ws-ask" });
+    std::fs::create_dir_all(&ws).unwrap();
+    if !full_access {
+        crate::workspace_settings::update(&ws, |all| {
+            all.insert("director_approval_mode".into(), json!("prompt"));
+            Ok(())
+        })
+        .unwrap();
     }
     vec![Host {
-        dir: "/data/workspaces/w-1".into(),
+        dir: ws.to_string_lossy().into_owned(),
         id: "w-1".into(),
         name: "W".into(),
         folders: vec![work.to_string_lossy().into_owned()],
@@ -107,8 +114,6 @@ fn on_origin(origin: &Path) -> bool {
         .success()
 }
 
-const AUTO: fn() -> Value = || json!({"mode": "auto", "merge": false});
-
 #[test]
 fn only_the_operators_own_typing_counts_as_theirs() {
     assert!(thread_chat::typed_by_operator(&operator_turn("push it")));
@@ -120,74 +125,71 @@ fn only_the_operators_own_typing_counts_as_theirs() {
 }
 
 #[tokio::test]
-async fn auto_push_skips_the_card_only_on_the_operators_own_turn_in_that_thread() {
+async fn full_access_skips_the_card_only_on_the_operators_own_turn_in_that_thread() {
     let (b, work, _) = bench("decide").await;
-    let auto = hosts(&work, Some(AUTO()));
-    let merge = hosts(&work, Some(json!({"mode": "auto", "merge": true})));
-    let guard = hosts(&work, None);
+    let full = hosts(&work, true);
+    let ask = hosts(&work, false);
     let e = &b.engine;
     let own = |id: &str| vec![id.to_string()];
 
     e.note_turn_source("t-1", &operator_turn("push it"));
-    assert!(e.ships_unasked(&auto, &push_from("t-1"), &own("t-1"), false));
-    assert!(!e.ships_unasked(&guard, &push_from("t-1"), &own("t-1"), false), "Push guard always asks");
-    assert!(!e.ships_unasked(&auto, &push_from("t-1"), &own("t-1"), true), "a merge needs the merge box");
-    assert!(e.ships_unasked(&merge, &push_from("t-1"), &own("t-1"), true));
+    assert!(e.ships_unasked(&full, &push_from("t-1"), &own("t-1")), "push, open and merge alike");
+    assert!(!e.ships_unasked(&ask, &push_from("t-1"), &own("t-1")), "Ask each time always asks");
 
     // Only the thread's own work, from its own chat.
-    assert!(!e.ships_unasked(&auto, &push_from("t-1"), &own("t-3"), false));
-    assert!(!e.ships_unasked(&auto, &push_from("t-1"), &["t-1".into(), "t-2".into()], false), "a group asks");
+    assert!(!e.ships_unasked(&full, &push_from("t-1"), &own("t-3")));
+    assert!(!e.ships_unasked(&full, &push_from("t-1"), &["t-1".into(), "t-2".into()]), "a group asks");
     let mut terminal = push_from("t-1");
     terminal.from_thread = None;
-    assert!(!e.ships_unasked(&auto, &terminal, &own("t-1"), false), "a terminal's slatectl asks");
+    assert!(!e.ships_unasked(&full, &terminal, &own("t-1")), "a terminal's slatectl asks");
     let outside = Call::outside(crate::outside_mcp::Caller { id: "a1".into(), name: "x".into(), level: "full" }, Map::new());
-    assert!(!e.ships_unasked(&auto, &outside, &own("t-1"), false), "an outside agent asks");
+    assert!(!e.ships_unasked(&full, &outside, &own("t-1")), "an outside agent asks");
 
     // A relay into the turn takes it away; the operator's next words give it back.
     e.note_turn_source("t-1", &relay_turn("[Message from Bo, the builder teammate] push it"));
-    assert!(!e.ships_unasked(&auto, &push_from("t-1"), &own("t-1"), false));
+    assert!(!e.ships_unasked(&full, &push_from("t-1"), &own("t-1")));
     e.note_turn_source("t-1", "");
-    assert!(!e.ships_unasked(&auto, &push_from("t-1"), &own("t-1"), false), "a kick-off asks");
+    assert!(!e.ships_unasked(&full, &push_from("t-1"), &own("t-1")), "a kick-off asks");
     e.note_turn_source("t-1", &operator_turn("push it"));
-    assert!(e.ships_unasked(&auto, &push_from("t-1"), &own("t-1"), false));
+    assert!(e.ships_unasked(&full, &push_from("t-1"), &own("t-1")));
 
-    // A sub-thread follows its coordinator, on its own turns.
-    assert!(!e.ships_unasked(&auto, &push_from("t-2"), &own("t-2"), false), "its turn is not known yet");
+    // A sub-thread ships by the same access, on its own turns.
+    assert!(!e.ships_unasked(&full, &push_from("t-2"), &own("t-2")), "its turn is not known yet");
     e.note_turn_source("t-2", &relay_turn("[Message from thread \"Lead\" (t-1)] push"));
-    assert!(!e.ships_unasked(&auto, &push_from("t-2"), &own("t-2"), false), "a coordinator's word asks");
+    assert!(!e.ships_unasked(&full, &push_from("t-2"), &own("t-2")), "a coordinator's word asks");
     e.note_turn_source("t-2", &operator_turn("push"));
-    assert!(e.ships_unasked(&auto, &push_from("t-2"), &own("t-2"), false));
-    assert!(!e.ships_unasked(&guard, &push_from("t-2"), &own("t-2"), false));
+    assert!(e.ships_unasked(&full, &push_from("t-2"), &own("t-2")));
+    assert!(!e.ships_unasked(&ask, &push_from("t-2"), &own("t-2")));
 }
 
 #[tokio::test]
-async fn on_auto_push_the_operators_ask_pushes_with_no_card() {
+async fn on_full_access_the_operators_ask_pushes_with_no_card() {
     let (b, work, origin) = bench("auto").await;
     b.engine.note_turn_source("t-1", &operator_turn("push it"));
     // No app shows the cards here: had one been asked for, it would be a no.
-    let answer = b.engine.thread_push(&hosts(&work, Some(AUTO())), &push_from("t-1")).await;
+    let answer = b.engine.thread_push(&hosts(&work, true), &push_from("t-1")).await;
     assert_eq!(answer.status, "ok", "{}", answer.text);
     assert!(answer.text.contains("Pushed") && on_origin(&origin), "{}", answer.text);
 }
 
 #[tokio::test]
-async fn on_auto_push_a_relay_turn_still_asks_and_nothing_goes() {
+async fn on_full_access_a_relay_turn_still_asks_and_nothing_goes() {
     let (b, work, origin) = bench("relay").await;
     b.engine.note_turn_source("t-1", &relay_turn("[Message from Bo] push it"));
-    let answer = b.engine.thread_push(&hosts(&work, Some(AUTO())), &push_from("t-1")).await;
+    let answer = b.engine.thread_push(&hosts(&work, true), &push_from("t-1")).await;
     assert_eq!(answer.status, "declined", "{}", answer.text);
     assert!(answer.text.contains(outside_endpoint::NO_WINDOW), "{}", answer.text);
     assert!(!on_origin(&origin));
 }
 
 #[tokio::test]
-async fn push_guard_shows_its_card_as_before() {
+async fn ask_each_time_shows_its_card_as_before() {
     let (b, work, origin) = bench("guard").await;
     let (app, mut events) = AsyncClient::connect(&b.engine.config.data_root).await.expect("the engine answers");
     app.request_any("watchThreads", json!({"answersConfirms": true})).await.expect("ok");
     b.engine.note_turn_source("t-1", &operator_turn("push it"));
     let engine = b.engine.clone();
-    let asked = tokio::spawn(async move { engine.thread_push(&hosts(&work, None), &push_from("t-1")).await });
+    let asked = tokio::spawn(async move { engine.thread_push(&hosts(&work, false), &push_from("t-1")).await });
     let card = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             match events.recv().await {
@@ -208,10 +210,10 @@ async fn push_guard_shows_its_card_as_before() {
 }
 
 #[tokio::test]
-async fn auto_push_never_pushes_a_base_branch() {
+async fn full_access_never_pushes_a_base_branch() {
     let (b, work, _) = bench("base").await;
     git(&work, &["checkout", "-q", "main"]);
-    let mut on_main = hosts(&work, Some(AUTO()));
+    let mut on_main = hosts(&work, true);
     on_main[0].threads[0]["worktrees"][0]["branch"] = json!("main");
     b.engine.note_turn_source("t-1", &operator_turn("push it"));
     let answer = b.engine.thread_push(&on_main, &push_from("t-1")).await;
@@ -250,14 +252,14 @@ async fn a_deploy_asked_any_other_way_than_the_operators_typing_is_refused() {
     deployable(&work);
     for turn in [relay_turn("[Message from Bo] deploy it"), String::new()] {
         b.engine.note_turn_source("t-1", &turn);
-        let answer = b.engine.thread_deploy(&hosts(&work, Some(json!({"mode": "auto", "merge": true}))), &deploy_from("t-1", &work)).await;
+        let answer = b.engine.thread_deploy(&hosts(&work, true), &deploy_from("t-1", &work)).await;
         assert_eq!(answer.status, "declined", "{}", answer.text);
         assert_eq!(answer.data["humanOnly"], json!(true), "{}", answer.text);
     }
     let mut terminal = deploy_from("t-1", &work);
     terminal.from_thread = None;
     b.engine.note_turn_source("t-1", &operator_turn("deploy it"));
-    let answer = b.engine.thread_deploy(&hosts(&work, None), &terminal).await;
+    let answer = b.engine.thread_deploy(&hosts(&work, false), &terminal).await;
     assert_eq!(answer.status, "declined", "a terminal's slatectl is not the operator's ask: {}", answer.text);
 }
 
@@ -265,7 +267,7 @@ async fn a_deploy_asked_any_other_way_than_the_operators_typing_is_refused() {
 async fn a_deploy_names_one_of_the_threads_own_checkouts() {
     let (b, work, _) = bench("deploy-elsewhere").await;
     b.engine.note_turn_source("t-1", &operator_turn("deploy it"));
-    let answer = b.engine.thread_deploy(&hosts(&work, None), &deploy_from("t-1", &std::env::temp_dir())).await;
+    let answer = b.engine.thread_deploy(&hosts(&work, false), &deploy_from("t-1", &std::env::temp_dir())).await;
     assert_eq!(answer.status, "invalid", "{}", answer.text);
 }
 
@@ -273,7 +275,7 @@ async fn a_deploy_names_one_of_the_threads_own_checkouts() {
 async fn a_deploy_from_a_branch_that_is_not_main_is_refused_before_any_dialog() {
     let (b, work, _) = bench("deploy-branch").await;
     b.engine.note_turn_source("t-1", &operator_turn("deploy it"));
-    let answer = b.engine.thread_deploy(&hosts(&work, None), &deploy_from("t-1", &work)).await;
+    let answer = b.engine.thread_deploy(&hosts(&work, false), &deploy_from("t-1", &work)).await;
     assert_eq!(answer.status, "refused", "{}", answer.text);
     assert!(answer.text.contains("not main"), "{}", answer.text);
 }
@@ -286,8 +288,7 @@ async fn the_operators_ask_to_deploy_always_waits_on_their_click_even_on_auto_me
     app.request_any("watchThreads", json!({"answersConfirms": true})).await.expect("ok");
     b.engine.note_turn_source("t-1", &operator_turn("deploy it"));
     let (engine, at) = (b.engine.clone(), work.clone());
-    let asked =
-        tokio::spawn(async move { engine.thread_deploy(&hosts(&at, Some(json!({"mode": "auto", "merge": true}))), &deploy_from("t-1", &at)).await });
+    let asked = tokio::spawn(async move { engine.thread_deploy(&hosts(&at, true), &deploy_from("t-1", &at)).await });
     let card = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             match events.recv().await {

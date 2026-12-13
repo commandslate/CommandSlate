@@ -283,11 +283,6 @@ pub const COORDINATOR: &str = "coordinator";
 /// the coordinator section of the briefing once, and clears it.
 pub const COORDINATOR_BRIEF_OWED: &str = "coordinatorBriefOwed";
 
-/// Marks a thread whose shipping setting the operator changed (setThreadShip)
-/// since its running conversation was last told: its next turn carries the
-/// setting as it is then, once, and clears it.
-pub const SHIP_BRIEF_OWED: &str = "shipBriefOwed";
-
 /// Marks a coordinator that ends by opening a pull request for its group,
 /// as a builder teammate's coordinators do, rather than waiting to be asked.
 pub const OPENS_REQUEST: &str = "opensRequest";
@@ -475,77 +470,6 @@ pub fn set_land_order(workspace_dir: &Path, thread_id: &str, order: &[String]) -
     })
 }
 
-/// The thread's shipping setting (ship1): `{"mode": "guard" | "auto",
-/// "merge": bool}`, absent for Push guard. Only the operator's
-/// `setThreadShip` writes it; a sub-thread follows its coordinator's.
-pub const SHIP: &str = "ship";
-
-/// What a thread's shipping setting lets through without a card, when the
-/// operator typed the request themselves: Push guard lets nothing through;
-/// Auto-push lets a push and a request open through, and a merge too when
-/// [Ship::merge] is ticked.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Ship {
-    pub auto: bool,
-    pub merge: bool,
-}
-
-impl Ship {
-    /// The setting as one record stores it: anything but `auto` is Push guard.
-    pub fn of_record(record: &Value) -> Ship {
-        let ship = record.get(SHIP);
-        let auto = ship.and_then(|s| s.get("mode")).and_then(Value::as_str) == Some("auto");
-        let merge = auto && ship.and_then(|s| s.get("merge")) == Some(&Value::Bool(true));
-        Ship { auto, merge }
-    }
-
-    /// Thread [thread_id]'s setting among [records]: a sub-thread's is its
-    /// coordinator's, so a coordinator's choice holds for the work it hands out.
-    pub fn of_thread(records: &[Value], thread_id: &str) -> Ship {
-        let find = |id: &str| records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(id));
-        let Some(record) = find(thread_id) else { return Ship::default() };
-        match record.get("parentId").and_then(Value::as_str).filter(|p| !p.is_empty()) {
-            Some(parent) => find(parent).map(Ship::of_record).unwrap_or_default(),
-            None => Ship::of_record(record),
-        }
-    }
-
-    /// The record's value: None for Push guard, which is the field absent.
-    pub fn wire(self) -> Option<Value> {
-        self.auto.then(|| serde_json::json!({"mode": "auto", "merge": self.merge}))
-    }
-}
-
-/// Sets top-level thread [thread_id]'s shipping setting, as the operator
-/// picks it (setThreadShip, never an agent): `merge` only counts on Auto-push.
-/// A sub-thread is refused, as it follows its coordinator's. A change marks
-/// [SHIP_BRIEF_OWED], so a conversation already running is told at its next
-/// turn; picking the setting the thread already has marks nothing.
-pub fn set_ship(workspace_dir: &Path, thread_id: &str, ship: Ship) -> Result<Value, WriteError> {
-    let ship = Ship { auto: ship.auto, merge: ship.auto && ship.merge };
-    change_threads(workspace_dir, |records| {
-        let at = position_of(records, thread_id)?;
-        if records[at].get("parentId").and_then(Value::as_str).is_some_and(|p| !p.is_empty()) {
-            return Err((crate::wire::ERROR_BAD_REQUEST, format!("{thread_id} is a sub-thread: it follows its coordinator's shipping setting")));
-        }
-        let changed = Ship::of_record(&records[at]) != ship;
-        records[at] = edited(records[at].take(), |r| {
-            match ship.wire() {
-                Some(v) => {
-                    r.insert(SHIP.into(), v);
-                }
-                None => {
-                    r.shift_remove(SHIP);
-                }
-            }
-            if changed {
-                r.insert(SHIP_BRIEF_OWED.into(), true.into());
-            }
-        });
-        Ok(records[at].clone())
-    })
-}
-
 /// Makes top-level thread [thread_id] a coordinator, as the operator asks
 /// (setCoordinator, never an agent on its own): the record gets
 /// [COORDINATOR], and [COORDINATOR_BRIEF_OWED] so a conversation already
@@ -589,12 +513,6 @@ pub fn owe_coordinator_brief(workspace_dir: &Path, thread_id: &str) -> Result<()
         }
         Ok(())
     })
-}
-
-/// Whether thread [thread_id] was owed its shipping setting
-/// ([SHIP_BRIEF_OWED]), clearing it: true once per change.
-pub fn take_ship_brief(workspace_dir: &Path, thread_id: &str) -> bool {
-    take_owed(workspace_dir, thread_id, SHIP_BRIEF_OWED)
 }
 
 /// Whether thread [thread_id]'s record has marker [key], clearing it.
@@ -1085,57 +1003,6 @@ mod tests {
         assert!(closed[0]["closedAt"].is_string());
         assert_eq!(closed[1]["parentId"], "t-1");
         assert!(remove_thread(&ws, "t-1").is_err());
-        let _ = fs::remove_dir_all(&ws);
-    }
-
-    #[test]
-    fn a_threads_shipping_setting_is_kept_and_its_sub_threads_follow_it() {
-        let ws = scratch("set-ship");
-        seed_threads(
-            &ws,
-            r#"[{"id":"t-1","title":"Lead","dir":"t-1","coordinator":true},
-                {"id":"t-2","title":"Sub","dir":"t-2","parentId":"t-1"},
-                {"id":"t-3","title":"Other","dir":"t-3"}]"#,
-        );
-        let none = read_threads(&ws).unwrap();
-        assert_eq!(Ship::of_thread(&none, "t-1"), Ship::default(), "absent is Push guard");
-
-        let set = set_ship(&ws, "t-1", Ship { auto: true, merge: true }).unwrap();
-        assert_eq!(set[SHIP], serde_json::json!({"mode": "auto", "merge": true}));
-        let all = read_threads(&ws).unwrap();
-        assert_eq!(Ship::of_thread(&all, "t-2"), Ship { auto: true, merge: true }, "a sub-thread follows its coordinator");
-        assert_eq!(Ship::of_thread(&all, "t-3"), Ship::default());
-        assert_eq!(Ship::of_thread(&all, "t-9"), Ship::default());
-
-        let (code, why) = set_ship(&ws, "t-2", Ship { auto: true, merge: false }).unwrap_err();
-        assert_eq!(code, crate::wire::ERROR_BAD_REQUEST);
-        assert!(why.contains("coordinator"), "{why}");
-
-        // Merge counts only on Auto-push; back to Push guard drops the field.
-        let guard = set_ship(&ws, "t-1", Ship { auto: false, merge: true }).unwrap();
-        assert!(guard.get(SHIP).is_none());
-        assert_eq!(Ship::of_record(&serde_json::json!({"ship": {"mode": "guard", "merge": true}})), Ship::default());
-        let _ = fs::remove_dir_all(&ws);
-    }
-
-    #[test]
-    fn a_changed_shipping_setting_is_owed_to_the_agent_once() {
-        let ws = scratch("ship-owed");
-        seed_threads(&ws, r#"[{"id":"t-1","title":"Lead","dir":"t-1"}]"#);
-        assert!(!take_ship_brief(&ws, "t-1"), "nothing owed before the operator changes it");
-
-        set_ship(&ws, "t-1", Ship { auto: true, merge: false }).unwrap();
-        assert!(take_ship_brief(&ws, "t-1"));
-        assert!(!take_ship_brief(&ws, "t-1"), "told once per change");
-
-        // The setting it already has is no change, so nothing is owed.
-        let same = set_ship(&ws, "t-1", Ship { auto: true, merge: false }).unwrap();
-        assert!(same.get(SHIP_BRIEF_OWED).is_none());
-        // Merge ticked is a change; so is going back to Push guard.
-        set_ship(&ws, "t-1", Ship { auto: true, merge: true }).unwrap();
-        set_ship(&ws, "t-1", Ship::default()).unwrap();
-        assert!(take_ship_brief(&ws, "t-1"));
-        assert!(!take_ship_brief(&ws, "t-1"));
         let _ = fs::remove_dir_all(&ws);
     }
 

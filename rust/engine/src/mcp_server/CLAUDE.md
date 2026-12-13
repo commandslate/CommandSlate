@@ -62,7 +62,7 @@ with `include_str!`. Change the words there, not here.
   `thread request open` / `thread request merge` for its thread id through
   the pane's `slatectl` channel, so the engine's confirm card gates every
   push and merge (`thread_push`, `open_land_requests`, `request_merge`),
-  unless the thread is on Auto-push and the operator typed the ask (ship1:
+  unless the thread is on Full access and the operator typed the ask (ship1:
   the engine decides from the turn, never this module). Each description
   ends with the mode in force (`ship_mode`).
   Not for teammates (they have `open_pull_request`) or review sub-threads.

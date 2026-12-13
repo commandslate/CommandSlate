@@ -1132,18 +1132,17 @@ impl Engine {
         c.cli && c.from_thread.is_none()
     }
 
-    /// ship1: whether a push or request open (or, with [merge], a merge)
-    /// that [c] asks for goes through with no card. Only when every one of
-    /// these holds: it comes from a thread's own chat and acts on that
-    /// thread alone ([targets] is just it), the thread (or its coordinator)
-    /// is on Auto-push, with merges ticked for a merge, and the turn its
-    /// agent is answering is the operator's own typing in it. Anything else
-    /// (another thread, a group, an outside agent, a terminal, a relay turn)
-    /// keeps the card. The handlers' other checks run either way.
-    pub(super) fn ships_unasked(&self, hosts: &[Host], c: &Call, targets: &[String], merge: bool) -> bool {
+    /// ship1: whether a push, request open or merge that [c] asks for goes
+    /// through with no card. Only when every one of these holds: it comes
+    /// from a thread's own chat and acts on that thread alone ([targets] is
+    /// just it), the thread is on Full access (`thread_chat::ships_on_ask`),
+    /// and the turn its agent is answering is the operator's own typing in
+    /// it. Anything else (Ask each time, another thread, a group, an outside
+    /// agent, a terminal, a relay turn) keeps the card. The handlers' other
+    /// checks run either way, and deploys and releases always ask.
+    pub(super) fn ships_unasked(&self, hosts: &[Host], c: &Call, targets: &[String]) -> bool {
         let Some(h) = self.hosting_operators_ask(hosts, c, targets) else { return false };
-        let ship = threads::Ship::of_thread(&h.threads, &targets[0]);
-        ship.auto && (!merge || ship.merge)
+        crate::thread_chat::ships_on_ask(Path::new(&h.dir), &targets[0])
     }
 
     /// The host of [targets]' one thread when the call is that thread's own
@@ -1692,7 +1691,7 @@ impl Engine {
             repos.iter().map(|(_, _, b)| b.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(", ")
         ));
         let by = if land.operator { "You (slatectl)".to_string() } else { land.by.clone() };
-        // ship1: on Auto-push the operator's own ask in the thread is the yes.
+        // ship1: on Full access the operator's own ask in the thread is the yes.
         let asked = if land.unasked.is_some() { Ok(()) } else { self.confirm_why("request", &by, &title, &detail).await };
         if let Err(why) = asked {
             land.discard();
@@ -1815,7 +1814,7 @@ impl Engine {
                 .join("\n\n")
         });
         let own: Vec<String> = refs.iter().map(|r| text(r, "id")).collect();
-        let unasked = self.ships_unasked(hosts, c, &own, false).then(|| own[0].clone());
+        let unasked = self.ships_unasked(hosts, c, &own).then(|| own[0].clone());
         let land = lands::Land {
             id: crate::outside_agents::random_id(4),
             workspace,
@@ -1998,10 +1997,10 @@ impl Engine {
             }
         }
         let by = if Self::land_by_operator(c) { "You (slatectl)".to_string() } else { Self::land_by(hosts, c) };
-        // ship1: Auto-push with merges ticked, on the operator's own ask in
-        // the thread: the checks were read green above, and no card.
+        // ship1: Full access, on the operator's own ask in the thread: the
+        // checks were read green above, and no card.
         let own: Vec<String> = records.iter().map(|r| text(r, "id")).collect();
-        let unasked = self.ships_unasked(hosts, c, &own, true);
+        let unasked = self.ships_unasked(hosts, c, &own);
         if !unasked {
             if let Some(record) = records.first() {
                 self.card_needs_you(&h.dir, record, &title);
@@ -2028,7 +2027,7 @@ impl Engine {
                     eprintln!("merge plan: could not tell thread {thread}: {why}");
                 }
             });
-            let lead = if unasked { "Auto-push is on, so no card" } else { "Approved" };
+            let lead = if unasked { "Full access is on, so no card" } else { "Approved" };
             return Answer::ok(
                 format!(
                     "{lead}. Merging in order in the background: {}. The outcome comes to this chat as a message when it finishes; pull_requests shows progress meanwhile.",
@@ -2175,8 +2174,8 @@ impl Engine {
             return Answer::of("blocked", format!("{why} Nothing was pushed."), json!({"pushed": [], "why": why}));
         }
         let by = if Self::land_by_operator(c) { "You (slatectl)".to_string() } else { Self::land_by(hosts, c) };
-        // ship1: on Auto-push the operator's own ask in the thread is the yes; every check above still ran.
-        if !self.ships_unasked(hosts, c, &[text(record, "id")], false) {
+        // ship1: on Full access the operator's own ask in the thread is the yes; every check above still ran.
+        if !self.ships_unasked(hosts, c, &[text(record, "id")]) {
             self.card_needs_you(&h.dir, record, &title);
             if let Err(why) = self.confirm_why("push", &by, &title, &detail).await {
                 return Answer::of("declined", format!("{why} Nothing was pushed."), json!({"pushed": [], "why": why}));

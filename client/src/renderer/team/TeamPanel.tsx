@@ -29,7 +29,7 @@ export function TeamPanel() {
     <div className={cx(styles.joined, styles.page, docked && max && styles.deckMax, docked && !max && styles.docked)}>
       <PanelJoin.Provider value>
         <TeamView />
-        {docked && !max && <Splitter seam panel="dock" axis="x" grows={-1} label={l10n.resizeDock} own={own} fold={hideDeck} />}
+        {docked && !max && <Splitter seam grip panel="dock" axis="x" grows={-1} label={l10n.resizeDock} own={own} fold={hideDeck} />}
         {docked && (
           <Sized width={max ? undefined : width} fill={max}>
             {/* Remade for each teammate, so its Browser opens on that teammate's own page. */}

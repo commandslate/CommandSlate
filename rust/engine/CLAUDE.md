@@ -114,14 +114,12 @@ over a protocol, never through FFI.
   with its SKILL.md listed after (`prompts/skills/invoked`). The briefing's
   SKILLS section lists what the CLI will not load (`prompts/skills/catalog`).
   Which folders a CLI loads is `native_roots`; keep it in step with the CLIs.
-- `ship1` (`threads::Ship`, `server/cli_threads.rs` `ships_unasked`,
-  `server/ship_mode_tests.rs`): a thread's shipping setting, `ship` on its
-  record (`{"mode": "auto", "merge": bool}`, absent for Push guard), set
-  only by the operator's chip (`setThreadShip`; a sub-thread is refused and
-  follows its coordinator's) and carried on a move (tmove1). Agents still
-  only commit and push only when asked. On Auto-push, `thread push` and a
-  one-thread `thread request open` (and `thread request merge` with merges
-  ticked) skip `confirm_why` only when the call comes from that thread's own
+- `ship1` (`thread_chat::ships_on_ask`, `server/cli_threads.rs`
+  `ships_unasked`, `server/ship_mode_tests.rs`): how a thread ships follows
+  its access (`thread_chat::asks_before_tools`); there is no setting of its
+  own. Agents still only commit and push only when asked. On Full access,
+  `thread push`, a one-thread `thread request open` and `thread request
+  merge` skip `confirm_why` only when the call comes from that thread's own
   chat about that thread alone and the turn its agent is answering is the
   operator's typing in it: `Engine::operator_turns`, noted by
   `note_turn_source` wherever a turn starts or joins (`deliver_turn`,
@@ -133,8 +131,7 @@ over a protocol, never through FFI.
   green checks for a merge); lands and releases are unchanged. What goes out
   unasked is told as `threadShipped` (the toast), and `closeThreadRequest`
   closes a request the thread's `requested` names with `gh`/`glab`. The
-  briefing's push rule (`chat-only/ship_rule_*`) and the three tools'
-  descriptions (`tools/ship_mode_*`) say the mode in force. A thread's
+  three tools' descriptions (`tools/ship_mode_*`) say the rule in force. A thread's
   `deploy_production` goes to `thread.deploy` (`thread_deploy`): only on the
   operator's own typed turn in that thread (`hosting_operators_ask`), for
   one of its checkouts, it plans merged main, ALWAYS shows a `deploy`

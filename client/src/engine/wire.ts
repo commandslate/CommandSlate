@@ -694,7 +694,6 @@ export type ThreadRecord = {
    * The thread starts and gathers sub-threads.
    */
   coordinator?: boolean;
-  ship?: ThreadShip;
   /**
    * The thread makes a plugin or theme for CommandSlate.
    */
@@ -783,24 +782,6 @@ export type ThreadGroup = {
    * other computers of the space too.
    */
   threadIds: string[];
-};
-
-/**
- * ship1: a thread's shipping setting, set by setThreadShip only; absent means
- * Push guard. A sub-thread's own is ignored: it follows its coordinator's.
- */
-export type ThreadShip = {
-  /**
-   * guard: each push, request and merge the operator asks for waits on its
-   * card. auto: a push and a request open go straight through when the operator
-   * typed the ask in this thread.
-   */
-  mode: "guard" | "auto";
-  /**
-   * On auto, a merge goes through without its card too (checks still must be
-   * green).
-   */
-  merge: boolean;
 };
 
 /**
@@ -5696,30 +5677,10 @@ export type SetCoordinatorRequest = {
 };
 
 /**
- * Set a top-level thread's shipping setting, as the operator picks it from its
- * chip (ship1): mode guard (the default, written as no ship field) or auto, and
- * merge, which counts only on auto. No confirm either way. Refused for a
- * sub-thread, which follows its coordinator's; never sent for an agent, which
- * can read the setting but not change it. The thread's briefing is rewritten so
- * its agent says what will happen. Replies thread.
- */
-export type SetThreadShipRequest = {
-  type: "setThreadShip";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  workspaceDir: string;
-  threadId: string;
-  mode: "guard" | "auto";
-  merge?: boolean;
-};
-
-/**
- * Close a pull or merge request a thread opened (ship1, the undo on an
- * Auto-push toast), with the operator's signed-in gh or glab in the repo's
- * checkout. Only a URL on the thread's record (its requested requests) is
- * closed; its branch is kept. Replies ok.
+ * Close a pull or merge request a thread opened (ship1, the undo on the toast
+ * after a thread on Full access opened it), with the operator's signed-in gh or
+ * glab in the repo's checkout. Only a URL on the thread's record (its requested
+ * requests) is closed; its branch is kept. Replies ok.
  */
 export type CloseThreadRequestRequest = {
   type: "closeThreadRequest";
@@ -9019,7 +8980,6 @@ export type Request =
   | PutThreadGroupsRequest
   | SetLandOrderRequest
   | SetCoordinatorRequest
-  | SetThreadShipRequest
   | CloseThreadRequestRequest
   | DeleteThreadRequest
   | PreviewThreadRemovalRequest
@@ -9649,7 +9609,7 @@ export type OperatorConfirmClosedReply = {
 };
 
 /**
- * ship1: a thread on Auto-push shipped with no card, told to every app that
+ * ship1: a thread on Full access shipped with no card, told to every app that
  * shows the confirm cards. kind opened: its branches were pushed and requests
  * opened (the app offers Close PR, closeThreadRequest). kind merged: its
  * requests merged in order (a link, no undo).

@@ -487,7 +487,6 @@ export const l10n = {
     useHint: "The next land plan and land take the threads in this order. Run the land plan again to check it.",
     failed: "Could not save the order.",
   },
-  /** A thread's shipping mode (ship1): the chip on its composer's foot, its menu, its row mark and the toasts. */
   starPrompt: {
     title: "Enjoying CommandSlate?",
     body: "A GitHub star helps other developers find it.",
@@ -500,32 +499,8 @@ export const l10n = {
     rowSubtitle: "A star helps other developers find it.",
     rowDone: "Starred. Thank you!",
   },
+  /** What a thread on Full access shipped with no card when you asked (ship1): the toasts and their undo. */
   shipMode: {
-    guard: "Push card",
-    guardTitle: "Push card",
-    guardAbout: "A card asks you before each push and PR.",
-    auto: "Auto",
-    autoMerge: "Auto + merge",
-    autoTitle: "Auto",
-    autoAbout: "When you ask, it pushes and opens the PR for you.",
-    autoMergeAbout: "When you ask, it pushes, opens the PR and merges it for you.",
-    merge: "Merges too, when you ask",
-    head: "Shipping for this thread",
-    intro: "Agents save work as commits. Nothing is pushed until you ask.",
-    /** Base branches, force pushes and releases never go through Auto-push: they happen only when asked for. */
-    foot: "Releases, force pushes and pushes to main happen only when you ask.",
-    /** Under the foot: a deploy can be asked for in either mode, and always waits on a click. */
-    deploy: "You can ask it to deploy too. You click Deploy to confirm.",
-    /** On a sub-thread's chip, which shows its coordinator's mode and does not change it. */
-    followsCoordinator: "A sub-thread ships as its coordinator does. Change it on the coordinator.",
-    /** The chip's name for assistive tech, whatever it shows. */
-    label: "Shipping for this thread",
-    /** The overflow the chip folds into on a narrow composer, for assistive tech. */
-    more: "Shipping and repos for this thread",
-    /** The mark on a thread row on Auto-push. */
-    rowMark: "Auto: pushes and opens PRs for you when you ask.",
-    rowMarkMerge: "Auto + merge: pushes, opens and merges PRs for you when you ask.",
-    setFailed: (why: string) => `Could not change how this thread ships: ${why}`,
     opened: (numbers: string[], title: string) =>
       numbers.length === 0
         ? `Pushed and opened the PR${title ? ` for ${title}` : ""}.`
@@ -3631,7 +3606,6 @@ export const l10n = {
         time: "Time worked",
         active: "Last active",
         model: "Model",
-        ship: "Auto",
       },
       partAbout: {
         provider: "The mark of the agent's provider.",
@@ -3647,7 +3621,6 @@ export const l10n = {
         time: "How long its agent has worked, beside a stopwatch: 42m.",
         active: "How long ago it was last active: 10m ago.",
         model: "The model its chat runs on.",
-        ship: "A push mark when it's on Auto-push: when you ask, it pushes and opens PRs with no card.",
       },
       /** A part's spoken name in the editor; [side] is one of `sides`. */
       partPlace: (name: string, line: number, side: string, at: number, of: number) => `${name}, line ${line}, ${side}, ${at} of ${of}`,

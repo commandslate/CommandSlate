@@ -13,7 +13,7 @@ export { lineParts };
  * not go, setup and a wake are not parts: every row says them at the end of
  * its title's line (RowEnd).
  */
-export const ROW_ITEMS = ["provider", "title", "agentState", "ci", "diff", "state", "repo", "branch", "request", "ticket", "time", "active", "model", "ship"] as const;
+export const ROW_ITEMS = ["provider", "title", "agentState", "ci", "diff", "state", "repo", "branch", "request", "ticket", "time", "active", "model"] as const;
 export type RowItem = (typeof ROW_ITEMS)[number];
 
 export type RowLine = PartLine<RowItem>;
@@ -39,16 +39,16 @@ const ROW_LAYOUT_VERSION = 2;
 export const ROW_PRESETS = {
   standard: [
     { start: ["title"], end: ["ci", "diff"] },
-    { start: ["provider", "state", "branch"], end: ["ticket", "request", "ship", "agentState"] },
+    { start: ["provider", "state", "branch"], end: ["ticket", "request", "agentState"] },
   ],
-  oneLine: [{ start: ["provider", "title"], end: ["ci", "diff", "ship", "agentState"] }],
+  oneLine: [{ start: ["provider", "title"], end: ["ci", "diff", "agentState"] }],
   twoLines: [
     { start: ["provider", "title"], end: ["ci", "diff"] },
-    { start: ["branch"], end: ["ticket", "request", "ship", "agentState"] },
+    { start: ["branch"], end: ["ticket", "request", "agentState"] },
   ],
   detailed: [
     { start: ["provider", "title"], end: ["ci", "diff"] },
-    { start: ["state", "branch"], end: ["model", "ticket", "request", "ship", "agentState"] },
+    { start: ["state", "branch"], end: ["model", "ticket", "request", "agentState"] },
   ],
 } as const satisfies Record<string, FixedLines<RowItem>>;
 export type RowPreset = keyof typeof ROW_PRESETS;

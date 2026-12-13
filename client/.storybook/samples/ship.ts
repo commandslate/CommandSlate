@@ -2,11 +2,11 @@
 // drawn from this data, with no engine and no agent, so they cost no tokens
 // and come out the same every time. Northwind's thread putting invoice PDFs in
 // the customer's locale has its work committed in billing-api and web-app.
-// It is on Auto + merge (ship1), and the operator types one ask: push,
+// It is on Full access (ship1), and the operator types one ask: push,
 // get the checks green, answer the review, merge in order and deploy. The
 // thread does all of it with no card, then stops at the one dialog every mode
-// keeps: Deploy to production. The `guard` moment is the same thread on Push
-// guard, its push waiting on the operator's card.
+// keeps: Deploy to production. The `guard` moment is the same thread on Ask
+// each time, its push waiting on the operator's card.
 //
 // The flow is a list of moments. A still is one moment drawn at rest; the
 // recording plays them in order on a clock (`playShip`), and waits at the
@@ -23,7 +23,6 @@ import type {
   ThreadLanding,
   ThreadListRow,
   ThreadRecord,
-  ThreadShip,
   ThreadShippedReply,
   TagPipeline,
 } from "../../src/engine/wire.ts";
@@ -55,9 +54,7 @@ const worktree = (repo: string, branch = BRANCH) => ({
   baseBranch: "main",
 });
 
-const AUTO_MERGE: ThreadShip = { mode: "auto", merge: true };
-
-const threadOf = (ship?: ThreadShip): ThreadRecord => ({
+const threadOf = (): ThreadRecord => ({
   id: SHIP_THREAD_ID,
   title: TITLE,
   dir: SHIP_THREAD_ID,
@@ -67,7 +64,6 @@ const threadOf = (ship?: ThreadShip): ThreadRecord => ({
   createdAt: iso(2 * HOUR),
   lastActiveAt: iso(10 * SECOND),
   workedMs: 38 * MINUTE,
-  ...(ship ? { ship } : {}),
 });
 
 const other = (id: string, title: string, repos: string[], hoursAgo: number, more: Partial<ThreadRecord> = {}): ThreadRecord => ({
@@ -87,7 +83,7 @@ const THREAD_PUSH = other("t-push-retry", "Retry push sends on APNs 429", ["noti
   provider: "codex",
   needsYou: "Cap the retries at 5 or follow Retry-After?",
 });
-const THREAD_CONFIG = other("t-config", "Align every service to the config guideline", ["infra", "gateway"], 1.5, { ship: { mode: "auto", merge: false } });
+const THREAD_CONFIG = other("t-config", "Align every service to the config guideline", ["infra", "gateway"], 1.5);
 const THREAD_DARK = other("t-dark-mode", "Dark mode for the settings screen", ["mobile-app"], 3);
 const THREAD_DEPS = other("t-deps", "Weekly dependency bumps", ["web-app", "mobile-app", "gateway"], 70, { pinned: true, provider: "codex" });
 const THREAD_GO = other("t-go-126", "Move billing-api to Go 1.26", ["billing-api"], 26);
@@ -446,7 +442,7 @@ const OPENING: ChatMessage[] = (() => {
 /** The ask the recording types: the whole way to production, in one message. */
 export const SHIP_ASK = "Ship it: push, open the PRs, get the checks green, deal with any review, merge in order and deploy web-app to production.";
 
-/** The Push card ask: the same thread, just the push. */
+/** The Ask each time ask: the same thread, just the push. */
 const GUARD_ASK = "Push both and open the PRs.";
 
 const DEPLOY_DETAIL = ["Cloudflare from main at 81ab3d0c4", "In /Users/sample/Developer/Workspaces/northwind/web-app", "Runs: npm run build, then wrangler deploy"];
@@ -460,7 +456,7 @@ export const DEPLOY_CARD: Omit<OperatorConfirmReply, "type"> = {
   detail: DEPLOY_DETAIL,
 };
 
-/** Push card's card for the same push. */
+/** Ask each time's card for the same push. */
 export const PUSH_CARD: Omit<OperatorConfirmReply, "type"> = {
   requestId: "ship-push",
   kind: "push",
@@ -477,7 +473,7 @@ const PUSHED = ["Pushed 2 branches, no card (Auto):", "billing-api  feature/invo
 
 const OPENED = [`Opened 2 PRs, no card (Auto):`, `billing-api #418  ${url("billing-api")}`, `web-app #1052     ${url("web-app")}`].join("\n");
 
-const MERGED = ["Merged 2 PRs in order, no card (Auto + merge), every check green:", "1. billing-api #418  squashed into main", "2. web-app #1052     squashed into main"].join("\n");
+const MERGED = ["Merged 2 PRs in order, no card (Full access), every check green:", "1. billing-api #418  squashed into main", "2. web-app #1052     squashed into main"].join("\n");
 
 const DONE = [
   "Shipped. Invoice PDFs are live in the customer's locale.",
@@ -523,7 +519,7 @@ const unpushed: Record<Repo, RepoMoment> = {
 };
 
 const userAsk = () => msg({ id: "u-1", kind: "user", at: ago(0.5 * MINUTE), text: SHIP_ASK });
-const plan = () => say("a-1", 0.45, "This thread is on **Auto + merge**: pushing, opening the PRs and merging go straight through, with no cards. Pushing both branches now.");
+const plan = () => say("a-1", 0.45, "This thread is on **Full access**: pushing, opening the PRs and merging go straight through, with no cards. Pushing both branches now.");
 const pushStep = (running = false) =>
   step("p-1", `${MCP}push_branches`, "billing-api, web-app", 0.4, {
     text: running ? "Pushing the branches" : "Pushed the branches",
@@ -846,7 +842,7 @@ const GUARD: Moment = {
   chat: () => [
     ...opening(),
     msg({ id: "u-1", kind: "user", at: ago(0.3 * MINUTE), text: GUARD_ASK }),
-    say("g-1", 0.25, "This thread is on **Push card**, so the push waits on your card. Approve it and I'll open both PRs."),
+    say("g-1", 0.25, "This thread is on **Ask each time**, so the push waits on your card. Approve it and I'll open both PRs."),
     step("g-2", `${MCP}push_branches`, "billing-api, web-app, waiting on your card", 0.2, { text: "Push the branches", running: true }),
   ],
   fire: () =>
@@ -889,8 +885,8 @@ const DECK: Layout = {
 let current: PullRequestsRepo[] = reposOf(unpushed);
 
 /** The parts of the store that move from moment to moment. */
-function movingPart(moment: Moment, ship: ThreadShip | undefined, requestsChanged: number): Partial<State> {
-  const thread = threadOf(ship);
+function movingPart(moment: Moment, fullAccess: boolean, requestsChanged: number): Partial<State> {
+  const thread = threadOf();
   const threads = [thread, THREAD_PUSH, THREAD_CONFIG, THREAD_DARK, THREAD_DEPS, THREAD_GO];
   const ci = ciOf(moment.prs);
   const ahead = moment.merged ? 0 : 2;
@@ -929,6 +925,7 @@ function movingPart(moment: Moment, ship: ThreadShip | undefined, requestsChange
   current = reposOf(moment.prs);
   currentRelease = moment.release;
   return {
+    approvalMode: fullAccess ? "auto" : "prompt",
     threads,
     threadList: rows,
     threadRows: Object.fromEntries(rows.map((r) => [r.id, r])),
@@ -960,7 +957,7 @@ function movingPart(moment: Moment, ship: ThreadShip | undefined, requestsChange
   };
 }
 
-/** The store for the moment [name], drawn at rest: on Auto + merge, or Push card for `guard`. */
+/** The store for the moment [name], drawn at rest: on Full access, or Ask each time for `guard`. */
 export function shipStore(name: MomentName): Partial<State> {
   const moment = momentOf(name);
   return {
@@ -988,7 +985,7 @@ export function shipStore(name: MomentName): Partial<State> {
       effort: "high",
       picked: true,
     },
-    ...movingPart(moment, name === "guard" ? undefined : AUTO_MERGE, 0),
+    ...movingPart(moment, name !== "guard", 0),
   };
 }
 
@@ -1055,7 +1052,7 @@ export function playShip(): () => void {
   const show = (at: number) => {
     if (stopped) return;
     const moment = MOMENTS[at]!;
-    updateStore(movingPart(moment, AUTO_MERGE, ++changed));
+    updateStore(movingPart(moment, true, ++changed));
     document.body.dataset.shipMoment = moment.name;
     moment.fire?.();
     const next = () => at + 1 < MOMENTS.length && show(at + 1);

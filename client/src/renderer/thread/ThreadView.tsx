@@ -22,7 +22,6 @@ import { PoppedActions } from "../shell/PoppedActions.tsx";
 import { View } from "../shell/View.tsx";
 import { HostAwayNote, HostChip } from "./_components/HostChip.tsx";
 import { RepoStrip } from "./_components/RepoStrip.tsx";
-import { ShipChip } from "./_components/ShipChip.tsx";
 import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
 import { ThreadTitle } from "./_components/ThreadTitle.tsx";
 import { WatchingChip } from "./_components/WatchingChip.tsx";
@@ -246,14 +245,10 @@ export function ThreadView() {
     () =>
       threadId === undefined ? null : (
         <>
-          {/* The computer a remote thread runs on, ahead of its repos there. */}
-          <HostChip threadId={threadId} />
           {/* Shown even with no repos ("0 repos"): its menu is where a thread gets them. */}
           <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
           {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
           <Spacer />
-          {/* How it ships when asked, before the model chip and its access; an overflow on a narrow foot. */}
-          <ShipChip threadId={threadId} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
           {/* The account its chat runs on, beside the model it runs. */}
           {chatProvider && (
             <ThreadAccountChip
@@ -268,6 +263,9 @@ export function ThreadView() {
       ),
     [threadId, checkouts, canAddRepos, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
+
+  // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.
+  const under = useMemo(() => (threadId === undefined ? null : <HostChip threadId={threadId} />), [threadId]);
 
   // Any sign-in the thread's agent needs sits right over the composer, as does a remote thread's computer being away.
   const needs = useMemo(
@@ -400,6 +398,7 @@ export function ThreadView() {
           onTyping={onTyping}
           needs={needs}
           foot={foot}
+          under={under}
           extras={extras}
           subThreads={subThreads}
           landed={landed}

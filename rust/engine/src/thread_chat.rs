@@ -42,6 +42,14 @@ pub fn asks_before_tools(workspace_dir: &Path, thread_id: &str) -> bool {
     held || crate::workspace_settings::asks_before_tools(workspace_dir)
 }
 
+/// ship1: whether thread [thread_id]'s agent pushes, opens requests and
+/// merges with no card when the operator asks for it in the thread's chat.
+/// It follows the thread's access: on Full access an ask is enough; on Ask
+/// each time each one waits on its card. Deploys and releases always ask.
+pub fn ships_on_ask(workspace_dir: &Path, thread_id: &str) -> bool {
+    !asks_before_tools(workspace_dir, thread_id)
+}
+
 /// The mode a thread's chat starts in, from its approval setting.
 fn permission_mode(workspace_dir: &Path, thread_id: &str) -> &'static str {
     if asks_before_tools(workspace_dir, thread_id) {
@@ -516,8 +524,6 @@ const FIRST_MESSAGE: &str = "---\n\nThe operator's first message:";
 pub struct Owed {
     /// The coordinator section: the operator made it a coordinator (setCoordinator).
     pub coordinator: Option<String>,
-    /// The shipping setting as it is now: the operator changed it (setThreadShip).
-    pub ship: Option<threads::Ship>,
 }
 
 /// The coordinator section of the briefing thread [thread_id] is owed, once:
@@ -532,30 +538,16 @@ pub fn owed_coordinator_section(workspace_dir: &Path, thread_id: &str) -> Option
     coordination(workspace_dir, thread_id, &record).map(|c| crate::thread_brief::coordination_section(&c))
 }
 
-/// The shipping setting thread [thread_id] is owed, once per change the
-/// operator made (setThreadShip): the setting as it is when taken, so a
-/// change and a change back tell the agent where it ended.
-pub fn owed_ship(workspace_dir: &Path, thread_id: &str) -> Option<threads::Ship> {
-    if !threads::take_ship_brief(workspace_dir, thread_id) {
-        return None;
-    }
-    let records = threads::read_threads(workspace_dir).ok()?;
-    Some(threads::Ship::of_thread(&records, thread_id))
-}
-
 /// Everything thread [thread_id] is owed at its next turn, taken.
 pub fn owed(workspace_dir: &Path, thread_id: &str) -> Owed {
-    Owed { coordinator: owed_coordinator_section(workspace_dir, thread_id), ship: owed_ship(workspace_dir, thread_id) }
+    Owed { coordinator: owed_coordinator_section(workspace_dir, thread_id) }
 }
 
 /// A turn's words with [owed] ahead of them once: a new conversation's
 /// [briefing] that has the coordinator section already takes nothing more,
 /// one written before the change takes it at its end, and a running
-/// conversation gets it ahead of the operator's words. A shipping change
-/// goes only to a running conversation: a new one lists the push, request
-/// and merge tools afresh, with the setting as it is now.
+/// conversation gets it ahead of the operator's words.
 pub fn owed_turn(briefing: Option<String>, owed: Owed, words: &str) -> String {
-    let ship_rule = owed.ship.map(crate::thread_brief::ship_rule_for);
     match briefing {
         Some(mut briefing) => {
             if let Some(section) = owed.coordinator.filter(|s| !briefing.contains(s.trim())) {
@@ -563,20 +555,10 @@ pub fn owed_turn(briefing: Option<String>, owed: Owed, words: &str) -> String {
             }
             briefed_turn(Some(briefing), words)
         }
-        None => {
-            let mut notes = Vec::new();
-            if owed.coordinator.is_some() {
-                notes.push(CONVERTED_NOTE.to_string());
-            }
-            if let Some(rule) = &ship_rule {
-                notes.push(crate::thread_brief::ship_changed_note_for(rule));
-            }
-            if notes.is_empty() {
-                return words.to_string();
-            }
-            let section = owed.coordinator.map(|s| format!("{s}\n\n")).unwrap_or_default();
-            format!("{section}---\n\n{}\n\n{OPERATOR_MESSAGE}\n\n{words}", notes.join("\n\n"))
-        }
+        None => match owed.coordinator {
+            Some(section) => format!("{section}\n\n---\n\n{CONVERTED_NOTE}\n\n{OPERATOR_MESSAGE}\n\n{words}"),
+            None => words.to_string(),
+        },
     }
 }
 
@@ -627,7 +609,7 @@ mod briefed_turn_tests {
         assert_eq!(owed_coordinator_section(&ws, "t-1"), None, "delivered once");
 
         // A running conversation gets it ahead of the operator's words.
-        let owed = Owed { coordinator: Some(section.clone()), ship: None };
+        let owed = Owed { coordinator: Some(section.clone()) };
         let sent = owed_turn(None, owed.clone(), "Split it up.");
         assert!(sent.starts_with(&section), "{sent}");
         assert!(sent.contains(CONVERTED_NOTE), "{sent}");
@@ -688,42 +670,6 @@ mod briefed_turn_tests {
         // A thread that does not coordinate is owed nothing.
         threads::owe_coordinator_brief(&ws, "t-2").unwrap();
         assert_eq!(owed_coordinator_section(&ws, "t-2"), None);
-        let _ = fs::remove_dir_all(&ws);
-    }
-
-    #[test]
-    fn a_changed_shipping_setting_reaches_the_agent_at_its_next_turn() {
-        let ws = std::env::temp_dir().join(format!("cs-engine-owed-ship-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&ws);
-        fs::create_dir_all(&ws).unwrap();
-        threads::seed_threads(&ws, r#"[{"id":"t-1","title":"Lead","dir":"t-1"}]"#);
-        assert_eq!(owed(&ws, "t-1"), Owed::default(), "nothing is owed before the operator changes it");
-
-        let auto = threads::Ship { auto: true, merge: false };
-        threads::set_ship(&ws, "t-1", auto).unwrap();
-        let taken = owed(&ws, "t-1");
-        assert_eq!(taken, Owed { coordinator: None, ship: Some(auto) });
-        assert_eq!(owed(&ws, "t-1"), Owed::default(), "told once");
-
-        // A running conversation is told the new rule ahead of the operator's words.
-        let rule = crate::thread_brief::ship_rule_for(auto);
-        let sent = owed_turn(None, taken.clone(), "Push it.");
-        assert!(sent.starts_with("---\n\nThe operator has changed this thread's shipping setting."), "{sent}");
-        assert!(sent.contains(&rule), "{sent}");
-        assert!(sent.ends_with("The operator's message:\n\nPush it."), "{sent}");
-        // A new conversation reads the setting from its tool list, so its briefing takes no note.
-        assert_eq!(owed_turn(Some("Rules.".into()), taken, "Push it."), briefed_turn(Some("Rules.".into()), "Push it."));
-
-        // Changed and changed back before a turn: the agent hears where it ended.
-        threads::set_ship(&ws, "t-1", threads::Ship::default()).unwrap();
-        assert_eq!(owed(&ws, "t-1").ship, Some(threads::Ship::default()));
-
-        // Both owed at once: the coordinator section, then both notes, then the words.
-        let both = Owed { coordinator: Some("Coordinate.".into()), ship: Some(auto) };
-        let sent = owed_turn(None, both, "Go.");
-        assert!(sent.starts_with("Coordinate.\n\n---\n\n"), "{sent}");
-        assert!(sent.contains(CONVERTED_NOTE) && sent.contains(&rule), "{sent}");
-        assert!(sent.ends_with("The operator's message:\n\nGo."), "{sent}");
         let _ = fs::remove_dir_all(&ws);
     }
 

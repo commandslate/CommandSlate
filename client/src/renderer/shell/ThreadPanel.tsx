@@ -32,7 +32,7 @@ export function ThreadPanel() {
     >
       <PanelJoin.Provider value>
         <ThreadView />
-        {docked && !deckMax && <Splitter seam panel="dock" axis="x" grows={-1} label={l10n.resizeDock} fold={hideDeck} />}
+        {docked && !deckMax && <Splitter seam grip panel="dock" axis="x" grows={-1} label={l10n.resizeDock} fold={hideDeck} />}
         {docked && (
           <Sized width={deckMax ? undefined : width} minWidth={deckMax ? undefined : DECK_SQUEEZED} fill={deckMax}>
             <Deck />

@@ -173,6 +173,8 @@ function Listed(props: { scopeKey: string }) {
     <div className={styles.panel} data-prs-panel>
       <CiHead
         data-head="prs"
+        // No coloured meter over the cards: each card already tells its own checks.
+        meter={false}
         counts={[
           { tone: "neutral", count: tally.open, label: l10n.pullRequests.tallyOpen(tally.open) },
           { tone: "failed", count: tally.failing, label: l10n.pullRequests.tallyFailing(tally.failing) },

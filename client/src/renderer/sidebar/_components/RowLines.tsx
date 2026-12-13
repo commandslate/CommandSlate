@@ -1,4 +1,4 @@
-import { ArrowUpFromDot, GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
+import { GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import type { CiState } from "../../../engine/wire.ts";
@@ -36,8 +36,6 @@ export type RowFacts = {
   /** What the mods put on it (badges.set): its tickets, drawn by the Ticket part. */
   tickets?: ReactNode;
   model?: string;
-  /** On Auto-push (ship1), with merges too or not: a push mark. The guard, the default, shows none. */
-  ship?: "auto" | "autoMerge";
   lastActiveAt?: string;
   /** Its chat has no agent up: the next message wakes it. */
   asleep?: boolean;
@@ -145,16 +143,6 @@ function part(item: RowItem, facts: RowFacts): ReactNode {
     }
     case "model":
       return facts.model && <span className={styles.text}>{facts.model}</span>;
-    case "ship": {
-      // Only Auto-push is marked: the guard is the default and says nothing.
-      if (facts.ship !== "auto" && facts.ship !== "autoMerge") return null;
-      const says = facts.ship === "autoMerge" ? l10n.shipMode.rowMarkMerge : l10n.shipMode.rowMark;
-      return (
-        <span className={cx(styles.glyphed, styles.fixed, styles.ship)} title={says} aria-label={says} data-row-ship={facts.ship}>
-          <ArrowUpFromDot size={11} />
-        </span>
-      );
-    }
   }
 }
 
