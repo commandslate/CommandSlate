@@ -85,6 +85,7 @@ fn source(key: &str) -> &'static str {
         "coordinator/coordinator" => prompt!("coordinator/coordinator"),
         "coordinator/sub_thread" => prompt!("coordinator/sub_thread"),
         "coordinator/finish_request" => prompt!("coordinator/finish_request"),
+        "coordinator/converted_now" => prompt!("coordinator/converted_now"),
         "pane-launch/durable_instructions" => prompt!("pane-launch/durable_instructions"),
         "goal/start" => prompt!("goal/start"),
         "goal/continue" => prompt!("goal/continue"),

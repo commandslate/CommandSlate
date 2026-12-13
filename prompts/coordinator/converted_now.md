@@ -1,0 +1,1 @@
+The operator has just made this thread a coordinator, while you were working: the section above holds from now on, beside your briefing. Run the work as sub-threads, never sub-agents. If you started sub-agents or a workflow for it, stop them, start their pieces as sub-threads, and end your turn once those are started.
