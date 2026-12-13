@@ -1,0 +1,4 @@
+# The apple-speech helper, built from swift/apple-speech by
+# tool/build_apple_speech.sh. Never committed.
+*
+!.gitignore

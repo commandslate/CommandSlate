@@ -1,0 +1,1 @@
+Read a land by its `landId`: its `landStatus` (integrating, conflicted, confirming, landed, declined, aborted, undone, failed), what it says, and per repo each thread's branch and step. With `wait`, waits while it is integrating or waiting on the operator's confirm.

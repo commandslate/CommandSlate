@@ -1,0 +1,41 @@
+import type { CSSProperties } from "react";
+import { Wrench } from "lucide-react";
+
+import { repoHue } from "../../sidebar/threadGroups.ts";
+import type { Workspace } from "../../store.ts";
+import { WorkingLight } from "./WorkingLight.tsx";
+import styles from "./WorkspaceTile.module.scss";
+
+/**
+ * A workspace's square: its own icon when it has one, else its first letter
+ * on its own colour. The Mod Space with no icon of its own shows a wrench,
+ * drawn here rather than kept as a file, so its look is the app's to change.
+ * With [working] the working light sits on its corner.
+ */
+export function WorkspaceTile(props: { workspace: Workspace; size: number; working?: boolean }) {
+  const { workspace } = props;
+  const box = { "--tile": `${props.size}px` } as CSSProperties;
+  const light = props.working && <WorkingLight />;
+  if (workspace.icon) {
+    return (
+      <span className={styles.tile} style={box} data-icon="">
+        <img src={workspace.icon} alt="" draggable={false} />
+        {light}
+      </span>
+    );
+  }
+  if (workspace.modSpace) {
+    return (
+      <span className={styles.tile} style={box} data-mod-space="">
+        <Wrench size={Math.round(props.size * 0.8)} strokeWidth={2} aria-hidden />
+        {light}
+      </span>
+    );
+  }
+  return (
+    <span className={styles.tile} style={{ ...box, background: repoHue(workspace.name) }}>
+      {workspace.label.trim().charAt(0).toUpperCase()}
+      {light}
+    </span>
+  );
+}

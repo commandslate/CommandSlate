@@ -1,0 +1,1 @@
+List threads, newest activity first: id, title, workspace, repos, state (preparing, running, idle, waiting on you, dormant, failed) and last activity. `workspace` narrows it to one workspace. Archived threads are left out unless `all` is true. Sub-threads are listed only with `parent` set to their coordinator's id.

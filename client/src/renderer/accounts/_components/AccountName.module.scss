@@ -1,0 +1,20 @@
+/* The name reads as text; its row's Rename turns it into the field. */
+.name {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+}

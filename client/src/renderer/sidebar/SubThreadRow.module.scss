@@ -1,0 +1,93 @@
+@use "../styles/mixins" as *;
+
+/* Indented under its coordinator or its bot, tighter than a thread row at every density; its lines are RowLines'. */
+.row {
+  @include card-row(6px);
+  --row-pad: calc(1px + var(--row-step) * 2px);
+  --row-lines: calc(1px + var(--row-step) * 1px);
+  position: relative;
+  width: calc(100% - 18px - var(--cs-row-inset, 6px));
+  margin-left: 18px;
+  border-radius: var(--cs-radius-md);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--row-lines);
+  font-size: var(--cs-text-small);
+  line-height: 1.25;
+  color: var(--cs-text-secondary);
+
+  /* The title's line a step smaller than a thread row's, as a sub-thread is. */
+  > [data-row-titled] {
+    font-size: var(--cs-text-small);
+    line-height: 1.25;
+  }
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &[aria-current="true"],
+  &[aria-selected="true"] {
+    background: var(--cs-key-fill);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+
+  /* Needs you, in the waiting light the Toned fill tints it with. */
+  &[data-tone="needsYou"] {
+    --edge: var(--cs-state-waiting);
+    color: var(--cs-text-primary);
+  }
+
+  /* Archived alone under its open parent: dimmed, its mark saying so. */
+  &[data-archived] {
+    opacity: 0.55;
+  }
+
+  @include row-fill;
+}
+
+/* The archived mark and a sub-thread's own roll-up: quiet lines under its lines. */
+.archived,
+.rollup {
+  font-size: var(--cs-text-micro);
+  line-height: 1.2;
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rollup[data-needs-you] {
+  color: var(--cs-state-waiting);
+  font-weight: 600;
+}
+
+/* A parent's sub-threads, on a hairline guide down the parent's left
+   padding, 6px short of the rows it holds. Block, so the rows' gaps
+   collapse as they do in the list. A group inside a group steps in under
+   its own parent, at any depth. */
+.group {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 0;
+    bottom: var(--cs-space-sm);
+    width: 1px;
+    border-radius: 1px;
+    background: var(--cs-border-strong);
+  }
+
+  .group {
+    margin-left: 12px;
+  }
+}

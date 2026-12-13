@@ -1,0 +1,1 @@
+Name or rename THIS thread's display title. Give a short, descriptive title for the work, or the exact title the operator requests. This saves the title and refreshes the thread in the app. It does not rename the git branch; use name_branch for that. Only the thread's own agent can call this tool; it cannot name another thread.

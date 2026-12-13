@@ -1,0 +1,57 @@
+@use "../../styles/mixins" as *;
+
+/* Over the panels and above the bottom bar, at the right. */
+.toast {
+  @include no-drag;
+  position: fixed;
+  right: var(--cs-space-xl);
+  bottom: 44px;
+  z-index: var(--cs-layer-toast);
+  width: min(460px, 80vw);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-lg);
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-lg);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+
+  [data-notice="success"] > & {
+    color: var(--cs-success-text);
+  }
+
+  [data-notice="warning"] > & {
+    color: var(--cs-warning-text);
+  }
+
+  [data-notice="error"] > & {
+    color: var(--cs-danger-text);
+  }
+}
+
+/* Takes the slack, so the dismiss button sits at the far right. */
+.lines {
+  @include selectable;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.actions {
+  display: flex;
+  padding-top: var(--cs-space-xs);
+}

@@ -1,0 +1,106 @@
+@use "../../styles/mixins" as *;
+
+/* The same column as the timeline above it and the composer under it. */
+.band {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-md);
+}
+
+.card {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  padding: var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  background: var(--cs-surface-raised, var(--cs-input-bg));
+  border: 1px solid color-mix(in srgb, var(--cs-focus-ring) 45%, transparent);
+  border-radius: var(--cs-radius-md);
+}
+
+.head {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-warning-text);
+}
+
+/* Takes the slack, so the count sits at the far right. */
+.title {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.more {
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.purpose {
+  margin: 0;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+/* A long command scrolls inside the card, so the answers stay on screen. */
+.input {
+  @include mono;
+  @include selectable;
+  @include scroll-y;
+  margin: 0;
+  max-height: 180px;
+  padding: var(--cs-space-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+  background: var(--cs-bg-deep);
+  border-radius: var(--cs-radius-sm);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.answers {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+/* Takes the slack, so the answers sit at the far right. */
+.reason {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* The dialog's body: who asks, why, and what it would run. */
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.asker {
+  @include row;
+  gap: var(--cs-space-md);
+  margin: 0;
+  justify-content: space-between;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+.answers > button:first-of-type {
+  margin-left: auto;
+}

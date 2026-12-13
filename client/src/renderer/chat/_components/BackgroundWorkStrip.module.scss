@@ -1,0 +1,110 @@
+@use "../../styles/mixins" as *;
+
+/* Over the composer, in the timeline's column, as the sub-thread card is. */
+.pinned {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-sm);
+}
+
+.column {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+}
+
+/* One quiet card, a hairline between its rows. */
+.group {
+  display: flex;
+  flex-direction: column;
+  max-height: 46vh;
+  overflow-y: auto;
+  @include soft-card;
+
+  > * + * {
+    border-top: 1px solid $soft-rule;
+  }
+}
+
+.head,
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-height: 30px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+}
+
+.head {
+  width: 100%;
+  text-align: left;
+  color: var(--cs-text-primary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+/* Watching's still light, as the row and the header show it. */
+.light {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cs-accent-text);
+  opacity: 0.75;
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-accent-text);
+}
+
+.words {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-secondary);
+}
+
+.hint,
+.refused {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.item {
+  &[data-status="completed"] .icon {
+    color: var(--cs-success-text);
+  }
+
+  &[data-status="failed"] {
+    .icon,
+    .words {
+      color: var(--cs-danger-text);
+    }
+  }
+
+  &[data-status="stopped"] .icon {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.output {
+  padding: 0 var(--cs-space-lg) var(--cs-space-sm);
+
+  pre {
+    @include mono;
+    max-height: 220px;
+    margin: 0;
+    overflow: auto;
+    font-size: var(--cs-text-tiny);
+    white-space: pre-wrap;
+    color: var(--cs-text-secondary);
+  }
+}
+
+.earlier {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

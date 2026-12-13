@@ -1,0 +1,139 @@
+@use "../../styles/mixins" as *;
+
+.text {
+  min-width: 0;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--cs-text-secondary);
+}
+
+.divider {
+  flex: none;
+  align-self: stretch;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--cs-border);
+}
+
+.vertical {
+  align-self: center;
+  height: 20px;
+  border-top: 0;
+  border-left: 1px solid var(--cs-border);
+}
+
+/*
+ * One line, never broken between letters, so badges side by side are one
+ * height. Cut short, it ends in an ellipsis and its full text is the
+ * tooltip. In a Row a long badge (`.long`, past 16 characters) gives way
+ * first, down to 4em, so the short ones ("Filed · COM-235", "Linear") keep
+ * their full width; only a row too narrow even then shrinks them too, rather
+ * than spill out of the card.
+ */
+.badge {
+  @include selectable;
+  display: inline-block;
+  flex: 0 1 auto;
+  align-self: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-surface-raised);
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-tiny);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * Shrinking weighs a badge's width by this: a long one gives up all the space
+ * before a short one gives any. At 1000 a short one still lost a sliver, and
+ * any sliver turns its last letters into an ellipsis; at a million its share
+ * rounds to nothing.
+ */
+.badge.long {
+  flex-shrink: 1000000;
+  min-width: 4em;
+}
+
+.badge.info {
+  background: var(--cs-info-subtle);
+  color: var(--cs-info-text);
+}
+.badge.success {
+  background: var(--cs-success-subtle);
+  color: var(--cs-success-text);
+}
+.badge.warning {
+  background: var(--cs-warning-subtle);
+  color: var(--cs-warning-text);
+}
+.badge.danger {
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-text);
+}
+
+.stat {
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.caption {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+}
+
+.figure {
+  font-size: var(--cs-text-subhead);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--cs-text-primary);
+}
+
+.stat.info .figure {
+  color: var(--cs-info-text);
+}
+.stat.success .figure {
+  color: var(--cs-success-text);
+}
+.stat.warning .figure {
+  color: var(--cs-warning-text);
+}
+.stat.danger .figure {
+  color: var(--cs-danger-text);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.track {
+  height: 4px;
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-surface-raised);
+  overflow: hidden;
+}
+
+.bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cs-info-fill);
+}

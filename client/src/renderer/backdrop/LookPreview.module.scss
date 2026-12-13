@@ -1,0 +1,26 @@
+/* In a tile's swatch place and shape. */
+.preview {
+  position: relative;
+  display: block;
+  height: 54px;
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--cs-border);
+  overflow: hidden;
+  background: var(--cs-surface);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A page is not run in a tile: a mark stands in for it. */
+.page {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--cs-text-secondary);
+}

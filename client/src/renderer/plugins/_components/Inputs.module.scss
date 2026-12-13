@@ -1,0 +1,143 @@
+.contents {
+  display: contents;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.button {
+  min-width: 0;
+  max-width: 100%;
+  /* Its own width in a stretching column (Layout.tsx); label centred when a Row or weight widens it. */
+  align-self: var(--deck-button-align, auto);
+  justify-content: center;
+
+  /* A Text child is Markdown: its paragraph sits on the button's line and takes the button's colour, not Markdown's. */
+  div {
+    color: inherit;
+    text-align: center;
+  }
+  p {
+    margin: 0;
+  }
+}
+
+.hint {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+}
+
+.error {
+  color: var(--cs-danger-text);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+
+  input,
+  textarea {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+.label {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.chips {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) 0;
+  border: 0;
+  background: none;
+  color: var(--cs-text-primary);
+  font: inherit;
+  font-size: var(--cs-text-small);
+  text-align: left;
+  cursor: pointer;
+
+  &[aria-checked="true"] {
+    color: var(--cs-info-text);
+  }
+}
+
+/* The value has its own room after the track, as wide as the widest it can show, so the knob never runs under it. */
+/* The words, the track and the value share one wrapping row (the label lays nothing out, so a click on the words still moves the knob).
+   A short label keeps ui/Slider's column, so tracks line up; a long one is as wide as its words, and when it and a usable track
+   do not fit side by side the track and value go on the line under it, as a Field's label sits over its box. */
+.slider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--cs-space-sm);
+  row-gap: var(--cs-space-sm);
+  min-width: 0;
+
+  > label {
+    display: contents;
+  }
+
+  > label > span {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 72px;
+    max-width: 100%;
+    // With the row's gap, ui/Slider's own space between words and track.
+    margin-right: var(--cs-space-md);
+    overflow-wrap: anywhere;
+  }
+
+  > label > input {
+    flex: 1 1 120px;
+  }
+}
+
+.value {
+  flex: none;
+  text-align: right;
+  font-size: var(--cs-text-tiny);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+}
+
+// Lays nothing out: it is there only to disable the controls of an unbound input.
+.inert {
+  display: contents;
+
+  &:disabled > * {
+    opacity: 0.6;
+  }
+}

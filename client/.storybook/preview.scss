@@ -1,0 +1,20 @@
+// The app's body is a fixed window that clips and refuses selection; a
+// story page scrolls and lets its text be copied.
+body {
+  overflow: auto;
+  user-select: text;
+}
+
+// Side by side: each half wears its own theme, so its tokens and its
+// background are its own rather than the page's.
+.cs-sb-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100%;
+}
+
+.cs-sb-half {
+  background: var(--cs-frame);
+  color: var(--cs-text-primary);
+  padding: var(--cs-space-xl);
+}

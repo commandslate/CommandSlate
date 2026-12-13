@@ -1,0 +1,55 @@
+@use "../styles/mixins" as *;
+
+.browser {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The one page, under its address bar. */
+.tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The page, with what an agent driving it draws over it. */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A page has its own background; white is what one expects before it paints. */
+.page {
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
+
+/* A page swallows the pointer, which would strand a panel drag passing over it. */
+:global(body.resizing-x) .page,
+:global(body.resizing-y) .page {
+  pointer-events: none;
+}
+
+/* Over the Sizes canvas when the test app it opened on is not running. */
+.sizesEmpty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--cs-surface);
+}
+
+.failure {
+  @include selectable;
+  flex: none;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-text);
+  font-size: var(--cs-text-small);
+}

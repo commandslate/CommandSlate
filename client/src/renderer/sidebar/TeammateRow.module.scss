@@ -1,0 +1,161 @@
+@use "../styles/mixins" as *;
+
+/* A card as a thread row is: inset 6px, rounded, a pixel apart; a little
+   tighter top and bottom, its face no taller than its two lines. */
+.row {
+  @include row;
+  @include card-row;
+  --row-pad: calc(2px + var(--row-step) * 2px);
+  /* The face's art sits inside its box, so 3px less puts it under a thread's provider mark. */
+  padding-left: 6px;
+  position: relative;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius-md);
+  gap: var(--cs-space-md);
+  transition: background-color 120ms ease-out;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--cs-border-strong);
+  }
+
+  &[aria-current="true"] {
+    background: var(--cs-selected-bg);
+  }
+
+  &[data-foldable] {
+    padding-right: 36px;
+  }
+}
+
+.needsYou {
+  @include needs-you-dot;
+}
+
+/* A working teammate's caption pulses on the compositor like a working thread's title. */
+.busy {
+  animation: pulse 1.8s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Only where motion is reduced and the shimmer is still. */
+.pulse {
+  display: none;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cs-state-working);
+
+  @media (prefers-reduced-motion: reduce) {
+    display: block;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Name and caption at a thread card's sizes, each one line, cut short rather than wrapped. */
+.name,
+.role {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name {
+  font-size: var(--cs-text-base);
+  line-height: 1.3;
+  color: var(--cs-text-primary);
+  font-weight: 600;
+}
+
+.role {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-secondary);
+}
+
+/* The name, then its role as a small tag in the bot's own colour. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.roleTag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--cs-radius-pill);
+  background: color-mix(in srgb, var(--mate) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mate) 30%, transparent);
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--mate) 55%, var(--cs-text-primary));
+}
+
+/* What it is doing, then the model it runs on, apart by a dot. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+
+  .role {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .role:empty {
+    display: none;
+  }
+}
+
+.model {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+
+  .role:not(:empty) + &::before {
+    content: "·";
+    margin-right: 1px;
+  }
+}
+
+/* The mark of a teammate in a window of its own. */
+.popped {
+  flex-shrink: 0;
+  color: var(--cs-text-tertiary);
+}

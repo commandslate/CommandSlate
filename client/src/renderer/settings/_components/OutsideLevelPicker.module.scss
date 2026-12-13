@@ -1,0 +1,26 @@
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.level {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--cs-space-sm);
+  align-items: baseline;
+  cursor: pointer;
+
+  span {
+    color: var(--cs-text-primary);
+  }
+
+  small {
+    grid-column: 2;
+    font-size: var(--cs-text-small);
+    color: var(--cs-text-tertiary);
+  }
+}

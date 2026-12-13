@@ -1,0 +1,14 @@
+/* The two packs drawn from a font:
+   Material Icons (CC BY 4.0, as its bundled licence reads) and Phosphor
+   (MIT), licences beside them. */
+@font-face {
+  font-family: "CsMaterialIcons";
+  src: url("./fonts/MaterialIcons-Regular.otf") format("opentype");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "CsPhosphor";
+  src: url("./fonts/Phosphor.ttf") format("truetype");
+  font-display: block;
+}

@@ -1,0 +1,29 @@
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  box-sizing: border-box;
+  border: 1px solid var(--cs-border-strong);
+
+  &[data-state="done"] {
+    border: none;
+    background: var(--cs-text-tertiary);
+    opacity: 0.6;
+  }
+
+  &[data-state="running"] {
+    border: none;
+    background: var(--cs-state-working);
+  }
+
+  &[data-state="failed"] {
+    border: none;
+    background: var(--cs-state-error);
+  }
+}

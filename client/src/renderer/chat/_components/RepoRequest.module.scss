@@ -1,0 +1,84 @@
+@use "../../styles/mixins" as *;
+
+/* The same column as the timeline above it and the composer under it. */
+.band {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-md);
+}
+
+.card {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  padding: var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  background: var(--cs-surface-raised, var(--cs-input-bg));
+  border: 1px solid color-mix(in srgb, var(--cs-focus-ring) 45%, transparent);
+  border-radius: var(--cs-radius-md);
+}
+
+.head {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-accent);
+}
+
+.title {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* A long reason scrolls inside the card, so the answers stay on screen. */
+.words {
+  @include selectable;
+  @include scroll-y;
+  margin: 0;
+  max-height: 160px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* Where a new project is made: one line, cut at the end. */
+.path {
+  @include truncate;
+  @include selectable;
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.pick {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+.pickLabel {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.answers {
+  @include row;
+  gap: var(--cs-space-md);
+}
+
+.answers > button:first-of-type {
+  margin-left: auto;
+}

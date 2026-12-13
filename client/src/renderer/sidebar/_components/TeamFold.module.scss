@@ -1,0 +1,104 @@
+@use "../../styles/mixins" as *;
+
+/* Between the space's head and the threads' filter. */
+.team {
+  padding-bottom: var(--cs-space-xs);
+}
+
+/* A 24px bar on the rows' inset, as quiet as a section label. Its chevron
+   sits as far from the right edge as from the top and bottom. */
+.bar {
+  --chevron-gap: calc((24px - 14px) / 2);
+  @include row;
+  width: calc(100% - 2 * var(--cs-row-inset, 6px));
+  height: 24px;
+  margin: 0 var(--cs-row-inset, 6px);
+  gap: var(--cs-space-sm);
+  padding: 0 var(--chevron-gap) 0 10px;
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+
+  /* Pointing at its + keeps the bar lit. */
+  &:hover,
+  .barRow:hover > & {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+}
+
+.name {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What of the team waits on the operator, in the needs-you dot's light. */
+.waiting {
+  flex: none;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-state-waiting);
+  background: color-mix(in srgb, var(--cs-state-waiting) 16%, transparent);
+}
+
+/* The bar and its +, which stands over the bar's right end just left of the chevron. */
+.barRow {
+  position: relative;
+}
+
+.add {
+  position: absolute;
+  top: 2px;
+  right: calc(var(--cs-row-inset, 6px) + (24px - 14px) / 2 + 14px + 2px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-tertiary);
+  opacity: 0;
+  transition: opacity 120ms ease;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+}
+
+.barRow:hover .add {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .add {
+    opacity: 1;
+  }
+}
+
+.chevron {
+  display: inline-flex;
+  margin-left: auto;
+}

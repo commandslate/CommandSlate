@@ -1,0 +1,42 @@
+@use "sass:list";
+
+/* One colour a rail, in gitGraph.ts's GRAPH_COLORS order. */
+$rail-colors: (
+  var(--cs-accent-text),
+  var(--cs-success-text),
+  var(--cs-warning-text),
+  var(--cs-info-text),
+  var(--cs-danger-text),
+  var(--cs-state-working),
+  var(--cs-state-waiting),
+  var(--cs-state-done)
+);
+
+/* Sets [property] on each `[data-color="i"]` to rail i's colour. */
+@mixin rail-color($property) {
+  @for $i from 1 through list.length($rail-colors) {
+    &[data-color="#{$i - 1}"] {
+      #{$property}: list.nth($rail-colors, $i);
+    }
+  }
+}
+
+/* A ref's chip: the checked-out and local branches in the accent, remotes in info, tags in warning. */
+@mixin ref-chip {
+  padding: 1px 6px;
+  border-radius: var(--cs-radius-xs);
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+
+  &[data-kind="remote"] {
+    background: var(--cs-info-subtle);
+    color: var(--cs-info-text);
+  }
+
+  &[data-kind="tag"] {
+    background: var(--cs-warning-subtle);
+    color: var(--cs-warning-text);
+  }
+}

@@ -1,0 +1,196 @@
+@use "../styles/mixins" as *;
+
+$cpu-column: 52px;
+$memory-column: 64px;
+$leading-slot: 18px;
+
+.viewer {
+  width: min(560px, calc(100vw - 32px));
+  height: min(480px, calc(100vh - 64px));
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-sm);
+  text-align: left;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding-left: var(--cs-space-md);
+  padding-bottom: var(--cs-space-sm);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.mark {
+  color: var(--cs-accent-text);
+}
+
+.heading {
+  flex: 1;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.measuring {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.totals {
+  padding: var(--cs-space-sm) var(--cs-space-md) var(--cs-space-md);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.lead {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  margin-bottom: var(--cs-space-sm);
+}
+
+.stats {
+  display: flex;
+}
+
+.stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.value {
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-primary);
+}
+
+.eyebrow {
+  font-size: var(--cs-text-tiny);
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+.columns {
+  display: flex;
+  align-items: center;
+  padding: var(--cs-space-sm) var(--cs-space-md) var(--cs-space-xs);
+
+  > :first-child {
+    flex: 1;
+  }
+}
+
+.cpu,
+.memory {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cpu {
+  width: $cpu-column;
+}
+
+.memory {
+  width: $memory-column;
+}
+
+.list {
+  @include scroll-y;
+  padding-bottom: var(--cs-space-sm);
+}
+
+.section {
+  padding: var(--cs-space-md) var(--cs-space-md) var(--cs-space-xs);
+}
+
+.group {
+  @include row;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover-strong);
+  }
+}
+
+.leading {
+  flex: none;
+  width: $leading-slot;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--cs-text-tertiary);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  @include truncate;
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.subtitle {
+  @include truncate;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+/* A group's share of all the memory listed. */
+.share {
+  height: 2px;
+  margin-top: var(--cs-space-xs);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-border);
+  overflow: hidden;
+
+  > span {
+    display: block;
+    height: 100%;
+    background: var(--cs-accent);
+  }
+}
+
+.process {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.processName {
+  @include truncate;
+  @include selectable;
+  flex: 1;
+  color: var(--cs-text-secondary);
+}
+
+.pid {
+  margin-left: var(--cs-space-md);
+  color: var(--cs-text-tertiary);
+}
+
+.foot {
+  padding: var(--cs-space-sm) var(--cs-space-md) 0;
+  border-top: 1px solid var(--cs-border);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

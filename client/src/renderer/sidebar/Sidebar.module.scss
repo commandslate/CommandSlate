@@ -1,0 +1,318 @@
+@use "../styles/mixins" as *;
+
+/* On a dark deck the thread list stands a step above the chat. */
+/* Its rows' metrics in one place: the inset from the panel, the nav card's
+   height in its row, and the density step every card row derives from. */
+.sidebar {
+  @include row-density;
+  --cs-row-inset: 6px;
+  --cs-nav-height: 28px;
+  --cs-nav-pitch: 32px;
+  width: 100%;
+  background: transparent;
+}
+
+/* Everything under the title row, straight on the window's ground (App.module.scss). */
+.card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The pages stay put above the threads, which scroll under the rule. */
+/* A column, so the nav rows' 2px margins add up to a 32px pitch rather than collapse. */
+.pages {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-md) 0;
+  border-bottom: 1px solid var(--cs-border);
+}
+
+/* Plugin pages only; with none installed the block is not drawn at all. */
+.pages:empty {
+  display: none;
+}
+
+/* Scrolls with no bar, so the rows never shift sideways when the list grows past the column. */
+.scroll {
+  @include scroll-y;
+  padding-bottom: var(--cs-space-lg);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Each space set off from the one above by a gap alone, no rule, as a project list does. */
+/* A space's head drags the space; another space's head dragged over it draws a
+   2px accent line on the side it would land, half the gap out. */
+.space {
+  position: relative;
+  padding-top: var(--cs-space-xs);
+
+  &[data-drop]::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--cs-row-inset, 6px) + 4px);
+    right: calc(var(--cs-row-inset, 6px) + 4px);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--cs-accent);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  &[data-drop="before"]::after {
+    top: calc(var(--cs-space-sm) / -2 - 1px);
+  }
+
+  &[data-drop="after"]::after {
+    bottom: calc(var(--cs-space-sm) / -2 - 1px);
+  }
+
+  /* The first and last spaces' lines stay inside the list, where the scroll would clip them. */
+  &:first-of-type[data-drop="before"]::after {
+    top: 0;
+  }
+
+  &:last-of-type[data-drop="after"]::after {
+    bottom: 0;
+  }
+}
+
+.space + .space {
+  margin-top: var(--cs-space-sm);
+}
+
+/* Holds the scroll so a right-click on its empty part reaches the list's menu; it takes the scroll's room. */
+.listArea {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex: 1;
+  }
+}
+
+/* A space's mod pages, first under its head, on the nav rows' own inset. */
+.spacePages:empty {
+  display: none;
+}
+
+.spacePages {
+  display: flex;
+  flex-direction: column;
+}
+
+/* What a space holds, stepped in under its head so each space reads as its
+   own group rather than one long list: the rows start under the space's name. */
+.spaceInner {
+  padding-left: 12px;
+}
+
+/* The operator's own groups (GroupFold), between the pinned threads and the rest, a little apart from both. */
+.groups {
+  &:not(:empty) {
+    padding: 2px 0;
+  }
+
+  /* A hairline under the last group, so the ungrouped threads after it don't read as its own. */
+  &:has([data-thread-group])::after {
+    content: "";
+    display: block;
+    margin: 4px var(--cs-row-inset, 6px) 2px;
+    border-top: 1px solid var(--cs-border);
+  }
+}
+
+/* While a grouped thread is dragged: the place above the ungrouped threads that takes it out of its group. */
+.ungroup {
+  margin: 2px var(--cs-row-inset, 6px);
+  border: 1px dashed var(--cs-border-strong);
+  border-radius: var(--cs-radius-md);
+}
+
+.ungroupLabel {
+  padding: 4px var(--cs-space-md) 4px 10px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* Under a space's threads: how many more there are, which opens its list out; quiet, at the rows' text inset. */
+.more {
+  display: block;
+  width: calc(100% - 2 * var(--cs-row-inset, 6px));
+  margin: 2px var(--cs-row-inset, 6px) 0;
+  padding: 4px var(--cs-space-md) 4px 10px;
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  text-align: left;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+}
+
+/* A space's head stays at the scroll's top while its own rows pass under it;
+   the next space's head pushes it off. On the list's ground, so rows do not
+   show through it. */
+.stickyHead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--cs-panel-list);
+
+  @include over-backdrop {
+    background: var(--cs-glass-list);
+  }
+}
+
+/* The open space's rows, full width as the Thread rows settings lay them out. */
+/* In by the fold bars' label inset (TeamFold's .bar, 10px), so a thread's card starts where a bot's face and the bars' names do. */
+.spaceBody {
+  padding: var(--cs-space-xs) 0 0 10px;
+}
+
+
+/* A teammate with its threads, one block to drag by. A teammate dragged over
+   it draws a 2px accent line where it would land, on the rows' inset. */
+/* In as a space's threads are (.spaceBody), so bots and threads share a left edge. */
+.mateSlot {
+  position: relative;
+  padding-left: 10px;
+
+  &[data-drop]::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--cs-row-inset, 6px) + 4px);
+    right: calc(var(--cs-row-inset, 6px) + 4px);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--cs-accent);
+    pointer-events: none;
+  }
+
+  &[data-drop="before"]::after {
+    top: -1px;
+  }
+
+  &[data-drop="after"]::after {
+    bottom: -1px;
+  }
+}
+
+/* A bot's row, with the fold of its threads over its end. */
+.mateHead {
+  position: relative;
+}
+
+/* A chevron that turns to fold the bot's threads away, with their count while folded. */
+.mateFold {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--cs-row-inset, 6px) + 6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--cs-radius-sm);
+  background: transparent;
+  color: var(--cs-text-tertiary);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+
+  svg {
+    transition: transform 160ms ease-out;
+  }
+
+  &[aria-expanded="false"] svg {
+    transform: rotate(-90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      transition: none;
+    }
+  }
+}
+
+.mateFoldCount {
+  font-size: var(--cs-text-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.noThreads {
+  margin: 1px 6px;
+  padding: 4px var(--cs-space-md) 4px 10px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  text-align: left;
+}
+
+.foot {
+  @include bar(48px);
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-lg);
+}
+
+/* The Worktrees button carries how many there are on its corner, inside its own box so the foot keeps its rhythm. */
+.badged {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 15px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cs-surface-raised);
+  border: 1px solid var(--cs-border);
+  color: var(--cs-text-secondary);
+  pointer-events: none;
+}
+
+/* Settings holds the foot's right end, with the update arrow before it while an update waits. */
+.footEnd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}

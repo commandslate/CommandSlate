@@ -1,0 +1,67 @@
+.risks {
+  margin: 0 0 var(--cs-space-lg);
+  padding-left: var(--cs-space-xl);
+  font-size: var(--cs-text-small);
+  line-height: 20px;
+  color: var(--cs-text-secondary);
+}
+
+/* The batch's titles, one a line, cut short. */
+.titles {
+  margin: 0 0 var(--cs-space-lg);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface-raised);
+  font-size: var(--cs-text-small);
+  line-height: 22px;
+  color: var(--cs-text-primary);
+
+  li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Sub-threads that close too, and the threads holding unmerged work. */
+.removal {
+  margin: 0 0 var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  line-height: 20px;
+  color: var(--cs-text-secondary);
+
+  p {
+    margin: 0 0 var(--cs-space-sm);
+  }
+
+  [data-risk="unmerged"] {
+    color: var(--cs-text-primary);
+  }
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+}
+
+.unmerged {
+  margin: 0;
+  padding-left: var(--cs-space-xl);
+  max-height: 160px;
+  overflow-y: auto;
+
+  li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  span {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.more {
+  color: var(--cs-text-tertiary);
+}

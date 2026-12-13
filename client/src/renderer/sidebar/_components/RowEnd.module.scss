@@ -1,0 +1,50 @@
+@use "../../styles/mixins" as *;
+
+.end {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+/* The time lines up with the diff's figures. */
+.time {
+  @include mono;
+  font-variant-numeric: tabular-nums;
+}
+
+.notSent {
+  font-weight: 600;
+  color: var(--cs-warning-text);
+}
+
+/* A checkout still being set up: the end's quiet colour, as it needs nothing from the operator. */
+.setup {
+  animation: settle 240ms ease-out both;
+}
+
+/* Waking waits out a fast wake before it shows, as the chat's line does. */
+.waking {
+  animation: settle 240ms ease-out 450ms both;
+}
+
+/* A pinned thread, quiet: a small green pin where the pulse would be. */
+.pinned {
+  flex: none;
+  display: inline-flex;
+  margin-right: 1px;
+  color: var(--cs-success-text);
+}
+
+.needsYou {
+  @include needs-you-dot;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

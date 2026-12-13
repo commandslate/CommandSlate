@@ -1,0 +1,91 @@
+@use "../styles/mixins" as *;
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+/* A border on every chip, so white on a light panel and black on a dark one still read as a chip. */
+.chip {
+  flex: none;
+  width: var(--chip);
+  height: var(--chip);
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--cs-border-strong);
+}
+
+/* No colour: a diagonal stroke over the panel, as a design tool shows "none". */
+.invalid {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--cs-danger-text) calc(50% - 1px), var(--cs-danger-text) calc(50% + 1px), transparent calc(50% + 1px));
+}
+
+.small {
+  --chip: 20px;
+}
+
+.medium {
+  --chip: 32px;
+}
+
+.large {
+  --chip: 48px;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  @include truncate;
+  max-width: 100%;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+.hex {
+  @include mono;
+  @include selectable;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.small .words {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.contrast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding: 1px var(--cs-space-xs) 1px 1px;
+  border-radius: var(--cs-radius-xs);
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pass {
+  background: var(--cs-success-subtle);
+  color: var(--cs-success-text);
+}
+
+.fail {
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-text);
+}
+
+/* The colour as text on the background it was measured on. */
+.sample {
+  padding: 0 var(--cs-space-xs);
+  border-radius: var(--cs-radius-xs);
+  font-weight: 700;
+  line-height: 1.4;
+}

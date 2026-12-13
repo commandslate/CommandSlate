@@ -1,0 +1,470 @@
+@use "../../styles/mixins" as *;
+
+/* CodeBlock and DiffBlock: a titled box whose code scrolls inside it. */
+.block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-height: 28px;
+  padding: var(--cs-space-xs) var(--cs-space-xs) var(--cs-space-xs) var(--cs-space-md);
+  border-bottom: 1px solid var(--cs-border);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.title {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-primary);
+  font-weight: 600;
+}
+
+.scroll {
+  max-height: 360px;
+  overflow: auto;
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* Avatar: initials in a circle, in the hue its name gives it. */
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--hue) 22%, var(--cs-surface));
+  color: var(--cs-text-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 45%, transparent);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+
+  @for $i from 1 through 8 {
+    &[data-hue="#{$i}"] {
+      --hue: var(--cs-chart-#{$i});
+    }
+  }
+}
+
+.small {
+  width: 20px;
+  height: 20px;
+  font-size: var(--cs-text-micro);
+}
+
+.large {
+  width: 40px;
+  height: 40px;
+  font-size: var(--cs-text-small);
+}
+
+.name {
+  @include truncate;
+  @include selectable;
+  min-width: 0;
+  color: var(--cs-text-primary);
+}
+
+/* KeyValue: labels in one column, values beside them. */
+.pairs {
+  @include selectable;
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) 1fr;
+  gap: var(--cs-space-xs) var(--cs-space-lg);
+  margin: 0;
+  min-width: 0;
+}
+
+.pair {
+  display: contents;
+
+  dt {
+    color: var(--cs-text-tertiary);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    color: var(--cs-text-primary);
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Timeline: a dot a row, joined by a line. */
+.timeline {
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  position: relative;
+  display: flex;
+  gap: var(--cs-space-md);
+  padding-bottom: var(--cs-space-md);
+  --tone: var(--cs-border-strong);
+
+  /* The line down to the next dot. */
+  &:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    bottom: 0;
+    left: 4px;
+    width: 1px;
+    background: var(--cs-border);
+  }
+
+  &[data-tone="info"] {
+    --tone: var(--cs-info-fill);
+  }
+  &[data-tone="success"] {
+    --tone: var(--cs-success-fill);
+  }
+  &[data-tone="warning"] {
+    --tone: var(--cs-warning-fill);
+  }
+  &[data-tone="danger"] {
+    --tone: var(--cs-danger-fill);
+  }
+}
+
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .title {
+    white-space: normal;
+  }
+}
+
+.when,
+.caption {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.body {
+  margin: 0;
+  color: var(--cs-text-secondary);
+  line-height: 1.45;
+}
+
+/* Fills what its run leaves, so a page with nothing else centres it in the view. */
+.empty {
+  flex: 1 0 auto;
+  display: flex;
+  min-width: 0;
+}
+
+/* Skeleton: grey bones that pulse, and hold still under reduced motion. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.bone {
+  display: block;
+  height: 10px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+  animation: pulse 1.4s ease-in-out infinite;
+
+  &:last-child:not(:first-child) {
+    width: 60%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.blockBone {
+  border-radius: var(--cs-radius-md);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/*
+ * The shaped skeletons (list, board, cards): the page to come, in place. One
+ * light sweeps every bone together (its gradient is fixed to the view), and
+ * the whole fades in late so a quick read never flashes it.
+ */
+.shaped {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-width: 0;
+  animation: arrive 240ms ease-out 140ms both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.b {
+  --bone: color-mix(in srgb, var(--cs-text-primary) 7%, transparent);
+  --glint: color-mix(in srgb, var(--cs-text-primary) 13%, transparent);
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  display: block;
+  max-width: 100%;
+  border-radius: var(--cs-radius-xs);
+  background: var(--bone);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--glint) 50%, transparent 80%);
+    animation: sweep 1.8s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      display: none;
+    }
+  }
+}
+
+.round {
+  border-radius: var(--cs-radius-pill);
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Where the filter row will be: full width, under the page's bar, ruled off. */
+.skBar {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  margin: calc(-1 * var(--cs-space-lg)) calc(-1 * var(--cs-space-xl)) var(--cs-space-xs);
+  padding: var(--cs-space-lg) var(--cs-space-xl);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.skGap {
+  flex: 1;
+}
+
+.skHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  height: 24px;
+}
+
+.skRule {
+  flex: 1;
+  height: 1px;
+  background: var(--cs-border);
+}
+
+/* An issue row's frame: its mark, its key, its title over its meta, its age. */
+.skRow {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-height: 48px;
+  padding: var(--cs-space-sm) 0;
+}
+
+.skWords {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.skBoard {
+  flex: 1 0 auto;
+  min-height: 240px;
+  display: flex;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.skColumn {
+  flex: 1 0 160px;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-sm);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-alt);
+}
+
+.skColumnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 var(--cs-space-xs);
+}
+
+.skCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface);
+}
+
+.skPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+  min-width: 0;
+  padding: var(--cs-space-lg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+}
+
+.skTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--cs-space-lg);
+}
+
+.skTile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.skCharts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--cs-space-md);
+}
+
+.skBars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--cs-space-lg);
+  padding: 0 var(--cs-space-md);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.skBarMark {
+  flex: 1;
+  border-radius: var(--cs-radius-xs) var(--cs-radius-xs) 0 0;
+}
+
+.skDonut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-xxl);
+  min-height: 180px;
+}
+
+/* A disc cut to a ring, as the donut it stands for. */
+.skRing {
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 54%, #000 55%);
+}
+
+.skLegend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.skLegendRow {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+/* Timer: a clock in figures that do not jiggle as they change. */
+.timer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.clock {
+  font-size: var(--cs-text-subhead);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-primary);
+
+  &[data-done] {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.unset {
+  font-size: var(--cs-text-small);
+  font-weight: 400;
+  color: var(--cs-text-tertiary);
+}

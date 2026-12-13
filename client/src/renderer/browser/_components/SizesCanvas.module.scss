@@ -1,0 +1,43 @@
+@use "../../styles/mixins" as *;
+
+/* The canvas: a dotted field the frames float on. */
+.canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--cs-bg-deep);
+  background-image: radial-gradient(color-mix(in srgb, var(--cs-text-tertiary) 16%, transparent) 0.8px, transparent 1px);
+  background-size: 20px 20px;
+  cursor: default;
+  touch-action: none;
+
+  &[data-space] {
+    cursor: grab;
+  }
+
+  &[data-panning] {
+    cursor: grabbing;
+  }
+}
+
+/* Canvas pixels: the frames are placed in it at their true CSS size, and it is scaled as a whole. */
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* A page swallows the pointer; while a pan is on, every page gives it up. */
+.canvas[data-panning] .world,
+.canvas[data-space] .world {
+  pointer-events: none;
+}
+
+/* Over the pages while space is held, so a drag anywhere pans. */
+.grab {
+  position: absolute;
+  inset: 0;
+  cursor: inherit;
+}

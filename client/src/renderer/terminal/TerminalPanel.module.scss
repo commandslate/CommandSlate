@@ -1,0 +1,60 @@
+@use "../styles/mixins" as *;
+
+/* The terminals' own background under the header, the terminals and the
+   list, so they read as one surface; the splitter above draws its top line. */
+.panel {
+  height: 100%;
+  background: var(--cs-term-bg);
+
+  /* A terminal paints itself solid over a backdrop too: nothing read closely sits on glass. */
+  @include over-backdrop {
+    background: var(--cs-term-bg);
+
+    &::before {
+      display: none;
+    }
+  }
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* The terminals on screen sit side by side; the rest wait behind them. */
+.screens {
+  flex: 1;
+  min-width: 200px;
+  position: relative;
+  display: flex;
+}
+
+.screen {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+
+  & + & {
+    border-left: 1px solid var(--cs-border);
+  }
+}
+
+/* Kept at the full size while hidden, so xterm keeps its grid. */
+.behind {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  border: 0;
+}
+
+.runTools {
+  flex: none;
+  min-width: 0;
+}
+
+/* Flush to the terminals with no line between: one surface, as in an IDE. */
+.list {
+  flex: none;
+  min-width: 0;
+}

@@ -1,0 +1,135 @@
+@use "../../styles/mixins" as *;
+
+.detail {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-md);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.label {
+  @include mono;
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.word {
+  flex: none;
+  padding-left: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-tertiary);
+
+  &[data-tone="running"] {
+    color: var(--cs-state-working);
+  }
+
+  &[data-tone="failed"] {
+    color: var(--cs-state-error);
+  }
+
+  &[data-tone="finished"] {
+    color: var(--cs-text-secondary);
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding-top: var(--cs-space-lg);
+}
+
+.eyebrow {
+  @include truncate;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+.prompt,
+.promptWhole {
+  @include selectable;
+  margin: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.toggle {
+  align-self: flex-start;
+  padding: var(--cs-space-xs);
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-accent-text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.callsHead {
+  display: flex;
+  align-items: center;
+
+  > .eyebrow {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.note {
+  margin: var(--cs-space-md) 0 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.error {
+  @include selectable;
+  margin: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-state-error);
+  white-space: pre-wrap;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cs-space-lg);
+  row-gap: var(--cs-space-xs);
+  margin-top: var(--cs-space-lg);
+  padding-top: var(--cs-space-sm);
+  border-top: 1px solid var(--cs-border);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

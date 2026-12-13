@@ -1,0 +1,86 @@
+@use "../styles/mixins" as *;
+
+.scrim {
+  @include no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: var(--cs-layer-dialog);
+  background: var(--cs-scrim);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+
+.modal {
+  width: min(680px, 92vw);
+  max-height: 70vh;
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-xl);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.field {
+  @include bar(48px);
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-xl);
+  border-bottom: 1px solid var(--cs-border);
+  color: var(--cs-text-tertiary);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+
+  /* Outranks the global `:focus-visible` ring, which ties `outline: none`
+     above on specificity: the open modal already shows where typing goes. */
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.results {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-md);
+}
+
+.heading {
+  flex: none;
+  padding: var(--cs-space-md) var(--cs-space-lg) var(--cs-space-sm);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The file a run of lines is in. */
+.file {
+  @include truncate;
+  flex: none;
+  padding: var(--cs-space-sm) var(--cs-space-lg) 2px;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.foot {
+  @include bar(30px);
+  padding: 0 var(--cs-space-xl);
+  border-top: 1px solid var(--cs-border);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

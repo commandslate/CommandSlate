@@ -1,0 +1,68 @@
+@use "../../styles/mixins" as *;
+
+.heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-lg);
+  container-type: inline-size;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.name {
+  @include mono;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.description {
+  margin-left: var(--cs-space-md);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+/* The status never takes more than half the row, so the line cannot overflow. */
+.status {
+  @include truncate;
+  flex: none;
+  max-width: 50%;
+  font-size: var(--cs-text-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+.word {
+  font-weight: 600;
+  color: var(--cs-state-idle);
+
+  &[data-state="working"] {
+    color: var(--cs-state-working);
+  }
+
+  &[data-state="done"] {
+    color: var(--cs-state-done);
+  }
+
+  &[data-state="error"] {
+    color: var(--cs-state-error);
+  }
+}
+
+.facts {
+  color: var(--cs-text-tertiary);
+}
+
+/* A narrow row keeps the status word and drops the counts. */
+@container (max-width: 280px) {
+  .facts {
+    display: none;
+  }
+}

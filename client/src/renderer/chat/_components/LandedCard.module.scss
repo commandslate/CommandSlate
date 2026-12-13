@@ -1,0 +1,153 @@
+@use "../../styles/mixins" as *;
+
+/* A timeline row like any settled card. */
+.settled {
+  padding: var(--cs-space-sm) 0;
+}
+
+.column {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+}
+
+/* One quiet card, a hairline between its rows (the sub-threads card's frame). */
+.card {
+  display: flex;
+  flex-direction: column;
+  @include soft-card;
+
+  > * + * {
+    border-top: 1px solid $soft-rule;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  height: 34px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+}
+
+.tick {
+  flex: none;
+  color: var(--cs-state-done);
+}
+
+.heading {
+  @include truncate;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.meta {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.link {
+  flex: none;
+  padding: 2px var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm, 6px);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-accent);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-accent);
+    outline-offset: -2px;
+  }
+}
+
+.repo {
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-xs, 4px) var(--cs-space-sm) var(--cs-space-xs, 4px) var(--cs-space-lg);
+}
+
+.commit,
+.tag {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-height: 26px;
+  font-size: var(--cs-text-tiny);
+  white-space: nowrap;
+}
+
+.tag {
+  padding-left: var(--cs-space-sm);
+}
+
+.quiet {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.repoName {
+  flex: none;
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.sha {
+  @include mono;
+  flex: none;
+  color: var(--cs-text-secondary);
+
+  &:not(:disabled):hover {
+    color: var(--cs-accent);
+    text-decoration: underline;
+  }
+}
+
+.subject {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-primary);
+}
+
+.ref {
+  @include mono;
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--cs-hover);
+  color: var(--cs-text-secondary);
+}
+
+.elbow {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.tagName {
+  @include mono;
+  flex: none;
+  color: var(--cs-text-primary);
+}
+
+.pipeline {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-state-working);
+}
+
+/* What comes next, at the card's foot: the next change, or the thread put away. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-sm) var(--cs-space-lg);
+}

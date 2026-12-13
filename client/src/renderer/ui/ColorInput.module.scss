@@ -1,0 +1,66 @@
+@use "../styles/mixins" as *;
+
+.input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-text-tertiary);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+/* The chip is the picker's face; the native input under it takes the click and opens the system's picker. */
+.chip {
+  @include no-drag;
+  position: relative;
+  flex: none;
+  width: var(--cs-button-height);
+  height: var(--cs-button-height);
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--cs-border-strong);
+  cursor: pointer;
+
+  &:focus-within {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &:has(input:disabled) {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.invalid {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--cs-danger-text) calc(50% - 1px), var(--cs-danger-text) calc(50% + 1px), transparent calc(50% + 1px));
+}
+
+.native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.hex {
+  @include mono;
+  width: 9ch;
+  flex: none;
+  box-sizing: content-box;
+
+  &[aria-invalid="true"] {
+    border-color: var(--cs-danger-text);
+  }
+}

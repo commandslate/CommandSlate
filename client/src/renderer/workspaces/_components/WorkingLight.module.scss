@@ -1,0 +1,9 @@
+/* On the square's corner, with a ring of the list's tone round it. */
+.light {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--cs-panel-list);
+}

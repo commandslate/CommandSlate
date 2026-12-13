@@ -1,0 +1,41 @@
+.explorer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+/* The files, then the tree at a little over a third of the width. */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  [data-tree][data-files] > & {
+    grid-template-columns: minmax(160px, 1fr) clamp(160px, 38%, 300px);
+
+    > :last-child {
+      border-left: 1px solid var(--cs-border);
+    }
+  }
+}
+
+.files {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Too narrow for both: the tree takes the files' place. */
+@container (max-width: 320px) {
+  [data-tree][data-files] > .body {
+    grid-template-columns: minmax(0, 1fr);
+
+    > .files {
+      display: none;
+    }
+  }
+}

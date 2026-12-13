@@ -1,0 +1,1 @@
+Begin now, in DISCUSS mode: read the thread context in your instructions and the repos it names, work out what the work actually is, and come back with what you propose to do and anything you need the operator to decide. Do not edit code until the operator has answered. Do not ask the operator whether to start - you have been asked.

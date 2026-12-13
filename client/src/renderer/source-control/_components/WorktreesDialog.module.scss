@@ -1,0 +1,591 @@
+@use "../../styles/mixins" as *;
+
+.headActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  margin-left: auto;
+}
+
+.summary {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.intro {
+  margin-block: calc(-1 * var(--cs-space-sm)) var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* The filter takes the slack; Select all and Delete hold their width, and
+   drop under it in a narrow window. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cs-space-lg);
+  margin-bottom: var(--cs-space-md);
+
+  > button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.filter {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 200px;
+
+  input {
+    padding-left: 30px;
+  }
+}
+
+.filterIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--cs-text-tertiary);
+  pointer-events: none;
+}
+
+.message {
+  @include selectable;
+  margin-bottom: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-success-text);
+}
+
+.failed {
+  color: var(--cs-danger-text);
+}
+
+/* One card holding every repo; a container, so a narrow dialog drops the size column. */
+.list {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  max-height: 56vh;
+  overflow-y: auto;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-alt);
+
+  /* The notes (reading, none, no match) sit inside the card with room around them. */
+  > p {
+    padding: var(--cs-space-xl);
+    text-align: center;
+  }
+}
+
+.repo {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding-block: var(--cs-space-sm);
+  padding-inline: var(--cs-space-lg);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--cs-surface-raised);
+  border-block-end: 1px solid var(--cs-border);
+}
+
+.group + .group .repo {
+  border-block-start: 1px solid var(--cs-border);
+}
+
+.repoCount {
+  margin-inline-start: auto;
+  font-size: var(--cs-text-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+}
+
+/* Tick, what it is, its size, then its buttons; the buttons show on hover or focus. */
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--cs-space-lg);
+  min-height: 52px;
+  padding-block: var(--cs-space-sm);
+  padding-inline: var(--cs-space-lg);
+  transition: background-color 120ms ease;
+
+  & + & {
+    border-block-start: 1px solid var(--cs-border);
+  }
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.ticked,
+.ticked:hover {
+  background: var(--cs-accent-subtle);
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-inline-size: 64px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+/* Shown on the row under the pointer or keyboard, on a ticked one, and always for a refusal, a record to clear or an archived worktree's Restore. */
+.row:is(:hover, :focus-within) .actions,
+.ticked .actions,
+.actions.shown,
+.row:has([data-action="clear-worktree-record"], [role="alert"]) .actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+
+/* A held worktree says why in its facts; a dead delete button adds nothing. */
+.delete:disabled {
+  visibility: hidden;
+}
+
+/* Takes the slack, so the size and buttons line up in columns. */
+.what {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) var(--cs-space-sm);
+  min-width: 0;
+}
+
+.branch {
+  @include truncate;
+  @include mono;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+.fact {
+  flex: none;
+  padding-inline: 7px;
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-micro);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+}
+
+/* Plain facts are quiet: an outline, no fill. */
+.plain {
+  color: var(--cs-text-tertiary);
+  box-shadow: inset 0 0 0 1px var(--cs-border);
+}
+
+.accent {
+  color: var(--cs-accent-text);
+  background: var(--cs-accent-subtle);
+}
+
+.warn {
+  color: var(--cs-warning-text);
+  background: var(--cs-warning-subtle);
+}
+
+.danger {
+  color: var(--cs-danger-text);
+  background: var(--cs-danger-subtle);
+}
+
+.good {
+  color: var(--cs-success-text);
+  background: var(--cs-success-subtle);
+}
+
+.path {
+  @include truncate;
+  @include mono;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.working {
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* The confirmation's list of work that lives on only in its branch. */
+.risks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  max-height: 30vh;
+  overflow-y: auto;
+  padding-block: var(--cs-space-md);
+  padding-inline: var(--cs-space-lg);
+  margin-block-start: var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-warning-subtle);
+}
+
+/* What a clear takes: rebuilt on the next build, so no warning tint. */
+.builds {
+  background: var(--cs-bg-deep);
+}
+
+/* A build row wraps rather than cut its branch short for what runs in it. */
+.builds .risk {
+  flex-wrap: wrap;
+  row-gap: var(--cs-space-xs);
+}
+
+.builds .branch {
+  flex: 0 1 auto;
+}
+
+.risksHead {
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-warning-text);
+}
+
+.risk {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.riskWhy {
+  flex: none;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-secondary);
+}
+
+/* The ignored files a delete would lose, named on their own line under the row. */
+.risk:has(.riskFiles) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.riskFiles {
+  @include mono;
+  flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+/* A worktree's size on disk, its own right-aligned column. */
+.size {
+  min-inline-size: 56px;
+  text-align: end;
+  font-size: var(--cs-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-secondary);
+
+  /* No measure (an engine without wtm3): the column takes no room. */
+  &:empty {
+    min-inline-size: 0;
+  }
+}
+
+@container (max-width: 520px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .size {
+    display: none;
+  }
+}
+
+/* The ignored files only this worktree holds. */
+.riskLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-warning-text);
+}
+
+.riskNames {
+  @include truncate;
+  @include mono;
+}
+
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs);
+  max-height: 20vh;
+  overflow-y: auto;
+  margin-top: var(--cs-space-md);
+}
+
+.target {
+  @include mono;
+  padding: 0 6px;
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-micro);
+  line-height: 18px;
+  color: var(--cs-text-secondary);
+  background: var(--cs-hover-strong);
+}
+
+/* ---- Denser layouts, picked in Settings > Git and Worktrees (`worktreesLayout`); "comfortable" is the rules above. ---- */
+
+/* One line a row: branch, its facts, then the folder, quiet at the end. */
+@mixin one-line {
+  .row {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+
+  /* What does not fit fades out at the end rather than squeezing the branch. */
+  .what {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--cs-space-md);
+    overflow: hidden;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  .line {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .branch {
+    flex: none;
+    max-inline-size: 28ch;
+  }
+
+  .path {
+    flex: 0 1 auto;
+  }
+
+  .riskLine {
+    flex: 0 1 auto;
+  }
+
+  .fact {
+    line-height: 16px;
+  }
+}
+
+/* A: Inline. The default's look, each row on one line. */
+.list[data-layout="inline"] {
+  @include one-line;
+}
+
+/* B: Table. Fixed columns (branch, folder, facts, size), no dividers, every other row shaded. */
+.list[data-layout="table"] {
+  @include one-line;
+
+  .row {
+    min-height: 30px;
+    padding-block: 0;
+
+    & + & {
+      border-block-start: none;
+    }
+
+    &:nth-child(odd):not(.ticked, :hover) {
+      background: var(--cs-hover-wash);
+    }
+  }
+
+  .line {
+    display: contents;
+  }
+
+  .branch {
+    order: 1;
+    flex: 0 0 34%;
+  }
+
+  .path {
+    order: 2;
+    flex: 0 0 18%;
+  }
+
+  .fact {
+    order: 3;
+  }
+
+  .riskLine {
+    order: 4;
+  }
+
+  .repo {
+    padding-block: 5px;
+  }
+}
+
+/* A fact as an 8px dot in its tone's colour; the Dots list and its key share it. */
+@mixin dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  padding: 0;
+  font-size: 0;
+  border-radius: 50%;
+
+  &.plain {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--cs-text-tertiary);
+  }
+
+  &.accent {
+    background: var(--cs-accent);
+  }
+
+  &.warn {
+    background: var(--cs-warning-fill);
+  }
+
+  &.danger {
+    background: var(--cs-danger-fill);
+  }
+
+  &.good {
+    background: var(--cs-success-fill);
+  }
+}
+
+/* C: Dots. One line, each fact a coloured dot (named on hover), so the branch gets the room. */
+.list[data-layout="dots"] {
+  @include one-line;
+
+  .row {
+    min-height: 32px;
+  }
+
+  .line {
+    gap: 5px;
+  }
+
+  .branch {
+    margin-inline-end: var(--cs-space-xs);
+  }
+
+  .fact {
+    @include dot;
+  }
+}
+
+/* The Dots layout's key, a quiet line over the list. */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) var(--cs-space-lg);
+  margin: 0 0 var(--cs-space-sm);
+  padding: 0;
+  list-style: none;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.dot {
+  @include dot;
+}
+
+/* D: Tiles. A grid of small cards per repo, two or three across. */
+.list[data-layout="tiles"] {
+  .group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: var(--cs-space-sm);
+    padding: var(--cs-space-md);
+  }
+
+  .repo {
+    grid-column: 1 / -1;
+    margin: calc(-1 * var(--cs-space-md));
+    margin-block-end: 0;
+  }
+
+  .row {
+    position: relative;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    min-height: 0;
+    padding: var(--cs-space-sm) var(--cs-space-md);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-md);
+    background: var(--cs-surface);
+
+    & + & {
+      border-block-start: 1px solid var(--cs-border);
+    }
+  }
+
+  .size {
+    min-inline-size: 0;
+    font-size: var(--cs-text-micro);
+    color: var(--cs-text-tertiary);
+  }
+
+  /* The branch has the tile's first line to itself; the facts flow together under it. */
+  .branch {
+    flex-basis: 100%;
+  }
+
+  /* Clear record is a wide button: room under the facts so it covers nothing. */
+  .row:has([data-action="clear-worktree-record"]) {
+    padding-block-end: 40px;
+  }
+
+  /* The buttons float over the tile's corner rather than take a column. */
+  .actions {
+    position: absolute;
+    inset-block-end: 4px;
+    inset-inline-end: 4px;
+    min-inline-size: 0;
+    padding-inline-start: var(--cs-space-xs);
+    border-radius: var(--cs-radius-sm);
+    background: var(--cs-surface);
+  }
+
+  .fact {
+    line-height: 16px;
+  }
+}

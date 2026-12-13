@@ -1,0 +1,32 @@
+@use "../../styles/mixins" as *;
+
+.diff {
+  @include inset-block;
+  @include mono;
+  @include selectable;
+  margin: var(--cs-space-sm) var(--cs-space-lg) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  white-space: pre;
+  overflow: auto;
+  max-height: 420px;
+  cursor: auto;
+}
+
+.line {
+  display: block;
+  padding: 0 var(--cs-space-md);
+  min-height: 18px;
+}
+
+.hunk {
+  color: var(--cs-info-text);
+  background: var(--cs-info-subtle);
+}
+
+.added {
+  @include diff-add;
+}
+
+.removed {
+  @include diff-del;
+}

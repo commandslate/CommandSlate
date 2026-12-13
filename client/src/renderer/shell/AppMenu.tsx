@@ -1,0 +1,37 @@
+import { Suspense, useEffect } from "react";
+
+import { lazyNamed } from "../lib/lazy.tsx";
+import { Palette } from "../palette/Palette.tsx";
+import { SearchModal } from "../search/SearchModal.tsx";
+import { WorktreesDialog } from "../source-control/_components/WorktreesDialog.tsx";
+import { closeAsking, drawMenu, menuState, showWorkspaceSettings, useStore } from "../store.ts";
+import { NewSpaceDialog } from "../workspaces/NewSpaceDialog.tsx";
+import { WorkspaceSettingsDialog } from "../workspaces/WorkspaceSettingsDialog.tsx";
+
+const Insights = lazyNamed(() => import("../insights/Insights.tsx"), "Insights");
+
+/**
+ * The window's half of the menu bar: it tells the main process what to draw
+ * whenever that moves, and shows the dialog an item asked for.
+ */
+export function AppMenu() {
+  // One string, so the effect runs when the menu would read differently and not on every store change.
+  const drawn = useStore((s) => JSON.stringify(menuState(s)));
+  const asking = useStore((s) => s.asking);
+  const configured = useStore((s) => s.workspaces.find((w) => w.workspaceDir === s.workspaceSettingsFor));
+  useEffect(() => drawMenu(JSON.parse(drawn)), [drawn]);
+
+  if (configured) return <WorkspaceSettingsDialog key={configured.workspaceDir} workspace={configured} onClose={() => showWorkspaceSettings(null)} />;
+  if (asking === "palette") return <Palette onClose={closeAsking} />;
+  if (asking === "search") return <SearchModal onClose={closeAsking} />;
+  if (asking === "worktrees") return <WorktreesDialog onClose={closeAsking} />;
+  if (asking === "newSpace") return <NewSpaceDialog onClose={closeAsking} />;
+  if (asking === "insights") {
+    return (
+      <Suspense fallback={null}>
+        <Insights onClose={closeAsking} />
+      </Suspense>
+    );
+  }
+  return null;
+}

@@ -1,0 +1,138 @@
+@use "../../styles/mixins" as *;
+
+.view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.head {
+  @include bar(32px);
+  gap: var(--cs-space-xs);
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+/* `repo › src › main.ts`: the folders quiet, the file itself plain. */
+.crumbs {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.chevron {
+  margin: 0 var(--cs-space-xs);
+  vertical-align: -1px;
+}
+
+.last {
+  color: var(--cs-text-primary);
+}
+
+/* Scrolls both ways: a long line keeps its width. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.page {
+  @include selectable;
+  padding: var(--cs-space-lg) var(--cs-space-xl) var(--cs-space-xl);
+}
+
+.image {
+  max-width: 100%;
+  margin: var(--cs-space-xl) auto;
+  object-fit: contain;
+}
+
+/* Preview / Edit, as a segmented switch. */
+.modes {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--cs-bg-alt);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding: 2px var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  &:hover:not(.on) {
+    background: var(--cs-hover);
+  }
+}
+
+.on {
+  background: var(--cs-selected-bg);
+  color: var(--cs-text-primary);
+  font-weight: 600;
+
+  svg {
+    color: var(--cs-accent-text);
+  }
+}
+
+/* Edits not saved yet. */
+.dirty {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cs-accent);
+}
+
+.status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-sm) var(--cs-space-lg);
+  background: var(--cs-info-subtle);
+  color: var(--cs-info-text);
+  font-size: var(--cs-text-small);
+}
+
+.failed {
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-text);
+}
+
+.statusText {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor {
+  @include mono;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  padding: var(--cs-space-lg);
+  background: transparent;
+  color: var(--cs-text-primary);
+  font-size: var(--cs-text-base);
+  line-height: 1.5;
+}

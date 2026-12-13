@@ -1,0 +1,24 @@
+/* Quiet, as the deck strip's hide is. Doubled to outrank the icon button's own colour. */
+.show.show {
+  position: relative;
+  color: var(--cs-text-tertiary);
+}
+
+/* On the icon's top right corner, loud enough to be seen from the chat. */
+.badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-accent-solid);
+  color: var(--cs-on-accent);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}

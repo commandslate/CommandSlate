@@ -1,0 +1,80 @@
+.gallery {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm);
+
+  &[data-align="right"] {
+    justify-content: flex-end;
+  }
+}
+
+/* Preview, loading and failure are one shape. */
+.tile {
+  position: relative;
+  display: block;
+  flex: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-alt);
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &[data-state="failed"] {
+    cursor: pointer;
+    border-color: var(--cs-danger-fill);
+    background: var(--cs-danger-subtle);
+  }
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.failure {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-sm);
+  color: var(--cs-danger-fill);
+}
+
+.headline {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--cs-danger-text);
+}
+
+/* Theme-independent: white on a dark scrim reads over any picture. */
+.overflow {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 62%);
+  font-size: var(--cs-text-large);
+  font-weight: 700;
+  color: #fff;
+}

@@ -1,0 +1,97 @@
+/* Every state takes its colour as --mark; the solid ones draw their symbol in --ink over it. */
+.glyph {
+  flex: none;
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  &[data-ci="failed"] {
+    --mark: var(--cs-danger-fill);
+    --ink: var(--cs-danger-on-fill);
+  }
+
+  &[data-ci="passed"] {
+    --mark: var(--cs-success-fill);
+    --ink: var(--cs-success-on-fill);
+  }
+
+  &[data-ci="running"] {
+    --mark: var(--cs-info-text);
+    animation: glyph-turn 0.9s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  &[data-ci="pending"] {
+    --mark: var(--cs-text-tertiary);
+  }
+
+  &[data-ci="skipped"] {
+    --mark: var(--cs-text-disabled);
+  }
+}
+
+.disc {
+  fill: var(--mark);
+}
+
+.ink {
+  stroke: var(--ink);
+  stroke-width: 1.75;
+}
+
+.track {
+  stroke: var(--mark);
+  stroke-width: 2;
+  opacity: 0.22;
+}
+
+/* A third of the ring, which the whole mark turns. */
+.arc {
+  stroke: var(--mark);
+  stroke-width: 2;
+  /* A third of the r=6 ring's 37.7. */
+  stroke-dasharray: 12.6 25.1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+/* The heart of a running mark breathes, so it reads as alive even without the turn. */
+.core {
+  fill: var(--mark);
+  transform-origin: center;
+  animation: glyph-breathe 1.8s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.dashed {
+  stroke: var(--mark);
+  stroke-width: 1.75;
+  /* Eight dashes round the r=6 ring (2π·6 ≈ 37.7). */
+  stroke-dasharray: 2.6 2.11;
+}
+
+.ring {
+  stroke: var(--mark);
+  stroke-width: 1.75;
+}
+
+@keyframes glyph-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes glyph-breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}

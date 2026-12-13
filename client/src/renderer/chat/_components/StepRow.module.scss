@@ -1,0 +1,56 @@
+@use "../../styles/mixins" as *;
+
+.row {
+  @include row;
+  min-height: 24px;
+  gap: var(--cs-space-md);
+  padding: 2px var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+
+  &:not(:disabled):hover {
+    background: var(--cs-hover);
+  }
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--cs-text-tertiary);
+}
+
+.verb {
+  flex: none;
+  color: var(--cs-text-primary);
+
+  [data-failed] & {
+    color: var(--cs-danger-text);
+  }
+}
+
+.detail {
+  @include truncate;
+  @include mono;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  transition: transform 120ms;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+}
+
+/* Indented to the verb, so a body reads as belonging to its row. */
+.body {
+  @include inset-block;
+  @include diff-heights;
+  margin: var(--cs-space-sm) 0 var(--cs-space-md) 26px;
+  padding: var(--cs-space-md) 0;
+}

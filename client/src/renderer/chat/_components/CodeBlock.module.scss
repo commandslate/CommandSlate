@@ -1,0 +1,38 @@
+@use "../../styles/mixins" as *;
+
+.block {
+  @include inset-block;
+  border: 0;
+  /* A light deck's deep ground reads heavy on the white chat: there the
+     block is a faint step off the panel, its edge doing the rest. */
+  background: light-dark(color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)), var(--cs-bg-deep));
+  margin: 0.8em 0;
+  border-radius: var(--cs-radius-md);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+  border-bottom: 1px solid $soft-rule;
+}
+
+.language {
+  @include mono;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.code {
+  @include mono;
+  @include code-tokens;
+  margin: 0;
+  padding: var(--cs-space-lg);
+  overflow-x: auto;
+  font-size: var(--cs-text-base);
+  line-height: 1.5;
+  tab-size: 2;
+}

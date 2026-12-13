@@ -1,0 +1,1 @@
+Not committed: `{{branch}}` is still this thread's working name. Name the branch first with CommandSlate's `name_branch` tool (`<kind>/<short-slug>`, e.g. fix/thread-setup-race), then run the commit again.

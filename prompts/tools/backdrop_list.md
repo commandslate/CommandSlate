@@ -1,0 +1,1 @@
+List the backdrops the operator has saved (what is drawn behind CommandSlate) and which is on: a saved id, "off", or "theme" (the theme's own, if it has one). Pass id to get one backdrop's whole JSON, its HTML page inline, to change it. Use when the operator asks about their background, wallpaper, scene or animation behind the app.

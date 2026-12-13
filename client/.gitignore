@@ -1,0 +1,14 @@
+node_modules/
+# The dev run's renamed copy of Electron.app (devApp.mjs).
+.dev/
+dist/
+# electron-builder's output and the cs-engine the nightly package stages.
+release/
+# Anchored: src/renderer/resources/ is source.
+/resources/
+# Each CSS module's class-name typing, written by tool/scss-types.mjs (npm run check, npm run dev).
+*.module.scss.d.ts
+# build-storybook's output.
+storybook-static/
+# The end-to-end suite's report, step pictures, videos and traces (its baselines in e2e/specs/__screenshots__ are kept).
+e2e/.out/

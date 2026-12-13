@@ -1,0 +1,68 @@
+@use "../styles/mixins" as *;
+
+.scrim {
+  @include no-drag;
+  position: fixed;
+  inset: 0;
+  z-index: var(--cs-layer-dialog);
+  background: var(--cs-scrim);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 18vh;
+}
+
+.dialog {
+  width: 460px;
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-xl);
+  padding: var(--cs-space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+}
+
+.high {
+  padding-top: 6vh;
+}
+
+.wide {
+  width: min(860px, 92vw);
+  max-height: 88vh;
+}
+
+.full {
+  width: calc(100vw - 2 * var(--cs-space-xxl));
+  height: calc(100vh - 12vh);
+  max-height: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+/* Takes the slack, so the head's actions sit at the far right. */
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--cs-text-large);
+}
+
+.body {
+  @include selectable;
+  margin: 0;
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-small);
+  // A blank line in the words is a new paragraph.
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--cs-space-md);
+}

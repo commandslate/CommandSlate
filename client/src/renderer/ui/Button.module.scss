@@ -1,0 +1,126 @@
+@use "../styles/mixins" as *;
+
+/*
+ * A boxed button is a KEYCAP: a flat slab with a 1px edge standing on a 2px
+ * lip, the key's side wall taken into shadow. Pressing sinks the slab onto
+ * the lip. Hover and press never replace the fill: they lay a wash over it
+ * (`--wash`), so a filled button lifts on hover rather than losing its colour.
+ * Each variant sets its fill, edge, lip and hover wash; `light-dark()` follows
+ * the theme's `color-scheme`, as CsRaised reads the deck's brightness.
+ */
+.button {
+  @include no-drag;
+  // Default: the ghost key, a neutral slab a step above the raised surface.
+  --fill: light-dark(color-mix(in srgb, white 50%, var(--cs-surface-raised)), color-mix(in srgb, white 6%, var(--cs-surface-raised)));
+  --edge: light-dark(color-mix(in srgb, black 18%, var(--fill)), color-mix(in srgb, white 18%, var(--fill)));
+  --lip: light-dark(color-mix(in srgb, black 32%, var(--fill)), color-mix(in srgb, black 60%, var(--fill)));
+  --hover-wash: var(--cs-hover-strong);
+  --wash: transparent;
+
+  height: var(--cs-button-height);
+  padding: var(--cs-button-pad-v) var(--cs-button-pad-h);
+  font-size: var(--cs-button-label);
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--cs-text-primary);
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--edge);
+  background-color: var(--fill);
+  background-image: linear-gradient(var(--wash), var(--wash));
+  box-shadow: 0 2px 0 var(--lip);
+  display: inline-flex;
+  align-items: center;
+  // CsButtonMetrics.iconGap.
+  gap: 3px;
+  white-space: nowrap;
+  transition:
+    background-color var(--cs-motion-fast) ease,
+    box-shadow var(--cs-motion-fast) ease,
+    transform var(--cs-motion-fast) ease;
+
+  &:hover:not(:disabled) {
+    --wash: var(--hover-wash);
+  }
+
+  // Sunk: the slab sits down onto where its lip was, and no neighbour moves.
+  &:active:not(:disabled) {
+    --wash: var(--cs-pressed);
+    box-shadow: none;
+    transform: translateY(2px);
+  }
+
+  // A 2px ring held 1px clear of the edge, so ring and edge read as two
+  // objects; an outline is painted, not measured, so nothing reflows.
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* White ink on every theme: the accent deepened into a dark key. */
+.primary {
+  --fill: light-dark(color-mix(in oklab, var(--cs-accent-solid) 85%, black), color-mix(in oklab, var(--cs-accent-solid) 40%, black));
+  --edge: light-dark(color-mix(in srgb, white 10%, var(--fill)), color-mix(in srgb, white 18%, var(--fill)));
+  --lip: color-mix(in srgb, black 60%, var(--fill));
+  --hover-wash: var(--cs-hover-wash);
+  color: white;
+}
+
+/* White on red, as a destructive button reads everywhere: the theme's danger
+   fill taken deeper until it carries white. */
+.danger {
+  --fill: color-mix(in oklab, var(--cs-danger-fill) 80%, black);
+  --edge: light-dark(color-mix(in srgb, white 10%, var(--fill)), color-mix(in srgb, white 18%, var(--fill)));
+  --lip: color-mix(in srgb, black 60%, var(--fill));
+  --hover-wash: var(--cs-hover-wash);
+  color: white;
+}
+
+/* A soft fill with no lip: the pressed tint lifts it on hover. */
+.subtle {
+  --fill: var(--cs-hover-strong);
+  --hover-wash: var(--cs-pressed);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Text until hovered (CsButton's subtle): no slab, no edge, no lip. */
+.quiet {
+  --fill: transparent;
+  --hover-wash: var(--cs-hover-strong);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--cs-text-secondary);
+}
+
+.subtle,
+.quiet {
+  &:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* CsButtonSize.large: a screen's last step. */
+.large {
+  height: var(--cs-button-large-height);
+  padding: 0 var(--cs-space-xl);
+  font-size: var(--cs-text-base);
+  line-height: 18px;
+  gap: 6px;
+}
+
+/* A disabled key lies flat. */
+.button:disabled {
+  color: var(--cs-text-disabled);
+  background: var(--cs-disabled-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.quiet:disabled {
+  background: transparent;
+}

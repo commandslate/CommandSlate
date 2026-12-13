@@ -1,0 +1,16 @@
+.error {
+  display: flex;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-danger-subtle);
+  color: var(--cs-danger-text);
+  font-size: var(--cs-text-base);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}

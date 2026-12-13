@@ -1,0 +1,26 @@
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.idle {
+  background: var(--cs-state-idle);
+}
+
+.working {
+  background: var(--cs-state-working);
+}
+
+.done {
+  background: var(--cs-state-done);
+}
+
+.error {
+  background: var(--cs-state-error);
+}
+
+.waiting {
+  background: var(--cs-state-waiting);
+}

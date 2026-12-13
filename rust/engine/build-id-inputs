@@ -1,0 +1,14 @@
+# What cs-engine is built from, by path from the repo root.
+# tool/engine_build_id.sh hashes the git tree of each, with the toolchain and
+# target, into the build id (CS_ENGINE_BUILD_ID); two builds with the same id
+# are the same engine, so an app update between them relabels the running one
+# instead of upgrading it. Leave something out and an update that changed it
+# would keep the old engine: src/build_id.rs fails when a file the engine
+# embeds (include_str!/include_bytes!) is outside every path here.
+rust/engine
+rust/git-probe
+prompts
+protocol
+docs/plugins
+tool/build_engine.sh
+tool/engine_build_id.sh

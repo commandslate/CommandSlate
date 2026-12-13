@@ -1,0 +1,37 @@
+@use "../../styles/mixins" as *;
+
+.bar {
+  @include bar(40px);
+  gap: 2px;
+  padding: 0 var(--cs-space-md);
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.address {
+  @include selectable;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0 var(--cs-space-sm);
+  padding: 0 var(--cs-space-lg);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: 13px;
+  outline: 0;
+  color: var(--cs-text-primary);
+  font: inherit;
+  font-size: var(--cs-text-small);
+
+  &:focus {
+    border-color: var(--cs-focus-ring);
+  }
+
+  /* A page on its way in. */
+  &[data-loading] {
+    border-color: var(--cs-accent-solid);
+  }
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+  }
+}

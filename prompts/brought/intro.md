@@ -1,0 +1,1 @@
+[board] Since your last turn the operator brought the following into this conversation. It is in the conversation from here on, as context for what they ask next. It is not a request on its own: act on it only as their message asks.

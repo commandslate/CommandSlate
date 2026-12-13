@@ -1,0 +1,87 @@
+@use "../styles/mixins" as *;
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* What the last Send or Fix came to, under the head until it fades. */
+.said {
+  flex: none;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  border-bottom: 1px solid $soft-rule;
+  font-size: var(--cs-text-small);
+}
+
+.scroll {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--cs-space-sm) var(--cs-space-lg);
+}
+
+/* A repo, set off from the next by a hairline rather than a box, as Checks and Source Control set theirs. */
+.repo {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--cs-space-md) 0 var(--cs-space-lg);
+
+  & + & {
+    border-top: 1px solid $soft-rule;
+  }
+}
+
+.repoHead {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--cs-space-md);
+}
+
+.name {
+  flex: none;
+  font-size: var(--cs-text-base);
+  font-weight: 650;
+  color: var(--cs-text-primary);
+}
+
+.branch {
+  @include truncate;
+  @include mono;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.none {
+  padding: 0 var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+  color: var(--cs-text-tertiary);
+}
+
+// A missing or signed-out CLI, in line with the notes.
+.setup {
+  margin: var(--cs-space-xs) var(--cs-space-md) 0;
+}
+
+.spin {
+  animation: turn 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

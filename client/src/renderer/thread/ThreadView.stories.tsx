@@ -1,0 +1,123 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+import { mocked } from "../../../.storybook/mocks/index.ts";
+import { API, BOARD, CHAT, CHECKOUTS, MESSAGES, READY, sampleThreadWork } from "../../../.storybook/mocks/sampleBoard.ts";
+import type { EnvironmentStatus } from "../../shared/bridge.ts";
+import { l10n } from "../l10n.ts";
+import { ThreadView } from "./ThreadView.tsx";
+
+/**
+ * The centre panel on a thread: its title bar, the chat and the composer,
+ * and the repo strip and model picker under it. The engine's slower reads
+ * (the turns that changed files, the model list) stay unanswered, so those
+ * parts show as they do before the engine has said.
+ */
+const meta = {
+  title: "Thread/ThreadView",
+  component: ThreadView,
+  parameters: { layout: "fullscreen", ...mocked({ store: BOARD, bridge: { ask: { threadWork: sampleThreadWork } } }) },
+  decorators: [
+    (Story) => (
+      <div style={{ display: "flex", height: 640 }}>
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof ThreadView>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A finished exchange: the request, the agent's steps and its answer. */
+export const Conversation: Story = {};
+
+/** The agent mid-turn: the composer offers to stop it. */
+export const Working: Story = {
+  parameters: mocked({
+    store: {
+      chat: {
+        ...CHAT,
+        working: true,
+        turnOutputTokens: 1840,
+        messages: [...MESSAGES.slice(0, 3), { id: "m5", seq: 5, kind: "tool", text: "cargo test --test rate_limit", tool: "Bash", at: Date.UTC(2026, 10, 20, 11, 57) }],
+      },
+    },
+  }),
+};
+
+/** A new thread with nothing said yet. */
+export const EmptyChat: Story = { parameters: mocked({ store: { chat: { ...CHAT, messages: [] } } }) };
+
+/** New thread from the thread list: made empty, it asks what to work on until its first message names it. */
+export const NewEmptyThread: Story = {
+  parameters: mocked({
+    store: { threads: [{ id: "t-rate", title: l10n.emptyThread.title, provider: "claude", provisionalTitle: true }], checkouts: [], chat: { ...CHAT, messages: [] } },
+  }),
+};
+
+/** The repo's base has moved on: the strip under the composer says how far behind. */
+export const BehindBase: Story = { parameters: mocked({ store: { checkouts: [{ ...CHECKOUTS[0]!, behindBase: 6 }] } }) };
+
+/** A send the engine refused, under the composer until the next one. */
+export const SendRefused: Story = { parameters: mocked({ store: { sendError: l10n.openInFailed("Visual Studio Code") } }) };
+
+/** An engine that cannot run chats (no run1): the chat is read-only and asleep. */
+export const Asleep: Story = { parameters: mocked({ store: { status: { ...READY, capabilities: ["thr2"] }, chat: { ...CHAT, live: false } } }) };
+
+/** The engine has no chat to show, and says why. */
+export const Unavailable: Story = { parameters: mocked({ store: { chat: { ...CHAT, messages: [], unavailable: "This thread's history could not be read." } } }) };
+
+/** The thread is in a window of its own: the centre offers to bring it forward or put it back. */
+export const PoppedOut: Story = { parameters: mocked({ store: { popped: ["t-rate"] } }) };
+
+/** A long title truncates in the bar. */
+export const LongTitle: Story = {
+  parameters: mocked({
+    store: {
+      threads: [{ id: "t-rate", title: "Move every public endpoint behind the new gateway, keep the old routes answering for a release, and write the notes", provider: "claude", folders: [API] }],
+    },
+  }),
+};
+
+/** No thread picked. */
+export const NoThread: Story = { parameters: mocked({ store: { threadId: null, chat: null, checkouts: [] } }) };
+
+/** A ready engine with no workspace at all. */
+export const NoWorkspaces: Story = { parameters: mocked({ store: { workspaces: [], workspaceDir: null, threads: [], threadId: null, chat: null, checkouts: [] } }) };
+
+/** A thread running on a paired computer. */
+const MACBOOK_AIR: EnvironmentStatus = {
+  id: "env-air",
+  name: "MacBook Air",
+  deviceId: "dev-air",
+  pinnedCert: "ab".repeat(32),
+  routes: [{ kind: "lan", host: "192.168.1.24", port: 47221 }],
+  state: "ready",
+  engineVersion: "0.4.12",
+  lastConnectedAt: Date.now() - 2 * 60 * 60 * 1000,
+};
+const onAir = (env: EnvironmentStatus) =>
+  mocked({ store: { environments: [env], remoteThreadHosts: { "t-rate": { environmentId: env.id, workspaceDir: "/Users/sample/Library/Application Support/commandslate/workspaces/acme-1", hostName: env.name } } } });
+
+/** Runs on another computer: its name and connection lead the bar under the composer, before the repos. */
+export const OnAnotherComputer: Story = { parameters: onAir(MACBOOK_AIR) };
+
+/** That computer is out of reach: the chip says so, and a note over the composer offers Reconnect. */
+export const OnAnotherComputerOffline: Story = { parameters: onAir({ ...MACBOOK_AIR, state: "offline" }) };
+
+/** The computer's chip opened, over the composer. */
+export const OnAnotherComputerChipOpen: Story = {
+  parameters: onAir(MACBOOK_AIR),
+  play: async () => {
+    const chip = await new Promise<HTMLElement | null>((resolve) => {
+      const started = Date.now();
+      const look = () => {
+        const found = document.querySelector<HTMLElement>('[data-action="host-chip"]');
+        if (found || Date.now() - started > 5000) resolve(found);
+        else setTimeout(look, 100);
+      };
+      look();
+    });
+    chip?.click();
+  },
+};

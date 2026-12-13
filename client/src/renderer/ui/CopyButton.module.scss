@@ -1,0 +1,14 @@
+.copy {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-tertiary);
+
+  &:hover {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+}

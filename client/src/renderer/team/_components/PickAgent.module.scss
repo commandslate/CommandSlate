@@ -1,0 +1,93 @@
+/* The installed agents, one tile each: the maker's mark over its name. */
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--cs-space-md);
+  margin-block-start: var(--cs-space-sm);
+}
+
+.agent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  inline-size: 128px;
+  padding-block: var(--cs-space-lg) var(--cs-space-md);
+  padding-inline: var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface-raised);
+  color: var(--cs-text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform var(--cs-motion-fast),
+    border-color var(--cs-motion-fast),
+    background var(--cs-motion-fast),
+    box-shadow var(--cs-motion-fast);
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--cs-accent);
+    background: var(--cs-accent-subtle);
+    box-shadow: 0 6px 18px -8px color-mix(in oklab, var(--cs-accent) 60%, transparent);
+  }
+
+  &:active:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+
+  /* While one pick is saved, the rest wait and the picked one stays lit. */
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &[data-picking] {
+    opacity: 1;
+    border-color: var(--cs-accent);
+    background: var(--cs-accent-subtle);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* The mark in a soft square, so marks of any shape sit alike. */
+.mark {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
+}
+
+/* None installed: the agents it could run on, faded, above the words. */
+.missing {
+  display: flex;
+  justify-content: center;
+  gap: var(--cs-space-sm);
+  margin-block-end: var(--cs-space-md);
+
+  .mark {
+    inline-size: 36px;
+    block-size: 36px;
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
+}

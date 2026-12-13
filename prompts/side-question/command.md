@@ -1,0 +1,1 @@
+The question opens with `/{{command}}`, one of this session's slash commands or skills. Run it through your Skill tool, with what follows it as its arguments, as if the operator had typed it in the main conversation. If you have no such command, say so and answer what you can.
