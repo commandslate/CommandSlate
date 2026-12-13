@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# Publish one platform of the React desktop client (ci/react.yml) to its
-# channel's feed, which electron-updater in the installed app reads:
+# Publish one platform of the React desktop client to its channel's GitHub
+# release, which electron-updater in the installed app reads (the feed URL is
+# in src/shared/release_channels.ts):
 #
-#   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-arm64.{zip,dmg}[.blockmap]
-#   <PROJECT_SLUG>/<feedPath>/latest-mac.yml          <- macOS's pointer
-#   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-x86_64.AppImage[.blockmap]
-#   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-amd64.deb
-#   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-linux-sha256sums.jar   (when signed)
-#   <PROJECT_SLUG>/<feedPath>/latest-linux.yml        <- Linux's pointer
-#   <PROJECT_SLUG>/<feedPath>/engine-build-id-{mac,linux}.txt
-#                       "<version> <engine build id>" of the release the
-#                       pointer names, for the next publish's "engine
-#                       unchanged since ..." line
+#   <stem>-<v>-arm64.{zip,dmg}[.blockmap]
+#   latest-mac.yml                      <- macOS's pointer
+#   <stem>-<v>-x86_64.AppImage[.blockmap]
+#   <stem>-<v>-amd64.deb
+#   <stem>-<v>-linux-sha256sums.jar     (when signed)
+#   latest-linux.yml                    <- Linux's pointer
+#   engine-build-id-{mac,linux}.txt     "<version> <engine build id>" of the
+#                                       release the pointer names, for the next
+#                                       publish's "engine unchanged since ..." line
 #
 # Each pointer carries engineBuildId (react_stamp_engine_build_id, at
 # packaging), which the installed app compares with its running engine's.
 #
-# feedPath is `desktop/stable` or `desktop/nightly`
-# (src/shared/release_channels.ts). The files carry their version in the name, so a release never replaces an
-# older one's bytes; only the pointer moves, and it is uploaded last.
+# Stable goes to the release of its own tag (v<X.Y.Z>-stable), and GitHub's
+# `latest` is the feed. The nightly goes to the one rolling `nightly` release,
+# whose files are replaced. The files carry their version in the name, so a
+# release never replaces an older one's bytes; only the pointer moves, and it is
+# uploaded last.
 #
 # Usage: tool/publish_react.sh macos|linux
 set -euo pipefail
@@ -29,12 +31,11 @@ repo_root="${CI_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 # shellcheck source=react_release_common.sh
 source "$repo_root/tool/react_release_common.sh"
 
-project_slug="${PROJECT_SLUG:-command-slate}"
 react_release_init
-nightly_check_publish_env
-nightly_find_rclone
+command -v gh >/dev/null || { echo "react: gh is not installed" >&2; exit 1; }
+[[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]] || { echo "react: GH_TOKEN is not set" >&2; exit 1; }
 release="$repo_root/client/release"
-prefix="$project_slug/$react_feed_path"
+prefix=""
 
 need() {
   local f
@@ -71,13 +72,13 @@ if [[ "$platform" == macos ]]; then
 
   react_engine_since_last mac "$yml" "$prefix"
   for f in "$base.zip" "$base.zip.blockmap" "$base.dmg" "$base.dmg.blockmap"; do
-    [[ -f "$release/$f" ]] && nightly_upload "$release/$f" "$prefix/$f"
+    [[ -f "$release/$f" ]] && react_gh_upload "$release/$f"
   done
-  nightly_upload "$yml" "$prefix/latest-mac.yml"
+  react_gh_upload "$yml"
   react_engine_record mac "$yml" "$prefix"
   echo "react: published $react_channel $react_version for macOS"
-  echo "  dmg   -> $UPDATES_BASE_URL/$prefix/$base.dmg"
-  echo "  feed  -> $UPDATES_BASE_URL/$prefix/latest-mac.yml"
+  echo "  dmg   -> $react_feed_url/$base.dmg"
+  echo "  feed  -> $react_feed_url/latest-mac.yml"
   exit 0
 fi
 
@@ -102,12 +103,12 @@ fi
 
 react_engine_since_last linux "$yml" "$prefix"
 for f in "$appimage" "$appimage.blockmap" "$deb" ${jar:+"$jar"}; do
-  [[ -f "$release/$f" ]] && nightly_upload "$release/$f" "$prefix/$f"
+  [[ -f "$release/$f" ]] && react_gh_upload "$release/$f"
 done
-nightly_upload "$yml" "$prefix/latest-linux.yml"
+react_gh_upload "$yml"
 react_engine_record linux "$yml" "$prefix"
 echo "react: published $react_channel $react_version for Linux"
-echo "  AppImage -> $UPDATES_BASE_URL/$prefix/$appimage"
-echo "  .deb     -> $UPDATES_BASE_URL/$prefix/$deb"
-[[ -n "$jar" ]] && echo "  signed checksums -> $UPDATES_BASE_URL/$prefix/$jar"
-echo "  feed     -> $UPDATES_BASE_URL/$prefix/latest-linux.yml"
+echo "  AppImage -> $react_feed_url/$appimage"
+echo "  .deb     -> $react_feed_url/$deb"
+[[ -n "$jar" ]] && echo "  signed checksums -> $react_feed_url/$jar"
+echo "  feed     -> $react_feed_url/latest-linux.yml"

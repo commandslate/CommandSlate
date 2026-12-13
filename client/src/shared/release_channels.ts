@@ -26,11 +26,20 @@ export type ReleaseChannel = {
   dataDirName: string;
   /** A folder beside it this channel used before, whose data is brought across once (src/main/dataMove.ts). */
   movedFrom?: string;
-  /** The feed's folder in the update bucket, under the project's slug. */
-  feedPath: string;
+  /** Where electron-updater reads this channel's `latest-*.yml` and files: a GitHub release's download folder. */
+  feedUrl: string;
+  /**
+   * The one release whose assets this channel's every publish replaces. Stable has none:
+   * each version has its own release, and GitHub's `latest` points at the newest.
+   */
+  rollingTag?: string;
   /** Whether this is a preview: the menus then name it "CommandSlate Nightly". */
   preview: boolean;
 };
+
+/** The repository releases are published to, and its releases' address. */
+export const GITHUB_REPO = "techavate/CommandSlate";
+const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 
 export const RELEASE_CHANNELS: Record<string, ReleaseChannel> = {
   stable: {
@@ -40,7 +49,7 @@ export const RELEASE_CHANNELS: Record<string, ReleaseChannel> = {
     linuxName: "commandslate-react",
     dataDirName: "commandslate",
     movedFrom: "commandslate-react",
-    feedPath: "desktop/stable",
+    feedUrl: `${GITHUB_RELEASES_URL}/latest/download`,
     preview: false,
   },
   nightly: {
@@ -50,13 +59,10 @@ export const RELEASE_CHANNELS: Record<string, ReleaseChannel> = {
     linuxName: "commandslate-nightly-react",
     // The folder the nightly has always used, so an installed one keeps its threads.
     dataDirName: "commandslate-nightly-react",
-    feedPath: "desktop/nightly",
+    feedUrl: `${GITHUB_RELEASES_URL}/download/nightly`,
+    rollingTag: "nightly",
     preview: true,
   },
 };
 
-/** The update bucket's public address; a feed is `<base>/<slug>/<feedPath>`. */
-export const UPDATES_BASE_URL = "https://updates.commandslate.ai";
-export const PROJECT_SLUG = "command-slate";
-
-export const feedUrl = (channel: ReleaseChannel): string => `${UPDATES_BASE_URL}/${PROJECT_SLUG}/${channel.feedPath}`;
+export const feedUrl = (channel: ReleaseChannel): string => channel.feedUrl;

@@ -57,19 +57,22 @@ flowchart LR
 
 ## Downloads
 
-Stable builds for macOS (Apple Silicon, macOS 14 Sonoma or later; there is no
-Intel build) and Linux (x86_64: an AppImage for any distro, a `.deb` for Ubuntu
-and Debian), and the app updates itself. The Mac app is notarised and releases
-are signed:
+Download the latest stable build from
+[GitHub Releases](https://github.com/techavate/CommandSlate/releases/latest), or
+from [commandslate.ai](https://commandslate.ai). Builds are for macOS (Apple
+Silicon, macOS 14 Sonoma or later; there is no Intel build) and Linux (x86_64:
+an AppImage for any distro, a `.deb` for Ubuntu and Debian), and the app updates
+itself. The Mac app is notarised and releases are signed.
 
 ```text
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<version>-arm64.dmg
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<version>-x86_64.AppImage
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<version>-amd64.deb
+CommandSlate-<version>-arm64.dmg
+CommandSlate-<version>-x86_64.AppImage
+CommandSlate-<version>-amd64.deb
 ```
 
-`latest-mac.yml` and `latest-linux.yml` in the same folder name the current
-version and each file's SHA-512. The website's download page links them.
+`latest-mac.yml` and `latest-linux.yml` in the same release name the current
+version and each file's SHA-512. Nightly builds are the rolling
+[`nightly` release](https://github.com/techavate/CommandSlate/releases/tag/nightly).
 
 ## Quick start
 
@@ -112,14 +115,17 @@ CI runs on GitHub Actions (`.github/workflows`):
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | `checks` | Pull requests | Types, unit tests, wire drift, the engine's tests and `cargo fmt --check`. Each job runs only when the pull request touches what it checks. No agent is started and no secret is read. |
-| `release` | `v<X.Y.Z>-stable` and `v<X.Y.Z>-nightly[.<n>]` tags | Packages macOS and Linux, installs the Linux builds into clean Ubuntu and Debian images, then publishes to Cloudflare R2, where the download links above are served from. |
+| `release` | `v<X.Y.Z>-stable` and `v<X.Y.Z>-nightly[.<n>]` tags, pushed by the owner | Packages macOS and Linux, installs the Linux builds into clean Ubuntu and Debian images, then publishes to GitHub Releases. |
 
+- Stable is the release of its own tag; GitHub's `latest` is the feed the app
+  and the download links read. The nightly is the one rolling `nightly`
+  release, whose files each publish replaces.
 - macOS packaging, signing and notarization run on a self-hosted Mac runner
-  (labels `self-hosted`, `macOS`), which holds the signing keychain.
-- Linux jobs run on `ubuntu-22.04`, which sets the glibc floor for the
-  packages.
-- Publishing reads the repository's `R2_*`, `UPDATES_BASE_URL` and `SSL_COM_*`
-  secrets. Nothing else in the repo needs one.
+  (label `macOS-release`), which holds the signing keychain. Linux jobs run on
+  a self-hosted Linux runner (`linux-x64`) in `ubuntu:22.04`, which sets the
+  glibc floor for the packages.
+- Only the repository owner can start a release, and its publish jobs run in
+  the `release` environment, the only place the signing secrets are readable.
 - The nightly's build number is the workflow run number.
 
 ## Project layout
@@ -132,7 +138,6 @@ prompts/          Every prompt and tool description an agent is given
 protocol/         The engine wire schema and the A2UI deck catalog
 assets/           Voice runtimes, file-type and provider marks, MCP icons
 tool/             Build, package, publish and codegen scripts
-ci/               CI job definitions and the Linux CI image (the original GitLab pipeline; the live one is .github/workflows)
 .github/          GitHub Actions workflows: checks and release
 ```
 

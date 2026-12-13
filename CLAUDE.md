@@ -21,9 +21,9 @@ The app is the React desktop client (`client`, Electron) over
 Shipping: macOS (Apple Silicon, signed and notarized) and Linux (x86_64
 AppImage and .deb), on a `v<X.Y.Z>-stable` tag (the `release-a-react-version`
 skill) or a `v<X.Y.Z>-nightly[.<n>]` one (`release-a-nightly`). The version
-is `client/package.json`'s. `ci/react.yml` is the pipeline; each
-platform publishes only after its own verify passes. Installed apps update
-from `https://updates.commandslate.ai/command-slate/desktop/<channel>/`.
+is `client/package.json`'s. `.github/workflows/release.yml` is the pipeline; each
+platform publishes only after its own verify passes, to a GitHub release. Installed apps update
+from `releases/latest/download` (stable) or the rolling `nightly` release (`src/shared/release_channels.ts`).
 Windows is a real target but does not ship yet.
 
 ## Orientation
@@ -33,8 +33,8 @@ Windows is a real target but does not ship yet.
   `src/renderer/` (React), `src/shared/`. Its README covers Storybook,
   packaging and releasing, and the three runs under `e2e/`: `specs/` (real
   agents, never in CI), `shell/` (agent-free, stand-in CLIs) and `stories/`
-  (every story's play function). `ci/checks.yml` runs the checks on merge
-  requests and the default branch.
+  (every story's play function). `.github/workflows/checks.yml` runs the checks on pull
+  requests.
 - `client/src/engine/` - the engine's wire client. `wire.ts` is generated from
   `protocol/engine-wire.schema.json` by `node tool/gen_engine_wire.mjs`
   (with `rust/engine/src/wire.rs`); never edit either by hand.
@@ -50,7 +50,7 @@ Windows is a real target but does not ship yet.
 - `rust/git-probe/` - in-process git reads over gix, a path dependency of the
   engine. `rust/kokoro-synth/` - read-aloud's sidecar.
 - `protocol/` - the engine wire schema and the A2UI deck catalog.
-- `ci/react.yml`, `tool/` - the release pipeline and its scripts.
+- `.github/workflows`, `tool/` - the CI and release pipelines and their scripts.
 
 Each folder above with more to know has its own CLAUDE.md, which loads when you work there.
 

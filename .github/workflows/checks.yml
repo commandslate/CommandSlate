@@ -36,9 +36,9 @@ jobs:
         id: f
         with:
           filters: |
-            client: ['client/**', 'rust/engine/**', 'protocol/**', 'prompts/**', 'ci/**', '.github/**', 'tool/**']
-            engine: ['rust/engine/**', 'protocol/**', 'prompts/**', 'ci/**', '.github/**', 'tool/**']
-            rust: ['rust/**', 'ci/**', '.github/**', 'tool/**']
+            client: ['client/**', 'rust/engine/**', 'protocol/**', 'prompts/**', '.github/**', 'tool/**']
+            engine: ['rust/engine/**', 'protocol/**', 'prompts/**', '.github/**', 'tool/**']
+            rust: ['rust/**', '.github/**', 'tool/**']
 
   check-client:
     needs: changes

@@ -2,6 +2,13 @@
 #   v<X.Y.Z>-stable          the stable channel
 #   v<X.Y.Z>-nightly[.<n>]   the nightly
 # The scripts under tool/ still read the GitLab names, mapped here.
+#
+# Releases are GitHub Releases: stable is the release of its own tag (GitHub's
+# `latest` is its feed), and the nightly is the one rolling `nightly` release.
+#
+# Only the owner can run it: every job chain starts with an actor check, and the
+# two publish jobs also sit behind the `release` environment, the only place the
+# signing secrets are readable (limited to v* tags).
 name: release
 
 on:
@@ -11,26 +18,25 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+-nightly'
       - 'v[0-9]+.[0-9]+.[0-9]+-nightly.[0-9]+'
 
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   CI_COMMIT_TAG: ${{ github.ref_name }}
   CI_PIPELINE_IID: ${{ github.run_number }}
   CI_PROJECT_DIR: ${{ github.workspace }}
-  PROJECT_SLUG: command-slate
-  RCLONE_CONFIG_R2_TYPE: s3
-  RCLONE_CONFIG_R2_PROVIDER: Cloudflare
-  RCLONE_CONFIG_R2_REGION: auto
-  RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-  RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-  RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-  R2_BUCKET: ${{ secrets.R2_BUCKET }}
-  UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
-  # Signing and notarization read the Mac's ~/Developer/.env.secrets and keychain,
-  # so this runs on the self-hosted Mac: register it with the labels self-hosted, macOS.
+  # Signing and notarization read this Mac's keychain and ~/Developer/.env.secrets,
+  # so the macOS jobs run on the self-hosted Mac runner (label macOS-release).
   react-macos-package:
-    runs-on: [self-hosted, macOS]
+    if: github.actor == 'krnblds'
+    runs-on: [self-hosted, macOS-release]
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -51,18 +57,26 @@ jobs:
 
   react-macos-publish:
     needs: react-macos-package
-    runs-on: [self-hosted, macOS]
+    runs-on: [self-hosted, macOS-release]
+    environment: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: react-macos, path: client/release }
       - run: bash tool/publish_react.sh macos
 
-  # ubuntu-22.04 keeps the glibc floor the packages target.
+  # The self-hosted Linux runner, in jammy, so every bundled binary links glibc 2.35.
   react-linux-package:
-    runs-on: ubuntu-22.04
+    if: github.actor == 'krnblds'
+    runs-on: [self-hosted, linux-x64]
+    container: ubuntu:22.04
     timeout-minutes: 120
     steps:
+      - run: apt-get update -qq && apt-get install -y -qq sudo git curl ca-certificates
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
@@ -87,9 +101,11 @@ jobs:
             client/release/latest-linux.yml
           retention-days: 28
 
+  # Installs the .deb into each clean image, checks its sidecars run, and starts
+  # it and the AppImage until their engine serves.
   react-linux-verify:
     needs: react-linux-package
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -105,16 +121,26 @@ jobs:
 
   react-linux-publish:
     needs: [react-linux-package, react-linux-verify]
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container: ubuntu:22.04
+    environment: release
+    permissions:
+      contents: write
     env:
-      # Signed checksum manifest (tool/sign_linux_manifest.sh); skipped if unset.
+      GH_TOKEN: ${{ github.token }}
+      # Signed checksum manifest (tool/sign_linux_manifest.sh); skipped when its
+      # tool or JDK is missing.
       SSL_COM_USERNAME: ${{ secrets.SSL_COM_USERNAME }}
       SSL_COM_PASSWORD: ${{ secrets.SSL_COM_PASSWORD }}
       SSL_COM_CREDENTIAL_ID: ${{ secrets.SSL_COM_CREDENTIAL_ID }}
       SSL_COM_TOTP_SECRET: ${{ secrets.SSL_COM_TOTP_SECRET }}
-      CODESIGNTOOL_PATH: ${{ secrets.CODESIGNTOOL_PATH }}
-      REQUIRE_SIGNED_INSTALLER: ${{ vars.REQUIRE_SIGNED_INSTALLER }}
     steps:
+      - run: |
+          apt-get update -qq && apt-get install -y -qq sudo git curl ca-certificates gpg
+          install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: react-linux, path: client/release }
