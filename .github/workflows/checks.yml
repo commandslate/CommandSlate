@@ -1,5 +1,5 @@
 # The checks a change must pass, on pull requests only (ported from ci/checks.yml).
-# Nothing here starts an agent, reaches a host or needs a secret.
+# Nothing here starts an agent, reaches a host or reads a secret.
 name: checks
 
 on:
