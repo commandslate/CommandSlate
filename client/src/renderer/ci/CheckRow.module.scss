@@ -140,11 +140,11 @@
   flex: none;
   padding: 0 6px;
   border-radius: var(--cs-radius-pill);
-  background: color-mix(in srgb, var(--cs-warning-fill) 14%, transparent);
+  background: $soft-chip;
   font-size: var(--cs-text-micro);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 16px;
-  color: var(--cs-warning-text);
+  color: var(--cs-text-tertiary);
 }
 
 .detail {
