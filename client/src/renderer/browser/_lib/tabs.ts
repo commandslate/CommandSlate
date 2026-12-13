@@ -78,8 +78,18 @@ export function closeTab(set: TabSet, id: string): TabSet {
   return { ...set, tabs, active };
 }
 
-/** [id] has moved to another page, or its page has a new title. */
-export function updateTab(set: TabSet, id: string, change: { url?: string; title?: string; favicon?: string }): TabSet {
+/**
+ * [id] has moved to another page, or its page has a new title. An empty title
+ * or icon is not news: a page reports one as a navigation commits, before its
+ * own is read, so the tab keeps its last until a real one comes and its label
+ * does not flick to the host and back.
+ */
+export function updateTab(set: TabSet, id: string, update: { url?: string; title?: string; favicon?: string }): TabSet {
+  const change: typeof update = {
+    ...(update.url !== undefined && { url: update.url }),
+    ...(update.title && { title: update.title }),
+    ...(update.favicon && { favicon: update.favicon }),
+  };
   const tab = set.tabs.find((t) => t.id === id);
   const same = (key: "url" | "title" | "favicon") => change[key] === undefined || change[key] === tab?.[key];
   if (!tab || (same("url") && same("title") && same("favicon"))) return set;

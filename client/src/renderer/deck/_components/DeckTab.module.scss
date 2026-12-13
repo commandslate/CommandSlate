@@ -77,6 +77,11 @@
   position: relative;
   flex: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A fixed slot, so a favicon arriving in the fallback icon's place never moves the name. */
+  width: 14px;
+  height: 14px;
 }
 
 .corner {
