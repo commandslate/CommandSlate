@@ -4,7 +4,7 @@
 // engine and no agent, so they cost no tokens and come out the same every
 // time. A thread on Auto + merge is asked to push, get the checks green,
 // answer a review, merge in order and deploy, and its release pipeline runs;
-// the same thread on Push card waits on its card.
+// the same thread on Ask first waits on its card.
 //
 //   npm run stills:ship       # builds Storybook, then takes them (about two minutes)
 //
@@ -192,7 +192,7 @@ const STILL_SCENES: {
     file: "ship-guard.png",
     ready: async (page) => {
       await expect(page.getByText("Push 2 branches and open 2 PRs?").first()).toBeVisible({ timeout: 30_000 });
-      await expect(page.locator('[data-action="ship-chip"]')).toHaveText("Push card");
+      await expect(page.locator('[data-action="ship-chip"]')).toHaveText("Ask first");
     },
   },
 ];

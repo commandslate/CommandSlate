@@ -446,7 +446,7 @@ const OPENING: ChatMessage[] = (() => {
 /** The ask the recording types: the whole way to production, in one message. */
 export const SHIP_ASK = "Ship it: push, open the PRs, get the checks green, deal with any review, merge in order and deploy web-app to production.";
 
-/** The Push card ask: the same thread, just the push. */
+/** The Ask first ask: the same thread, just the push. */
 const GUARD_ASK = "Push both and open the PRs.";
 
 const DEPLOY_DETAIL = ["Cloudflare from main at 81ab3d0c4", "In /Users/sample/Developer/Workspaces/northwind/web-app", "Runs: npm run build, then wrangler deploy"];
@@ -460,7 +460,7 @@ export const DEPLOY_CARD: Omit<OperatorConfirmReply, "type"> = {
   detail: DEPLOY_DETAIL,
 };
 
-/** Push card's card for the same push. */
+/** Ask first's card for the same push. */
 export const PUSH_CARD: Omit<OperatorConfirmReply, "type"> = {
   requestId: "ship-push",
   kind: "push",
@@ -846,7 +846,7 @@ const GUARD: Moment = {
   chat: () => [
     ...opening(),
     msg({ id: "u-1", kind: "user", at: ago(0.3 * MINUTE), text: GUARD_ASK }),
-    say("g-1", 0.25, "This thread is on **Push card**, so the push waits on your card. Approve it and I'll open both PRs."),
+    say("g-1", 0.25, "This thread is on **Ask first**, so the push waits on your card. Approve it and I'll open both PRs."),
     step("g-2", `${MCP}push_branches`, "billing-api, web-app, waiting on your card", 0.2, { text: "Push the branches", running: true }),
   ],
   fire: () =>
@@ -960,7 +960,7 @@ function movingPart(moment: Moment, ship: ThreadShip | undefined, requestsChange
   };
 }
 
-/** The store for the moment [name], drawn at rest: on Auto + merge, or Push card for `guard`. */
+/** The store for the moment [name], drawn at rest: on Auto + merge, or Ask first for `guard`. */
 export function shipStore(name: MomentName): Partial<State> {
   const moment = momentOf(name);
   return {

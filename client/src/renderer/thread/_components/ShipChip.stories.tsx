@@ -68,7 +68,7 @@ export const MenuOnGuard: Story = {
   play: async ({ canvasElement }) => {
     const body = await openMenu(canvasElement);
     await expect(body.getByText("Shipping for this thread", { selector: "div" })).toBeVisible();
-    await expect(body.getByRole("menuitemradio", { name: /^Push card/ })).toHaveAttribute("aria-checked", "true");
+    await expect(body.getByRole("menuitemradio", { name: /^Ask first/ })).toHaveAttribute("aria-checked", "true");
     // The merge box shows only under Auto-push.
     await expect(body.queryByRole("checkbox")).toBeNull();
   },
@@ -118,15 +118,15 @@ export const PickAutoByKeyboard: Story = {
   },
 };
 
-/** Push card has nothing under it, so picking it closes the menu. */
-export const PickPushCardCloses: Story = {
+/** Ask first has nothing under it, so picking it closes the menu. */
+export const PickAskFirstCloses: Story = {
   args: { ship: { mode: "auto", merge: true } },
   play: async ({ canvasElement }) => {
     const body = await openMenu(canvasElement);
-    await userEvent.click(body.getByRole("menuitemradio", { name: /^Push card/ }));
+    await userEvent.click(body.getByRole("menuitemradio", { name: /^Ask first/ }));
     const chip = within(canvasElement).getByRole("button", { name: "Shipping for this thread" });
     await expect(chip).toHaveAttribute("aria-expanded", "false");
-    await expect(chip).toHaveTextContent("Push card");
+    await expect(chip).toHaveTextContent("Ask first");
     await expect(body.queryByRole("menu")).toBeNull();
   },
 };
@@ -136,6 +136,6 @@ export const SubThreadFollows: Story = {
   args: { ship: { mode: "auto", merge: false }, follows: true },
   play: async ({ canvasElement }) => {
     const body = await openMenu(canvasElement);
-    await expect(body.getByRole("menuitemradio", { name: /^Push card/ })).toBeDisabled();
+    await expect(body.getByRole("menuitemradio", { name: /^Ask first/ })).toBeDisabled();
   },
 };

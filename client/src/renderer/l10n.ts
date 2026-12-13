@@ -501,8 +501,8 @@ export const l10n = {
     rowDone: "Starred. Thank you!",
   },
   shipMode: {
-    guard: "Push card",
-    guardTitle: "Push card",
+    guard: "Ask first",
+    guardTitle: "Ask first",
     guardAbout: "A card asks you before each push and PR.",
     auto: "Auto",
     autoMerge: "Auto + merge",

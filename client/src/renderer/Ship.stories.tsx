@@ -9,7 +9,7 @@ import { App } from "./App.tsx";
  * The whole window, staged for the website's shipping stills and recording
  * (e2e/stills/ship.spec.ts): a thread on Auto + merge asked to push,
  * get checks green, answer a review, merge in order and deploy, and the same
- * thread on Push card with its push waiting on the card. No engine and no
+ * thread on Ask first with its push waiting on the card. No engine and no
  * agent, so they cost no tokens and come out the same every time.
  */
 const meta = {
@@ -92,7 +92,7 @@ export const Release: Story = moment("release-3");
 /** Live: the summary of the whole run. */
 export const Live: Story = moment("live");
 
-/** The same thread on Push card: its push waits on the card. */
+/** The same thread on Ask first: its push waits on the card. */
 export const Guard: Story = moment("guard");
 
 /** The whole flow, played: the recording's story. */

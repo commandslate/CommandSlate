@@ -60,7 +60,7 @@ Set per thread, from a chip beside the model picker.
 
 | Mode | What it does |
 | --- | --- |
-| **Push card** (default) | Every push, PR and merge waits on a card. |
+| **Ask first** (default) | Every push, PR and merge waits on a card. |
 | **Auto** | Pushes and opens the PR when you ask, with Close PR to undo. |
 | **Auto + merge** | Merges too, in order, once every check is green. |
 

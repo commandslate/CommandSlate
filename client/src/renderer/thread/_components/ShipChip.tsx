@@ -143,7 +143,7 @@ export function ShipOverflow(props: { ship: ShipMode; follows?: boolean; onPick:
 /**
  * The choices for [ship], native or drawn; [after]: a row under them, the
  * overflow's. Called, not rendered, so a native menu can read its rows.
- * Push card closes the menu; Auto-push and its merge box leave it open, so
+ * Ask first closes the menu; Auto-push and its merge box leave it open, so
  * the box shows under Auto-push to be ticked and the chip's words change
  * while the operator watches. A native menu shuts on any pick, the OS's way.
  */
