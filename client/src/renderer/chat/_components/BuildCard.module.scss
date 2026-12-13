@@ -1,0 +1,130 @@
+@use "../../styles/mixins" as *;
+
+/* Borderless whether it runs or has ended, so a pass reads as one more step
+   and the chat does not shift when it settles: only the verb, the time and
+   the spinner change. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  padding: 2px var(--cs-space-sm);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-height: 24px;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+
+  [data-outcome="failed"] & {
+    color: var(--cs-danger-text);
+  }
+}
+
+.verb {
+  flex: none;
+  min-width: 62px;
+  color: var(--cs-text-primary);
+
+  [data-outcome="failed"] & {
+    color: var(--cs-danger-text);
+  }
+}
+
+.command {
+  @include truncate;
+  @include mono;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+}
+
+.elapsed {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+}
+
+.spin {
+  animation: build-spin 1s linear infinite;
+}
+
+.action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cs-radius-xs);
+  background: none;
+  color: var(--cs-text-tertiary);
+
+  &:is(button):hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}
+
+.chevron {
+  transition: transform 120ms;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+/* Indented to the verb, as a step's body is. */
+.exit,
+.log {
+  margin-left: 26px;
+}
+
+.log {
+  @include inset-block;
+  @include mono;
+  @include selectable;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  max-height: 360px;
+  overflow: auto;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+
+  .line {
+    white-space: pre;
+
+    &[data-error] {
+      color: var(--cs-danger-text);
+    }
+  }
+}
+
+.exit {
+  font-size: var(--cs-text-small);
+  color: var(--cs-danger-text);
+}
+
+@keyframes build-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

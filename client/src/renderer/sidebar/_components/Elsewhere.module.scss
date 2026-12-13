@@ -1,0 +1,72 @@
+@use "../../styles/mixins" as *;
+
+/* A bar at the list's foot, opening upward into one scroll of its own that
+   never takes more than 45% of the column, so the open space keeps the room. */
+.elsewhere {
+  flex: none;
+  min-height: 0;
+  max-height: 45%;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--cs-border);
+}
+
+/* Named, so it slides with the spaces rising out of it or sinking back (spaceTransition.ts). */
+.head {
+  position: relative;
+  flex: none;
+  view-transition-name: cs-your-spaces;
+}
+
+.bar {
+  @include bar(40px);
+  width: 100%;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-xl);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  svg {
+    flex: none;
+  }
+}
+
+/* The add-space +, just left of the chevron, which stays the bar's last thing. */
+.add {
+  position: absolute;
+  right: 38px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+
+  button {
+    width: 22px;
+    height: 22px;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+/* What waits on the operator in the other spaces, in the needs-you dot's light, shown folded or not. */
+.waiting {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-state-waiting);
+  background: color-mix(in srgb, var(--cs-state-waiting) 16%, transparent);
+}
+
+.list {
+  @include scroll-y;
+  padding-bottom: var(--cs-space-md);
+}

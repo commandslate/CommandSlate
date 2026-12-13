@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sizes test app</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #11131a;
+        --panel: #1b1f2a;
+        --line: #2c3242;
+        --text: #e8ebf2;
+        --muted: #9aa3b5;
+        --accent: #7c9cff;
+        font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 650;
+      }
+      .readout {
+        font: 600 14px/1 ui-monospace, "SF Mono", Menlo, monospace;
+        color: var(--muted);
+      }
+      .readout b {
+        color: var(--text);
+      }
+      .badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font: 700 12px/1.2 ui-monospace, Menlo, monospace;
+        text-transform: uppercase;
+        color: #0b0d12;
+        background: var(--bp);
+      }
+      /* The same edges as breakpoints.ts: the badge's colour, the spinner and the grid follow the width in CSS alone. */
+      :root {
+        --bp: #ff8a7a;
+      }
+      @media (min-width: 480px) {
+        :root {
+          --bp: #ffc46b;
+        }
+      }
+      @media (min-width: 768px) {
+        :root {
+          --bp: #8fe388;
+        }
+      }
+      @media (min-width: 1024px) {
+        :root {
+          --bp: #6fd3ff;
+        }
+      }
+      @media (min-width: 1280px) {
+        :root {
+          --bp: #c3a6ff;
+        }
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        flex: 1 1 260px;
+        min-width: 0;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        padding: 7px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+      }
+      button {
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 0;
+        background: var(--accent);
+        color: #0b0d12;
+        font: 600 14px/1 inherit;
+        cursor: pointer;
+      }
+      .error {
+        flex-basis: 100%;
+        margin: 0;
+        color: #ff8a7a;
+        font-size: 13px;
+      }
+      .error:empty {
+        display: none;
+      }
+      main {
+        flex: 1;
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(1, 1fr);
+      }
+      @media (min-width: 480px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (min-width: 768px) {
+        .grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+      @media (min-width: 1024px) {
+        .grid {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+      @media (min-width: 1280px) {
+        .grid {
+          grid-template-columns: repeat(6, 1fr);
+        }
+      }
+      .card {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 4 / 3;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: linear-gradient(145deg, #222838, #191d28);
+        font: 700 28px/1 ui-monospace, Menlo, monospace;
+        color: var(--muted);
+      }
+      .orbit {
+        margin: 24px auto 8px;
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        border: 3px solid var(--line);
+        border-top-color: var(--bp);
+        animation: spin 1.2s linear infinite;
+      }
+      .bar {
+        height: 6px;
+        margin-top: 16px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--accent), #c3a6ff, var(--accent));
+        background-size: 200% 100%;
+        animation: slide 2s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes slide {
+        to {
+          background-position: -200% 0;
+        }
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+        text-align: center;
+      }
+      /* Wrapping another page: the frame takes the space the demo had. */
+      #wrapped {
+        display: none;
+        flex: 1;
+        width: 100%;
+        border: 0;
+        background: #fff;
+      }
+      body[data-wrapping="true"] main {
+        display: none;
+      }
+      body[data-wrapping="true"] #wrapped {
+        display: block;
+      }
+    </style>
+  </head>
+  <body data-wrapping="false">
+    <header>
+      <h1>Sizes test app</h1>
+      <span id="badge" class="badge" data-testid="breakpoint">-</span>
+      <span class="readout" data-testid="readout"><b id="width">-</b> × <b id="height">-</b> @ <b id="dpr">-</b>x</span>
+      <form id="url-form">
+        <input id="url" name="url" type="text" placeholder="Wrap a page: localhost:5173 or example.com" spellcheck="false" autocomplete="off" />
+        <button type="submit">Load</button>
+      </form>
+      <p id="url-error" class="error" role="alert"></p>
+    </header>
+    <main>
+      <div class="grid">
+        <div class="card">1</div>
+        <div class="card">2</div>
+        <div class="card">3</div>
+        <div class="card">4</div>
+        <div class="card">5</div>
+        <div class="card">6</div>
+        <div class="card">7</div>
+        <div class="card">8</div>
+        <div class="card">9</div>
+        <div class="card">10</div>
+        <div class="card">11</div>
+        <div class="card">12</div>
+      </div>
+      <div class="orbit" aria-hidden="true"></div>
+      <div class="bar"></div>
+      <p class="hint">The grid has 1, 2, 3, 4 or 6 columns at the xs, sm, md, lg and xl breakpoints (480, 768, 1024, 1280).</p>
+    </main>
+    <iframe id="wrapped" title="Wrapped page"></iframe>
+    <script type="module" src="/page.js"></script>
+  </body>
+</html>

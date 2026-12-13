@@ -1,0 +1,79 @@
+@use "../styles/mixins" as *;
+
+/* The groups scroll between the title and the foot, which stay put. The body
+   reaches the dialog's edges, so its scrollbar sits there and not over the
+   rows, and pads back in to the dialog's one left edge. */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xxl);
+  margin: 0 calc(-1 * var(--cs-space-xl));
+  padding: var(--cs-space-sm) var(--cs-space-xl) var(--cs-space-lg);
+
+  > * {
+    flex: none;
+  }
+}
+
+/* A right-hand control as wide as the name field, so the field, the icon's buttons and the agent picker start on one line. */
+.control {
+  width: 300px;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.tile {
+  flex: none;
+  display: flex;
+  margin-right: var(--cs-space-xs);
+  border-radius: var(--cs-radius-sm);
+  box-shadow: 0 0 0 1px var(--cs-border);
+}
+
+/* The root folder, as a path. */
+.path {
+  @include mono;
+  @include selectable;
+  overflow-wrap: anywhere;
+  color: var(--cs-text-secondary);
+}
+
+/* The repos, a chip each. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm);
+  margin-top: var(--cs-space-xs);
+}
+
+.chip {
+  @include mono;
+  padding: 0 var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-tiny);
+  line-height: 20px;
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+}
+
+/* A hairline over the buttons, so they read as the dialog's foot. */
+.foot {
+  display: flex;
+  align-items: center;
+  padding-top: var(--cs-space-lg);
+  border-top: 1px solid var(--cs-border);
+}
+
+/* Takes the slack, so Cancel and Save sit at the far right. */
+.leading {
+  flex: 1;
+}
+
+.remove {
+  color: var(--cs-danger-text);
+}

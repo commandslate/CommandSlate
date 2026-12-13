@@ -1,0 +1,337 @@
+@use "../../styles/mixins" as *;
+
+/* Pinned: over the composer, in the timeline's column, as the sub-agent tray is. */
+.pinned {
+  flex: none;
+  padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-sm);
+}
+
+/* Settled: a timeline row like any card. */
+.settled {
+  padding: var(--cs-space-sm) 0;
+}
+
+.column {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+}
+
+.pinned .group {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+/* One quiet card, a hairline between its rows (the sub-agent group card's frame). */
+.group {
+  display: flex;
+  flex-direction: column;
+  @include soft-card;
+
+  > * + * {
+    border-top: 1px solid $soft-rule;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  height: 34px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+  text-align: left;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.heading {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  transition: transform 120ms;
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
+/* One line high, whatever it holds: the ticker takes the slack and truncates. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  height: 32px;
+  padding: 0 var(--cs-space-sm) 0 var(--cs-space-lg);
+  font-size: var(--cs-text-tiny);
+  text-align: left;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-accent);
+    outline-offset: -2px;
+  }
+}
+
+.title {
+  @include truncate;
+  flex: 0 1 auto;
+  max-width: 220px;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.state {
+  flex: none;
+  color: var(--cs-text-secondary);
+}
+
+.working {
+  color: var(--cs-state-working);
+}
+
+.needsApproval,
+.waitingOnCoordinator {
+  color: var(--cs-state-waiting);
+}
+
+.done {
+  color: var(--cs-state-done);
+}
+
+.failed {
+  color: var(--cs-state-error);
+}
+
+.stopped {
+  color: var(--cs-state-idle);
+}
+
+.chip {
+  flex: none;
+  max-width: 160px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding: 1px var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  background: $soft-chip;
+  color: var(--cs-text-secondary);
+
+  > span {
+    @include truncate;
+  }
+}
+
+.branch {
+  @include mono;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 220px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  color: var(--cs-text-tertiary);
+
+  > span {
+    @include truncate;
+  }
+}
+
+.merge {
+  flex: none;
+  padding: 1px var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  background: $soft-chip;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  &[data-merge="merged"] {
+    color: var(--cs-state-done);
+  }
+
+  &[data-merge="conflicted"] {
+    color: var(--cs-state-error);
+  }
+}
+
+.ticker {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-secondary);
+}
+
+.now {
+  color: var(--cs-text-tertiary);
+}
+
+.pips {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--cs-border-strong);
+
+  &[data-step="completed"] {
+    background: var(--cs-state-done);
+  }
+
+  &[data-step="inProgress"] {
+    background: var(--cs-state-working);
+  }
+}
+
+.time {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+
+  &[data-quiet] {
+    font-style: italic;
+  }
+}
+
+.opened {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-sm) var(--cs-space-lg) var(--cs-space-md) calc(var(--cs-space-lg) + 7px + var(--cs-space-md));
+}
+
+.report {
+  @include selectable;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--cs-space-sm);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.message {
+  display: flex;
+  gap: var(--cs-space-sm);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.quietText {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.failedText {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-state-error);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  height: 28px;
+  padding: 0 var(--cs-space-lg);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  &[data-landing="clean"] .landingMark {
+    background: var(--cs-state-done);
+  }
+
+  &[data-landing="conflicts"] {
+    color: var(--cs-state-error);
+
+    .landingMark {
+      background: var(--cs-state-error);
+    }
+  }
+}
+
+/* A land plan's suggested order (olap1), under the landing line: advisory. */
+.suggested {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-sm) var(--cs-space-lg) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.suggestedHead {
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.suggestedList {
+  margin: 0;
+  padding-left: var(--cs-space-xl);
+  color: var(--cs-text-secondary);
+}
+
+.suggestedReason {
+  color: var(--cs-text-tertiary);
+}
+
+.suggestedUse {
+  margin-top: var(--cs-space-xs);
+}
+
+.suggestedFailed {
+  color: var(--cs-state-error);
+}
+
+.landingMark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cs-state-idle);
+}

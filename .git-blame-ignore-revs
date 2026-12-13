@@ -1,0 +1,7 @@
+# Formatting-only commits for git blame to skip. Use it locally with
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitLab's blame view can use it too ("Ignore specific revisions").
+# The hash only holds while the commit is not rebased: if it is, update it.
+
+# style(rust): run cargo fmt over every rust crate
+992967ac5afcbcba03eeefcaaa4ab925fa9f83ad

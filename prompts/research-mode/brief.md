@@ -1,0 +1,1 @@
+[Research mode] Treat this message as a research request, not a change request. Investigate thoroughly: read the relevant code, search the web and official docs where it helps, and check more than one source. Do NOT edit, create or delete files, and do not commit. Reply with what you found, how confident you are, and the sources you used (file paths with line numbers, URLs).

@@ -1,0 +1,244 @@
+@use "../../styles/mixins" as *;
+
+/* Over the page, taking no pointer: only the caption and the viewport chip do. */
+.overlay {
+  /* The app's colour for an agent at work, as on a working thread's dot: it reads on any page in every theme, where the accent can be grey. */
+  --agent: var(--cs-state-working);
+
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/*
+ * The page's edge lit while an agent drives it: a crisp accent ring with a
+ * soft bloom inside it that breathes, so a glance says the page is not the
+ * operator's right now. Box shadows, not borders, so the page keeps its size.
+ */
+.glow {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--agent),
+    inset 0 0 0 3px color-mix(in srgb, var(--agent) 30%, transparent);
+  opacity: 0;
+  transition: opacity var(--cs-motion-slow) ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow:
+      inset 0 0 14px 2px color-mix(in srgb, var(--agent) 55%, transparent),
+      inset 0 0 48px 8px color-mix(in srgb, var(--agent) 22%, transparent);
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+
+  .overlay[data-driving] & {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+      opacity: 0.8;
+    }
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Glides as long as `GLIDE_MS` in the driver, which waits for it to land. */
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  svg {
+    position: absolute;
+    left: -1px;
+    top: -1px;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+  }
+
+  path {
+    fill: var(--agent);
+    stroke: #fff;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+
+  &[data-drag] path {
+    fill: color-mix(in srgb, var(--agent) 70%, #000);
+  }
+}
+
+.ripple {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--agent);
+  background: color-mix(in srgb, var(--agent) 25%, transparent);
+  animation: ripple 600ms ease-out forwards;
+
+  &[data-count="2"],
+  &[data-count="3"] {
+    animation-iteration-count: 2;
+    animation-duration: 360ms;
+  }
+}
+
+@keyframes ripple {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.focus {
+  position: absolute;
+  border: 2px solid var(--agent);
+  border-radius: var(--cs-radius-sm);
+  transition:
+    left var(--cs-motion-fast) ease,
+    top var(--cs-motion-fast) ease,
+    width var(--cs-motion-fast) ease,
+    height var(--cs-motion-fast) ease;
+}
+
+/* Who has the page and what they are doing, with the operator's way to take it back. */
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: var(--cs-space-lg);
+  max-width: calc(100% - 2 * var(--cs-space-lg));
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-xs) 0 var(--cs-space-lg);
+  background: var(--cs-surface-overlay);
+  border: 1px solid color-mix(in srgb, var(--agent) 45%, var(--cs-border));
+  border-radius: var(--cs-radius-pill);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 24%),
+    0 8px 24px rgb(0 0 0 / 28%);
+  color: var(--cs-text-primary);
+  font-size: var(--cs-text-small);
+  line-height: 16px;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  animation: rise var(--cs-motion-normal) cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: border-color var(--cs-motion-normal) ease;
+
+  &[data-stopped] {
+    border-color: var(--cs-border-strong);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Live while the agent works: a halo goes out from it. Still once it is stopped. */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--agent);
+  animation: halo 1.6s ease-out infinite;
+
+  .caption[data-stopped] & {
+    background: var(--cs-state-idle);
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes halo {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--agent) 0%, transparent);
+  }
+}
+
+.text {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.who {
+  flex: none;
+  font-weight: 600;
+}
+
+.doing {
+  @include truncate;
+  min-width: 0;
+  color: var(--cs-text-secondary);
+}
+
+/* Pill buttons, to sit inside the pill they are on. */
+.caption .action,
+.viewport .action {
+  flex: none;
+  height: 26px;
+  padding: 0 var(--cs-space-lg);
+  gap: 6px;
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-small);
+}
+
+.viewport {
+  position: absolute;
+  top: var(--cs-space-md);
+  right: var(--cs-space-md);
+  display: flex;
+  align-items: center;
+  height: 32px;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-xs) 0 var(--cs-space-lg);
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 22%);
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-small);
+  pointer-events: auto;
+}

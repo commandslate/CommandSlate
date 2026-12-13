@@ -1,0 +1,146 @@
+@use "../../styles/mixins" as *;
+
+.dropWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-xs);
+  min-height: 132px;
+  padding: var(--cs-space-lg);
+  border: 1.5px dashed var(--cs-border-strong);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+  color: var(--cs-text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+
+  &:hover,
+  &[data-over] {
+    border-color: var(--cs-accent);
+    background: var(--cs-accent-subtle);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &[data-busy] {
+    cursor: progress;
+    opacity: 0.6;
+  }
+}
+
+.dropIcon {
+  color: var(--cs-accent);
+}
+
+.dropLabel {
+  font-weight: 600;
+}
+
+.dropHint {
+  color: var(--cs-text-tertiary);
+  font-size: 0.92em;
+}
+
+.refused {
+  color: var(--cs-danger-text);
+  font-size: 0.92em;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+
+  &[data-input] {
+    cursor: pointer;
+  }
+}
+
+.chip,
+.inputChip {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--cs-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+
+  .swatch[data-size="large"] & {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--cs-radius-md);
+  }
+
+  &[data-invalid] {
+    background: repeating-linear-gradient(45deg, var(--cs-border) 0 3px, transparent 3px 6px) !important;
+  }
+}
+
+.inputChip {
+  position: relative;
+  overflow: hidden;
+
+  .swatch:focus-within & {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+// The native input fills the chip, unseen, so a click anywhere on it opens the picker.
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  @include truncate;
+  color: var(--cs-text-primary);
+}
+
+.hex {
+  @include mono;
+  @include selectable;
+  color: var(--cs-text-tertiary);
+  font-size: 0.88em;
+}
+
+.ratio {
+  @include mono;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-success-subtle);
+  color: var(--cs-success-text);
+  font-size: 0.85em;
+
+  &[data-low] {
+    background: var(--cs-danger-subtle);
+    color: var(--cs-danger-text);
+  }
+}

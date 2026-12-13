@@ -1,0 +1,142 @@
+{
+  "group": "Inputs",
+  "components": {
+    "DateTimeInput": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "enableDate": {"type": "boolean"},
+        "enableTime": {"type": "boolean"},
+        "min": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "max": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["value"]
+    },
+    "DateRange": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicValue"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "startLabel": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "endLabel": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "min": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "max": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["value"]
+    },
+    "Switch": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicBoolean"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "weight": {"type": "number"}
+      },
+      "required": ["value", "label"]
+    },
+    "Select": {
+      "type": "object",
+      "properties": {
+        "options": {"oneOf": [{"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "string"}}, "required": ["value"], "additionalProperties": false}}, {"$ref": "#/$defs/commonTypes_defs_DataBinding"}]},
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicValue"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "placeholder": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "multiple": {"type": "boolean"},
+        "searchable": {"type": "boolean"},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["options", "value"]
+    },
+    "SegmentedControl": {
+      "type": "object",
+      "properties": {
+        "options": {"oneOf": [{"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "string"}}, "required": ["value"], "additionalProperties": false}}, {"$ref": "#/$defs/commonTypes_defs_DataBinding"}]},
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "weight": {"type": "number"}
+      },
+      "required": ["options", "value"]
+    },
+    "RadioGroup": {
+      "type": "object",
+      "properties": {
+        "options": {"oneOf": [{"type": "array", "minItems": 1, "maxItems": 500, "items": {"type": "object", "properties": {"label": {"type": "string"}, "value": {"type": "string"}}, "required": ["value"], "additionalProperties": false}}, {"$ref": "#/$defs/commonTypes_defs_DataBinding"}]},
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "direction": {"type": "string", "enum": ["vertical", "horizontal"]},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["options", "value"]
+    },
+    "NumberStepper": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicNumber"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "step": {"type": "number", "not": {"type": "number", "maximum": 0}},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["value"]
+    },
+    "TagInput": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicStringList"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "placeholder": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "suggestions": {"$ref": "#/$defs/commonTypes_defs_DynamicStringList"},
+        "allowCustom": {"type": "boolean"},
+        "maxTags": {"type": "integer", "minimum": 1, "maximum": 100},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["value"]
+    },
+    "RangeSlider": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicValue"},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "step": {"type": "number", "not": {"type": "number", "maximum": 0}},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "weight": {"type": "number"}
+      },
+      "required": ["value", "min", "max"]
+    },
+    "CodeEditor": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "language": {"type": "string", "enum": ["plaintext", "bash", "c", "cpp", "csharp", "css", "diff", "go", "graphql", "ini", "java", "javascript", "json", "kotlin", "lua", "markdown", "php", "python", "ruby", "rust", "scss", "shell", "sql", "swift", "typescript", "xml", "yaml"]},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "placeholder": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "rows": {"type": "integer", "minimum": 2, "maximum": 30},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["value"]
+    },
+    "MarkdownEditor": {
+      "type": "object",
+      "properties": {
+        "value": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "label": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "placeholder": {"$ref": "#/$defs/commonTypes_defs_DynamicString"},
+        "rows": {"type": "integer", "minimum": 2, "maximum": 30},
+        "@checks": {"type": "array", "items": {"$ref": "#/$defs/commonTypes_defs_CheckRule"}},
+        "weight": {"type": "number"}
+      },
+      "required": ["value"]
+    }
+  }
+}

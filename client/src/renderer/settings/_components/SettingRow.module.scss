@@ -1,0 +1,234 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+/* A heading with an action for the whole group: the action at the right, no taller than the heading's line. */
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cs-space-md);
+  min-height: 1.2em;
+}
+
+.action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  margin: -6px 0;
+}
+
+.rows {
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-surface);
+}
+
+/* A group in a dialog: no box, a hairline under the heading and between rows, every row on the heading's left edge. */
+.flat {
+  gap: var(--cs-space-sm);
+
+  .rows {
+    border: 0;
+    border-top: 1px solid var(--cs-border);
+    border-radius: 0;
+    background: none;
+  }
+
+  .row,
+  .block {
+    padding-inline: 0;
+  }
+
+  .row {
+    min-height: 48px;
+    padding-block: var(--cs-space-md);
+  }
+
+  .block {
+    padding-block: var(--cs-space-lg);
+  }
+}
+
+/* In a narrow window the control wraps under its words rather than squeezing them to a column. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--cs-space-md);
+  align-items: center;
+  gap: var(--cs-space-xl);
+  min-height: 36px;
+  padding: 6px var(--cs-space-lg);
+  border-bottom: 1px solid var(--cs-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* A row a control does not fit beside: the words, then the control below. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: 10px var(--cs-space-lg);
+  border-bottom: 1px solid var(--cs-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* A row whose setting does not apply now: shown, so it is findable, but faded. */
+.row[aria-disabled="true"] .words {
+  opacity: 0.55;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Beside its control, the narrowest the words go before the control wraps under them. */
+.row > .words {
+  flex-basis: 220px;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+}
+
+/* A setting changed from its default: a small dot after its name, in the accent. */
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cs-accent);
+}
+
+/* A block's words with its Reset at the right. */
+.blockHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+}
+
+/* Quiet: the setting's own control stays the thing to look at. */
+.reset {
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.scope {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  height: 20px;
+  padding: 0 var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.fold {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+
+  &:hover:not(:disabled) {
+    color: var(--cs-text-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.chevron {
+  transition: transform var(--cs-motion-fast) ease;
+
+  .fold[aria-expanded="true"] & {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.folded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xl);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xl);
+}
+
+/* A part after the first starts below a rule, so the parts read as separate. */
+.part + .part {
+  padding-top: var(--cs-space-xl);
+  border-top: 1px solid var(--cs-border);
+}
+
+.partTitle {
+  margin: 0;
+  font-size: var(--cs-text-base);
+  font-weight: 700;
+  color: var(--cs-text-primary);
+}
+
+.about {
+  margin-top: 2px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  /* A summary of several lines, such as a worktree move's, keeps its breaks. */
+  white-space: pre-line;
+}
+
+.control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}

@@ -1,0 +1,40 @@
+@use "../../styles/mixins" as *;
+
+/* Holds the scroller and what floats over it. */
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll {
+  @include scroll-y;
+  @include selectable;
+  /* Room above the first message, so it does not press on the header. */
+  padding: var(--cs-space-xxl) var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-xl);
+  cursor: auto;
+  /* Rows scrolled up fade under the header rather than being cut off at it; the first message, at rest, is clear of the fade. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cs-space-xl));
+  /* The timeline keeps the row being read in place itself, from measured heights. */
+  overflow-anchor: none;
+}
+
+/* A chat reads as a column, however wide the view is. */
+.column {
+  max-width: var(--chat-column, 860px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* The one number that sets how airy the chat is. */
+  gap: var(--cs-space-lg);
+}
+
+/* The drawn rows, spaced as the column spaces what is in it. */
+.rows,
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+}

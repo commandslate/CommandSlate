@@ -1,0 +1,25 @@
+.chat {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  /* How wide the timeline and the composer read. */
+  --chat-column: 860px;
+  /* The air either side of that column. It grows with the view, so a chat in
+     a mid-sized window still reads as a centred column, not edge to edge. A
+     percentage, so it resolves against each full-width band that uses it. */
+  --chat-gutter: clamp(var(--cs-space-xl), 7%, 80px);
+}
+
+/* Where the composer would be, in a chat that is only read. */
+.readOnly {
+  width: 100%;
+  max-width: calc(var(--chat-column) + 2 * var(--chat-gutter));
+  margin: 0 auto;
+  padding: var(--cs-space-md) var(--chat-gutter) var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  text-align: center;
+}

@@ -1,0 +1,125 @@
+@use "../../styles/mixins" as *;
+
+/* The whole group takes a dragged thread; lit, it is tinted (DropZone). */
+.zone {
+  position: relative;
+}
+
+.group {
+  position: relative;
+  padding-bottom: 2px;
+
+  /* Where a dragged group's bar would land: a line before or after this group. */
+  &[data-drop]::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--cs-row-inset, 6px) + 4px);
+    right: calc(var(--cs-row-inset, 6px) + 4px);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--cs-accent);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  &[data-drop="before"]::after {
+    top: -1px;
+  }
+
+  &[data-drop="after"]::after {
+    bottom: -1px;
+  }
+}
+
+/* A 24px bar, as quiet as the Threads and Bots bars, the chevron leading so it reads as a heading over its rows. */
+.bar {
+  @include row;
+  width: calc(100% - 2 * var(--cs-row-inset, 6px));
+  margin: 0 var(--cs-row-inset, 6px);
+  height: 24px;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-sm) 0 4px;
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Folded: what of it works, and what waits on the operator, each in its state's light. */
+.working,
+.waiting {
+  flex: none;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.working {
+  margin-left: auto;
+  color: var(--cs-state-working);
+  background: color-mix(in srgb, var(--cs-state-working) 16%, transparent);
+}
+
+.waiting {
+  color: var(--cs-state-waiting);
+  background: color-mix(in srgb, var(--cs-state-waiting) 16%, transparent);
+}
+
+.working + .waiting {
+  margin-left: 0;
+}
+
+.count + .waiting {
+  margin-left: auto;
+}
+
+/* Open with nothing in it: how a thread gets in. */
+.empty {
+  padding: 4px var(--cs-space-md) 6px 22px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* The name field in the bar's place. */
+.naming {
+  padding: 2px var(--cs-row-inset, 6px);
+
+  input {
+    height: 24px;
+    font-size: var(--cs-text-small);
+  }
+}

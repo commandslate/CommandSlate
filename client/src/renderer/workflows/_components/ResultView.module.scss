@@ -1,0 +1,244 @@
+@use "../../styles/mixins" as *;
+
+.view {
+  @include selectable;
+  min-width: 0;
+}
+
+.prose {
+  margin: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The chat's markdown, at this view's size rather than a reply's. */
+.markdown {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.none {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.number {
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  background: var(--cs-hover);
+  overflow-wrap: anywhere;
+
+  &[data-tone="yes"] {
+    color: var(--cs-success-text);
+    background: var(--cs-success-subtle);
+  }
+
+  &[data-tone="no"] {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.severity {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--cs-text-tiny);
+  font-weight: 700;
+  color: var(--cs-text-tertiary);
+  background: var(--cs-hover);
+
+  &[data-tone="danger"] {
+    color: var(--cs-danger-text);
+    background: var(--cs-danger-subtle);
+  }
+
+  &[data-tone="warning"] {
+    color: var(--cs-warning-text);
+    background: var(--cs-warning-subtle);
+  }
+}
+
+/* The rail takes the severity's colour. */
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: var(--cs-space-md);
+  border-left: 2px solid var(--cs-border-strong);
+
+  &[data-tone="danger"] {
+    border-left-color: var(--cs-danger-text);
+  }
+
+  &[data-tone="warning"] {
+    border-left-color: var(--cs-warning-text);
+  }
+
+  > .wrap {
+    padding-bottom: var(--cs-space-xs);
+  }
+
+  > .prose,
+  > .markdown {
+    padding-top: var(--cs-space-xs);
+  }
+}
+
+.title {
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.where {
+  @include mono;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.rest {
+  padding-top: var(--cs-space-sm);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--cs-space-sm);
+  row-gap: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.label {
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-tertiary);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.bullets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.bullet {
+  display: flex;
+  gap: var(--cs-space-sm);
+
+  > :last-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.mark {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 56px;
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-hover);
+}
+
+.statValue {
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.statLabel {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.barHead {
+  display: flex;
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.barName {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+.barValue {
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cs-border);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--cs-text-tertiary);
+  opacity: 0.55;
+
+  &[data-top] {
+    background: var(--cs-accent);
+    opacity: 1;
+  }
+}

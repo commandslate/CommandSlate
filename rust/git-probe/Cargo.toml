@@ -1,0 +1,23 @@
+[package]
+name = "git_probe"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+anyhow = "1"
+gix = { version = "0.90.0", default-features = false, features = ["sha1", "status", "blob-diff", "revision", "parallel"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true
+
+# gix is slow unoptimised; a debug app build should not make every tick crawl.
+[profile.dev.package."*"]
+opt-level = 3

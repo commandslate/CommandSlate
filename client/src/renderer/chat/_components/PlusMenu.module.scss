@@ -1,0 +1,50 @@
+@use "../../styles/mixins" as *;
+
+.trigger {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cs-text-secondary);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+}
+
+.heading {
+  padding: var(--cs-space-sm) var(--cs-space-md) 0;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.connector {
+  @include row;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-md);
+  font-size: var(--cs-text-small);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+/* Takes the slack, so the switch sits at the far right. */
+.lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-sm) 0;
+}
+
+.hint {
+  max-width: 240px;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}

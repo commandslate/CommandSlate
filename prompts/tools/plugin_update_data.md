@@ -1,0 +1,1 @@
+Change what a plugin shows without resending its layout: updates is a list of {path, value}, each a JSON Pointer into its data model and the value to put there ("/" or no path replaces all of it, null removes the key). Only the thread that made the plugin can change it. Arguments: id, updates.

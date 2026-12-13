@@ -1,0 +1,222 @@
+// The order the open space draws its rows in, and the filters that narrow
+// them. Pure, so the list's rules are tested apart from React.
+import type { Teammate, ThreadRecord } from "../../engine/wire.ts";
+import { mateWaits } from "./rowStatus.ts";
+import { nestThreads } from "./threadGroups.ts";
+
+/** Where a thread stands, by its light. */
+export type ThreadState = "needsYou" | "working" | "recent";
+
+/**
+ * A sub-thread under its parent's row, with its own sub-threads under it,
+ * at any depth. An archived one stays under its open parent, dimmed.
+ */
+export type SubNode = { thread: ThreadRecord; state: ThreadState; archived: boolean; subs: SubNode[] };
+
+/** A parent's roll-up: its open sub-threads at every depth, how many work and how many wait on the operator. */
+export type Rollup = { total: number; working: number; needsYou: number };
+
+/**
+ * One row of a space's section: a teammate, or a top-level thread with its
+ * sub-threads under it and their roll-up. `by` names the teammate that
+ * started the thread, under whose row it is drawn whatever the filter.
+ */
+export type SpaceRow =
+  | { kind: "teammate"; mate: Teammate }
+  | { kind: "thread"; thread: ThreadRecord; state: ThreadState; subs: SubNode[]; rollup: Rollup; by?: string };
+
+export const rowId = (row: SpaceRow): string => (row.kind === "teammate" ? row.mate.id : row.thread.id);
+
+const RANK: Record<ThreadState, number> = { needsYou: 0, working: 1, recent: 2 };
+const when = (t: ThreadRecord) => t.lastActiveAt ?? t.createdAt ?? "";
+
+/** [subs]' roll-up: every open sub-thread under them, at any depth. Archived ones are not counted. */
+export function rollupOf(subs: SubNode[]): Rollup {
+  const out: Rollup = { total: 0, working: 0, needsYou: 0 };
+  const visit = (node: SubNode) => {
+    if (node.archived) return;
+    out.total++;
+    if (node.state === "working") out.working++;
+    if (node.state === "needsYou") out.needsYou++;
+    node.subs.forEach(visit);
+  };
+  subs.forEach(visit);
+  return out;
+}
+
+/** Whether a thread row, or any sub-thread under it, waits on the operator. */
+export const waits = (row: SpaceRow): boolean => row.kind === "thread" && (row.state === "needsYou" || row.rollup.needsYou > 0);
+
+/** How many things wait on the operator in a thread row: itself and its sub-threads at every depth. */
+export const waitingCount = (row: SpaceRow): number => (row.kind === "thread" ? Number(row.state === "needsYou") + row.rollup.needsYou : 0);
+
+/** [subs] cut down to the sub-threads that wait on the operator and the ones that lead to them. */
+export function waitingOnly(subs: SubNode[]): SubNode[] {
+  return subs.flatMap((node) => {
+    if (node.archived) return [];
+    const under = waitingOnly(node.subs);
+    return node.state === "needsYou" || under.length > 0 ? [{ ...node, subs: under }] : [];
+  });
+}
+
+/** Every sub-thread in [subs], at any depth, in the order drawn. */
+export const flatSubs = (subs: SubNode[]): ThreadRecord[] => subs.flatMap((node) => [node.thread, ...flatSubs(node.subs)]);
+
+/**
+ * A space's rows: its teammates first, as the engine lists them, then its
+ * open top-level threads: those on a turn on top, pinned or not, then the
+ * pinned ones, then by state (needs you, the rest), newest first within
+ * each; a thread with a sub-thread
+ * that needs the operator ranks as needing them. Archived threads are left
+ * to the Archive; a sub-thread rides under its parent at any depth, an
+ * archived one too (nestThreads). A thread one of the teammates started
+ * carries its id as `by`, unless it is pinned: a pin keeps it in the list.
+ */
+export function spaceRows(threads: ThreadRecord[], team: Teammate[], stateOf: (thread: ThreadRecord) => ThreadState): SpaceRow[] {
+  const mates = new Set(team.map((m) => m.id));
+  const byOf = (thread: ThreadRecord) => (!thread.pinned && thread.fromTeammate && mates.has(thread.fromTeammate.id) ? { by: thread.fromTeammate.id } : {});
+  const { top, subThreads } = nestThreads(threads);
+  const node = (thread: ThreadRecord): SubNode => ({ thread, state: stateOf(thread), archived: !!thread.archivedAt, subs: (subThreads.get(thread.id) ?? []).map(node) });
+  const rows = top
+    .filter((thread) => !thread.archivedAt)
+    .map((thread) => {
+      const subs = (subThreads.get(thread.id) ?? []).map(node);
+      return { kind: "thread" as const, thread, state: stateOf(thread), subs, rollup: rollupOf(subs), ...byOf(thread) };
+    });
+  const rank = (row: (typeof rows)[number]) => (waits(row) ? RANK.needsYou : RANK[row.state]);
+  // A thread on a turn goes over even the pinned ones, so what is running is always at the top.
+  const tier = (row: (typeof rows)[number]) => (row.state === "working" ? 0 : row.thread.pinned ? 1 : 2);
+  rows.sort((a, b) => tier(a) - tier(b) || rank(a) - rank(b) || when(b.thread).localeCompare(when(a.thread)));
+  return [...team.map((mate) => ({ kind: "teammate" as const, mate })), ...rows];
+}
+
+/**
+ * The top-level threads among [rows] that Close idle threads… offers: each
+ * with its whole subtree idle (no turn running, no live session at work,
+ * nothing waiting on the operator), none of it pinned and none of it the
+ * thread [current] on screen. Sub-threads are never listed apart: they close
+ * with their parent (deleteThread takes every depth), and an idle one under a
+ * parent still at work stays, for the parent may still merge it. Archived
+ * rows are already left out by spaceRows. With [by], only the threads that
+ * teammate started, the ones drawn under its row.
+ */
+export function idleThreads(rows: SpaceRow[], scope: { current?: string; by?: string } = {}): ThreadRecord[] {
+  const quiet = (thread: ThreadRecord, state: ThreadState) => state === "recent" && !thread.pinned && thread.id !== scope.current;
+  const allQuiet = (subs: SubNode[]): boolean => subs.every((node) => quiet(node.thread, node.state) && allQuiet(node.subs));
+  return rows.flatMap((row) =>
+    row.kind === "thread" && (scope.by === undefined || row.by === scope.by) && quiet(row.thread, row.state) && allQuiet(row.subs) ? [row.thread] : [],
+  );
+}
+
+/** What [passes] narrows a space's rows to; "all" keeps every thread of the space's own. */
+export type SpaceFilter = "all" | "needsYou" | "working" | "pinned";
+
+/**
+ * Whether [row] passes [filter]. The filter narrows the thread list only:
+ * teammates stand above it, always drawn, so none passes and none is counted,
+ * and a teammate's thread is only ever drawn under the teammate, whatever the
+ * filter, so it is never listed here either. A row with a sub-thread that needs the operator
+ * passes every filter, so what needs them is never filtered away.
+ */
+export function passes(row: SpaceRow, filter: SpaceFilter): boolean {
+  if (row.kind === "teammate" || row.by) return false;
+  switch (filter) {
+    case "all":
+      return true;
+    case "needsYou":
+      return waits(row);
+    case "pinned":
+      return !!row.thread.pinned || row.rollup.needsYou > 0;
+    default:
+      return row.state === filter || row.rollup.needsYou > 0;
+  }
+}
+
+/** A thread row a teammate started. */
+export type MateThread = Extract<SpaceRow, { kind: "thread" }>;
+
+/** Each teammate's threads among [rows], in the list's order. */
+export function threadsByMate(rows: SpaceRow[]): Map<string, MateThread[]> {
+  const out = new Map<string, MateThread[]>();
+  for (const row of rows) if (row.kind === "thread" && row.by) out.set(row.by, [...(out.get(row.by) ?? []), row]);
+  return out;
+}
+
+/**
+ * Which of a teammate's [rows] show under it: the first [cap], then any
+ * past it that waits on the operator. The cap counts top-level threads
+ * only; each brings its whole subtree. Folded, only the waiting ones show.
+ */
+export function mateShown(rows: MateThread[], cap: number, folded = false): { shown: MateThread[]; more: number } {
+  const shown = rows.filter((row, at) => (!folded && at < cap) || waits(row));
+  return { shown, more: folded ? 0 : rows.length - shown.length };
+}
+
+/** How many of a space's top-level threads show under its head until its list is opened out. */
+export const SPACE_THREADS_SHOWN = 5;
+
+/**
+ * Which of a space's thread [rows] show under its head: the first [cap] in
+ * the list's order, then any past it that is pinned, waits on the operator
+ * (or has a sub-thread that does), is on a turn, or is [current], so the cap
+ * never hides one of those. Each brings its whole subtree.
+ */
+export function spaceShown(rows: MateThread[], cap: number, current?: string): { shown: MateThread[]; more: number } {
+  const shown = rows.filter((row, at) => at < cap || row.thread.pinned || waits(row) || row.state === "working" || row.rollup.working > 0 || row.thread.id === current);
+  return { shown, more: rows.length - shown.length };
+}
+
+/**
+ * [spaces] in the operator's dragged [order] (folders); one not in it, a space
+ * added since, keeps its place from [spaces] after the ordered ones.
+ */
+export function spacesInOrder<T extends { workspaceDir: string }>(spaces: readonly T[], order: readonly string[]): T[] {
+  const at = (s: T) => {
+    const i = order.indexOf(s.workspaceDir);
+    return i < 0 ? order.length : i;
+  };
+  return [...spaces].sort((a, b) => at(a) - at(b));
+}
+
+/**
+ * How many things wait on the operator in a space, as its head counts them:
+ * each teammate that waits, and each thread and sub-thread that does, on its own.
+ */
+export const spaceWaitCount = (rows: SpaceRow[]): number =>
+  rows.reduce((n, row) => n + (row.kind === "teammate" ? Number(mateWaits(row.mate)) : waitingCount(row)), 0);
+
+/**
+ * The space in focus ("Only this space"), as the list holds it: the kept
+ * [focus] while it is still among [dirs] and there is another space to hide.
+ * A focused space removed, or a list down to one space, ends space focus.
+ */
+export function focusOf(focus: string | null, dirs: readonly string[]): string | null {
+  return focus !== null && dirs.length > 1 && dirs.includes(focus) ? focus : null;
+}
+
+/**
+ * [spaces] split by space focus: with [focus], only that space is shown and
+ * every other is hidden in the fold above the Archive, in the list's order;
+ * without, every space is shown.
+ */
+export function splitByFocus<T extends { workspaceDir: string }>(spaces: readonly T[], focus: string | null): { shown: T[]; hidden: T[] } {
+  if (focus === null) return { shown: [...spaces], hidden: [] };
+  return { shown: spaces.filter((s) => s.workspaceDir === focus), hidden: spaces.filter((s) => s.workspaceDir !== focus) };
+}
+
+/**
+ * Where space focus goes when the space on screen changes to [onScreen]: it
+ * follows to a hidden space opened from elsewhere (the palette, a new space,
+ * a notice), so the space on screen is never the one hidden; otherwise it holds.
+ */
+export function focusFollowing(focus: string | null, onScreen: string | undefined, dirs: readonly string[]): string | null {
+  return focus !== null && onScreen !== undefined && onScreen !== focus && dirs.includes(onScreen) ? onScreen : focus;
+}
+
+/** [ids] with [moved] let go just before [target], or just after it when [after]. */
+export function reordered(ids: readonly string[], moved: string, target: string, after: boolean): string[] {
+  if (moved === target || !ids.includes(moved) || !ids.includes(target)) return [...ids];
+  const rest = ids.filter((id) => id !== moved);
+  const at = rest.indexOf(target) + (after ? 1 : 0);
+  return [...rest.slice(0, at), moved, ...rest.slice(at)];
+}

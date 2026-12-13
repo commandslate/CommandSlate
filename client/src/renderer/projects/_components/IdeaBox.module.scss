@@ -1,0 +1,260 @@
+@use "../../styles/mixins" as *;
+
+.idea {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+}
+
+/* The page's centrepiece: a rounded field that lifts a little. Focus leaves
+   it as it is; only files dragged over it take the accent halo. */
+.box {
+  padding: var(--cs-space-xl) var(--cs-space-lg) var(--cs-space-md) var(--cs-space-xl);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--cs-radius-xxl);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+  transition:
+    border-color var(--cs-motion-normal) ease,
+    box-shadow var(--cs-motion-normal) ease;
+
+  &[data-drag-over="true"] {
+    border-color: var(--cs-accent);
+    box-shadow: 0 0 0 3px var(--cs-accent-subtle), 0 4px 16px rgba(0, 0, 0, 0.06);
+    background: var(--cs-accent-subtle);
+  }
+}
+
+/* The files going with the first turn, over the text. */
+.files {
+  padding: 0 0 var(--cs-space-md) var(--cs-space-xs);
+}
+
+/* The mention list hangs off this. */
+.field {
+  position: relative;
+  display: flex;
+}
+
+/* The `$` and `/` skill lists: the thread composer's, hung under the field
+   as the mention list is, since the box sits near the top of the page. */
+.field .skills > * {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
+/* The textarea and the mirror under it set their text the same way, so every
+   character of the mirror sits exactly under the textarea's. */
+.input,
+.mirror {
+  margin: 0;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  letter-spacing: normal;
+  padding: 0 var(--cs-space-xs);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+}
+
+/* The textarea's own letters are clear: the mirror under it shows the text,
+   and the textarea keeps the caret, the selection and the placeholder. */
+.input {
+  @include selectable;
+  position: relative;
+  flex: 1;
+  min-height: 84px;
+  resize: none;
+  background: none;
+  outline: 0;
+  color: transparent;
+  caret-color: var(--cs-text-primary);
+  // No scrollbar, so the textarea wraps at the mirror's width.
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Focus leaves the box as it is (see `.box`); this outranks the global
+     `:focus-visible` ring, which ties `outline: 0` above on specificity. */
+  &:focus-visible {
+    outline: 0;
+  }
+}
+
+.mirror {
+  position: absolute;
+  // Wider than the field by the padding added back, so a tag at a line's
+  // start or end keeps the room round it, and the letters stay put.
+  // --tag-room is that room at a tag's side, which the tag reads too. It is
+  // half a space (a space is 4px at 15px), so a tag never runs into the word
+  // beside it: the other half stays clear between them.
+  --tag-room: var(--cs-space-xs);
+  inset: 0 calc(var(--cs-space-xs) - var(--tag-room));
+  padding-inline: var(--tag-room);
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--cs-text-primary);
+}
+
+/* The empty box's placeholder, typed a letter at a time, held, then erased
+   from the end. A letter not typed yet, or erased, has no size, so the caret
+   drawn after the hint always sits at the last letter showing. --i is a
+   letter's place and --n the hint's length; --type, --hold and --erase come
+   from IdeaBox.tsx, which moves on to the next hint once this one is gone. */
+.hint {
+  color: var(--cs-text-tertiary);
+  // Dimmed whole, tag and caret too, so it reads as a hint to type over, not text being typed in.
+  opacity: 0.6;
+
+  // Hidden but while its one animation runs: from when it is typed until it is erased.
+  > span {
+    font-size: 0;
+    animation: hint-letter calc((var(--n) - var(--i)) * (var(--type) + var(--erase)) + var(--hold)) linear calc(var(--i) * var(--type));
+  }
+
+  // The caret stands in for the textarea's own, which an empty box hides.
+  &::after {
+    content: "";
+    display: inline-block;
+    inline-size: 1.5px;
+    block-size: 1.1em;
+    margin-inline-start: 1px;
+    vertical-align: text-bottom;
+    background: var(--cs-text-secondary);
+    animation: hint-caret 1s step-end infinite;
+  }
+}
+
+/* The hint's `@folder`, in the tags' accent. */
+.hintTag {
+  color: var(--cs-accent-text);
+}
+
+/* Empty and hinting, the box shows the hint's caret instead of its own. */
+.field:has(.hint) .input:placeholder-shown {
+  caret-color: transparent;
+}
+
+// 1em of a letter's font-size is its parent's, so a shown letter is the hint's size.
+@keyframes hint-letter {
+  from,
+  to {
+    font-size: 1em;
+  }
+}
+
+@keyframes hint-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Less motion: the first hint stands whole, and the box keeps its own caret. */
+@media (prefers-reduced-motion: reduce) {
+  .hint > span {
+    font-size: inherit;
+    animation: none;
+  }
+
+  .hint::after {
+    content: none;
+  }
+
+  .field:has(.hint) .input:placeholder-shown {
+    caret-color: var(--cs-text-primary);
+  }
+}
+
+/* A tagged repo's `@name`: tinted in the accent, with room round it (wider at
+   the sides than above and below). The room is padding, which an inline box
+   takes no line height for, and the margin takes the sides' width back, so
+   its letters stay where the textarea's are. One fill, not shadows round a
+   fill: the tint is see-through, and where two of them overlap it draws
+   darker, as an edge. */
+.tag {
+  margin-inline: calc(-1 * var(--tag-room));
+  padding: var(--cs-space-xs) var(--tag-room);
+  color: var(--cs-accent-text);
+  background: var(--cs-accent-subtle);
+  border-radius: var(--cs-radius-xs);
+  box-decoration-break: clone;
+}
+
+/* The tag's `@`, kept for its width but not drawn, with a folder over it. */
+.at {
+  position: relative;
+  color: transparent;
+
+  // Centred between the tag's left edge and the name: the room on its left
+  // and the gap before the name are one width, whatever the `@`'s width in
+  // the font, so the folder sits evenly in the tag.
+  > svg {
+    position: absolute;
+    top: 50%;
+    left: calc(50% - var(--tag-room) / 2);
+    color: var(--cs-accent-text);
+    transform: translate(-50%, -50%);
+  }
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-width: 0;
+  padding-top: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+
+  // Start keeps its size; the model chip before it gives way.
+  > button {
+    flex: none;
+  }
+}
+
+@media (max-height: 760px) {
+  .input {
+    min-height: 52px;
+  }
+}
+
+/* A narrow box: less padding and a shorter field, so the hub's list stays in view. */
+@container (max-width: 460px) {
+  .box {
+    padding: var(--cs-space-lg) var(--cs-space-lg) var(--cs-space-md);
+  }
+
+  // Three lines of the hint, which wraps to three here, without a scrollbar.
+  .input {
+    min-height: 68px;
+  }
+
+  .input,
+  .mirror {
+    font-size: var(--cs-text-large);
+    line-height: 21px;
+  }
+
+  .foot {
+    gap: var(--cs-space-xs);
+  }
+
+  .where {
+    gap: var(--cs-space-xs);
+  }
+}
+
+/* The chips under the box: which repos, and how they are checked out. */
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-height: 26px;
+  padding: 0 var(--cs-space-sm);
+}

@@ -1,0 +1,104 @@
+// The page itself: the reset, the body's type and colour, scrollbars and the
+// focus ring. Anything a component draws lives in that component's module.
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--cs-frame);
+  color: var(--cs-text-primary);
+  /* A theme may set its own interface font (`--cs-font-ui`). */
+  font-family: var(--cs-font-ui, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--cs-text-base);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+/* While a backdrop plays (BackdropLayer marks <html> and sets the two glass
+   alphas) the frame is glass over the scene, and the panels' floors are the
+   deck's tones at the core's alpha (`glassCore`), or a page's (`glassPage`). */
+html[data-backdrop] {
+  --cs-glass-floor: color-mix(in srgb, var(--cs-bg) calc(var(--cs-glass-core) * 100%), transparent);
+  --cs-glass-surface: color-mix(in srgb, var(--cs-surface) calc(var(--cs-glass-core) * 100%), transparent);
+  --cs-glass-page-surface: color-mix(in srgb, var(--cs-surface) calc(var(--cs-glass-page) * 100%), transparent);
+  /* The list's tone as a tint on the floor. */
+  --cs-glass-list: color-mix(in srgb, var(--cs-panel-list) 12%, transparent);
+
+  body {
+    background: transparent;
+  }
+}
+
+::selection {
+  background: var(--cs-text-selection);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--cs-scrollbar-thumb);
+  border-radius: var(--cs-radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cs-scrollbar-thumb-hover);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cs-focus-ring);
+  outline-offset: 1px;
+}
+
+/* A field you type in shows its caret, so it takes no ring; a tick box, a
+   slider and a picker are not typed in and keep theirs. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]):focus-visible,
+textarea:focus-visible,
+[contenteditable]:focus-visible {
+  outline: none;
+}
+
+/* A panel drag owns the pointer wherever it goes; the splitter sets these on the body. */
+body.resizing-x,
+body.resizing-x * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.resizing-y,
+body.resizing-y * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+
+/* Unfocused or hidden windows hold still so background panes do not burn GPU frames. */
+html[data-window-inactive] *,
+html[data-window-inactive] *::before,
+html[data-window-inactive] *::after {
+  animation-play-state: paused !important;
+}

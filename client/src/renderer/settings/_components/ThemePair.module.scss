@@ -1,0 +1,106 @@
+/* The card, framed as a single theme's tile is; ringed while one of its sides is worn. */
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-sm);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg);
+  color: var(--cs-text-primary);
+  text-align: left;
+
+  &[data-picked] {
+    border-color: var(--cs-focus-ring);
+  }
+}
+
+.sides {
+  display: flex;
+  height: 54px;
+}
+
+/* A half wears its own side's theme through its data-theme, so everything in it is that side's colours. */
+.side {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: var(--cs-space-md);
+  background: var(--cs-surface);
+  border: 1px solid var(--cs-border);
+  transition: flex-grow 140ms ease-out;
+
+  &:first-child {
+    border-radius: var(--cs-radius-sm) 0 0 var(--cs-radius-sm);
+  }
+
+  &:last-child {
+    border-radius: 0 var(--cs-radius-sm) var(--cs-radius-sm) 0;
+    border-left: 0;
+  }
+
+  &:hover {
+    background: var(--cs-surface-raised);
+  }
+
+  /* The worn side is ringed in its own accent, and takes a little more of the card. */
+  &[aria-checked="true"] {
+    flex-grow: 1.5;
+    box-shadow: inset 0 0 0 2px var(--cs-focus-ring);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+    z-index: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Sun or moon, in the half's corner. */
+.glyph {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  color: var(--cs-text-tertiary);
+}
+
+.line,
+.accent {
+  height: 5px;
+  border-radius: var(--cs-radius-pill);
+}
+
+.line {
+  width: 70%;
+  background: var(--cs-text-secondary);
+}
+
+.accent {
+  width: 40%;
+  background: var(--cs-accent-solid);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+}
+
+.sublabel {
+  display: block;
+  font-weight: 400;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}

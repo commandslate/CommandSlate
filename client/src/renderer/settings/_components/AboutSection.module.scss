@@ -1,0 +1,58 @@
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xxl);
+  width: 520px;
+  max-width: 100%;
+  max-height: 60vh;
+  overflow-y: auto;
+  font-size: var(--cs-text-small);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-text-tertiary);
+}
+
+.body {
+  margin: 0;
+  color: var(--cs-text-primary);
+}
+
+.note {
+  margin: 0;
+  color: var(--cs-text-secondary);
+}
+
+.entry {
+  margin-bottom: var(--cs-space-sm);
+}
+
+.entryTitle {
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.licence {
+  color: var(--cs-text-secondary);
+}
+
+.detail {
+  color: var(--cs-text-tertiary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--cs-space-lg);
+}

@@ -1,0 +1,15 @@
+@use "../../styles/mixins" as *;
+
+.name {
+  @include truncate;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+}
+
+.field {
+  height: 22px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+}

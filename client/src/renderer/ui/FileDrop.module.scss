@@ -1,0 +1,76 @@
+@use "../styles/mixins" as *;
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+}
+
+.drop {
+  @include no-drag;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-xs);
+  min-height: 88px;
+  padding: var(--cs-space-lg) var(--cs-space-md);
+  border: 1px dashed var(--cs-border-strong);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-input-bg);
+  color: var(--cs-text-secondary);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background var(--cs-motion-fast),
+    border-color var(--cs-motion-fast);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.over {
+  border-style: solid;
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+}
+
+.off {
+  cursor: default;
+  opacity: 0.6;
+
+  &:hover {
+    background: var(--cs-input-bg);
+  }
+}
+
+.icon {
+  flex: none;
+}
+
+.label {
+  font-size: var(--cs-text-small);
+}
+
+.hint {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.picker {
+  display: none;
+}
+
+.problem {
+  font-size: var(--cs-text-tiny);
+  line-height: 1.35;
+  color: var(--cs-danger-text);
+}

@@ -1,0 +1,66 @@
+.flex {
+  display: flex;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.row {
+  flex-direction: row;
+
+  /*
+   * Each child's own element, under A2UI's `display: contents` host: it shrinks
+   * before the row overflows. A Badge sets its own floor (Content.module.scss),
+   * so a long one gives way and the short ones keep their words whole.
+   */
+  > * > :not([data-badge]) {
+    min-width: 0;
+  }
+}
+
+.column {
+  flex-direction: column;
+}
+
+.scroll {
+  overflow-x: auto;
+
+  > * > * {
+    flex: none;
+  }
+}
+
+/* `justify: stretch`: the children share the main axis. */
+.stretch > * > * {
+  flex: 1 1 0;
+}
+
+.card {
+  min-width: 0;
+  padding: var(--cs-space-lg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface);
+}
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-width: 0;
+}
+
+.tabStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs);
+}
+
+.trigger {
+  display: contents;
+}
+
+.sheet {
+  max-height: 70vh;
+  overflow-y: auto;
+  min-width: 0;
+}

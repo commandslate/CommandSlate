@@ -1,0 +1,129 @@
+@use "../../styles/mixins" as *;
+@use "rails" as *;
+
+/* Scrolls on its own inside the dock; a container, so narrow rows drop the author. */
+.scroll {
+  @include scroll-y;
+  height: 100%;
+  container-type: inline-size;
+}
+
+.commit {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[data-opens] {
+    cursor: pointer;
+  }
+
+  &[aria-selected="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+
+  /* HEAD, where the log starts. */
+  &[data-tip] .subject {
+    font-weight: 600;
+    color: var(--cs-text-primary);
+  }
+
+  &[aria-selected="true"] .subject {
+    color: inherit;
+  }
+}
+
+.rails {
+  flex: none;
+  overflow: hidden;
+
+  path {
+    @include rail-color(stroke);
+    fill: none;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+
+  .through {
+    opacity: 0.75;
+  }
+
+  /* Open nodes; HEAD's is filled too. */
+  .node {
+    @include rail-color(stroke);
+    fill: none;
+    stroke-width: 1.4;
+  }
+
+  .head {
+    @include rail-color(fill);
+  }
+}
+
+.subject {
+  @include truncate;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* A tagged commit's tags, on a line of their own under it, the rails carried past. */
+.tags {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  .ref {
+    flex: none;
+    max-width: none;
+  }
+}
+
+.tagIcon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+/* One ref at most; the card has the rest. */
+.ref {
+  @include truncate;
+  @include ref-chip;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+}
+
+.hidden,
+.author {
+  flex: none;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.author {
+  @include truncate;
+  max-width: 56px;
+  text-align: right;
+
+  @container (width < 260px) {
+    display: none;
+  }
+}
+
+.more,
+.empty {
+  padding: var(--cs-space-sm) var(--cs-space-lg);
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}

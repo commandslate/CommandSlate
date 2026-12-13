@@ -1,0 +1,19 @@
+.ship {
+  display: flex;
+  gap: 1px;
+}
+
+/* The two halves read as one button: square where they meet. */
+.primary {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.more {
+  padding: 0 var(--cs-space-md);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}

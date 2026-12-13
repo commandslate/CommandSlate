@@ -1,0 +1,8 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.refused {
+  padding: 0 var(--cs-space-xl) var(--cs-space-lg);
+}

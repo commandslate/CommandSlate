@@ -1,0 +1,16 @@
+/* Fills its screen in the panel, clear of the edges. */
+.terminal {
+  position: absolute;
+  inset: 4px 0 0 8px;
+
+  /* Settings > Terminal > Ligatures: joined pairs only when it is on. */
+  :global(.xterm-rows) {
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+  }
+
+  &[data-ligatures="true"] :global(.xterm-rows) {
+    font-variant-ligatures: normal;
+    font-feature-settings: "liga" 1, "calt" 1;
+  }
+}

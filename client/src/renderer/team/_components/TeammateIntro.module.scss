@@ -1,0 +1,96 @@
+/* Centred in the chat's column, a little below its top, with room to breathe. */
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 9vh var(--cs-space-xl) var(--cs-space-xl);
+  animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The face on a soft halo of its own colour, with a ring under it like a stage. */
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 168px;
+  margin-bottom: var(--cs-space-lg);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--mate) 34%, transparent), transparent);
+    filter: blur(6px);
+    animation: breathe 5s ease-in-out infinite;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 14px;
+    width: 96px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--cs-text-primary) 16%, transparent), transparent);
+  }
+
+  > * {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.name {
+  font-size: var(--cs-text-headline);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--cs-text-primary);
+}
+
+/* The role, set as a small tag in the bot's colour. */
+.role {
+  margin-top: var(--cs-space-xs);
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--mate) 70%, var(--cs-text-primary));
+}
+
+.blurb {
+  max-width: 400px;
+  margin: var(--cs-space-md) 0 var(--cs-space-lg);
+  font-size: var(--cs-text-base);
+  line-height: 1.5;
+  color: var(--cs-text-secondary);
+}
+
+.hint {
+  margin: var(--cs-space-lg) 0 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro,
+  .stage::before {
+    animation: none;
+  }
+}

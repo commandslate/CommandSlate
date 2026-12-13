@@ -1,0 +1,244 @@
+@use "../../styles/mixins" as *;
+
+/* The whole title: the row cuts it to one line. */
+.title {
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--cs-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* What the row's edge or pulse stands for, in its colour. */
+.state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--tone);
+
+  &[data-card-state="needsYou"] {
+    --tone: var(--cs-warning-text);
+  }
+
+  &[data-card-state="ready"] {
+    --tone: var(--cs-success-text);
+  }
+
+  &[data-card-state="merged"] {
+    --tone: var(--cs-info-text);
+  }
+
+  &[data-card-state="working"] {
+    --tone: var(--cs-state-working);
+  }
+
+  svg {
+    flex: none;
+  }
+}
+
+.stateDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  margin-top: var(--cs-space-sm);
+}
+
+/* One column for every label, so the values line up. */
+.label {
+  flex: none;
+  width: 92px;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  line-height: 1.6;
+  color: var(--cs-text-tertiary);
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The checks run the card's width, under a rule. */
+.checks {
+  margin-top: var(--cs-space-md);
+  padding-top: var(--cs-space-sm);
+  border-top: 1px solid var(--cs-border);
+
+  .label {
+    width: auto;
+  }
+}
+
+/* Repos on one branch: their names, then the branch once. */
+.group + .group {
+  margin-top: var(--cs-space-sm);
+}
+
+/* One line, cut short: a long branch wrapped over three lines buried its repos. */
+.branch {
+  @include mono;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+  margin-top: var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+  overflow-wrap: normal;
+
+  svg {
+    flex: none;
+  }
+
+  span {
+    @include truncate;
+  }
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+}
+
+.restFact {
+  margin-top: 2px;
+}
+
+.count {
+  @include mono;
+  font-variant-numeric: tabular-nums;
+}
+
+.added {
+  color: var(--cs-success-text);
+}
+
+.deleted {
+  color: var(--cs-danger-text);
+}
+
+.conflict {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  margin-top: var(--cs-space-xs);
+  color: var(--cs-danger-text);
+
+  svg {
+    flex: none;
+  }
+}
+
+/* One other thread it meets (olap1), on one line: its mark, its title, then the files, each truncating. */
+.overlap {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  min-width: 0;
+  color: var(--cs-text-tertiary);
+
+  > svg,
+  > i {
+    flex: none;
+  }
+
+  &[data-card-overlap="conflict"] {
+    color: var(--cs-warning-text);
+  }
+}
+
+.overlapRing {
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--cs-radius-pill);
+}
+
+/* The title gives way first; the files keep up to half the line. */
+.overlapTitle {
+  @include truncate;
+  flex: 0 1 auto;
+  min-width: 4ch;
+}
+
+.overlapFiles {
+  @include truncate;
+  @include mono;
+  flex: 0 0 auto;
+  max-width: 50%;
+  margin-left: auto;
+  padding-left: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.overlapsChecked {
+  @include truncate;
+  font-size: var(--cs-text-tiny);
+}
+
+/* One PR/MR: its icon and link, then the repo under the link when there are several. */
+.request {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--cs-space-xs);
+  align-items: center;
+
+  & + & {
+    margin-top: var(--cs-space-xs);
+  }
+
+  svg {
+    color: var(--cs-text-tertiary);
+  }
+
+  &[data-card-request="merged"] svg {
+    color: var(--cs-info-text);
+  }
+}
+
+.requestRepo {
+  grid-column: 2;
+  font-size: var(--cs-text-tiny);
+}
+
+.link {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--cs-accent-text);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.context {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+.now {
+  margin-left: var(--cs-space-md);
+  color: var(--cs-accent-text);
+}

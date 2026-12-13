@@ -1,0 +1,255 @@
+@use "../../styles/mixins" as *;
+
+// Heights are fixed per state: a document's text,
+// a page, a picture.
+$doc: 220px;
+$doc-open: 520px;
+$page: 300px;
+$page-open: 640px;
+$image: 260px;
+$image-open: 640px;
+$diagram: 280px;
+$diagram-open: 640px;
+
+.frame {
+  padding: var(--cs-space-xs) 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+}
+
+/* The toggle is the last child, flush right; the title takes the slack. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  flex: 1;
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-accent);
+}
+
+.name {
+  @include truncate;
+  font-weight: 600;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  margin-top: var(--cs-space-md);
+}
+
+.pending {
+  height: 48px;
+
+  &[data-small] {
+    height: var(--cs-space-xl);
+  }
+}
+
+.quiet {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  margin: 0;
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-small);
+
+  > svg {
+    flex: none;
+  }
+}
+
+%boxed {
+  overflow: hidden;
+  border: 1px solid $soft-rule;
+  border-radius: var(--cs-radius-md);
+}
+
+.pageBox {
+  @extend %boxed;
+  position: relative;
+  height: $page;
+  background: #fff;
+  transition: height 120ms ease;
+
+  &[data-expanded] {
+    height: $page-open;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+}
+
+/* Collapsed, the page takes no input: a click anywhere expands it. */
+.cover {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.imageBox {
+  @extend %boxed;
+  align-self: flex-start;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: $image;
+  }
+
+  &[data-expanded] img {
+    max-height: $image-open;
+  }
+}
+
+/* A Mermaid diagram on the chat's ground, scaled down to fit, never up. */
+.diagramBox {
+  @extend %boxed;
+  display: flex;
+  justify-content: center;
+  padding: var(--cs-space-lg);
+  background: var(--cs-bg);
+  cursor: pointer;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: $diagram;
+  }
+
+  &[data-expanded] img {
+    max-height: $diagram-open;
+  }
+}
+
+.problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.problemDetail {
+  @include mono;
+  margin: 0;
+  color: var(--cs-danger-text);
+  font-size: var(--cs-text-small);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.docBox {
+  @extend %boxed;
+  position: relative;
+  background: var(--cs-bg);
+}
+
+.docScroll {
+  max-height: $doc;
+  padding: var(--cs-space-lg);
+  overflow: hidden;
+
+  .docBox[data-expanded] & {
+    max-height: $doc-open;
+    overflow: auto;
+  }
+}
+
+.fade {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 56px;
+  background: linear-gradient(to bottom, transparent, var(--cs-bg));
+  pointer-events: none;
+}
+
+.text {
+  @include mono;
+  margin: 0;
+  font-size: var(--cs-text-small);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: var(--cs-text-small);
+
+  th,
+  td {
+    padding: var(--cs-space-xs) var(--cs-space-sm);
+    border: 1px solid $soft-rule;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  th {
+    font-weight: 600;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs) var(--cs-space-sm);
+  margin-top: var(--cs-space-sm);
+}
+
+.fullView {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fullFrame {
+  flex: 1;
+  min-height: 70vh;
+  border: 1px solid $soft-rule;
+  border-radius: var(--cs-radius-md);
+  background: #fff;
+}
+
+.fullImage {
+  align-self: center;
+  max-width: 100%;
+  max-height: 75vh;
+}
+
+.fullDiagram {
+  align-self: center;
+  max-width: 100%;
+  max-height: 80vh;
+  margin: auto 0;
+}
+
+.fullDoc {
+  overflow: auto;
+}

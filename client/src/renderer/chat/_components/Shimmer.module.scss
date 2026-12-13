@@ -1,0 +1,27 @@
+@use "../../styles/mixins" as *;
+
+.still,
+.shimmer {
+  @include truncate;
+  min-width: 0;
+}
+
+.shimmer {
+  color: var(--cs-text-secondary);
+  animation: pulse 1.8s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.45;
+  }
+}

@@ -1,0 +1,83 @@
+@use "../../styles/mixins" as *;
+
+.tile {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  width: 100%;
+  padding: var(--cs-space-sm);
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+  }
+}
+
+/* The chevron is the last child, flush right with nothing after it. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}
+
+.title {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+}
+
+.count {
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs) 0;
+}
+
+.filter {
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  font: inherit;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-text-primary);
+  }
+}

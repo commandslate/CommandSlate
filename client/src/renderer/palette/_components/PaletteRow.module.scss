@@ -1,0 +1,145 @@
+@use "../../styles/mixins" as *;
+
+.row {
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-md) 0 var(--cs-space-lg);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  cursor: default;
+
+  /* The keys and the pointer move one selection, so hover has no look of its own. */
+  &[aria-selected="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Shrinks and truncates when the palette is narrow, so the columns after it stay inside the row. */
+.label {
+  @include truncate;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  color: var(--cs-text-primary);
+  font-weight: 500;
+
+  .row[aria-selected="true"] & {
+    color: inherit;
+  }
+}
+
+.detail {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-tertiary);
+
+  .row[aria-selected="true"] & {
+    color: var(--cs-on-selected-muted);
+  }
+
+  /* A narrow palette has no room for it: it would only show as a stub like "A…". Still the spacer. */
+  @container (max-width: 460px) {
+    visibility: hidden;
+  }
+}
+
+/* The space a thread or bot is in: its tile and its name, quiet, in a fixed column so the tiles line up. */
+.space {
+  flex: none;
+  width: 120px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cs-text-tertiary);
+
+  .row[aria-selected="true"] & {
+    color: var(--cs-on-selected-muted);
+  }
+
+  @container (max-width: 460px) {
+    display: none;
+  }
+}
+
+.spaceName {
+  @include truncate;
+  min-width: 0;
+}
+
+/*
+ * The detail takes the slack, so a row's state or shortcut hugs its kind at
+ * the right instead of floating mid-row; the kind is a fixed column, its words
+ * starting at one edge down the list.
+ */
+.state {
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  &[data-tone="needsYou"] {
+    color: var(--cs-state-waiting);
+  }
+
+  &[data-tone="working"] {
+    color: var(--cs-state-working);
+  }
+}
+
+/* The keys, one cap each, in the UI font: the mono font squeezed the glyphs together. */
+.keys {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  font: inherit;
+}
+
+.key {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-xs);
+  background: var(--cs-hover);
+  font-family: inherit;
+  font-size: var(--cs-text-small);
+  line-height: 1;
+  color: var(--cs-text-secondary);
+
+  .row[aria-selected="true"] & {
+    color: inherit;
+  }
+}
+
+.kind {
+  flex: none;
+  @include truncate;
+  /* Fits the longest kind, "Teammate" or "Command". */
+  width: 64px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  .row[aria-selected="true"] & {
+    color: var(--cs-on-selected-muted);
+  }
+}
+
+.destructive {
+  color: var(--cs-danger-text);
+}

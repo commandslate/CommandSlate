@@ -1,0 +1,17 @@
+@use "../styles/mixins" as *;
+
+.count {
+  @include mono;
+  flex: none;
+  display: inline-flex;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+}
+
+.added {
+  color: var(--cs-success-text);
+}
+
+.removed {
+  color: var(--cs-danger-text);
+}

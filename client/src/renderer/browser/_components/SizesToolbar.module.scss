@@ -1,0 +1,67 @@
+@use "../../styles/mixins" as *;
+
+.toolbar {
+  @include bar(34px);
+  gap: 2px;
+  padding: 0 var(--cs-space-md);
+  border-bottom: 1px solid var(--cs-border);
+  overflow: hidden;
+}
+
+.zoom {
+  @include mono;
+  min-width: 42px;
+  text-align: center;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--cs-space-sm);
+  background: var(--cs-border);
+}
+
+.custom {
+  @include selectable;
+  width: 110px;
+  height: 24px;
+  margin-left: var(--cs-space-sm);
+  padding: 0 var(--cs-space-md);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  outline: 0;
+  color: var(--cs-text-primary);
+  font: inherit;
+  font-size: var(--cs-text-small);
+
+  &:focus {
+    border-color: var(--cs-focus-ring);
+  }
+
+  &[aria-invalid] {
+    border-color: var(--cs-danger-fill);
+  }
+
+  &::placeholder {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.count {
+  margin-left: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+}
+
+.refusal {
+  @include truncate;
+  margin-left: var(--cs-space-md);
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-danger-text);
+}

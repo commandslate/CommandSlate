@@ -1,0 +1,34 @@
+/* What the chat's relaunch is doing: a spinner and one quiet line. */
+.bootStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  margin-right: var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.bootText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.spin {
+  flex: none;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Show window and Put back, side by side under the placeholder's headline. */
+.poppedActions {
+  display: inline-flex;
+  gap: var(--cs-space-md);
+  margin-top: var(--cs-space-md);
+}

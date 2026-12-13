@@ -1,0 +1,24 @@
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+
+  &[data-tint="accent"] {
+    color: var(--cs-accent-text);
+  }
+
+  &[data-tint="info"] {
+    color: var(--cs-info-text);
+  }
+
+  &[data-tint="success"] {
+    color: var(--cs-success-text);
+  }
+
+  &[data-tint="warning"] {
+    color: var(--cs-warning-text);
+  }
+
+  &[data-tint="danger"] {
+    color: var(--cs-danger-text);
+  }
+}

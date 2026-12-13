@@ -1,0 +1,62 @@
+@use "../../styles/mixins" as *;
+
+/* The looks to start from, beside the group's heading. */
+.presets {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+
+  /* The look the diffs have now: ringed, as a picked theme's tile is. */
+  button[aria-pressed="true"] {
+    border-color: var(--cs-focus-ring);
+  }
+}
+
+.presetsLabel {
+  margin-right: var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+/* One edit step, open, at about a chat's width. */
+.preview {
+  @include selectable;
+  max-width: 640px;
+}
+
+/* The step's row, as the chat's work log draws it (chat/_components/StepRow). */
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  min-height: 24px;
+  padding: 2px var(--cs-space-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+.verb {
+  flex: none;
+  color: var(--cs-text-primary);
+}
+
+.detail {
+  @include truncate;
+  @include mono;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+}
+
+/* Its opened body: the same block, inset and height the chat gives a diff. */
+.body {
+  @include inset-block;
+  @include diff-heights;
+  margin: var(--cs-space-sm) 0 0 26px;
+  padding: var(--cs-space-md) 0;
+}

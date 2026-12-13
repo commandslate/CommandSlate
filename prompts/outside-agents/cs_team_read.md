@@ -1,0 +1,1 @@
+Read your own chat with a teammate as plain text (`lines` lines, default 40), what it is waiting on the operator for, and the thread proposal it holds for you that cs_team_ask has not handed over yet. Name it by id, name or role from cs_team_list.

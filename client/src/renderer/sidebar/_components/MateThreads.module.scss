@@ -1,0 +1,43 @@
+/* A teammate's threads hang on the hairline a coordinator's sub-threads do. */
+.threads {
+  position: relative;
+  padding-bottom: 2px;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: 22px;
+    top: 0;
+    bottom: var(--cs-space-sm);
+    width: 1px;
+    border-radius: 1px;
+    background: var(--cs-border-strong);
+  }
+}
+
+/* A bot's thread's own sub-threads, a step in under it, as a group in a group is. */
+.nested {
+  margin-left: 18px;
+}
+
+/* More threads, or fewer: a quiet line set where the rows' titles start. */
+.more {
+  display: block;
+  width: calc(100% - 28px - var(--cs-row-inset, 6px));
+  margin-left: 28px;
+  padding: 3px var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+  text-align: left;
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+}

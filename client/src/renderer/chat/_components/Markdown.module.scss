@@ -1,0 +1,118 @@
+@use "../../styles/mixins" as *;
+
+/* A reply is markdown, so its elements are styled by tag. */
+.markdown {
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 1.3em 0 0.5em;
+    line-height: 1.3;
+    font-weight: 650;
+  }
+
+  h1 {
+    font-size: 20px;
+  }
+
+  h2 {
+    font-size: 17px;
+  }
+
+  h3,
+  h4 {
+    font-size: 15px;
+  }
+
+  p,
+  ul,
+  ol {
+    margin: 0.7em 0;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.4em;
+  }
+
+  li {
+    margin: 0.25em 0;
+  }
+
+  /* A task list's boxes replace its bullets. */
+  li:has(> input[type="checkbox"]) {
+    list-style: none;
+    margin-left: -1.3em;
+  }
+
+  a {
+    color: var(--cs-accent-text);
+    text-decoration: underline;
+    text-decoration-color: var(--cs-border-strong);
+    text-underline-offset: 2px;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  blockquote {
+    margin: 0.8em 0;
+    padding-left: var(--cs-space-lg);
+    border-left: 3px solid var(--cs-border-strong);
+    color: var(--cs-text-secondary);
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid $soft-rule;
+    margin: 1.2em 0;
+  }
+
+  /* Inline code; a fenced block is CodeBlock. */
+  :not(pre) > code {
+    @include mono;
+    font-size: 0.88em;
+    /* Lighter on a light deck, to match the fenced blocks. */
+    background: light-dark(color-mix(in srgb, var(--cs-bg) 70%, var(--cs-surface)), var(--cs-surface-raised));
+    border-radius: var(--cs-radius-xs);
+    padding: 1px 5px;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: var(--cs-text-large);
+  }
+
+  th {
+    text-align: left;
+    color: var(--cs-text-secondary);
+    font-weight: 600;
+  }
+
+  th,
+  td {
+    padding: var(--cs-space-md) var(--cs-space-lg);
+    border-bottom: 1px solid $soft-rule;
+    // Whole words: `anywhere` lets a column shrink to one letter ("Serve r"); a table too wide scrolls instead.
+    overflow-wrap: break-word;
+  }
+}
+
+.tableScroll {
+  margin: 0.8em 0;
+  overflow-x: auto;
+}

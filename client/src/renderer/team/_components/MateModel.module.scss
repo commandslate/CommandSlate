@@ -1,0 +1,25 @@
+@use "../../styles/mixins" as *;
+
+/* One quiet line: the agent's mark, then its name and the model's. */
+.model {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+}
+
+.words {
+  @include truncate;
+}
+
+/* In the empty chat, a raised pill. */
+.pill {
+  gap: var(--cs-space-sm);
+  padding: 5px 12px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-surface-raised);
+  font-size: var(--cs-text-small);
+}

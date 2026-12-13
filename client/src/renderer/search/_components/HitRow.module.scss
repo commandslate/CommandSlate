@@ -1,0 +1,67 @@
+@use "../../styles/mixins" as *;
+
+.row {
+  @include row;
+  height: 28px;
+  flex: none;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-lg);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  /* The keys and the pointer move one selection, so hover has no look of its own. */
+  &[aria-selected="true"] {
+    background: var(--cs-selected-bg);
+    color: var(--cs-on-selected);
+  }
+}
+
+.name {
+  @include truncate;
+  flex: none;
+  max-width: 60%;
+  color: var(--cs-text-primary);
+
+  .row[aria-selected="true"] & {
+    color: inherit;
+  }
+}
+
+/* Takes the slack, so a long folder is what gets cut. */
+.detail {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-text-tertiary);
+
+  .row[aria-selected="true"] & {
+    color: var(--cs-on-selected-muted);
+  }
+}
+
+.lineNumber {
+  @include mono;
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  color: var(--cs-text-tertiary);
+
+  .row[aria-selected="true"] & {
+    color: var(--cs-on-selected-muted);
+  }
+}
+
+.line {
+  @include mono;
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  white-space: pre;
+}
+
+.lit {
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+  border-radius: 2px;
+}

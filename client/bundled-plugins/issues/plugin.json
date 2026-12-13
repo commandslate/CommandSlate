@@ -1,0 +1,173 @@
+{
+  "format": "commandslate.plugin/1",
+  "id": "issues",
+  "name": "Issues",
+  "version": "1.6.0",
+  "description": "Your Linear, Jira and GitHub issues, with threads and status rules.",
+  "author": "CommandSlate",
+  "homepage": "https://commandslate.ai",
+  "icon": { "lucide": "ticket", "material": "confirmation_number", "phosphor": "ticket" },
+  "main": [
+    "scripts/core.js",
+    "scripts/adf.js",
+    "scripts/linear.js",
+    "scripts/github.js",
+    "scripts/jira.js",
+    "scripts/trackers.js",
+    "scripts/rules.js",
+    "scripts/repos.js",
+    "scripts/tickets.js",
+    "scripts/main.js",
+    "scripts/team.js",
+    "scripts/asks.js"
+  ],
+  "permissions": {
+    "hosts": ["api.commandslate.ai", "api.linear.app", "api.github.com", "api.atlassian.com", "*.atlassian.net"],
+    "secrets": true,
+    "oauth": true,
+    "threads": "write",
+    "git": true
+  },
+  "contributes": {
+    "pages": [
+      {
+        "id": "issues",
+        "title": "Issues",
+        "icon": { "lucide": "ticket", "material": "confirmation_number", "phosphor": "ticket" },
+        "glyph": {
+          "rotate": -13,
+          "paths": [
+            {
+              "d": "M4.7 6.5H19.3A2.2 2.2 0 0 1 21.5 8.7V9.8A2.2 2.2 0 0 0 21.5 14.2V15.3A2.2 2.2 0 0 1 19.3 17.5H4.7A2.2 2.2 0 0 1 2.5 15.3V14.2A2.2 2.2 0 0 0 2.5 9.8V8.7A2.2 2.2 0 0 1 4.7 6.5ZM14.8 9.6V10.2M14.8 13.8V14.4"
+            }
+          ],
+          "circles": [{ "cx": 9.2, "cy": 12, "r": 2, "accent": true }]
+        }
+      }
+    ],
+    "threadBadges": true,
+    "hotkeys": [
+      { "id": "new-issue", "title": "New issue", "keys": "mod+alt+n" },
+      { "id": "refresh", "title": "Refresh", "keys": "mod+alt+r" }
+    ],
+    "hooks": ["thread.creating", "bot.trigger"],
+    "cards": true,
+    "agentContext": true,
+    "agentTools": [
+      {
+        "name": "propose_ticket",
+        "proposes": "ticket",
+        "description": "Propose a ticket for the developer to file in a tracker connected in Issues. It shows them a card above your chat with Create and Edit; nothing is filed until they press one, and a thread they start from it works in the repos you name. Call it once a piece of work you scoped is concrete or they ask you to file it - one call, one ticket, at the end of your turn. Resolves with JSON: status \"shown\"; \"ambiguous\" (ask the developer which tracker, then pass its id); \"notConnected\" (no tracker here: hand the work on as a thread).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "tracker": {
+              "type": "string",
+              "description": "Where it goes: the tracker id your brief lists (e.g. \"linear:abc123\"). Leave out when only one is connected."
+            },
+            "title": { "type": "string", "description": "A short, specific title." },
+            "description": {
+              "type": "string",
+              "description": "Markdown: the goal, what you agreed, the files that matter, and how to tell it is done."
+            },
+            "team": {
+              "type": "string",
+              "description": "The team key or name (Linear), project key (Jira) or owner/repo (GitHub), as your brief lists them."
+            },
+            "priority": { "type": "integer", "minimum": 0, "maximum": 4, "description": "0 none, 1 urgent, 2 high, 3 medium, 4 low. GitHub ignores it." },
+            "labels": { "type": "array", "items": { "type": "string" }, "description": "Existing label names only; others are dropped." },
+            "repos": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Every workspace repo that needs changes, by folder name or path, main one first. Search the repos for where the work lands before naming them."
+            }
+          },
+          "required": ["title", "description"]
+        },
+        "for": ["teammate"]
+      },
+      {
+        "name": "get_ticket",
+        "description": "Read a Linear, Jira or GitHub ticket (a GitHub issue's key is `owner/repo#123`) through the operator's Issues integration: its title, status, description, latest comments, assignee, link, and the statuses it can move to (\"canMoveTo\"). Use this rather than any tracker MCP server or token - none is needed, and none should be looked for. A \"notConnected\" status means the tracker is not connected in Issues: tell the operator, and do not try another way in.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub issue, \"owner/repo#123\". Leave out for the thread's own ticket."
+            }
+          }
+        },
+        "for": ["thread", "worker", "teammate"]
+      },
+      {
+        "name": "update_ticket_status",
+        "description": "Move a Linear, Jira or GitHub ticket to another status by name - one from get_ticket's \"canMoveTo\". Leave out `key` for this thread's own ticket, which moves without asking; any other ticket asks the operator first and BLOCKS until they answer. Jira moves only along its workflow; a GitHub issue is Open or Closed. Never close this thread's own ticket (merging its work does), and when the work is ready to look at, call ticket_ready_for_review instead. The result's summary says what happened; on \"failed\" or \"uncertain\", read the ticket before retrying.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub issue, \"owner/repo#123\". Leave out for the thread's own ticket."
+            },
+            "status": {
+              "type": "string",
+              "description": "The status to move it to, by name, as get_ticket lists it under canMoveTo - e.g. \"In Progress\"."
+            }
+          },
+          "required": ["status"]
+        },
+        "for": ["thread", "worker"]
+      },
+      {
+        "name": "comment_on_ticket",
+        "description": "Post a comment on a Linear, Jira or GitHub ticket, as the operator. Write it in Markdown; it shows properly in all three trackers. Leave out `key` for this thread's own ticket, which is commented on without asking; any other ticket asks the operator first and BLOCKS until they answer, and if they decline nothing is posted. A teammate comments only on an issue that asked it for a turn, without asking, and names it with `key`. Keep comments short and useful to the people who read the ticket: what changed, what is left, what needs a decision. Resolves with JSON: status \"ok\", \"declined\", \"notFound\", \"ambiguous\", \"notConnected\" (tell the operator to connect it in Issues), \"failed\" or \"uncertain\" (it may have been posted - read the ticket with get_ticket before posting again).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub issue, \"owner/repo#123\". Leave out for the thread's own ticket."
+            },
+            "body": {
+              "type": "string",
+              "description": "The comment, in Markdown: paragraphs, lists, `code`, fenced code blocks and links come through."
+            }
+          },
+          "required": ["body"]
+        },
+        "for": ["thread", "worker", "teammate"]
+      },
+      {
+        "name": "list_my_tickets",
+        "description": "The open Linear, Jira and GitHub tickets assigned to the operator, across every tracker connected in Issues, newest activity first: key, title, status, link and workspace for each. Read-only.",
+        "inputSchema": { "type": "object", "properties": {} },
+        "for": ["thread", "worker"]
+      },
+      {
+        "name": "ticket_ready_for_review",
+        "description": "Say that this thread's work on its own ticket is ready for review. Call it ONCE: when the work is finished and verified (`reason` \"done\"), or when it needs something only a person can check - a UI by eye, a real device, real accounts or payments, credentials (`reason` \"needs_human\", with `howToTest`). It moves the ticket to the operator's \"ready\" status (In Review by default), posts your summary and test steps as a comment, and shows the operator a card here and on their phone. Use this, not update_ticket_status, and never close the ticket yourself: merging closes it. The result's summary says what happened and what to do next.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string",
+              "description": "What was done, in a few sentences of Markdown, for the people who read the ticket."
+            },
+            "reason": {
+              "type": "string",
+              "enum": ["done", "needs_human"],
+              "description": "\"done\": finished and verified. \"needs_human\": it needs something only a person can check."
+            },
+            "howToTest": {
+              "type": "string",
+              "description": "The steps a person follows to check it, in Markdown. Required when reason is \"needs_human\"."
+            }
+          },
+          "required": ["summary", "reason"]
+        },
+        "for": ["thread"]
+      }
+    ]
+  }
+}

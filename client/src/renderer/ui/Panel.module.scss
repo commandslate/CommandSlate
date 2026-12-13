@@ -1,0 +1,32 @@
+@use "../styles/mixins" as *;
+
+/* Square and unoutlined: the seams between panels draw the only lines. */
+.panel {
+  background: var(--cs-bg);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Inside a shared panel: the shared one draws the fill. */
+.joined {
+  background: transparent;
+}
+
+/* A panel over a backdrop: the floor at the core's glass, over
+   the scene frosted. Held to a class's weight, so a panel that keeps its own
+   tone over the scene says so under `over-backdrop` and wins. */
+:global(:where(html[data-backdrop])) .panel {
+  @include glass-blur;
+  background: var(--cs-glass-floor);
+}
+
+:global(:where(html[data-backdrop])) .joined {
+  background: transparent;
+
+  &::before {
+    display: none;
+  }
+}

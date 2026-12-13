@@ -1,0 +1,102 @@
+@use "../../styles/mixins" as *;
+
+.tiles {
+  display: flex;
+  flex-direction: column;
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.tile {
+  @include row;
+  gap: var(--cs-space-sm);
+  min-height: 34px;
+  padding: 0 var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  text-align: left;
+  font-size: var(--cs-text-small);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.name {
+  font-weight: 600;
+}
+
+.badge,
+.added {
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-micro);
+}
+
+.badge {
+  border: 1px solid var(--cs-border);
+  color: var(--cs-text-secondary);
+}
+
+.added {
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+}
+
+/* Takes the slack, so the chevron sits at the far right. */
+.chevron {
+  margin-left: auto;
+  color: var(--cs-text-tertiary);
+}
+
+.sheet {
+  @include selectable;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  max-height: 56vh;
+  overflow-y: auto;
+  font-size: var(--cs-text-small);
+}
+
+.blurb {
+  margin: 0;
+}
+
+.where {
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-bg-alt);
+  @include mono;
+  font-size: var(--cs-text-micro);
+  overflow-wrap: anywhere;
+}
+
+.notice,
+.hint {
+  margin: 0;
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-micro);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.notes {
+  margin: 0;
+  padding-left: var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  color: var(--cs-text-secondary);
+}
+
+.docs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  color: var(--cs-accent-text);
+  font-size: var(--cs-text-small);
+}

@@ -1,0 +1,62 @@
+@use "../../styles/mixins" as *;
+
+/* Sits on the column's left edge, right over the turn's status line. */
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  /* Its own band: the column plus the gutters either side of it. */
+  max-width: calc(var(--chat-column, 860px) + 2 * var(--chat-gutter, var(--cs-space-xl)));
+  width: 100%;
+  margin: 0 auto;
+  /* A little air under it, so it reads as the turn's line and not the composer's border. */
+  padding: var(--cs-space-sm) calc(var(--chat-gutter, var(--cs-space-xl)) + var(--cs-space-sm)) var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.icon {
+  flex: none;
+}
+
+.line {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Amber near full, where the CLI compacts; never red. */
+.gauge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-xs);
+}
+
+.bar {
+  position: relative;
+  width: 44px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cs-border);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--cs-text-tertiary);
+
+  [data-high] & {
+    background: var(--cs-warning-fill);
+  }
+}
+
+.percent {
+  @include mono;
+  font-variant-numeric: tabular-nums;
+
+  [data-high] & {
+    color: var(--cs-warning-text);
+  }
+}

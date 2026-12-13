@@ -1,0 +1,95 @@
+@use "../../styles/mixins" as *;
+
+/* A card tucked behind the composer's top edge, inset from its sides by
+   --inset; its foot is padded by --tuck, the part the composer covers. */
+.band {
+  --inset: var(--cs-space-xl);
+  --tuck: 16px;
+  flex: none;
+  position: relative;
+  margin-top: var(--cs-space-sm);
+  margin-bottom: calc(var(--tuck) * -1);
+  padding: 0 calc(var(--chat-gutter, var(--cs-space-xl)) + var(--inset));
+}
+
+.bar {
+  max-width: calc(var(--chat-column, 860px) - 2 * var(--inset));
+  margin: 0 auto;
+  padding: var(--cs-space-sm) var(--cs-space-sm) calc(var(--cs-space-sm) + var(--tuck)) var(--cs-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--cs-bg);
+  border: 1px solid var(--cs-border);
+  border-radius: 12px 12px 0 0;
+
+  --goal-tone: var(--cs-accent);
+
+  &[data-goal="paused"] {
+    --goal-tone: var(--cs-text-tertiary);
+  }
+
+  &[data-goal="blocked"] {
+    --goal-tone: var(--cs-warning-text);
+  }
+
+  &[data-goal="complete"] {
+    --goal-tone: var(--cs-success-text, var(--cs-accent));
+  }
+}
+
+.line {
+  @include row;
+  gap: var(--cs-space-md);
+  min-height: 28px;
+}
+
+.mark {
+  flex: none;
+  color: var(--goal-tone);
+}
+
+.status {
+  flex: none;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  color: var(--goal-tone);
+}
+
+/* Takes the slack, so the clock and the buttons sit at the far right. */
+.objective {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+}
+
+.edit {
+  flex: 1;
+  min-width: 0;
+  padding: 2px var(--cs-space-sm);
+  font: inherit;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-primary);
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-focus-ring);
+  border-radius: var(--cs-radius-sm);
+  outline: none;
+}
+
+.elapsed {
+  @include mono;
+  flex: none;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.note {
+  @include selectable;
+  padding-left: calc(14px + var(--cs-space-md));
+  padding-bottom: var(--cs-space-xs, 2px);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  overflow-wrap: anywhere;
+}

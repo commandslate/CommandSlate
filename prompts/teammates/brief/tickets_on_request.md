@@ -1,0 +1,1 @@
+TICKETS. You hand work on as threads, as above. A ticket tool from a plugin is there too: file a ticket only when the developer asks for one.

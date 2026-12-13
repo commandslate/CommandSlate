@@ -1,0 +1,14 @@
+@use "../../styles/mixins" as *;
+
+.issue {
+  @include selectable;
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-sm);
+}

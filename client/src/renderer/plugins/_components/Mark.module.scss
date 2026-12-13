@@ -1,0 +1,27 @@
+.mark {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background-color: var(--cs-text-primary);
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+
+.tile {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-bg-deep);
+  border: 1px solid var(--cs-border);
+
+  .mark {
+    width: 16px;
+    height: 16px;
+  }
+}

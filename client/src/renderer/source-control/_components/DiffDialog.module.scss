@@ -1,0 +1,458 @@
+@use "../../styles/mixins" as *;
+
+/*
+ * The files scroll; everything above and below them stays put. A pane sliding
+ * in is cut at the sides, past a focus ring's reach (2px, 1px clear), so a
+ * control at either edge keeps its whole ring.
+ */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  overflow-x: clip;
+  overflow-clip-margin: 3px;
+}
+
+/*
+ * A strip of choices with one picked, and a thumb under the picked one that
+ * slides across when the pick changes: the repos' tabs and the scopes. The
+ * thumb is anchored to the picked choice (CSS anchor positioning, Chromium
+ * 125; anchor-scope, 131), so no script measures anything.
+ */
+.repos,
+.scopes {
+  position: relative;
+  anchor-scope: --picked;
+  flex: none;
+  display: flex;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-xs);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-deep);
+  border: 1px solid var(--cs-border);
+
+  &::before {
+    content: "";
+    position: absolute;
+    position-anchor: --picked;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: var(--cs-radius-sm);
+    background: var(--cs-surface-raised);
+    border: 1px solid var(--cs-border-strong);
+    transition: inset var(--cs-motion-slow) cubic-bezier(0.3, 0.7, 0.2, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+.repo,
+.scope {
+  /* Over the thumb. */
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+  transition: color var(--cs-motion-normal);
+
+  &:hover {
+    color: var(--cs-text-primary);
+  }
+
+  &[aria-selected="true"],
+  &[aria-checked="true"] {
+    anchor-name: --picked;
+    color: var(--cs-text-primary);
+  }
+}
+
+/* The repos to switch between, across the top; they scroll sideways when there are many. */
+.repos {
+  overflow-x: auto;
+}
+
+.repo {
+  padding-block: var(--cs-space-sm);
+  padding-inline: var(--cs-space-xl);
+  font-size: var(--cs-text-base);
+  font-weight: 550;
+}
+
+/* How many comments wait on a repo's tab. */
+.waiting {
+  min-inline-size: 16px;
+  padding-inline: var(--cs-space-xs);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-accent-subtle);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-accent-text);
+  text-align: center;
+}
+
+/* One repo's diff. A picked tab's pane slides in from the side its tab lies on. */
+.pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+
+  &[data-from] {
+    animation: slide var(--cs-motion-slow) cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+
+  &[data-from="start"] {
+    --slide-from: -32px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: var(--slide-from, 32px) 0;
+  }
+}
+
+.pending {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-md);
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-border-strong);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+
+  &:not([data-pending="0"]) {
+    color: var(--cs-accent-text);
+    background: var(--cs-accent-subtle);
+    border-color: transparent;
+  }
+}
+
+/* What is compared with what, and how big it is, on a card. */
+.facts {
+  @include selectable;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-lg);
+  border-radius: var(--cs-radius-md);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-surface-raised);
+}
+
+.into {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-md);
+
+  > svg {
+    flex: none;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+/* The card's mark, on a tile. */
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+}
+
+.branch,
+.target {
+  @include mono;
+  min-inline-size: 0;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+}
+
+.branch {
+  @include truncate;
+}
+
+/* The target, a button that drops the branches to pick from. */
+.target {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding-block: var(--cs-space-xs);
+  padding-inline: var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  border: 1px solid var(--cs-border-strong);
+  background: var(--cs-input-bg);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--cs-hover);
+  }
+}
+
+/* The size, pushed to the far end. */
+.stats {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+.stat {
+  padding-block: 1px;
+  padding-inline: var(--cs-space-md);
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-hover);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-secondary);
+  white-space: nowrap;
+}
+
+/* The whole diff's split as one rule: green for what was added, red for what was removed. */
+.split {
+  display: flex;
+  gap: 2px;
+  block-size: 3px;
+
+  i {
+    border-radius: var(--cs-radius-pill);
+    min-inline-size: 3px;
+  }
+
+  [data-cell="added"] {
+    background: var(--cs-success-fill);
+  }
+
+  [data-cell="removed"] {
+    background: var(--cs-danger-fill);
+  }
+}
+
+.where {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  > span {
+    flex: none;
+  }
+}
+
+/* The folder git was asked in; it gives way first. */
+.where > .dir {
+  @include mono;
+  @include truncate;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-tiny);
+}
+
+.targets {
+  width: 280px;
+  padding: var(--cs-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.targetList {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding-block: var(--cs-space-sm);
+  padding-inline: var(--cs-space-lg) var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-warning-text);
+  background: var(--cs-warning-subtle);
+
+  svg {
+    flex: none;
+  }
+
+  /* Its words take the slack, so the button sits at the end. */
+  > span {
+    flex: 1;
+  }
+}
+
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-sm);
+}
+
+.scopes {
+  margin-inline-end: var(--cs-space-sm);
+}
+
+.scope {
+  padding-block: var(--cs-space-xs);
+  padding-inline: var(--cs-space-lg);
+  font-size: var(--cs-text-tiny);
+}
+
+/* The filter takes the slack: a glass, the words, and how many files it leaves. */
+.filter {
+  flex: 1;
+  min-inline-size: 120px;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding-block: var(--cs-space-sm);
+  padding-inline: var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-input-bg);
+  color: var(--cs-text-tertiary);
+
+  &:focus-within {
+    border-color: var(--cs-accent);
+  }
+
+  svg {
+    flex: none;
+  }
+
+  input {
+    flex: 1;
+    min-inline-size: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    font: inherit;
+    color: var(--cs-text-primary);
+
+    &::placeholder {
+      color: var(--cs-text-tertiary);
+    }
+  }
+}
+
+.shown {
+  @include mono;
+  flex: none;
+  font-size: var(--cs-text-tiny);
+}
+
+/* Between the files' tools and the code's. */
+.rule {
+  flex: none;
+  inline-size: 1px;
+  block-size: 16px;
+  margin-inline: var(--cs-space-xs);
+  background: var(--cs-border);
+}
+
+.files {
+  @include scroll-y;
+  min-height: 120px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-deep);
+}
+
+/* A landed branch, in place of its files: where it went, and the files on request. */
+.landed {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-lg);
+  color: var(--cs-text-secondary);
+
+  svg {
+    flex: none;
+    color: var(--cs-success-text);
+  }
+}
+
+.showAnyway {
+  padding: 2px var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  color: var(--cs-accent);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-accent);
+  }
+}
+
+/* How to comment, said quietly under the files. */
+.hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  svg {
+    flex: none;
+  }
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding-block-start: var(--cs-space-lg);
+  border-block-start: 1px solid var(--cs-border);
+}
+
+.ship {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cs-space-md);
+}
+
+/* Where the work stands, at the start; the steps sit at the end. */
+.state {
+  flex: 1;
+  min-inline-size: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+
+  [data-state="dirty"] {
+    color: var(--cs-warning-text);
+  }
+}
