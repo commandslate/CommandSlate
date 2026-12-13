@@ -21,7 +21,7 @@
 .subject {
   min-width: 0;
   font-size: var(--cs-text-base);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--cs-text-primary);
   overflow-wrap: anywhere;
@@ -53,8 +53,6 @@
   flex: none;
   width: 58px;
   font-size: var(--cs-text-micro);
-  font-weight: 600;
-  letter-spacing: 0.4px;
   line-height: 1.6;
   color: var(--cs-text-tertiary);
 }
@@ -70,7 +68,7 @@
 .hash {
   @include mono;
   @include selectable;
-  color: var(--cs-accent-text);
+  color: var(--cs-text-secondary);
   word-break: break-all;
 }
 

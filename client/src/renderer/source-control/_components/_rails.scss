@@ -1,15 +1,24 @@
 @use "sass:list";
+@use "../../styles/mixins" as *;
 
-/* One colour a rail, in gitGraph.ts's GRAPH_COLORS order. */
+/* A side rail's hue, pulled most of the way to the tertiary grey: lanes stay
+   told apart without lighting the graph up. */
+@function rail-tint($color) {
+  @return color-mix(in srgb, #{$color} 45%, var(--cs-text-tertiary));
+}
+
+/* One colour a rail, in gitGraph.ts's GRAPH_COLORS order. The first lane,
+   where a linear history sits, is plain grey; no rail is red, which is kept
+   for what failed. */
 $rail-colors: (
-  var(--cs-accent-text),
-  var(--cs-success-text),
-  var(--cs-warning-text),
-  var(--cs-info-text),
-  var(--cs-danger-text),
-  var(--cs-state-working),
-  var(--cs-state-waiting),
-  var(--cs-state-done)
+  var(--cs-text-tertiary),
+  rail-tint(var(--cs-info-text)),
+  rail-tint(var(--cs-warning-text)),
+  rail-tint(var(--cs-success-text)),
+  rail-tint(var(--cs-accent-text)),
+  rail-tint(var(--cs-state-working)),
+  rail-tint(var(--cs-state-waiting)),
+  rail-tint(var(--cs-state-done))
 );
 
 /* Sets [property] on each `[data-color="i"]` to rail i's colour. */
@@ -21,22 +30,17 @@ $rail-colors: (
   }
 }
 
-/* A ref's chip: the checked-out and local branches in the accent, remotes in info, tags in warning. */
+/* A ref's chip: one flat chip for every kind. The checked-out branch reads in
+   primary text; the kind is in the name (origin/…) or the tag icon. */
 @mixin ref-chip {
   padding: 1px 6px;
   border-radius: var(--cs-radius-xs);
   font-size: var(--cs-text-micro);
-  font-weight: 600;
-  background: var(--cs-accent-subtle);
-  color: var(--cs-accent-text);
+  font-weight: 500;
+  background: $soft-chip;
+  color: var(--cs-text-secondary);
 
-  &[data-kind="remote"] {
-    background: var(--cs-info-subtle);
-    color: var(--cs-info-text);
-  }
-
-  &[data-kind="tag"] {
-    background: var(--cs-warning-subtle);
-    color: var(--cs-warning-text);
+  &[data-kind="head"] {
+    color: var(--cs-text-primary);
   }
 }
