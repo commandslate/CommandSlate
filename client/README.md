@@ -385,8 +385,8 @@ AppImage and .deb) on two channels.
 
 | Channel | Tag | App version | Installs as | Data root | Feed |
 | --- | --- | --- | --- | --- | --- |
-| `stable` | `v0.1.0-stable` | `0.1.0` | CommandSlate | `commandslate` (it brings an older `commandslate-react` across once) | `command-slate/desktop/stable/` |
-| `nightly` | `v0.1.0-nightly[.<n>]` | `0.1.0-nightly.<pipeline>` | CommandSlate Nightly | `commandslate-nightly-react` | `command-slate/desktop/nightly/` |
+| `stable` | `v0.1.0-stable` | `0.1.0` | CommandSlate | `commandslate` (it brings an older `commandslate-react` across once) | `app/stable/` |
+| `nightly` | `v0.1.0-nightly[.<n>]` | `0.1.0-nightly.<pipeline>` | CommandSlate Nightly | `commandslate-nightly-react` | `app/nightly/` |
 
 `src/shared/release_channels.ts` is the one table of each channel's app id,
 names and feed; `electron-builder.config.mjs` packages from it and
@@ -422,7 +422,7 @@ never checks for updates.
    `tool/publish_react.sh` checks the payload's id, version and signature,
    uploads the versioned files, and the pointer (`latest-mac.yml`,
    `latest-linux.yml`) last. The log prints the download URLs:
-   `https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<X.Y.Z>-{arm64.dmg,x86_64.AppImage,amd64.deb}`.
+   `https://updates.commandslate.ai/app/stable/CommandSlate-<X.Y.Z>-{arm64.dmg,x86_64.AppImage,amd64.deb}`.
 6. **Installed apps update themselves** from their channel's feed
    (`src/main/updates.ts`): at start when "Install updates when CommandSlate
    starts" is on, else from the title bar's arrow.

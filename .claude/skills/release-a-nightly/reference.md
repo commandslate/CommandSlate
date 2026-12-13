@@ -11,7 +11,7 @@ to its own channel so it can be installed and tried beside the stable app.
 It is the preview of the `stable` channel (tag `v<X.Y.Z>-stable`), which
 `client/README.md` ("Releasing") covers. Both are versioned by
 `client/package.json`, published under
-`command-slate/desktop/<channel>/`, and run `.github/workflows/release.yml`.
+`app/<channel>/`, and run `.github/workflows/release.yml`.
 
 ## Cutting one
 
@@ -35,7 +35,7 @@ publishes a stable release, and a stable tag never runs a nightly.
   `src/shared/release_channels.ts`), which starts its bundled cs-engine on
   `commandslate-nightly-react` and keeps Electron's own profile inside it
   (`<data root>/electron`).
-- **Its own update feed**, `command-slate/desktop/nightly/`.
+- **Its own update feed**, `app/nightly/`.
 
 Global integrations are still shared with the stable app: the Claude Code,
 Codex and Grok configs in your home folder, and anything they register there.
@@ -54,11 +54,11 @@ checking the sha512 the feed lists.
 ## Bucket layout
 
 ```
-command-slate/desktop/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-arm64.{dmg,zip}[.blockmap]
-command-slate/desktop/nightly/latest-mac.yml
-command-slate/desktop/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-x86_64.AppImage
-command-slate/desktop/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-amd64.deb
-command-slate/desktop/nightly/latest-linux.yml
+app/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-arm64.{dmg,zip}[.blockmap]
+app/nightly/latest-mac.yml
+app/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-x86_64.AppImage
+app/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-amd64.deb
+app/nightly/latest-linux.yml
 ```
 
 ## Signing

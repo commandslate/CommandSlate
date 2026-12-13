@@ -13,7 +13,7 @@ Nightly is its own release stream beside the stable channel
 - **Any branch.** Tag the commit to ship where it is; it need not be on
   `main`.
 - **Its own tag and feed.** A nightly tag runs `.github/workflows/release.yml` for the nightly
-  channel and publishes to `command-slate/desktop/nightly/`; the stable feed
+  channel and publishes to `app/nightly/`; the stable feed
   is never written.
 
 `reference.md` beside this file is the full reference: what keeps a nightly apart from
@@ -73,9 +73,9 @@ v<X.Y.Z>-nightly[.<n>]
 ## Where it lands
 
 ```
-https://updates.commandslate.ai/command-slate/desktop/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-arm64.dmg
-https://updates.commandslate.ai/command-slate/desktop/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-x86_64.AppImage
-https://updates.commandslate.ai/command-slate/desktop/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-amd64.deb
+https://updates.commandslate.ai/app/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-arm64.dmg
+https://updates.commandslate.ai/app/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-x86_64.AppImage
+https://updates.commandslate.ai/app/nightly/CommandSlate-Nightly-<X.Y.Z>-nightly.<build>-amd64.deb
 ```
 
 The publish job's log prints the exact URLs. Installed nightlies pick up the

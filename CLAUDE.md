@@ -23,7 +23,7 @@ AppImage and .deb), on a `v<X.Y.Z>-stable` tag (the `release-a-react-version`
 skill) or a `v<X.Y.Z>-nightly[.<n>]` one (`release-a-nightly`). The version
 is `client/package.json`'s. `.github/workflows/release.yml` is the pipeline; each
 platform publishes only after its own verify passes. Installed apps update
-from `https://updates.commandslate.ai/command-slate/desktop/<channel>/`.
+from `https://updates.commandslate.ai/app/<channel>/`.
 Windows is a real target but does not ship yet.
 
 ## Orientation

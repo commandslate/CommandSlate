@@ -54,14 +54,14 @@ Download from [commandslate.ai](https://commandslate.ai). Builds are for macOS
 app updates itself. The Mac app is notarised and releases are signed.
 
 ```text
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<version>-arm64.dmg
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<version>-x86_64.AppImage
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<version>-amd64.deb
+https://updates.commandslate.ai/app/stable/CommandSlate-<version>-arm64.dmg
+https://updates.commandslate.ai/app/stable/CommandSlate-<version>-x86_64.AppImage
+https://updates.commandslate.ai/app/stable/CommandSlate-<version>-amd64.deb
 ```
 
 `latest-mac.yml` and `latest-linux.yml` in the same folder name the current
 version and each file's SHA-512. The nightly is the same layout under
-`desktop/nightly/`.
+`app/nightly/`.
 
 ## Quick start
 

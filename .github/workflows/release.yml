@@ -4,7 +4,7 @@
 # The scripts under tool/ still read the GitLab names, mapped here.
 #
 # Releases publish to the R2 bucket behind updates.commandslate.ai, under
-# command-slate/desktop/<channel>/, which the installed app and the website read.
+# app/<channel>/, which the installed app and the website read.
 #
 # Only the owner can run it: every job chain starts with an actor check, and the
 # two publish jobs also sit behind the `release` environment, the only place the
@@ -33,7 +33,7 @@ env:
   CI_COMMIT_TAG: ${{ github.ref_name }}
   CI_PIPELINE_IID: ${{ github.run_number }}
   CI_PROJECT_DIR: ${{ github.workspace }}
-  PROJECT_SLUG: command-slate
+  PROJECT_SLUG: app
   DEBIAN_FRONTEND: noninteractive
 
 jobs:

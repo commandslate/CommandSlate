@@ -40,7 +40,7 @@ export const RELEASE_CHANNELS: Record<string, ReleaseChannel> = {
     linuxName: "commandslate-react",
     dataDirName: "commandslate",
     movedFrom: "commandslate-react",
-    feedPath: "desktop/stable",
+    feedPath: "stable",
     preview: false,
   },
   nightly: {
@@ -50,13 +50,13 @@ export const RELEASE_CHANNELS: Record<string, ReleaseChannel> = {
     linuxName: "commandslate-nightly-react",
     // The folder the nightly has always used, so an installed one keeps its threads.
     dataDirName: "commandslate-nightly-react",
-    feedPath: "desktop/nightly",
+    feedPath: "nightly",
     preview: true,
   },
 };
 
 /** The update bucket's public address; a feed is `<base>/<slug>/<feedPath>`. */
 export const UPDATES_BASE_URL = "https://updates.commandslate.ai";
-export const PROJECT_SLUG = "command-slate";
+export const PROJECT_SLUG = "app";
 
 export const feedUrl = (channel: ReleaseChannel): string => `${UPDATES_BASE_URL}/${PROJECT_SLUG}/${channel.feedPath}`;

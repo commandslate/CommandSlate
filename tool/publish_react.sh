@@ -15,7 +15,7 @@
 # Each pointer carries engineBuildId (react_stamp_engine_build_id, at
 # packaging), which the installed app compares with its running engine's.
 #
-# feedPath is `desktop/stable` or `desktop/nightly`
+# feedPath is `stable` or `nightly`
 # (src/shared/release_channels.ts). The files carry their version in the name, so a release never replaces an
 # older one's bytes; only the pointer moves, and it is uploaded last.
 #
@@ -28,7 +28,7 @@ repo_root="${CI_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 # shellcheck source=react_release_common.sh
 source "$repo_root/tool/react_release_common.sh"
 
-project_slug="${PROJECT_SLUG:-command-slate}"
+project_slug="${PROJECT_SLUG:-app}"
 react_release_init
 nightly_check_publish_env
 nightly_find_rclone

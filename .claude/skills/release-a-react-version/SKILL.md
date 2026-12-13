@@ -19,7 +19,7 @@ channel table, what ships in the app, signing, and the Linux packaging.
 | Installs as | CommandSlate, data root `commandslate` (earlier stables' `commandslate-react` is moved in on first start) |
 | Platforms | macOS arm64 (signed, notarized), Linux x64 AppImage and .deb |
 | Pipeline | `.github/workflows/release.yml` (GitHub Actions) |
-| Feed | `https://updates.commandslate.ai/command-slate/desktop/stable/` |
+| Feed | `https://updates.commandslate.ai/app/stable/` |
 
 The stable and nightly rules are anchored with `$`, so neither tag runs the
 other's channel.
@@ -101,9 +101,9 @@ other's channel.
 ## Where it lands
 
 ```
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<X.Y.Z>-arm64.dmg
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<X.Y.Z>-x86_64.AppImage
-https://updates.commandslate.ai/command-slate/desktop/stable/CommandSlate-<X.Y.Z>-amd64.deb
+https://updates.commandslate.ai/app/stable/CommandSlate-<X.Y.Z>-arm64.dmg
+https://updates.commandslate.ai/app/stable/CommandSlate-<X.Y.Z>-x86_64.AppImage
+https://updates.commandslate.ai/app/stable/CommandSlate-<X.Y.Z>-amd64.deb
 ```
 
 The publish log prints the exact URLs. Installed apps update from this feed
