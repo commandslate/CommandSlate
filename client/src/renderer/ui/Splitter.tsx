@@ -47,6 +47,8 @@ export function Splitter(props: {
   seam?: boolean;
   /** The grab band lies over the start of the panel after the seam, its light on that edge, rather than centred on the seam. */
   edge?: boolean;
+  /** The panel after the seam is a rounded card under a title row; the light traces the card's rounded edge. */
+  card?: boolean;
   /** A size of its own within [panel]'s limits, kept by [own.resize]; null from a double click puts the default back. */
   own?: { size: number; resize: (size: number | null) => void };
   /**
@@ -68,7 +70,7 @@ export function Splitter(props: {
   const [held, setHeld] = useState(false);
   return (
     <div
-      className={cx(styles.splitter, styles[props.axis], props.seam && styles.seam, props.edge && styles.edge, held && styles.held)}
+      className={cx(styles.splitter, styles[props.axis], props.seam && styles.seam, props.edge && styles.edge, props.card && styles.card, held && styles.held)}
       role="separator"
       tabIndex={0}
       aria-label={props.label}

@@ -95,6 +95,20 @@
   }
 }
 
+/* Before a rounded card (panel-card) the light traces the card's edge, from
+   under its title row to the gap at its foot, round both corners, rather
+   than running the window's height straight across them. */
+.x.card::after {
+  top: $title-bar;
+  bottom: $card-gap;
+  left: 1px;
+  width: var(--cs-radius-xl);
+  background: none;
+  border: 1.5px solid var(--cs-accent);
+  border-right: none;
+  border-radius: var(--cs-radius-xl) 0 0 var(--cs-radius-xl);
+}
+
 /* Over a backdrop the line is see-through and nothing is behind it, so the
    scene showed through it as a raw stripe: the panels' glass floor under it. */
 :global(html[data-backdrop]) .seam {
