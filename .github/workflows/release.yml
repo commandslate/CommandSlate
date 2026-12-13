@@ -60,7 +60,11 @@ jobs:
 
   # ubuntu-22.04 keeps the glibc floor the packages target.
   react-linux-package:
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: commandslate-ci/react-linux:jammy-1
+      # github.workspace is the host path; mount it so the env paths above resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +93,7 @@ jobs:
 
   react-linux-verify:
     needs: react-linux-package
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -105,7 +109,11 @@ jobs:
 
   react-linux-publish:
     needs: [react-linux-package, react-linux-verify]
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: commandslate-ci/react-linux:jammy-1
+      # github.workspace is the host path; mount it so the env paths above resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
     env:
       # Signed checksum manifest (tool/sign_linux_manifest.sh); skipped if unset.
       SSL_COM_USERNAME: ${{ secrets.SSL_COM_USERNAME }}
