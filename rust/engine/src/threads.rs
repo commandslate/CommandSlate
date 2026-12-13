@@ -577,6 +577,20 @@ pub fn take_coordinator_brief(workspace_dir: &Path, thread_id: &str) -> bool {
     take_owed(workspace_dir, thread_id, COORDINATOR_BRIEF_OWED)
 }
 
+/// Owes coordinator [thread_id] its section again ([COORDINATOR_BRIEF_OWED]),
+/// after one taken to send at once did not reach it: its next turn takes it.
+pub fn owe_coordinator_brief(workspace_dir: &Path, thread_id: &str) -> Result<(), WriteError> {
+    change_threads(workspace_dir, |records| {
+        let at = position_of(records, thread_id)?;
+        if records[at].get(COORDINATOR) == Some(&Value::Bool(true)) {
+            records[at] = edited(records[at].take(), |r| {
+                r.insert(COORDINATOR_BRIEF_OWED.into(), true.into());
+            });
+        }
+        Ok(())
+    })
+}
+
 /// Whether thread [thread_id] was owed its shipping setting
 /// ([SHIP_BRIEF_OWED]), clearing it: true once per change.
 pub fn take_ship_brief(workspace_dir: &Path, thread_id: &str) -> bool {

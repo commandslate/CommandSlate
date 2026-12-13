@@ -2735,6 +2735,25 @@ impl Engine {
     /// mid-turn; else, and on a process-per-turn provider, it waits for the
     /// turn to end. True when it was queued.
     pub(super) async fn deliver_line(self: &Arc<Self>, dir: &str, id: &str, line: &str, from_operator: bool, now: bool) -> Result<bool, String> {
+        self.deliver_as(dir, id, line, from_operator, None, now).await
+    }
+
+    /// [deliver_line] for a relay the engine sends of its own, kept in the
+    /// transcript with [from] (`{"kind": ...}`), which the chat draws as a
+    /// card of its own in place of the relayed text.
+    pub(super) async fn deliver_marked(self: &Arc<Self>, dir: &str, id: &str, line: &str, from: Value, now: bool) -> Result<bool, String> {
+        self.deliver_as(dir, id, line, false, Some(from), now).await
+    }
+
+    async fn deliver_as(
+        self: &Arc<Self>,
+        dir: &str,
+        id: &str,
+        line: &str,
+        from_operator: bool,
+        from: Option<Value>,
+        now: bool,
+    ) -> Result<bool, String> {
         let mut m = Map::new();
         m.insert("workspaceDir".into(), json!(dir));
         m.insert("threadId".into(), json!(id));
@@ -2752,7 +2771,14 @@ impl Engine {
                 _ => record,
             }
         } else {
-            threads::relay_turn_line(&target.provider, line, &threads::dart_utc_now())
+            let record = threads::relay_turn_line(&target.provider, line, &threads::dart_utc_now());
+            match (from, serde_json::from_str::<Value>(&record)) {
+                (Some(from), Ok(Value::Object(mut r))) => {
+                    r.insert("from".into(), from);
+                    crate::protocol::dart_json(&Value::Object(r))
+                }
+                _ => record,
+            }
         };
         if from_operator {
             self.operator_wrote(dir, &workspace, &target).await;

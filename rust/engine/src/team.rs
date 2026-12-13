@@ -1046,6 +1046,14 @@ impl DeskFold {
                 chat.extras.entry(m.id.clone()).or_default().insert("threadRefs".into(), json!(r.thread_refs));
             }
         }
+        // The engine's word that the operator made the thread a coordinator: a card, not the relayed section.
+        let made = r.from.as_ref().filter(|f| r.is_relay() && f.get("kind").and_then(Value::as_str) == Some(crate::thread_chat::MADE_COORDINATOR));
+        if let (true, Some(from)) = (self.desk, made) {
+            let chat = &mut self.chat;
+            for m in chat.messages[before..].iter().filter(|m| m.kind == Kind::Relay) {
+                chat.extras.entry(m.id.clone()).or_default().insert("madeCoordinator".into(), json!({"threadId": from.get("threadId")}));
+            }
+        }
         // A turn that went to the agent on another model or level than the
         // one before it is marked with what changed.
         let Some(on) = &r.on else {

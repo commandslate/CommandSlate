@@ -2131,6 +2131,13 @@
           },
           "required": ["from", "to"]
         },
+        "madeCoordinator": {
+          "type": "object",
+          "description": "readThreadChat only, on a relay message. The operator made the thread a coordinator (setCoordinator) while it was on a turn, and the engine sent it its coordinator section here: the chat draws a card for it in place of the section's text.",
+          "properties": {
+            "threadId": { "type": "string", "description": "The thread made a coordinator." }
+          }
+        },
         "turnId": { "type": "string", "description": "readThreadChat only. An operator message's turn id, which rewindThread goes back to (rwd1)." },
         "checkpoint": { "type": "boolean", "description": "readThreadChat only. The message's turn has a code checkpoint, so its code can be rewound (rwd1)." },
         "slim": { "type": "boolean", "description": "tchat2. A step sent as its summary: its diff and output were left out, and readThreadChatMessage has them." },

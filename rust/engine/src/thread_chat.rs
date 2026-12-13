@@ -580,6 +580,18 @@ pub fn owed_turn(briefing: Option<String>, owed: Owed, words: &str) -> String {
     }
 }
 
+/// The `from.kind` of that relay in the transcript, which the chat draws as
+/// a "made a coordinator" card ([crate::team]'s `madeCoordinator`).
+pub const MADE_COORDINATOR: &str = "coordinator";
+
+/// What a conversation on a turn is sent the moment the operator makes it a
+/// coordinator (setCoordinator): coordinator [section], which it would
+/// otherwise see only with the operator's next message, while it may be
+/// running the work as sub-agents.
+pub fn converted_now(section: &str) -> String {
+    format!("{}\n\n---\n\n{}", section.trim(), crate::thread_brief::render("coordinator/converted_now", &[]))
+}
+
 const CONVERTED_NOTE: &str = "The operator has made this thread a coordinator: the section above holds from now on, beside your briefing.";
 
 const OPERATOR_MESSAGE: &str = "The operator's message:";
@@ -630,6 +642,52 @@ mod briefed_turn_tests {
         assert_eq!(stale.matches(section.trim()).count(), 1);
         assert!(stale.starts_with("Briefing.") && stale.ends_with("first message:\n\nSplit it up."), "{stale}");
         assert_eq!(owed_turn(None, Owed::default(), "Split it up."), "Split it up.");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn a_coordinator_told_mid_turn_gets_its_section_then_the_stop_sub_agents_note() {
+        let coordinator = crate::thread_brief::Coordination::Coordinator { thread_id: "t-1".into(), opens_request: false };
+        let section = crate::thread_brief::coordination_section(&coordinator);
+        let sent = converted_now(&section);
+        assert!(sent.starts_with(section.trim()), "{sent}");
+        assert!(sent.contains("SUB-THREADS, NEVER SUB-AGENTS"), "{sent}");
+        assert!(sent.ends_with("end your turn once those are started."), "{sent}");
+        assert!(!sent.contains("{{"), "{sent}");
+    }
+
+    #[test]
+    fn the_relay_that_makes_a_thread_a_coordinator_reads_as_its_card() {
+        let marked = |text: &str, kind: &str| {
+            let line = threads::relay_turn_line("claude", text, "2026-12-05T10:00:01.000Z");
+            let mut r: serde_json::Value = serde_json::from_str(&line).unwrap();
+            r["from"] = serde_json::json!({"kind": kind, "threadId": "t-1"});
+            r.to_string()
+        };
+        let lines =
+            [user_turn_record("claude", "Clean up the widgets.", Some("u-1")), marked("Coordinate.", MADE_COORDINATOR), marked("Other.", "other")];
+        let chat = crate::team::project_desk_chat("claude", &lines.join("\n"), None, Vec::new()).unwrap();
+        let relays: Vec<_> = chat.messages.iter().filter(|m| m.kind == crate::link_chat::Kind::Relay).collect();
+        assert_eq!(relays.len(), 2);
+        assert_eq!(relays[0].text, "Coordinate.");
+        assert_eq!(chat.extras[&relays[0].id]["madeCoordinator"], serde_json::json!({"threadId": "t-1"}));
+        // Any other relay stays a plain one.
+        assert!(chat.extras.get(&relays[1].id).is_none_or(|e| !e.contains_key("madeCoordinator")));
+    }
+
+    #[test]
+    fn a_section_that_did_not_reach_a_coordinator_is_owed_again() {
+        let ws = std::env::temp_dir().join(format!("cs-engine-owe-again-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&ws);
+        fs::create_dir_all(&ws).unwrap();
+        threads::seed_threads(&ws, r#"[{"id":"t-1","title":"Lead","dir":"t-1"},{"id":"t-2","title":"Plain","dir":"t-2"}]"#);
+        threads::set_coordinator(&ws, "t-1").unwrap();
+        assert!(owed_coordinator_section(&ws, "t-1").is_some());
+        threads::owe_coordinator_brief(&ws, "t-1").unwrap();
+        assert!(owed_coordinator_section(&ws, "t-1").is_some(), "taken at the next turn after all");
+        // A thread that does not coordinate is owed nothing.
+        threads::owe_coordinator_brief(&ws, "t-2").unwrap();
+        assert_eq!(owed_coordinator_section(&ws, "t-2"), None);
         let _ = fs::remove_dir_all(&ws);
     }
 

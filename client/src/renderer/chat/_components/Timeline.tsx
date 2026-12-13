@@ -19,6 +19,7 @@ import { Divider } from "./Divider.tsx";
 import { ErrorMessage } from "./ErrorMessage.tsx";
 import { ForkMarker } from "./ForkMarker.tsx";
 import { HandoffMarker } from "./HandoffMarker.tsx";
+import { MadeCoordinatorCard } from "./MadeCoordinatorCard.tsx";
 import type { Revealed } from "./FindBar.tsx";
 import { JumpToLatest } from "./JumpToLatest.tsx";
 import { ModelSwitchMarker } from "./ModelSwitchMarker.tsx";
@@ -114,6 +115,7 @@ const Item = memo(function Item(props: { item: TimelineItem; streaming: boolean;
       if (message.brought) return <BroughtCard message={message} brought={message.brought} />;
       if (message.forkedFrom) return <ForkMarker from={message.forkedFrom} />;
       if (message.handoff) return <HandoffMarker handoff={message.handoff} />;
+      if (message.madeCoordinator) return <MadeCoordinatorCard message={message} />;
       return <RelayMessage message={message} />;
     case "assistant":
       return <AssistantMessage message={message} streaming={props.streaming} />;

@@ -3410,6 +3410,7 @@ impl Engine {
         // The chat the thread had on another harness does not outlive the move.
         let moved_to = (kind == "setThreadProvider").then(|| provider.clone().unwrap_or_default());
         let archiving = kind == "archiveThread" && archived == Some(true);
+        let converting = kind == "setCoordinator";
         let data_root = root.clone();
         let kind = kind.to_string();
         let setups = self.setups.clone();
@@ -3571,6 +3572,12 @@ impl Engine {
                 }
             });
         }
+        // A thread made a coordinator while on a turn is told at once, behind the reply.
+        if let (true, Ok((dir, record))) = (converting, &written) {
+            let id = record.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+            let (eng, dir) = (self.clone(), dir.clone());
+            tokio::spawn(async move { eng.tell_converted(&dir, &id).await });
+        }
         // Cut at once from the trunk as it is here: origin's is fetched behind
         // the reply, and an untouched checkout is brought up to it.
         if let (true, Ok((dir, record))) = (cuts_repos, &written) {
@@ -3590,6 +3597,33 @@ impl Engine {
             Err((code, e)) => coded_error(&rid, code, &e),
         };
         self.reply(&st, cid, reply);
+    }
+
+    /// Coordinator [id]'s section, sent into the turn it is on now when the
+    /// operator made it a coordinator (setCoordinator), so it stops running
+    /// the work as sub-agents instead of learning at the operator's next
+    /// message. A chat not on a turn takes the section with that message
+    /// (`thread_chat::owed`); one that sees it in a fresh briefing owes
+    /// nothing. A send that fails leaves it owed.
+    async fn tell_converted(self: &Arc<Self>, dir: &str, id: &str) {
+        let mut m = Map::new();
+        m.insert("workspaceDir".into(), json!(dir));
+        m.insert("threadId".into(), json!(id));
+        let Ok(target) = self.chat_target(&m).await else { return };
+        if !self.on_turn(&target) {
+            return;
+        }
+        let Ok(ws) = threads::known_workspace(Path::new(&self.config.data_root), dir) else { return };
+        let (w, i) = (ws.clone(), id.to_string());
+        let Ok(Some(section)) = tokio::task::spawn_blocking(move || thread_chat::owed_coordinator_section(&w, &i)).await else { return };
+        let from = json!({"kind": thread_chat::MADE_COORDINATOR, "threadId": id});
+        if let Err(why) = self.deliver_marked(dir, id, &thread_chat::converted_now(&section), from, true).await {
+            log(format!("thread {id} was not told it is a coordinator now ({why}); it is told at its next turn"));
+            let i = id.to_string();
+            if let Ok(Err((_, e))) = tokio::task::spawn_blocking(move || threads::owe_coordinator_brief(&ws, &i)).await {
+                log(format!("thread {id}: the coordinator section is not owed again: {e}"));
+            }
+        }
     }
 
     /// `worktrees::catch_up` for each checkout of new thread [record], off
