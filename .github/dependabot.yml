@@ -1,5 +1,7 @@
 version: 2
 updates:
+  # Minor and patch updates arrive as one grouped PR a week. Major versions change APIs
+  # (zod 4, a new Node typings line, a new test DOM) and are upgraded by hand.
   - package-ecosystem: npm
     directory: /client
     schedule: { interval: weekly }
@@ -7,6 +9,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
     directories: [/rust/engine, /rust/git-probe, /rust/kokoro-synth]
     schedule: { interval: weekly }
@@ -14,6 +19,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
