@@ -21,4 +21,4 @@ Conventions:
 - Do not commit secrets, tokens or personal data.
 
 Found a security problem? Do not open an issue: see
-[SECURITY.md](https://github.com/techavate/.github/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/commandslate/.github/blob/main/SECURITY.md).

@@ -163,7 +163,7 @@ prompts every agent is given. Read it, run it, change it.
 
 - **Something bugs you? Fix it.** Fork the repo, make the change, open a pull
   request. No sign-up, no contributor agreement.
-- **Want a feature?** [Open an issue](https://github.com/techavate/CommandSlate/issues/new/choose)
+- **Want a feature?** [Open an issue](https://github.com/commandslate/CommandSlate/issues/new/choose)
   to talk it through first, or just send the pull request.
 - **Make it yours.** The MIT licence lets you keep a private fork, ship your
   own build or learn from how it works.
@@ -172,7 +172,7 @@ prompts every agent is given. Read it, run it, change it.
 
 ## Contributing
 
-1. **Fork** [techavate/CommandSlate](https://github.com/techavate/CommandSlate)
+1. **Fork** [commandslate/CommandSlate](https://github.com/commandslate/CommandSlate)
    and clone your fork.
 2. **Branch** from `main`, for example `fix/diff-scroll`.
 3. **Build and run it** with the steps under [Development](#development).
@@ -187,7 +187,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org)
 (`feat(desktop):`, `fix(engine):`, `docs:`). Write for macOS, Linux and
 Windows. Keep comments short and in the present tense: say why, or what must
 stay true, rather than restating the code. See [CONTRIBUTING.md](CONTRIBUTING.md)
-for the short version and [SECURITY.md](https://github.com/techavate/.github/blob/main/SECURITY.md)
+for the short version and [SECURITY.md](https://github.com/commandslate/.github/blob/main/SECURITY.md)
 to report a vulnerability privately.
 
 ## Licence
