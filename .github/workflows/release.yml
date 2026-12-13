@@ -75,7 +75,7 @@ jobs:
       UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: react-macos, path: client/release }
       - run: bash tool/publish_react.sh macos
 
@@ -127,7 +127,7 @@ jobs:
     steps:
       - run: apt-get update -qq && apt-get install -y -qq git ca-certificates curl
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: react-linux, path: client/release }
       - run: bash tool/verify_react_linux.sh 20
 
@@ -150,7 +150,7 @@ jobs:
       UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: react-linux, path: client/release }
       - run: |
           bash tool/ci_apt_install.sh curl unzip xz-utils ca-certificates dpkg
