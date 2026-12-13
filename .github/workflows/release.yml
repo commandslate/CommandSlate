@@ -148,12 +148,6 @@ jobs:
       RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
-      # Signed checksum manifest (tool/sign_linux_manifest.sh); skipped when its
-      # tool or JDK is missing.
-      SSL_COM_USERNAME: ${{ secrets.SSL_COM_USERNAME }}
-      SSL_COM_PASSWORD: ${{ secrets.SSL_COM_PASSWORD }}
-      SSL_COM_CREDENTIAL_ID: ${{ secrets.SSL_COM_CREDENTIAL_ID }}
-      SSL_COM_TOTP_SECRET: ${{ secrets.SSL_COM_TOTP_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

@@ -442,10 +442,6 @@ agents' tool server and its hooks), `kokoro/kokoro-synth` and `whisper/whisper-{
   published unsigned or unstapled.
 - **Linux**: neither format asks for a signature to open. electron-updater
   checks each download against the sha512 in `latest-linux.yml`, over HTTPS.
-  When the SSL.com credentials, a JDK and `CODESIGNTOOL_PATH` are on the
-  runner, `tool/sign_linux_manifest.sh` also publishes a signed checksum
-  manifest (`<stem>-<version>-linux-sha256sums.jar`);
-  without them it says so and skips it.
 
 ### Linux notes
 

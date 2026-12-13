@@ -16,8 +16,6 @@
 # sidecar links that distro's glibc, so the build image sets the floor.
 #
 # SIGNING. Linux asks for no signature to open either package.
-# tool/sign_linux_manifest.sh signs a checksum manifest when the
-# SSL.com credentials are in the environment (tool/publish_react.sh), and
 # electron-updater checks each download against the sha512 in
 # latest-linux.yml, fetched over HTTPS.
 set -euo pipefail

@@ -6,7 +6,6 @@
 #   <PROJECT_SLUG>/<feedPath>/latest-mac.yml          <- macOS's pointer
 #   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-x86_64.AppImage[.blockmap]
 #   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-amd64.deb
-#   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-linux-sha256sums.jar   (when signed)
 #   <PROJECT_SLUG>/<feedPath>/latest-linux.yml        <- Linux's pointer
 #   <PROJECT_SLUG>/<feedPath>/engine-build-id-{mac,linux}.txt
 #                       "<version> <engine build id>" of the release the
@@ -92,16 +91,8 @@ check_pointer "$yml" "$appimage"
 deb_version="$(dpkg-deb -f "$release/$deb" Version)"
 [[ "${deb_version%-*}" == "${react_version/-/\~}" ]] || { echo "react: the .deb is version $deb_version, not ${react_version/-/\~}" >&2; exit 1; }
 
-# A signed checksum manifest when the SSL.com credentials are here; without them, none (that script
-# says why and carries on).
-jar=""
-if bash "$repo_root/tool/sign_linux_manifest.sh" "$release/$appimage" "$release/$deb" && [[ -f "$release/CommandSlate-linux-sha256sums.jar" ]]; then
-  jar="$react_stem-$react_version-linux-sha256sums.jar"
-  mv "$release/CommandSlate-linux-sha256sums.jar" "$release/$jar"
-fi
-
 react_engine_since_last linux "$yml" "$prefix"
-for f in "$appimage" "$appimage.blockmap" "$deb" ${jar:+"$jar"}; do
+for f in "$appimage" "$appimage.blockmap" "$deb"; do
   [[ -f "$release/$f" ]] && nightly_upload "$release/$f" "$prefix/$f"
 done
 nightly_upload "$yml" "$prefix/latest-linux.yml"
@@ -109,5 +100,4 @@ react_engine_record linux "$yml" "$prefix"
 echo "react: published $react_channel $react_version for Linux"
 echo "  AppImage -> $UPDATES_BASE_URL/$prefix/$appimage"
 echo "  .deb     -> $UPDATES_BASE_URL/$prefix/$deb"
-[[ -n "$jar" ]] && echo "  signed checksums -> $UPDATES_BASE_URL/$prefix/$jar"
 echo "  feed     -> $UPDATES_BASE_URL/$prefix/latest-linux.yml"
