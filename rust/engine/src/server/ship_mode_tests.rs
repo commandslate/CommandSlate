@@ -288,8 +288,7 @@ async fn the_operators_ask_to_deploy_always_waits_on_their_click_even_on_auto_me
     app.request_any("watchThreads", json!({"answersConfirms": true})).await.expect("ok");
     b.engine.note_turn_source("t-1", &operator_turn("deploy it"));
     let (engine, at) = (b.engine.clone(), work.clone());
-    let asked =
-        tokio::spawn(async move { engine.thread_deploy(&hosts(&at, true), &deploy_from("t-1", &at)).await });
+    let asked = tokio::spawn(async move { engine.thread_deploy(&hosts(&at, true), &deploy_from("t-1", &at)).await });
     let card = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             match events.recv().await {

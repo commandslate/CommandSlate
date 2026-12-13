@@ -2085,7 +2085,9 @@ impl Engine {
             "pullRequests" | "pullRequestLog" | "pullRequestComments" => self.pull_requests(cid, kind, m, rid).await,
             "runTargets" | "runList" | "runStart" | "runStop" | "runRestart" | "runDismiss" => self.run_tools(cid, kind, m, rid).await,
             "sendToThread" => self.send_to_thread(cid, m, rid).await,
-            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "setLandOrder" | "setCoordinator" | "setThreadProvider" => self.write_thread(cid, kind, m, rid).await,
+            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "setLandOrder" | "setCoordinator" | "setThreadProvider" => {
+                self.write_thread(cid, kind, m, rid).await
+            }
             "threadGroups" | "createThreadGroup" | "renameThreadGroup" | "deleteThreadGroup" | "moveThreadGroup" | "setThreadGroup"
             | "putThreadGroups" => self.thread_groups(cid, kind, m, rid).await,
             "closeThreadRequest" => self.close_thread_request(cid, m, rid).await,

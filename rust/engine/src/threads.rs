@@ -470,7 +470,6 @@ pub fn set_land_order(workspace_dir: &Path, thread_id: &str, order: &[String]) -
     })
 }
 
-
 /// Makes top-level thread [thread_id] a coordinator, as the operator asks
 /// (setCoordinator, never an agent on its own): the record gets
 /// [COORDINATOR], and [COORDINATOR_BRIEF_OWED] so a conversation already
