@@ -12,19 +12,12 @@
   flex: 1;
   min-width: 0;
   font-size: var(--cs-text-tiny);
-  color: var(--cs-text-secondary);
+  color: var(--cs-text-tertiary);
 }
 
+/* Line counts are metadata: the sign tells them apart, the diff below carries the colour. */
 .added,
 .removed {
+  @include mono;
   margin-left: var(--cs-space-sm);
-  font-weight: 600;
-}
-
-.added {
-  color: var(--cs-success-text);
-}
-
-.removed {
-  color: var(--cs-danger-text);
 }
