@@ -82,14 +82,10 @@
   }
 }
 
+/* The mode in use: a raised segment, its label plain, no accent. */
 .on {
   background: var(--cs-selected-bg);
   color: var(--cs-text-primary);
-  font-weight: 600;
-
-  svg {
-    color: var(--cs-accent-text);
-  }
 }
 
 /* Edits not saved yet. */
@@ -101,18 +97,21 @@
   background: var(--cs-accent);
 }
 
+/* Saving or reading: a flat strip, only its text in the info colour. A failure keeps its danger wash. */
 .status {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--cs-space-md);
   padding: var(--cs-space-sm) var(--cs-space-lg);
-  background: var(--cs-info-subtle);
+  border-bottom: 1px solid $soft-rule;
+  background: $soft-chip;
   color: var(--cs-info-text);
   font-size: var(--cs-text-small);
 }
 
 .failed {
+  border-bottom-color: transparent;
   background: var(--cs-danger-subtle);
   color: var(--cs-danger-text);
 }
