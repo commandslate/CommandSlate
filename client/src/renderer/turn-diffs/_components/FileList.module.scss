@@ -36,17 +36,10 @@
   }
 }
 
-.tick {
-  flex: none;
-  color: var(--cs-text-tertiary);
-}
-
-.added {
-  flex: none;
-  color: var(--cs-success-text);
-}
-
+/* The tick and the counts are metadata, all in tertiary grey. */
+.tick,
+.added,
 .removed {
   flex: none;
-  color: var(--cs-danger-text);
+  color: var(--cs-text-tertiary);
 }

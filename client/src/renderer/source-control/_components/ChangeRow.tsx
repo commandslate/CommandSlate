@@ -12,7 +12,7 @@ import styles from "./ChangeRow.module.scss";
 import { DiffView } from "./DiffView.tsx";
 
 /** How a change's letter is coloured; any other reads as modified. */
-const STATUS_CLASS: Record<string, string | undefined> = { A: styles.added, U: styles.added, D: styles.deleted, "!": styles.deleted };
+const STATUS_CLASS: Record<string, string | undefined> = { A: styles.added, U: styles.added, D: styles.deleted, "!": styles.conflicted };
 
 /**
  * One changed file: a click unfolds its diff, and its actions (stage or

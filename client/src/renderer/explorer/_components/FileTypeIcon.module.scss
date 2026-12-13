@@ -1,24 +1,27 @@
+/* A file's kind is told by its icon's shape; its hue is only a faint hint over the
+   tertiary grey, so a tree of files stays calm and no file reads as an alert. */
 .icon {
+  --hue: var(--cs-text-tertiary);
   flex: none;
-  color: var(--cs-text-tertiary);
+  color: color-mix(in srgb, var(--hue) 20%, var(--cs-text-tertiary));
 
   &[data-tint="accent"] {
-    color: var(--cs-accent-text);
+    --hue: var(--cs-accent-text);
   }
 
   &[data-tint="info"] {
-    color: var(--cs-info-text);
+    --hue: var(--cs-info-text);
   }
 
   &[data-tint="success"] {
-    color: var(--cs-success-text);
+    --hue: var(--cs-success-text);
   }
 
   &[data-tint="warning"] {
-    color: var(--cs-warning-text);
+    --hue: var(--cs-warning-text);
   }
 
   &[data-tint="danger"] {
-    color: var(--cs-danger-text);
+    --hue: var(--cs-danger-text);
   }
 }

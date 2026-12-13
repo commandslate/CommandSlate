@@ -132,6 +132,12 @@ export const l10n = {
   threadPin: "Pin",
   threadUnpin: "Unpin",
   threadRenameTitle: "Rename title",
+  /** The open thread's title in its header: the tooltip, and its right-click menu. */
+  threadTitleEdit: "Edit thread title",
+  threadRegenerateTitle: "Regenerate title",
+  threadRegenerateTitleHint: "Names it again from its brief",
+  threadRegeneratingTitle: "Naming the thread…",
+  threadRegenerateTitleFailed: "Could not regenerate the thread's title. It keeps the one it has.",
   /** The thread menu's item that makes a top-level thread a coordinator (mkco1). */
   threadMakeCoordinator: "Make coordinator",
   threadMakeCoordinatorHint: "Lets its agent split the work into sub-threads",

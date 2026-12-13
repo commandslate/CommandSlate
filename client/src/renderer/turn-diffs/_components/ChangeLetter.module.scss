@@ -6,14 +6,7 @@
   width: 16px;
   text-align: center;
   font-size: var(--cs-text-tiny);
-  font-weight: 700;
+  font-weight: 600;
+  /* The letter itself says how the file changed; no colour repeats it. */
   color: var(--cs-text-tertiary);
-
-  &[data-change="added"] {
-    color: var(--cs-success-text);
-  }
-
-  &[data-change="deleted"] {
-    color: var(--cs-danger-text);
-  }
 }

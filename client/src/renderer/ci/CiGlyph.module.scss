@@ -12,9 +12,10 @@
     --ink: var(--cs-danger-on-fill);
   }
 
+  /* Passing is the usual case: a bare grey tick, no disc, so colour is left for what needs a look. */
   &[data-ci="passed"] {
-    --mark: var(--cs-success-fill);
-    --ink: var(--cs-success-on-fill);
+    --mark: transparent;
+    --ink: var(--cs-text-tertiary);
   }
 
   &[data-ci="running"] {

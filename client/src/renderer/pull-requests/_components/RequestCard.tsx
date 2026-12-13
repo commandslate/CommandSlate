@@ -23,6 +23,8 @@ const ICONS = { open: GitPullRequest, draft: GitPullRequestDraft, merged: GitMer
 
 export function RequestCard(props: {
   request: PullRequest;
+  /** The branch the repo line above already names, so the card need not say it again. */
+  repoBranch?: string;
   now: number;
   startOpen: boolean;
   /** What its failures can do: go to the thread's agent, start a thread to fix them, or nothing. */
@@ -48,6 +50,12 @@ export function RequestCard(props: {
   const glyphState = request.state === "merged" ? (request.targetChecksState ?? request.checksState) : request.checksState;
   const m = l10n.requestMenu;
   const allGoing = props.going === "all";
+  const openOnHost = opensInBrowser(request.url) && (
+    <CiButton small title={l10n.pullRequests.openRequestHint(request.url)} data-action="open-pr" onClick={() => openPage(request.url)}>
+      <ExternalLink size={12} />
+      {l10n.pullRequests.openRequest}
+    </CiButton>
+  );
 
   return (
     <article className={styles.card} data-pr={request.number ?? ""} data-pr-state={standing} data-open={open || undefined}>
@@ -72,7 +80,11 @@ export function RequestCard(props: {
             )}
             <span className={styles.facts}>
               {request.author && <span>{l10n.pullRequests.by(request.author)}</span>}
-              <span className={styles.branches}>{l10n.pullRequests.branches(request.branch, request.into)}</span>
+              {request.branch !== props.repoBranch ? (
+                <span className={styles.branches}>{l10n.pullRequests.branches(request.branch, request.into)}</span>
+              ) : (
+                request.into && <span className={`${styles.branches} ${styles.into}`}>→ {request.into}</span>
+              )}
               {ago && <span>{l10n.ago(ago.unit, ago.count)}</span>}
             </span>
           </span>
@@ -142,7 +154,6 @@ export function RequestCard(props: {
               </div>
             </div>
           )}
-          {props.readComments && <RequestComments now={now} read={props.readComments} />}
           <div className={styles.tools}>
             {act === "send" && (
               <CiButton tone="fix" title={l10n.pullRequests.sendFailuresHint} disabled={props.busy} data-action="send-pr-failures" onClick={() => props.onAct()}>
@@ -156,13 +167,13 @@ export function RequestCard(props: {
                 {allGoing ? l10n.ciFixStarting : l10n.pullRequests.fixFailures}
               </CiButton>
             )}
-            {opensInBrowser(request.url) && (
-              <CiButton title={l10n.pullRequests.openRequestHint(request.url)} data-action="open-pr" onClick={() => openPage(request.url)}>
-                <ExternalLink size={12} />
-                {l10n.pullRequests.openRequest}
-              </CiButton>
-            )}
           </div>
+          {/* One quiet footer: the comments fold at the left, the host's page at the right. */}
+          {props.readComments ? (
+            <RequestComments now={now} read={props.readComments} end={openOnHost} />
+          ) : (
+            openOnHost && <div className={styles.footer}>{openOnHost}</div>
+          )}
         </div>
       )}
     </article>

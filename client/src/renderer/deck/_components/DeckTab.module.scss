@@ -1,8 +1,8 @@
 @use "../../styles/mixins" as *;
 
-/* A pill chip with its icon and whole name. Hover lifts it with a wash of the
-   text's own colour, so it reads in every theme; the front one is lifted
-   further and outlined. The strip scrolls, so a name is never cut. */
+/* A pill chip with its icon and whole name. Hover lifts it with a faint wash
+   of the text's own colour, so it reads in every theme; the front one sits on
+   a flat fill a shade firmer, no outline. The strip scrolls, so a name is never cut. */
 .tab {
   position: relative;
   flex: none;
@@ -15,18 +15,19 @@
 
   transition:
     background-color 120ms ease-out,
-    border-color 120ms ease-out,
     color 120ms ease-out;
 
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
   &:hover {
-    background: color-mix(in srgb, var(--cs-text-primary) 12%, transparent);
-    border-color: color-mix(in srgb, var(--cs-text-primary) 10%, transparent);
+    background: $soft-chip;
     color: var(--cs-text-primary);
   }
 
   &[aria-selected="true"] {
-    background: color-mix(in srgb, var(--cs-text-primary) 16%, transparent);
-    border-color: color-mix(in srgb, var(--cs-text-primary) 22%, transparent);
+    background: color-mix(in srgb, var(--cs-text-primary) 11%, transparent);
     color: var(--cs-text-primary);
   }
 
@@ -49,20 +50,26 @@
   }
 }
 
+/* The 14px icon is centred 12px in, on the centre of the pill's rounded end
+   (26px tall, less its 1px border), where the close takes its place. */
 .show {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 var(--cs-space-lg) 0 10px;
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-lg) 0 5px;
   font-size: var(--cs-text-base);
-  font-weight: 500;
   white-space: nowrap;
   color: inherit;
 }
 
-/* Its icon alone: square, the name in its tooltip. */
+/* Only the front tab's name takes weight. */
+.tab[aria-selected="true"] .show {
+  font-weight: 500;
+}
+
+/* Its icon alone: a circle as wide as it is tall, the icon at its centre, the name in its tooltip. */
 .tab[data-icon] .show {
-  padding: var(--cs-space-sm);
+  padding: 0 5px;
 }
 
 /* The icon, and the corner its badge rides when the tab is the icon alone. */
@@ -70,6 +77,11 @@
   position: relative;
   flex: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A fixed slot, so a favicon arriving in the fallback icon's place never moves the name. */
+  width: 14px;
+  height: 14px;
 }
 
 .corner {
@@ -83,7 +95,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--cs-accent);
+  /* A count, not an alarm: grey, as its pill is beside a name. */
+  background: var(--cs-text-secondary);
   box-shadow: 0 0 0 2px var(--cs-surface);
 }
 
@@ -111,33 +124,32 @@
   align-items: center;
 }
 
-/* A count as an editor's view icons show one: a small pill, quiet unless in front. */
+/* A count as an editor's view icons show one: a small flat pill in grey, in front or behind. */
 .count {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
   border-radius: var(--cs-radius-pill);
-  background: var(--cs-surface-raised);
-  border: 1px solid var(--cs-border);
-  color: var(--cs-text-secondary);
+  background: $soft-chip;
+  color: var(--cs-text-tertiary);
   font-size: var(--cs-text-micro);
   font-variant-numeric: tabular-nums;
-  line-height: 14px;
+  line-height: 16px;
   text-align: center;
 
   .tab[aria-selected="true"] & {
-    background: var(--cs-accent-subtle);
-    border-color: transparent;
-    color: var(--cs-accent-text);
+    color: var(--cs-text-secondary);
   }
 }
 
-/* The close, on hover, in the icon's place: the rest of the tab still shows it. */
+/* The close, on hover, in the icon's place: the rest of the tab still shows it.
+   A 20px circle centred 12px in, concentric with the pill's rounded end, so an
+   even 3px ring of the tab shows round its left, top and bottom. */
 .closeBox {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 8px;
+  left: 2px;
   display: flex;
   align-items: center;
   opacity: 0;
@@ -159,8 +171,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: var(--cs-radius-pill);
   color: var(--cs-text-secondary);
 

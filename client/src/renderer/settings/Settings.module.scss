@@ -27,29 +27,37 @@ $rail-width: 232px;
 }
 
 .bar {
-  @include bar(60px);
-  gap: var(--cs-space-lg);
-  padding: 0 var(--cs-space-lg) 0 var(--cs-space-xl);
-  border-bottom: 1px solid var(--cs-border);
+  @include bar(44px);
+  gap: var(--cs-space-md);
+  padding: 0 var(--cs-space-md) 0 var(--cs-space-xl);
+  border-bottom: 1px solid $soft-rule;
 }
 
-/* Takes the slack, so the search and the close button sit at the far right. */
+/* Takes the slack, so the close button sits at the far right. */
 .title {
   flex: 1;
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
 }
 
+/* The search heads the rail: the rail's width, a soft chip with no edge. */
 .search {
   @include row;
-  flex: 0 1 360px;
   gap: var(--cs-space-md);
-  height: 34px;
-  padding: 0 var(--cs-space-lg);
-  background: var(--cs-input-bg);
-  border-radius: var(--cs-radius-md);
-  color: var(--cs-text-secondary);
+  width: auto;
+  height: 28px;
+  margin: 0 var(--cs-space-md) var(--cs-space-sm);
+  padding: 0 var(--cs-space-md);
+  background: $soft-chip;
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  /* It takes focus when Settings opens, so focus deepens the fill rather than ringing it. */
+  &:focus-within {
+    background: var(--cs-hover-strong);
+  }
 
   svg {
     flex: none;
@@ -82,18 +90,22 @@ $rail-width: 232px;
   width: $rail-width;
   padding: var(--cs-space-md) 0 var(--cs-space-lg);
   background: var(--cs-bg-alt);
-  border-right: 1px solid var(--cs-border);
+  border-right: 1px solid $soft-rule;
 }
 
+/* A rail heading: quiet tertiary text, not tracked capitals. */
 .group {
-  padding: var(--cs-space-lg) var(--cs-space-xl) var(--cs-space-sm);
+  padding: var(--cs-space-lg) var(--cs-space-xl) var(--cs-space-xs);
+  font-size: var(--cs-text-tiny);
+  font-weight: 500;
+  color: var(--cs-text-tertiary);
 }
 
 .category {
   @include row;
   width: 100%;
-  gap: var(--cs-space-lg);
-  min-height: 30px;
+  gap: var(--cs-space-md);
+  min-height: 28px;
   padding: 0 var(--cs-space-xl);
   font-size: var(--cs-text-base);
   color: var(--cs-text-secondary);
@@ -125,14 +137,15 @@ $rail-width: 232px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--cs-space-xl);
-  padding: var(--cs-space-xl) var(--cs-space-xl) var(--cs-space-xxl);
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-lg) var(--cs-space-xl) var(--cs-space-xxl);
 }
 
 .head {
   display: flex;
   align-items: center;
-  gap: var(--cs-space-lg);
+  gap: var(--cs-space-md);
+  min-height: var(--cs-button-height);
 }
 
 /* Takes the slack, so the scope tag sits at the far right. */
@@ -141,8 +154,8 @@ $rail-width: 232px;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--cs-space-md);
-  font-size: 15px;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-base);
   color: var(--cs-text-tertiary);
 
   svg {
@@ -151,13 +164,13 @@ $rail-width: 232px;
 }
 
 .crumb {
-  color: var(--cs-text-secondary);
+  color: var(--cs-text-tertiary);
 }
 
 .heading {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
   color: var(--cs-text-primary);
 }
 
@@ -184,7 +197,7 @@ $rail-width: 232px;
 .found {
   display: flex;
   flex-direction: column;
-  gap: var(--cs-space-xl);
+  gap: var(--cs-space-lg);
 
   /* A category that stops answering stays mounted, hidden, so its reads are not made again. */
   &[hidden] {
@@ -193,7 +206,7 @@ $rail-width: 232px;
 
   &:not([hidden]) ~ &:not([hidden]) {
     padding-top: var(--cs-space-xl);
-    border-top: 1px solid var(--cs-border);
+    border-top: 1px solid $soft-rule;
   }
 }
 
@@ -217,8 +230,8 @@ $rail-width: 232px;
 
 .foundHeading {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
   color: var(--cs-text-primary);
 }
 

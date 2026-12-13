@@ -1,5 +1,5 @@
 import { ChevronDown, Columns2, LayoutList, Maximize2, Minimize2, PanelRight, Plus, RotateCcw, Rows2, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 
 import { fromTerminal, triggered } from "../../lib/keybindings.ts";
 import { l10n } from "../../l10n.ts";
@@ -22,6 +22,7 @@ import {
   toggleDeckMax,
   useStore,
 } from "../../store.ts";
+import { cx } from "../../ui/cx.ts";
 import { useFlyoverClose } from "../../ui/Flyover.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { ContextMenu, Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
@@ -135,6 +136,18 @@ export function DeckGroup(props: {
   const widget = widgetOf(active);
   const page = browserTabOf(active);
   const Body = pluginId === null && widget === null && page === null ? surfaces[active as BuiltInSurface].body : null;
+  // The Browser pages this group has shown stay mounted behind the one in front, as the terminal's
+  // screens do, so a switch neither reloads a page nor loses its title. Kept in the order first shown,
+  // never the strip's: a webview moved in the DOM reloads, so reordering the tabs must not move one.
+  const [shownPages, setShownPages] = useState<Surface[]>([]);
+  useEffect(() => {
+    setShownPages((kept) => {
+      const open = kept.filter((s) => tabs.includes(s));
+      const next = page !== null && !open.includes(active) ? [...open, active] : open;
+      return next.length === kept.length && next.every((s, i) => s === kept[i]) ? kept : next;
+    });
+  }, [tabs, active, page]);
+  const pages = [...shownPages.filter((s) => tabs.includes(s)), ...(page !== null && !shownPages.includes(active) ? [active] : [])];
 
   return (
     <section
@@ -261,7 +274,12 @@ export function DeckGroup(props: {
         )}
       </div>
       <div className={styles.body} role="tabpanel" data-surface={active} data-card="deck">
-        {page !== null ? <BrowserPage key={active} tabId={page} /> : Body ? <Body /> : widget ? <PluginWidget key={active} plugin={widget.plugin} widget={widget.widget} /> : <PluginPanel key={pluginId} pluginId={pluginId!} />}
+        {pages.map((surface) => (
+          <div key={surface} className={cx(styles.page, surface !== active && styles.behind)} data-page={surface}>
+            <BrowserPage tabId={browserTabOf(surface)!} />
+          </div>
+        ))}
+        {page !== null ? null : Body ? <Body /> : widget ? <PluginWidget key={active} plugin={widget.plugin} widget={widget.widget} /> : <PluginPanel key={pluginId} pluginId={pluginId!} />}
         {dragging && (
           // Over the surface, so a page or a terminal under it cannot take the drag.
           <div

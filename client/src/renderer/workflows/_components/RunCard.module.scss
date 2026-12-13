@@ -40,8 +40,9 @@
     }
   }
 
+  /* A finished run is the usual end: grey, not green. */
   &[data-status="completed"] {
-    background: var(--cs-state-done);
+    background: var(--cs-text-tertiary);
   }
 
   &[data-status="failed"] {
@@ -78,21 +79,9 @@
   padding-top: 0;
 }
 
-/* The state reads in the run's own colour once it ends. */
+/* The pulse carries the run's colour; the word beside it stays in plain text. */
 .state {
   color: var(--cs-text-secondary);
-
-  .card[data-status="completed"] & {
-    color: var(--cs-state-done);
-  }
-
-  .card[data-status="failed"] & {
-    color: var(--cs-state-error);
-  }
-
-  .card[data-status="stopped"] & {
-    color: var(--cs-state-idle);
-  }
 }
 
 .summary {
@@ -107,7 +96,7 @@
   display: flex;
   flex-direction: column;
   padding: var(--cs-space-sm) var(--cs-space-md);
-  border-top: 1px solid var(--cs-border);
+  border-top: 1px solid $soft-rule;
 
   .facts + &,
   .summary + & {
@@ -144,13 +133,11 @@
   padding: var(--cs-space-xs) 0;
 }
 
-/* A section label: small capitals, tracked out, apart from the data labels under it. */
+/* A section label: quiet tertiary text, apart from the data under it. */
 .eyebrow {
   @include truncate;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
   color: var(--cs-text-tertiary);
 
   & + :global([data-part="workflow-result"]) {

@@ -82,10 +82,13 @@ export function CiHead(props: {
           {segments}
         </div>
       )}
-      <div className={styles.row}>
-        <div className={styles.bulk}>{props.bulk}</div>
-        {props.actions}
-      </div>
+      {/* No empty band: the row only when it has something to hold. */}
+      {(props.bulk || props.actions) && (
+        <div className={styles.row}>
+          <div className={styles.bulk}>{props.bulk}</div>
+          {props.actions}
+        </div>
+      )}
     </header>
   );
 }

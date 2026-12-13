@@ -61,6 +61,14 @@ main.view:last-child > .bar {
   font-weight: 700;
 }
 
+/* A title drawn by the view (`titleAs`): the same type, unclipped, so a chip around it can reach past its edge. */
+.titleSlot {
+  display: flex;
+  min-width: 0;
+  font-size: var(--cs-text-large);
+  font-weight: 700;
+}
+
 .sub {
   @include truncate;
   font-size: var(--cs-text-tiny);

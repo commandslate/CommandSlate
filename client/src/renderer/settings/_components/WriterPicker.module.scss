@@ -27,8 +27,7 @@
   cursor: pointer;
   transition:
     border-color var(--cs-motion-fast) ease,
-    background-color var(--cs-motion-fast) ease,
-    box-shadow var(--cs-motion-fast) ease;
+    background-color var(--cs-motion-fast) ease;
 
   &:hover {
     background: var(--cs-hover);
@@ -51,7 +50,6 @@ div.tile {
 .on {
   border-color: color-mix(in srgb, var(--cs-accent) 60%, var(--cs-border));
   background: color-mix(in oklab, var(--cs-accent-subtle) 70%, var(--cs-surface));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cs-accent) 14%, transparent);
 
   &:hover {
     background: var(--cs-accent-subtle);

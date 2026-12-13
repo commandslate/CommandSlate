@@ -56,84 +56,20 @@
   }
 }
 
-/* The first read: the head and two repo cards as faint shapes that shimmer. */
+/* The first read: a spinner and its words, centred in the panel; no skeleton. */
 .reading {
   flex: 1;
   min-height: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--cs-space-sm);
-  padding: var(--cs-space-md) var(--cs-space-sm);
-
-  i {
-    display: block;
-    height: 8px;
-    border-radius: var(--cs-radius-pill);
-    background: linear-gradient(90deg, $soft-chip 0%, color-mix(in srgb, var(--cs-text-primary) 11%, transparent) 50%, $soft-chip 100%);
-    background-size: 200% 100%;
-    animation: shimmer 1.4s ease-in-out infinite;
-
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
-  }
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-
-  to {
-    background-position: -100% 0;
-  }
-}
-
-.ghostHead {
-  display: flex;
   align-items: center;
-  gap: var(--cs-space-md);
-  padding: 0 var(--cs-space-xs);
-}
-
-.reading .ghostBadge {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--cs-radius-md);
-}
-
-.ghostLines {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.reading .ghostBar {
-  height: 6px;
-  margin: var(--cs-space-xs) var(--cs-space-xs) var(--cs-space-md);
-}
-
-.ghostCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-space-md);
-  padding: var(--cs-space-md);
-  border: 1px solid $soft-rule;
-  border-radius: var(--cs-radius-lg);
-
-  .ghostBar {
-    margin: var(--cs-space-xs) 0;
-  }
+  justify-content: center;
+  padding: var(--cs-space-lg);
 }
 
 .readingSaid {
   display: inline-flex;
   align-items: center;
-  align-self: center;
   gap: 6px;
-  margin-top: var(--cs-space-sm);
-  font-size: var(--cs-text-tiny);
+  font-size: var(--cs-text-small);
   color: var(--cs-text-tertiary);
 }

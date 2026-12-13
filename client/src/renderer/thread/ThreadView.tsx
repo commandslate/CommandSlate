@@ -24,6 +24,7 @@ import { HostAwayNote, HostChip } from "./_components/HostChip.tsx";
 import { RepoStrip } from "./_components/RepoStrip.tsx";
 import { ShipChip } from "./_components/ShipChip.tsx";
 import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
+import { ThreadTitle } from "./_components/ThreadTitle.tsx";
 import { WatchingChip } from "./_components/WatchingChip.tsx";
 import { threadOptions } from "../lib/mention.ts";
 import { leaf } from "../lib/paths.ts";
@@ -326,6 +327,7 @@ export function ThreadView() {
   return (
     <View
       title={thread.title ?? l10n.untitled}
+      titleAs={<ThreadTitle thread={thread} />}
       sub={sub}
       actions={
         <>
