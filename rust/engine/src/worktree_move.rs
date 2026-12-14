@@ -254,7 +254,7 @@ fn claude_project_key(path: &str) -> String {
 
 /// The old path's conversations copied under
 /// the new path's key in each home, nothing already there replaced.
-fn carry_claude_project(from: &str, to: &str, homes: &[PathBuf]) {
+pub(crate) fn carry_claude_project(from: &str, to: &str, homes: &[PathBuf]) {
     let (from_key, to_key) = (claude_project_key(from), claude_project_key(to));
     if from_key == to_key {
         return;

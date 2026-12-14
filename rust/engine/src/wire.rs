@@ -670,6 +670,10 @@ pub const CAP_MOD_SPACE: &str = "modsp1";
 /// thread with no repos moved from one workspace to another.
 pub const CAP_THREADS_HOME: &str = "home1";
 
+/// renameWorkspaceFolder: a project's folder renamed on disk, with every path
+/// the app keeps to it following and a link left at the old name.
+pub const CAP_RENAME_WORKSPACE_FOLDER: &str = "wsren1";
+
 /// askHook: the installed plugins asked at one of the engine's hooks.
 pub const CAP_PLUGIN_HOOKS: &str = "hook1";
 
@@ -906,7 +910,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 143] = [
+pub const CAPABILITIES: [&str; 144] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1016,6 +1020,7 @@ pub const CAPABILITIES: [&str; 143] = [
     CAP_PROJECT_NAMER,
     CAP_MOD_SPACE,
     CAP_THREADS_HOME,
+    CAP_RENAME_WORKSPACE_FOLDER,
     CAP_PLUGIN_HOOKS,
     CAP_PROJECT_ROUTER,
     CAP_PULL_REQUEST_TEXT,
@@ -1822,6 +1827,17 @@ pub mod request {
     /// was opened just now (ws1). Folders are refused while an app window has
     /// it open. Replies workspace.
     pub const UPDATE_WORKSPACE: &str = "updateWorkspace";
+
+    /// Rename a workspace's root, or one of its folders, on disk in its own
+    /// parent folder (wsren1). Every workspace's root and folders, every thread
+    /// record, worktree marker, git worktree link, trust answer and Claude
+    /// conversation under it follow to the new path, and a link is left at the
+    /// old name. Chats, runs and terminals working in it stop first; refused as
+    /// chatUnavailable while a thread there is on a turn, as mirroredWorkspace
+    /// for a mirrored space, and as badRequest for the Threads home, a bad or
+    /// taken name, or a folder holding the app's own files or the home folder.
+    /// Replies workspace.
+    pub const RENAME_WORKSPACE_FOLDER: &str = "renameWorkspaceFolder";
 
     /// Give a workspace its own icon from a picture on disk, or take it off
     /// (wsicon1). An SVG is kept as it is; any other picture is scaled to fit

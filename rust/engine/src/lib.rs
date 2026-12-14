@@ -32,6 +32,7 @@ pub mod endpoint;
 pub mod environment_sync;
 pub mod environments;
 pub mod event_log;
+pub mod folder_rename;
 pub mod folder_trust;
 pub mod git;
 pub mod git_conflict;

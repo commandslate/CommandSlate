@@ -46,6 +46,7 @@ mod cli_serve;
 mod cli_team;
 mod cli_threads;
 mod files;
+mod folder_rename;
 mod lan;
 mod lands;
 mod news;
@@ -1821,6 +1822,7 @@ impl Engine {
             | "ensureModSpace"
             | "ensureThreadsHome"
             | "moveThreadToSpace"
+            | "renameWorkspaceFolder"
             | "askHook"
             | "routeRequest"
             | "stopRoute"
@@ -2322,6 +2324,7 @@ impl Engine {
             "nameProject" => self.name_project(cid, m, rid).await,
             "ensureModSpace" => self.ensure_mod_space(cid, rid).await,
             "ensureThreadsHome" | "moveThreadToSpace" => self.threads_home(cid, kind, m, rid).await,
+            "renameWorkspaceFolder" => self.rename_workspace_folder(cid, m, rid).await,
             "askHook" => self.ask_hook(cid, m, rid).await,
             "routeRequest" => self.route_request(cid, m, rid).await,
             "stopRoute" => {

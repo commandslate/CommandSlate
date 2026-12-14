@@ -650,6 +650,11 @@
       "description": "ensureThreadsHome and moveThreadToSpace: threads with no project, in a workspace the engine makes on the first ask and lists as threadsHome, and a thread with no repos moved from one workspace to another."
     },
     {
+      "value": "wsren1",
+      "x-rust": "CAP_RENAME_WORKSPACE_FOLDER",
+      "description": "renameWorkspaceFolder: a project's folder renamed on disk, with every path the app keeps to it following and a link left at the old name."
+    },
+    {
       "value": "hook1",
       "x-rust": "CAP_PLUGIN_HOOKS",
       "description": "askHook: the installed plugins asked at one of the engine's hooks."
@@ -4113,6 +4118,17 @@
         "opened": { "type": "boolean", "description": "Stamp lastOpened with now." }
       },
       "required": ["workspaceDir"]
+    },
+    {
+      "type": "renameWorkspaceFolder",
+      "description": "Rename a workspace's root, or one of its folders, on disk in its own parent folder (wsren1). Every workspace's root and folders, every thread record, worktree marker, git worktree link, trust answer and Claude conversation under it follow to the new path, and a link is left at the old name. Chats, runs and terminals working in it stop first; refused as chatUnavailable while a thread there is on a turn, as mirroredWorkspace for a mirrored space, and as badRequest for the Threads home, a bad or taken name, or a folder holding the app's own files or the home folder. Replies workspace.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "path": { "type": "string", "description": "The folder to rename: the workspace's root or one of its folders, as listed." },
+        "name": { "type": "string", "description": "Its new name, one path segment." },
+        "displayName": { "type": "string", "description": "When given, the workspace's label too." }
+      },
+      "required": ["workspaceDir", "path", "name"]
     },
     {
       "type": "setWorkspaceIcon",
