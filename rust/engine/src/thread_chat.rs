@@ -360,6 +360,25 @@ fn own_directory(workspace_dir: &Path, target: &ChatTarget) -> PathBuf {
     crate::threads_home::scratch_of(workspace_dir, &target.thread_id).unwrap_or_else(|| target.thread_dir.clone())
 }
 
+/// Claude files a conversation under the folder it ran in, so one a thread
+/// had in its folder ([was]) before it worked in [now] (a thread with no
+/// project, now in its scratch) is copied under [now] in each account home,
+/// once, so its `--resume` finds it.
+fn carry_claude_session(data_root: &Path, was: &Path, now: &Path, session: &str) {
+    let canonical = |p: &Path| crate::folder_trust::canonical(&p.to_string_lossy());
+    let (was, now) = (canonical(was), canonical(now));
+    if was == now || session.is_empty() || session.contains(['/', '\\']) {
+        return;
+    }
+    let homes = crate::worktree_move::claude_homes(data_root);
+    let file = format!("{session}.jsonl");
+    let key = crate::worktree_move::claude_project_key(&now);
+    if homes.iter().any(|home| home.join("projects").join(&key).join(&file).is_file()) {
+        return;
+    }
+    crate::worktree_move::carry_claude_project(&was, &now, &homes);
+}
+
 /// [id]'s provider and where its CLI is.
 fn installed(id: &str) -> Result<(&'static providers::Provider, String), String> {
     let provider = providers::get(id).ok_or_else(|| format!("a {id} chat cannot be started here yet"))?;
@@ -874,6 +893,9 @@ pub fn launch(
     let hide_attribution = prefs.hide_attribution;
     let (provider, executable) = installed(&target.provider)?;
     fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
+    // Where it works, as the brief and the other providers say: a thread with no project in its scratch folder.
+    let own = own_directory(workspace_dir, target);
+    fs::create_dir_all(&own).map_err(|e| e.to_string())?;
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -911,6 +933,9 @@ pub fn launch(
         args.extend(["--settings".into(), settings]);
     }
     let session = stored_session(workspace_dir, target);
+    if let Some(session) = &session {
+        carry_claude_session(data_root, &target.thread_dir, &own, session);
+    }
     let account = crate::harness_account_hub::launch_account(data_root, "claude", workspace_dir, &target.thread_id, session.as_deref());
     env.extend(account.env);
     // A conversation no account home has any more starts anew, unannounced.
@@ -924,9 +949,13 @@ pub fn launch(
     if fs::create_dir_all(&dropped).is_ok() {
         folders.push(dropped.to_string_lossy().into_owned());
     }
+    // Working outside its folder, it still reads its panes and shown files there.
+    if own != target.thread_dir {
+        folders.push(target.thread_dir.to_string_lossy().into_owned());
+    }
     args.push("--add-dir".into());
     args.extend(folders);
-    let cwd = target.thread_dir.to_string_lossy().into_owned();
+    let cwd = own.to_string_lossy().into_owned();
     let briefing = new_briefing(workspace_dir, target, wired);
     Ok(Launch { executable, args, cwd, env, briefing, account: Some((account.slot, account.home.unwrap_or_default())), on: Some(on) })
 }
@@ -1882,6 +1911,54 @@ mod tests {
         assert_eq!(stored_session(&dir, &target), None);
         assert_eq!(read_sessions(&dir)["t-9::claude"]["session_id"], "other");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_claude_chat_with_no_project_works_in_its_scratch_folder() {
+        let data = std::env::temp_dir().join(format!("cs-chat-home-cwd-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        fs::create_dir_all(&data).unwrap();
+        let (home, _) = crate::threads_home::ensure_at(&data, &data.join("scratch-root")).unwrap();
+        let made = threads::create_thread(&home, "Plain chat", Some("claude"), &[], false, false, false, &Map::new()).unwrap();
+        let id = made["id"].as_str().unwrap().to_string();
+        let target = ChatTarget { thread_id: id.clone(), thread_dir: home.join("threads").join(&id), provider: "claude".into() };
+        let scratch = crate::threads_home::scratch_of(&home, &id).unwrap();
+        assert_eq!(working_directory(&home, &target).unwrap(), scratch.to_string_lossy());
+        if providers::get("claude").and_then(|p| p.resolve()).is_none() {
+            let _ = fs::remove_dir_all(&data);
+            return;
+        }
+        let launch = launch(&data, &home, &target, &crate::settings::ClaudePrefs::default(), &Wired::default()).unwrap();
+        assert_eq!(launch.cwd, scratch.to_string_lossy(), "where with_own_files and a move look for what it made");
+        assert!(scratch.is_dir());
+        let thread_dir = target.thread_dir.to_string_lossy().into_owned();
+        let add_dir = launch.args.iter().position(|a| a == "--add-dir").unwrap();
+        assert!(launch.args[add_dir..].contains(&thread_dir), "its own folder stays readable: {:?}", launch.args);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_conversation_had_in_the_thread_s_folder_is_carried_to_its_scratch() {
+        let data = std::env::temp_dir().join(format!("cs-chat-carry-session-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        let (was, now) = (data.join("threads/t-1"), data.join("scratch/t-1"));
+        fs::create_dir_all(&was).unwrap();
+        fs::create_dir_all(&now).unwrap();
+        let accounts = crate::harness_accounts::Accounts::new(crate::harness_auth::harness("claude").unwrap(), &data);
+        let slot = accounts.add_slot(None, None).unwrap();
+        let account_home = PathBuf::from(accounts.config_dir_for(Some(&slot.id)).unwrap());
+        let key = |p: &Path| crate::worktree_move::claude_project_key(&crate::folder_trust::canonical(&p.to_string_lossy()));
+        let old = account_home.join("projects").join(key(&was));
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("s-1.jsonl"), "{}\n").unwrap();
+        carry_claude_session(&data, &was, &now, "s-1");
+        let carried = account_home.join("projects").join(key(&now)).join("s-1.jsonl");
+        assert_eq!(fs::read_to_string(&carried).unwrap(), "{}\n");
+        // Once: what it says there after is kept.
+        fs::write(&carried, "{}\n{\"later\":1}\n").unwrap();
+        carry_claude_session(&data, &was, &now, "s-1");
+        assert_eq!(fs::read_to_string(&carried).unwrap(), "{}\n{\"later\":1}\n");
+        let _ = fs::remove_dir_all(&data);
     }
 
     #[test]
