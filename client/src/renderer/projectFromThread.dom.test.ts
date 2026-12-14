@@ -13,8 +13,12 @@ import type { State } from "./store.ts";
 type Handler = (body: Record<string, unknown>) => unknown;
 const asked: { type: string; body: Record<string, unknown> }[] = [];
 let handlers: Record<string, Handler> = {};
+/** Requests the engine refuses, with why and its code. */
+let refusals: Record<string, { reason: string; code?: string }> = {};
 const ask = (body: RequestBody): Promise<Answer> => {
   asked.push({ type: body.type, body: body as unknown as Record<string, unknown> });
+  const refusal = refusals[body.type];
+  if (refusal) return Promise.resolve({ ok: false, ...refusal });
   const handler = handlers[body.type];
   if (!handler) return Promise.resolve({ ok: false, reason: `unmocked ${body.type}` } as Answer);
   return Promise.resolve({ ok: true, reply: handler(body as unknown as Record<string, unknown>) } as Answer);
@@ -44,7 +48,15 @@ beforeEach(() => {
     workspaces: () => ({ type: "workspaces", workspaces: [...listed] }),
     moveThreadToSpace: (b) => ({ type: "threadMovedToSpace", workspaceDir: b.workspaceDir, toWorkspaceDir: b.toWorkspaceDir, thread: { id: b.threadId } }),
     threads: () => ({ type: "threads", threads: [] }),
+    removeWorkspace: (b) => {
+      listed.splice(
+        listed.findIndex((w) => w.workspaceDir === b.workspaceDir),
+        1,
+      );
+      return { type: "ok" };
+    },
   };
+  refusals = {};
   listed.splice(2);
   Object.assign(getState(), {
     workspaceDir: HOME,
@@ -188,12 +200,56 @@ test("a move into a project with files of its own asks first, and moves them as 
   assert.deepEqual(made()[0]!.body, { type: "moveThreadToSpace", workspaceDir: HOME, threadId: "t-game", toWorkspaceDir: GAMES, files: "reference" });
 });
 
+test("a move from one project to another asks nothing about files", async () => {
+  const TOOLS = "/data/workspaces/tools";
+  getState().workspaces.push({ workspaceDir: TOOLS, name: "Tools", label: "Tools", folders: [], threadsHome: false } as unknown as State["workspaces"][number]);
+  getState().spaceThreads = { [GAMES]: [{ id: "t-game", title: "Starlight dodge", dir: "t-game", ownFiles: true }] } as unknown as State["spaceThreads"];
+  await moveThreadToProject("t-game", GAMES, TOOLS);
+  assert.equal(getState().movingFiles, null);
+  assert.deepEqual(made()[0]!.body, { type: "moveThreadToSpace", workspaceDir: GAMES, threadId: "t-game", toWorkspaceDir: TOOLS });
+});
+
 test("closing the files question moves nothing", async () => {
   getState().threads.push({ id: "t-game", title: "Starlight dodge", dir: "t-game", ownFiles: true } as State["threads"][number]);
   await moveThreadToProject("t-game", HOME, GAMES);
   await answerMovingFiles(null);
   assert.equal(getState().movingFiles, null);
   assert.deepEqual(made(), []);
+});
+
+test("a move the engine refuses takes back the project made for it, and the thread's own opens again", async () => {
+  refusals.moveThreadToSpace = { reason: "the thread is on a turn" };
+  await createProjectFromThread("t-sketch", HOME);
+  await answerCreatingProject(true);
+  assert.deepEqual(
+    asked.filter((a) => ["createWorkspace", "moveThreadToSpace", "removeWorkspace"].includes(a.type)).map((a) => a.type),
+    ["createWorkspace", "moveThreadToSpace", "removeWorkspace"],
+  );
+  assert.equal(asked.find((a) => a.type === "removeWorkspace")!.body.workspaceDir, NEW);
+  assert.ok(!getState().workspaces.some((w) => w.workspaceDir === NEW), "no empty project left");
+  assert.equal(getState().workspaceDir, HOME);
+  assert.match(JSON.stringify(getState().notice), /Could not move “Sketch a CLI for invoices”: the thread is on a turn/);
+});
+
+test("a thread that made files since asks about them, and closing the question takes back the project made", async () => {
+  refusals.moveThreadToSpace = { reason: "it has files", code: "filesChoice" };
+  await createProjectFromThread("t-sketch", HOME);
+  await answerCreatingProject(true);
+  assert.deepEqual(getState().movingFiles, { threadId: "t-sketch", from: HOME, to: NEW, title: "Sketch a CLI for invoices", project: "Sketch A CLI", made: true });
+  assert.ok(getState().workspaces.some((w) => w.workspaceDir === NEW), "kept while asked");
+  await answerMovingFiles(null);
+  assert.equal(asked.find((a) => a.type === "removeWorkspace")?.body.workspaceDir, NEW);
+  assert.ok(!getState().workspaces.some((w) => w.workspaceDir === NEW), "no empty project left");
+});
+
+test("a thread that made files since moves once answered, and the project made stays", async () => {
+  refusals.moveThreadToSpace = { reason: "it has files", code: "filesChoice" };
+  await createProjectFromThread("t-sketch", HOME);
+  await answerCreatingProject(true);
+  delete refusals.moveThreadToSpace;
+  await answerMovingFiles("move");
+  assert.ok(!asked.some((a) => a.type === "removeWorkspace"));
+  assert.equal(getState().workspaceDir, NEW);
 });
 
 test("a project that cannot be made says so, and the thread stays", async () => {

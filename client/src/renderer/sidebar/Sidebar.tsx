@@ -1041,7 +1041,12 @@ export function Sidebar() {
       <SidebarTop />
       <div className={styles.card}>
 
-      {/* Plugin pages sit under each space; with no space yet (threads with no project only) they are not shown. */}
+      {/* Plugin pages sit under each space; with no space yet (threads with no project only), they are left up here. */}
+      {spaces.length === 0 && (
+        <div className={styles.pages} data-pages="no-space">
+          <PluginNavRows />
+        </div>
+      )}
 
       {/* Every space in one scroll, in name order, each head held at the top while its rows pass under it; then the plugins.
           Let go on the list, a pinned thread is unpinned and an archived one comes back. A right-click where no row
