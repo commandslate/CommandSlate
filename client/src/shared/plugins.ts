@@ -92,6 +92,8 @@ export type PluginManifest = {
   icon?: IconSpec;
   /** The logic scripts, relative to the plugin's folder, run in order in one frame; `main.js` when unset and present. */
   main?: string | string[];
+  /** Only read for bundled plugins: `false` seeds it into a fresh profile switched off (the operator can turn it on). On when unset. */
+  enabledByDefault?: boolean;
   permissions?: PluginPermissions;
   /** What the plugin adds to the app, each drawn by the app itself (VS Code's contribution points). */
   contributes?: PluginContributions;
@@ -455,6 +457,7 @@ export function manifestProblem(raw: unknown, reserved: readonly string[] = []):
   if (!str(m.version, 32)) return "the version is missing";
   if (m.description !== undefined && !str(m.description, 500)) return "the description is longer than 500 characters";
   if (!iconOk(m.icon)) return "the icon must be a Lucide name or { lucide, material, phosphor } names";
+  if (m.enabledByDefault !== undefined && typeof m.enabledByDefault !== "boolean") return "enabledByDefault must be true or false";
   const mains = typeof m.main === "string" ? [m.main] : m.main;
   if (mains !== undefined && !(Array.isArray(mains) && mains.length > 0 && mains.length <= 40 && mains.every((f) => typeof f === "string" && insidePath(f))))
     return "main must be a path inside the plugin, or a list of them";

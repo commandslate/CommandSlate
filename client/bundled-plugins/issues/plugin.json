@@ -7,6 +7,7 @@
   "author": "CommandSlate",
   "homepage": "https://commandslate.ai",
   "icon": { "lucide": "ticket", "material": "confirmation_number", "phosphor": "ticket" },
+  "enabledByDefault": false,
   "main": [
     "scripts/core.js",
     "scripts/adf.js",
