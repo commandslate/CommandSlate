@@ -3168,7 +3168,8 @@ export const loadChatTo = (id: string): Promise<boolean> => loadUntil(id, () => 
 // The open thread's watch: the engine pushes its chat on it (tchat2), or
 // says when its transcript moves, with the live session's lines, so it rereads.
 // [environmentId]: the engine the watch was taken on, so it ends there even once the thread's host is gone from the list.
-let watched: { threadId: string; environmentId?: string; sessionId?: string; key?: SessionKey } | null = null;
+/** The open thread's watch: on [workspaceDir], so a thread moved to another space (home1) is watched where it went. */
+let watched: { threadId: string; workspaceDir: string; environmentId?: string; sessionId?: string; key?: SessionKey } | null = null;
 
 /** The remote environment [threadId] runs on, or undefined for this computer's engine. */
 const hostOfThread = (threadId: string): string | undefined => state.remoteThreadHosts[threadId]?.environmentId;
@@ -3192,14 +3193,15 @@ function rewatchOpenThread(): void {
 
 async function watchOpenThread(afresh = false): Promise<void> {
   const { workspaceDir, threadId } = state;
-  if (watched && watched.threadId !== threadId) {
+  // The same thread moved into a project is another watch: the one on the space it left pushes nothing more.
+  if (watched && (watched.threadId !== threadId || watched.workspaceDir !== workspaceDir)) {
     const old = watched;
     watched = null;
     dropWatch(old);
   }
   if (!workspaceDir || !threadId || watched) return;
   const environmentId = hostOfThread(threadId);
-  watched = { threadId, environmentId };
+  watched = { threadId, workspaceDir, environmentId };
   try {
     if (chatPushed()) {
       // The chat comes on the watch: what moved since the version held, or the newest turns.
