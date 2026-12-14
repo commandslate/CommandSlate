@@ -248,7 +248,7 @@ pub(crate) fn claude_homes(data_root: &Path) -> Vec<PathBuf> {
 }
 
 /// Every character but a letter or digit as a dash.
-fn claude_project_key(path: &str) -> String {
+pub(crate) fn claude_project_key(path: &str) -> String {
     path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
