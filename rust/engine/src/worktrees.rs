@@ -92,42 +92,144 @@ pub fn normalize_folder(path: &str) -> String {
     s.to_lowercase()
 }
 
-/// [path] with each part as its folder spells it: the entry of that name,
-/// else the one entry matching it case-insensitively (a lowercased key, on a
+/// How long a spelling read from the disk is kept before it is read again.
+const SPELT_KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(300);
+/// The spellings kept at most; past it the cache starts again.
+const SPELT_KEPT: usize = 4096;
+
+thread_local! {
+    /// The spellings this thread read from the disk, and the folders it listed doing so; for tests.
+    static SPELT_READS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// How many spellings this thread read from the disk (not from the cache),
+/// and how many folders it listed doing so.
+pub fn spelt_reads() -> (usize, usize) {
+    SPELT_READS.with(std::cell::Cell::get)
+}
+
+fn spelt_read(listed: usize) {
+    SPELT_READS.with(|c| {
+        let (reads, lists) = c.get();
+        c.set((reads + 1, lists + listed));
+    });
+}
+
+/// [path] with each part as its folder spells it (a lowercased key, on a
 /// case-sensitive disk where it is missing and on a case-insensitive one
 /// where it resolves under the wrong spelling). [path] as given when a part
-/// is missing or ambiguous; a part in a folder that cannot be listed is kept.
+/// is missing or ambiguous.
+///
+/// Cheap, as git polls reach it: the system's own resolver on macOS and
+/// Windows (realpath, GetFinalPathNameByHandle), a stat per part elsewhere,
+/// and a folder is listed only for a part that is not there as given, never
+/// one under a big parent for a path that resolves. Kept for a few minutes.
 pub fn spelt_on_disk(path: &str) -> String {
-    let given = Path::new(path);
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
+    static KEPT: OnceLock<Mutex<std::collections::HashMap<String, (String, Instant)>>> = OnceLock::new();
     if path.is_empty() {
         return path.to_string();
     }
+    let kept = KEPT.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Some((spelt, at)) = kept.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
+        if at.elapsed() < SPELT_KEPT_FOR {
+            return spelt.clone();
+        }
+    }
+    let spelt = read_spelling(path);
+    let mut all = kept.lock().unwrap_or_else(|e| e.into_inner());
+    if all.len() >= SPELT_KEPT {
+        all.clear();
+    }
+    all.insert(path.to_string(), (spelt.clone(), Instant::now()));
+    spelt
+}
+
+fn read_spelling(path: &str) -> String {
+    #[cfg(any(target_os = "macos", windows))]
+    if let Ok(real) = fs::canonicalize(path) {
+        spelt_read(0);
+        return spelt_tail(path, &verbatim_off(&real.to_string_lossy()));
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if Path::new(path).symlink_metadata().is_ok() {
+        // A case-sensitive disk: there as given is as spelt.
+        spelt_read(0);
+        return path.to_string();
+    }
+    // A part not there as given: only its own folder is listed.
+    let mut listed = 0;
     let mut at = std::path::PathBuf::new();
-    for part in given.components() {
+    let mut spelt = None;
+    for part in Path::new(path).components() {
         let std::path::Component::Normal(name) = part else {
             at.push(part);
             continue;
         };
-        let Ok(entries) = fs::read_dir(&at) else {
-            if at.join(name).symlink_metadata().is_err() {
-                return path.to_string();
-            }
-            at.push(name);
-            continue;
-        };
-        let names: Vec<_> = entries.filter_map(Result::ok).map(|e| e.file_name()).collect();
-        if names.iter().any(|n| n == name) {
+        if at.join(name).symlink_metadata().is_ok() {
             at.push(name);
             continue;
         }
+        listed += 1;
         let want = name.to_string_lossy().to_lowercase();
-        let hits: Vec<_> = names.iter().filter(|n| n.to_string_lossy().to_lowercase() == want).collect();
+        let hits: Vec<_> = fs::read_dir(&at)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .map(|e| e.file_name())
+            .filter(|n| n.to_string_lossy().to_lowercase() == want)
+            .collect();
         let [hit] = hits.as_slice() else {
-            return path.to_string();
+            spelt = Some(path.to_string());
+            break;
         };
         at.push(hit);
     }
-    at.to_str().map(str::to_string).unwrap_or_else(|| path.to_string())
+    spelt_read(listed);
+    spelt.unwrap_or_else(|| at.to_str().map(str::to_string).unwrap_or_else(|| path.to_string()))
+}
+
+/// Windows' resolver answers `\\?\C:\…` or `\\?\UNC\host\…`; the path as a person writes it.
+#[cfg(any(target_os = "macos", windows))]
+fn verbatim_off(real: &str) -> String {
+    if let Some(unc) = real.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc}");
+    }
+    real.strip_prefix(r"\\?\").unwrap_or(real).to_string()
+}
+
+/// [given] spelt as [real], the resolver's answer: whole when they are one
+/// path but for case; else, where a link on the way led elsewhere (macOS's
+/// /var is /private/var), only the parts they end in alike, the rest as given.
+#[cfg(any(target_os = "macos", windows))]
+fn spelt_tail(given: &str, real: &str) -> String {
+    if normalize_folder(given) == normalize_folder(real) {
+        return real.to_string();
+    }
+    let parts = |p: &str| p.split(['/', '\\']).filter(|s| !s.is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let (from, to) = (parts(given), parts(real));
+    let alike = from.iter().rev().zip(to.iter().rev()).take_while(|(a, b)| a.to_lowercase() == b.to_lowercase()).count();
+    if alike == 0 {
+        return given.to_string();
+    }
+    let mut out = given.trim_end_matches(['/', '\\']).to_string();
+    for _ in 0..alike {
+        let cut = out.rfind(['/', '\\']).unwrap_or(0);
+        out.truncate(cut);
+    }
+    let sep = if given.contains('\\') && !given.contains('/') { "\\" } else { "/" };
+    for part in &to[to.len() - alike..] {
+        out.push_str(sep);
+        out.push_str(part);
+    }
+    out
+}
+
+/// The spelling [record] keeps for [folder], taken from the disk when it went
+/// on the thread; None for one put on before it kept spellings.
+pub fn spelt_of(record: &Value, folder: &str) -> Option<String> {
+    record.get("spelt")?.get(normalize_folder(folder))?.as_str().filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 /// A worktree's [stored] folder, or the thread's
@@ -1117,6 +1219,16 @@ fn with_folder(record: &mut Map<String, Value>, folder: &str) {
         }
     }
     record.insert("folders".into(), folders.into());
+    keep_spelling(record, folder);
+}
+
+/// Keeps [folder]'s spelling on disk in [record]'s `spelt`, by its folder key,
+/// read once as it goes on the thread so no git poll reads it again.
+pub fn keep_spelling(record: &mut Map<String, Value>, folder: &str) {
+    let spelt = spelt_on_disk(folder);
+    let mut all = record.get("spelt").and_then(Value::as_object).cloned().unwrap_or_default();
+    all.insert(normalize_folder(folder), spelt.into());
+    record.insert("spelt".into(), Value::Object(all));
 }
 
 /// The workspace's spelling of [folder], when it is one of its folders.
