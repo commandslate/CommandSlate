@@ -21,12 +21,12 @@ export const repoName = (checkout: { folder: string; name?: string }): string =>
 
 /**
  * One of a thread's folders as it is shown. The thread keeps its folders
- * lowercased on a case-insensitive disk; the spelling comes from its
- * checkouts as read from the disk, else its worktree's folder, which keeps
- * it, else the project's folder list.
+ * lowercased on a case-insensitive disk; the spelling comes from the record,
+ * which keeps it as the folder went on, else its checkouts, else its
+ * worktree's folder, else the project's folder list.
  */
 export function folderName(
-  thread: { folders?: string[]; worktrees?: { folder: string }[] } | undefined,
+  thread: { folders?: string[]; worktrees?: { folder: string }[]; spelt?: Record<string, string> } | undefined,
   folder: string,
   checkouts: readonly { folder: string; name?: string }[] = [],
   projectFolders: readonly string[] = [],
@@ -34,6 +34,9 @@ export function folderName(
   const key = pathKey(folder);
   // Older records may hold a worktree with no folder.
   const same = (path: string | undefined) => !!path && pathKey(path) === key;
+  // As the record kept it when the folder went on the thread.
+  const kept = Object.entries(thread?.spelt ?? {}).find(([k, v]) => same(k) && v)?.[1];
+  if (kept) return leaf(kept);
   const checkout = checkouts.find((c) => same(c.folder) && c.name);
   if (checkout) return repoName(checkout);
   const spelt = thread?.worktrees?.find((w) => same(w.folder))?.folder ?? projectFolders.find(same);

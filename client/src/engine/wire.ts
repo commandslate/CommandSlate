@@ -613,6 +613,12 @@ export type ThreadRecord = {
    */
   ownFiles?: boolean;
   /**
+   * Each folder's path as spelt on disk, by its folder key (folders are
+   * lowercased on a case-insensitive disk), read once as the folder went on the
+   * thread. A folder put on before has none.
+   */
+  spelt?: Record<string, string>;
+  /**
    * home1, in the threads reply only: the folders a thread of the Threads home
    * has on it from elsewhere on this computer (Add folder, add_repo_to_thread
    * by path), outside its own folder. It moves into a project with them: each
