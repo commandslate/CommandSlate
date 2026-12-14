@@ -4099,6 +4099,23 @@ export const projectNameFromFolder = (path: string): string =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ") || leaf(path);
 
+/** Repo names that say what part a repo is, not what product it is part of: such a repo's project is named after its owner. */
+const GENERIC_REPO_NAMES = new Set(["app", "web", "api", "frontend", "backend", "client", "server", "site", "mobile"]);
+
+/**
+ * A project's name from a repo link: the repo's ("acme/rate-limiter" is
+ * "Rate Limiter"), or its owner's when the repo's name is generic
+ * ("acme/web" is "Acme"). An scp-style `git@host:owner/repo` reads the same.
+ */
+export function projectNameFromLink(url: string): string {
+  const parts = url.trim().replace(/\/+$/, "").replace(/\.git$/, "").split(/[/:]/).filter(Boolean);
+  const repo = parts.at(-1) ?? "";
+  // The segment before the repo is its owner, unless it is the host itself (a dot or an @ in it).
+  const owner = parts.length > 2 ? parts.at(-2) : undefined;
+  const named = GENERIC_REPO_NAMES.has(repo.toLowerCase()) && owner && !/[.@]/.test(owner) ? owner : repo;
+  return named ? projectNameFromFolder(named) : l10n.spaceSetup.untitled;
+}
+
 /**
  * Names for a new project from what the operator wants built, best first,
  * from the quick model (pname1); none when the engine cannot suggest them.

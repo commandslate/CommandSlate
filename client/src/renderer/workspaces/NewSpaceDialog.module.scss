@@ -1,80 +1,421 @@
+@use "../styles/mixins" as *;
+
+$ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+/* Roomier than a plain dialog: its own top bar and foot, edge to edge, and a soft light from above. */
+.dialog {
+  position: relative;
+  width: min(680px, 92vw);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-color: var(--cs-border);
+  border-radius: calc(var(--cs-radius-xxl) + 6px);
+  box-shadow:
+    0 1px 0 var(--cs-hover-wash) inset,
+    0 40px 100px -30px rgba(0, 0, 0, 0.55),
+    0 12px 30px -12px rgba(0, 0, 0, 0.35);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -40% 10% auto;
+    height: 300px;
+    background: radial-gradient(closest-side, var(--cs-accent-subtle), transparent);
+    pointer-events: none;
+  }
+}
+
+/* The breadcrumb bar: back, where you are, close. */
+.top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 14px 14px 0 18px;
+}
+
+.crumbs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--cs-text-small);
+  font-weight: 500;
+  color: var(--cs-text-tertiary);
+
+  b {
+    font-weight: 500;
+    color: var(--cs-text-secondary);
+  }
+}
+
 .body {
+  @include scroll-y;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
-}
-
-.foot {
-  display: flex;
-  align-items: center;
-  gap: var(--cs-space-md);
-  padding-top: var(--cs-space-lg);
-  border-top: 1px solid var(--cs-border);
-}
-
-/* The step or the count takes the slack, so the buttons sit at the far right. */
-.note {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--cs-text-small);
-  color: var(--cs-text-secondary);
-}
-
-/* The first step: the question, the composer, then the way in from folders. */
-.compose {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-space-lg);
-}
-
-.ask {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-space-xs);
-}
-
-.question {
-  font-size: var(--cs-text-subhead);
-  font-weight: 600;
-  color: var(--cs-text-primary);
-}
-
-.about {
-  font-size: var(--cs-text-small);
-  color: var(--cs-text-secondary);
-}
-
-/* Folders already on this computer: a quieter row under the composer. */
-.folders {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--cs-space-md);
-  padding-top: var(--cs-space-lg);
-  border-top: 1px solid var(--cs-border);
-}
-
-.foldersAsk {
-  font-size: var(--cs-text-small);
-  font-weight: 600;
-  color: var(--cs-text-primary);
-}
-
-.drop {
-  font-size: var(--cs-text-small);
-  color: var(--cs-text-tertiary);
 }
 
 /* A folder or link held over the dialog. */
 .body[data-over] {
-  outline: 1px dashed var(--cs-accent);
-  outline-offset: 4px;
-  border-radius: var(--cs-radius-md);
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -6px;
+  border-radius: var(--cs-radius-xxl);
 }
 
+/* Each screen comes in softly. */
+.pane {
+  position: relative;
+  padding: 18px 32px 28px;
+  animation: enter 350ms $ease;
+}
 
-/* Starting empty is the quietest way in, at the row's far end. */
-.empty {
-  margin-left: auto;
+.title {
+  margin: 4px 0 6px;
+  text-align: center;
+  font-size: calc(var(--cs-text-headline) + 2px);
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--cs-text-primary);
+}
+
+.lede {
+  max-width: 440px;
+  margin: 0 auto 22px;
+  text-align: center;
+  font-size: var(--cs-text-large);
+  color: var(--cs-text-tertiary);
+}
+
+/* The composer: the idea box, a little softer and rounder here. */
+.composer :global(textarea) {
+  font-size: calc(var(--cs-text-large) + 1px);
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  margin: 26px 0 12px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cs-border-strong), transparent);
+  }
+}
+
+/* The three ways in, as cards that lift under the pointer. */
+.ways {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.way {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  padding: 14px;
+  text-align: left;
+  border-radius: var(--cs-radius-xxl);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-hover);
+  transition:
+    background var(--cs-motion-slow),
+    border-color var(--cs-motion-slow),
+    transform 200ms $ease,
+    box-shadow var(--cs-motion-slow);
+
+  &:hover:not(:disabled) {
+    background: var(--cs-hover-strong);
+    border-color: var(--cs-border-strong);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -14px rgba(0, 0, 0, 0.5);
+  }
+
+  &:active:not(:disabled) {
+    transform: none;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.wayIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--cs-text-primary);
+  background: linear-gradient(150deg, var(--cs-hover-strong), var(--cs-hover));
+  box-shadow:
+    0 0 0 1px var(--cs-border) inset,
+    0 1px 0 var(--cs-hover-wash) inset;
+}
+
+.wayText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  b {
+    font-size: calc(var(--cs-text-base) + 0.5px);
+    font-weight: 600;
+    color: var(--cs-text-primary);
+  }
+
+  span {
+    font-size: var(--cs-text-small);
+    line-height: 1.35;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--cs-space-xl);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  kbd {
+    @include mono;
+    padding: 1px 5px;
+    border-radius: 5px;
+    border: 1px solid var(--cs-border-strong);
+    font-size: var(--cs-text-tiny);
+    color: var(--cs-text-secondary);
+  }
+}
+
+/* What the first screen is doing before the confirm screen: naming it, looking in a folder. */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-border-strong);
+  background: var(--cs-surface-overlay);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  animation: rise 250ms $ease;
+}
+
+/* The confirm screen's head: the letter tile, the name to edit, where it lives. */
+.ident {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-xl);
+  margin: 6px 0 22px;
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--cs-radius-xxl);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cs-on-accent);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--cs-accent-solid) 70%, white), var(--cs-accent-solid));
+  box-shadow:
+    0 1px 0 var(--cs-hover-wash) inset,
+    0 10px 24px -10px rgba(0, 0, 0, 0.5);
+  animation: pop 350ms $ease;
+}
+
+.nameField {
+  flex: 1;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 2px 8px;
+  border: 0;
+  outline: 0;
+  border-radius: var(--cs-radius-lg);
+  background: none;
+  color: var(--cs-text-primary);
+  font-size: var(--cs-text-headline);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  transition:
+    background var(--cs-motion-normal),
+    box-shadow var(--cs-motion-normal);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus {
+    background: var(--cs-input-bg);
+    box-shadow: 0 0 0 1px var(--cs-border-strong);
+  }
+
+  &::placeholder {
+    color: var(--cs-text-disabled);
+  }
+}
+
+.tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-hover);
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  white-space: nowrap;
+}
+
+.where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+
+  code {
+    @include mono;
+    @include truncate;
+    font-size: var(--cs-text-small);
+    color: var(--cs-text-secondary);
+  }
+
+  span {
+    flex: none;
+  }
+}
+
+/* A described project: what it builds, as the coordinator's first turn will read it. */
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: 14px 16px;
+  border-radius: var(--cs-radius-xxl);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-hover);
+  animation: enter 300ms $ease both;
+}
+
+.briefHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--cs-text-small);
+  font-weight: 500;
+  color: var(--cs-text-tertiary);
+}
+
+.briefLayout {
+  padding: 1px 8px;
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-border);
+  font-weight: 400;
+}
+
+.briefText {
+  @include selectable;
+  margin: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: var(--cs-text-large);
+  color: var(--cs-text-primary);
+}
+
+.foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: 14px 18px 14px 32px;
+  border-top: 1px solid var(--cs-border);
+  background: var(--cs-bg-alt);
+}
+
+/* The count takes the slack, so the buttons sit at the far right. */
+.note {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+    filter: blur(2px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane,
+  .toast,
+  .tile,
+  .brief {
+    animation: none;
+  }
+
+  .way:hover:not(:disabled) {
+    transform: none;
+  }
 }

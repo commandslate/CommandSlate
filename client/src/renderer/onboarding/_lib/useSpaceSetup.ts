@@ -1,37 +1,48 @@
-// A new space as it is set up, for the first run's steps and New space's
-// dialog alike: its name and icon, where its folder will be, and the repos
-// gathered for it. Nothing is saved until it is opened. New space starts
-// from folders with no name asked: the first folder names it.
+// New project as it is set up: every way in (folders, a repo link, a
+// description, or nothing) lands on one confirm screen with its name already
+// filled in, from the folder, the repo, the quick model or "Untitled
+// project", and editable there. Nothing is saved until it is created.
 import { useEffect, useRef, useState, type DragEvent } from "react";
 
 import type { WorkspacesRootReply } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
-import { samePath } from "../../lib/paths.ts";
-import { riskyFolderWarning } from "../../lib/riskyFolder.ts";
+import { leaf } from "../../lib/paths.ts";
+import type { Tuning } from "../../providers/providers.ts";
 import {
   addToSpaceDraft,
+  cloneRepo,
   clonedIntoSpaceDraft,
   droppedPath,
   openSpaceDraft,
-  pickFiles,
   pickFolders,
   projectNameFromFolder,
-  setWorkspacesRoot,
+  projectNameFromLink,
+  projectNameOf,
   spaceDraftRoot,
   spaceFolderName,
-  startSpaceDraft,
+  startNewProject,
+  suggestProjectNames,
   tildePath,
   useStore,
   workspacesRoot,
-  type Say,
+  type RepoLayout,
   type SpaceDraft,
 } from "../../store.ts";
-import { useIconsKept } from "../../workspaces/_lib/icon.ts";
-import { isRepoLink } from "../../workspaces/_components/CloneDialog.tsx";
-
-export type SetupStep = 1 | 2 | 3;
+import { isRepoLink, nameFromLink } from "../../workspaces/_components/CloneDialog.tsx";
 
 const EMPTY: SpaceDraft = { root: null, repos: [] };
+
+/** How long the quick model has to name a described project before its first words do. */
+const NAMING_MS = 8_000;
+
+/** How the project was started: the route the confirm screen's breadcrumb names. */
+export type SetupRoute = "folder" | "link" | "idea" | "blank";
+
+/** What a described project starts with: the composer's words, model and code layout. */
+export type IdeaStart = { brief: string; tuning: Tuning | null; layout: RepoLayout };
+
+/** A repo being cloned into the project, shown as a row until it lands (or with why it did not). */
+export type PendingClone = { url: string; name: string; error?: string };
 
 /** [base] and [name] joined with the separator [base] already uses. */
 const joined = (base: string, name: string) => {
@@ -41,209 +52,253 @@ const joined = (base: string, name: string) => {
 
 export function useSpaceSetup(options: { onOpened?: () => void } = {}) {
   const machine = useStore((s) => s.machine);
-  const spaces = useStore((s) => s.workspaces);
-  const iconsKept = useIconsKept();
-  const [step, setStep] = useState<SetupStep>(1);
+  /** Null on the first screen; the confirm screen's route once one is taken. */
+  const [route, setRoute] = useState<SetupRoute | null>(null);
   const [name, setName] = useState("");
-  const [icon, setIcon] = useState<string | null>(null);
-  /** The workspaces folder: undefined while it is read, null when it could not be. */
-  const [root, setRoot] = useState<WorkspacesRootReply | null | undefined>(undefined);
+  /** What the name falls back to when the field is cleared. */
+  const [fallback, setFallback] = useState("");
+  const [idea, setIdea] = useState<IdeaStart | null>(null);
+  /** The workspaces folder, for where a project with no folder yet will live. */
+  const [root, setRoot] = useState<WorkspacesRootReply | null>(null);
   const [draft, setDraftState] = useState<SpaceDraft>(EMPTY);
-  // The latest draft for work that awaits, and the folder name it was started for.
+  // The latest draft for work that awaits.
   const latest = useRef(draft);
-  const startedFor = useRef<string | null>(null);
+  /** The folders picked on the first screen: one of them as the draft's folder means it stays where it is. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const [clones, setClonesState] = useState<PendingClone[]>([]);
+  const clonesNow = useRef(clones);
+  /** Repos cloned on this screen, which say so in their row. */
+  const [cloned, setCloned] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [over, setOver] = useState(false);
-  const [cloning, setCloning] = useState<{ root: string; url: string } | null>(null);
-  const [opening, setOpening] = useState(false);
-  const named = name.trim();
+  const [creating, setCreating] = useState(false);
+  /** Bumped on every route taken or left, so work for a route left behind lands nowhere. */
+  const visit = useRef(0);
+  const named = name.trim() || fallback;
 
   const setDraft = (next: SpaceDraft) => {
     latest.current = next;
     setDraftState(next);
   };
+  const setClones = (update: (now: PendingClone[]) => PendingClone[]) => {
+    clonesNow.current = update(clonesNow.current);
+    setClonesState(clonesNow.current);
+  };
 
-  const readRoot = () => workspacesRoot(false).then(setRoot, () => setRoot(null));
-  // Read again whenever the window comes back, so a folder made meanwhile is seen.
   useEffect(() => {
-    void readRoot();
-    const again = () => void readRoot();
-    window.addEventListener("focus", again);
-    return () => window.removeEventListener("focus", again);
+    void workspacesRoot(false).then(setRoot, () => setRoot(null));
   }, []);
 
-  /** Where the space's folder will be, as step 1 says it. */
-  const where = (() => {
-    if (!root) return null;
-    if (!named) return l10n.spaceSetup.livesIn(tildePath(root.root));
-    const folder = spaceFolderName(named);
-    const path = tildePath(joined(root.root, folder));
-    const there = root.folders.find((f) => f.name.toLowerCase() === folder);
-    const taken = there && spaces.some((w) => w.root && samePath(w.root, there.path));
-    return there && !taken ? l10n.spaceSetup.takesFolder(path) : l10n.spaceSetup.livesIn(path);
-  })();
-  const risky = root ? riskyFolderWarning(root.root, machine?.platform, machine?.home) : null;
-
-  const changeFolder = async () => {
-    const [path] = await pickFolders({ message: l10n.spaceSetup.chooseRoot, prompt: l10n.spaceSetup.useAsRoot, startIn: root?.root });
-    if (!path) return;
-    await setWorkspacesRoot(path).catch((e: Error) => setRefused(e.message));
-    startedFor.current = null;
-    void readRoot();
-  };
-
-  const chooseIcon = () => {
-    void pickFiles({ message: l10n.wsIconChooseMessage, prompt: l10n.wsIconChoosePrompt }).then(([path]) => path && setIcon(path));
-  };
-
-  /** On to the repos: what is in the space's folder already, read once per name. */
-  const toRepos = () => {
-    if (!named) return;
-    setStep(2);
-    const folder = spaceFolderName(named);
-    if (startedFor.current === folder) return;
-    startedFor.current = folder;
-    setDraft(EMPTY);
+  /** On to the confirm screen for [next], named [as], with a fresh draft. */
+  const land = (next: SetupRoute, as: string, draftNow: SpaceDraft = EMPTY) => {
+    visit.current++;
+    setName(as);
+    setFallback(as);
+    setDraft(draftNow);
+    setClones(() => []);
+    setCloned([]);
     setRefused(null);
-    setBusy(l10n.spaceSetup.reading);
-    startSpaceDraft(named)
-      .then(setDraft, (e: Error) => setRefused(e.message))
-      .finally(() => setBusy(null));
+    setRoute(next);
   };
 
-  /** Runs [work] on the draft, saying each step; a refusal is shown and the draft kept. */
-  const run = (first: string, work: (say: Say) => Promise<SpaceDraft | undefined>) => {
+  /** Back to the first screen; what was gathered is let go (a folder already made or moved stays on disk). */
+  const back = () => {
+    if (creating) return;
+    visit.current++;
+    setRoute(null);
+    setIdea(null);
+    setPicked([]);
+    setBusy(null);
+    setRefused(null);
+  };
+
+  /** Runs [work] on the first screen, saying [say] meanwhile; a refusal keeps it there. */
+  const working = async (say: string, work: (still: () => boolean) => Promise<void>) => {
     if (busy) return;
+    const mine = ++visit.current;
     setRefused(null);
-    setBusy(first);
-    work(setBusy)
-      .then((next) => next && setDraft(next))
-      .catch((e: Error) => setRefused(e.message))
-      .finally(() => setBusy(null));
+    setBusy(say);
+    try {
+      await work(() => visit.current === mine);
+    } catch (e) {
+      if (visit.current === mine) setRefused((e as Error).message);
+    } finally {
+      if (visit.current === mine || visit.current === mine + 1) setBusy(null);
+    }
   };
 
-  const chooseFolder = () => run(l10n.moveIn.choosing, (say) => addToSpaceDraft(named, latest.current, null, say));
-
-  /** Starts the space from [paths], on the repos step: named as typed, else after the first. */
-  const startFromFolders = (paths: string[]) => {
+  /** Folders dropped or picked: a folder of repos stays where it is with its repos listed; a repo is moved into the project's folder. Named after the first. */
+  const fromFolders = (paths: string[]) => {
     const [first] = paths;
-    if (!first || busy) return;
-    const derived = named || projectNameFromFolder(first);
-    setName(derived);
-    setStep(2);
-    startedFor.current = spaceFolderName(derived);
-    setDraft(EMPTY);
-    run(l10n.moveIn.choosing, async (say) => {
-      for (const path of paths) setDraft((await addToSpaceDraft(derived, latest.current, path, say)) ?? latest.current);
-      return latest.current;
+    if (!first) return;
+    const as = projectNameFromFolder(first);
+    void working(l10n.spaceSetup.looking(leaf(first)), async (still) => {
+      let next = EMPTY;
+      for (const path of paths) next = (await addToSpaceDraft(as, next, path, () => undefined)) ?? next;
+      if (!still()) return;
+      setPicked(paths);
+      land("folder", as, next);
     });
   };
-  /** Folders picked from anywhere, a repo or a folder of repos each, for the caller to name the space after; none when cancelled. */
-  const chooseFolders = (): Promise<string[]> => {
+  /** Open folder: a repo, or a folder of repos, picked from anywhere. */
+  const chooseFolders = () =>
+    void pickFolders({ message: l10n.spaceSetup.chooseFoldersMessage, prompt: l10n.moveIn.prompt, many: true }).then(
+      (paths) => paths.length > 0 && fromFolders(paths),
+      (e: Error) => setRefused(e.message),
+    );
+
+  /** Clones [url] into the project's folder (made now, if it has none yet), as a row that shows it under way. */
+  const startClone = (url: string, as: string) => {
+    const link = url.trim();
+    if (clonesNow.current.some((c) => c.url === link && !c.error)) return;
+    const mine = visit.current;
+    setClones((now) => [...now.filter((c) => c.url !== link), { url: link, name: nameFromLink(link) }]);
+    void (async () => {
+      try {
+        const home = await spaceDraftRoot(as, latest.current);
+        if (visit.current !== mine) return;
+        if (!latest.current.root) setDraft({ ...latest.current, root: home });
+        const path = await cloneRepo({ root: home }, link);
+        if (visit.current !== mine) return;
+        setDraft(clonedIntoSpaceDraft(latest.current, home, path));
+        setCloned((now) => [...now, path]);
+        setClones((now) => now.filter((c) => c.url !== link));
+      } catch (e) {
+        if (visit.current === mine) setClones((now) => now.map((c) => (c.url === link ? { ...c, error: (e as Error).message } : c)));
+      }
+    })();
+  };
+  /** Clone repo: straight on to the confirm screen, named after the repo, the clone under way in its row. */
+  const fromLink = (url: string) => {
+    if (!isRepoLink(url) || busy) return;
+    const as = projectNameFromLink(url);
+    land("link", as);
+    startClone(url, as);
+  };
+  /** Clone another, on the confirm screen. */
+  const cloneAnother = (url: string) => isRepoLink(url) && startClone(url, named);
+
+  /** Described in the composer: named by the quick model (its first name), else from the words, then on to the confirm screen. */
+  const fromIdea = (start: IdeaStart) =>
+    void working(l10n.spaceSetup.naming, async (still) => {
+      const quick = suggestProjectNames(start.brief, start.tuning?.provider);
+      const late = new Promise<string[]>((done) => setTimeout(() => done([]), NAMING_MS));
+      const [first] = await Promise.race([quick, late]);
+      if (!still()) return;
+      setIdea(start);
+      land("idea", first?.trim() || projectNameOf(start.brief));
+    });
+
+  /** Start blank: nothing to fill in. */
+  const blank = () => land("blank", l10n.spaceSetup.untitledProject);
+
+  /** Runs [work] on the draft on the confirm screen; a refusal is shown and the draft kept. */
+  const onDraft = (say: string, work: () => Promise<SpaceDraft | undefined>) => {
+    if (busy) return;
+    const mine = visit.current;
     setRefused(null);
-    return pickFolders({ message: l10n.spaceSetup.chooseFoldersMessage, prompt: l10n.moveIn.prompt, many: true }).catch((e: Error) => (setRefused(e.message), []));
-  };
-  /** A repo link on the first step, or none to paste one: the space is named as typed, else after the repo, and the clone dialog opens for it. */
-  const startFromLink = (url = "") => {
-    const derived = named || projectNameFromFolder(url.trim().replace(/\.git$/, "").replace(/[\/]+$/, "")) || l10n.spaceSetup.untitled;
-    setName(derived);
-    setStep(2);
-    startedFor.current = spaceFolderName(derived);
-    setDraft(EMPTY);
-    run(l10n.spaceSetup.reading, async () => {
-      const home = await spaceDraftRoot(derived, EMPTY);
-      setCloning({ root: home, url: url.trim() });
-      return { root: home, repos: [] };
-    });
+    setBusy(say);
+    work()
+      .then((next) => next && visit.current === mine && setDraft(next))
+      .catch((e: Error) => visit.current === mine && setRefused(e.message))
+      .finally(() => visit.current === mine && setBusy(null));
   };
   const addFolders = (paths: string[]) =>
-    run(l10n.moveIn.choosing, async (say) => {
-      for (const path of paths) setDraft((await addToSpaceDraft(named, latest.current, path, say)) ?? latest.current);
-      return latest.current;
+    onDraft(l10n.moveIn.choosing, async () => {
+      let next = latest.current;
+      for (const path of paths) next = (await addToSpaceDraft(named, next, path, setBusy)) ?? next;
+      return next;
     });
-  /** The clone dialog, into the space's folder, made for it if it has none yet. */
-  const clone = (url = "") =>
-    run(l10n.spaceSetup.reading, async () => {
-      const home = await spaceDraftRoot(named, latest.current);
-      setCloning({ root: home, url });
-      return { ...latest.current, root: home };
-    });
-  const cloned = (path: string) => cloning && setDraft(clonedIntoSpaceDraft(latest.current, cloning.root, path));
-  const toggle = (path: string, chosen: boolean) => setDraft({ ...latest.current, repos: latest.current.repos.map((r) => (r.path === path ? { ...r, chosen } : r)) });
-  /** Add later: none of the repos found, so the space opens empty. */
-  const skipRepos = () => setDraft({ ...latest.current, repos: latest.current.repos.map((r) => ({ ...r, chosen: false })) });
+  /** Add folder, on the confirm screen: one picked from anywhere. */
+  const addFolder = () => onDraft(l10n.moveIn.choosing, () => addToSpaceDraft(named, latest.current, null, setBusy));
 
-  const open = (skip = false) => {
-    if (opening) return;
-    if (skip) skipRepos();
-    setOpening(true);
+  const toggle = (path: string, chosen: boolean) => setDraft({ ...latest.current, repos: latest.current.repos.map((r) => (r.path === path ? { ...r, chosen } : r)) });
+  const setAll = (chosen: boolean) => setDraft({ ...latest.current, repos: latest.current.repos.map((r) => ({ ...r, chosen })) });
+  const dismissClone = (url: string) => setClones((now) => now.filter((c) => c.url !== url));
+
+  const chosen = draft.repos.filter((r) => r.chosen);
+  const cloning = clones.some((c) => !c.error);
+  const canCreate = route !== null && !creating && !busy && !cloning && !(draft.repos.length > 0 && chosen.length === 0);
+
+  /** Creates the project: a described one starts on its coordinator; the rest open on their board. */
+  const create = () => {
+    if (!canCreate || !route) return;
+    setCreating(true);
     setRefused(null);
-    openSpaceDraft(named, latest.current, iconsKept ? icon : null).then(
+    const made = route === "idea" && idea ? startNewProject({ tuning: idea.tuning, layout: idea.layout, name: named }) : openSpaceDraft(named, latest.current, null);
+    made.then(
       () => options.onOpened?.(),
-      (e: Error) => (setRefused(e.message), setOpening(false)),
+      (e: Error) => (setRefused(e.message), setCreating(false)),
     );
   };
 
-  // A folder can be dropped anywhere, and a repo link dropped or pasted: on the first step they start the space.
+  /** Where it lives: its folder once it has one, else where one named after it will be made. */
+  const where = draft.root ? tildePath(draft.root) : root ? tildePath(joined(root.root, spaceFolderName(named))) : null;
+  const stays = route === "folder" && draft.root !== null && picked.includes(draft.root);
+
+  // A folder can be dropped anywhere, and a repo link dropped or pasted: on the first screen they start the project, on the confirm screen they join it.
+  const adds = route !== null && route !== "idea";
   const dropTarget = {
     onDragOver: (e: DragEvent) => (e.preventDefault(), setOver(true)),
     onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false),
     onDrop: (e: DragEvent) => {
-      const paths = [...e.dataTransfer.files].map(droppedPath).filter(Boolean);
-      const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
-      // A file dropped on the first step's composer is an attachment there, not a folder for the space.
-      if (step === 1 && (e.target as HTMLElement).closest("[data-composer]")) return setOver(false);
+      // A file dropped on the composer is an attachment there, not a folder for the project.
+      if (route === null && (e.target as HTMLElement).closest("[data-composer]")) return setOver(false);
       e.preventDefault();
       setOver(false);
-      if (paths.length > 0) return step === 1 ? startFromFolders(paths) : addFolders(paths);
-      if (isRepoLink(text)) (step === 1 ? startFromLink(text) : clone(text.trim()));
+      const paths = [...e.dataTransfer.files].map(droppedPath).filter(Boolean);
+      const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+      if (paths.length > 0) return route === null ? fromFolders(paths) : adds && addFolders(paths);
+      if (isRepoLink(text)) return route === null ? fromLink(text) : adds && cloneAnother(text);
     },
   };
   useEffect(() => {
-    if (step !== 2 || cloning) return;
+    if (route === "idea" || creating) return;
     const paste = (event: ClipboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable]")) return;
       const text = event.clipboardData?.getData("text") ?? "";
-      if (isRepoLink(text)) clone(text.trim());
+      if (!isRepoLink(text)) return;
+      if (route === null) fromLink(text);
+      else cloneAnother(text);
     };
     document.addEventListener("paste", paste);
     return () => document.removeEventListener("paste", paste);
   });
 
   return {
-    step,
-    setStep,
+    route,
     name,
     setName,
     named,
-    icon,
-    setIcon,
-    iconsKept,
-    chooseIcon,
-    where,
-    risky,
-    changeFolder,
+    fallback,
+    idea,
     draft,
-    chosen: draft.repos.filter((r) => r.chosen),
+    chosen,
+    clones,
+    cloned,
+    cloning,
+    where,
+    stays,
     busy,
     refused,
     over,
+    creating,
+    canCreate,
     pasteKey: machine?.platform === "darwin" ? "⌘V" : "Ctrl+V",
-    toRepos,
-    chooseFolder,
     chooseFolders,
-    startFromFolders,
-    startFromLink,
-    clone,
-    cloning,
-    cloned,
-    closeClone: () => setCloning(null),
+    fromFolders,
+    fromLink,
+    fromIdea,
+    blank,
+    back,
+    addFolder,
+    cloneAnother,
+    dismissClone,
     toggle,
-    skipRepos,
-    open,
-    opening,
+    setAll,
+    create,
     dropTarget,
   };
 }

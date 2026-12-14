@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK } from "../harness.ts";
+import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK } from "../harness.ts";
 import { FILES as ORRERY, LIGHTS } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -302,7 +302,7 @@ test("spaces stills", async () => {
   /** A space's whole section in the sidebar, its head, bots and threads (`has` reads inside the section, so no `aside`). */
   const sectionOf = (label: string) => page.locator("aside section").filter({ has: headIn(label) });
   /**
-   * New space, in its dialog: Choose a folder of repos answers with the space's folder, then its name, then its repos.
+   * New space, in its dialog: Open folder answers with the space's folder, and the confirm screen lists its repos, named over the folder's name.
    * The harness answers every folder pick with CS_DESKTOP_PICK (the scratch folder), ahead of the dialog, so that is what changes.
    */
   const newSpace = async (space: SpacePlan) => {
@@ -340,7 +340,7 @@ test("spaces stills", async () => {
       await newSpace(space);
       await shows(page.locator("[role=dialog] [data-space-repos] [data-repo]").first(), 30_000);
       if (space === SPACES[0]) await still("picker");
-      await page.locator("[role=dialog] [data-action=space-open]").click();
+      await createNewSpace(page);
       await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
       await expect(currentSpace).toContainText(space.label, { timeout: 30_000 });
     }

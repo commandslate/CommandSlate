@@ -468,6 +468,8 @@ export function IdeaBox(props: {
             <Paperclip size={16} />
           </IconButton>
           <DictationButton session={dictation} onTranscript={dictated} />
+          {/* A new project's code layout sits in the box's own bar, beside the paperclip and the mic. */}
+          {newProject && <LayoutPicker layout={layout} onChange={setLayout} />}
           {activeClone && selectedEnvObj && (
             <Note>
               {activeClone.phase === "fetching"
@@ -510,11 +512,6 @@ export function IdeaBox(props: {
           </div>
         )}
       </div>
-      {newProject && (
-        <div className={styles.where}>
-          <LayoutPicker layout={layout} onChange={setLayout} />
-        </div>
-      )}
       {!noRepos && (
         <div className={styles.where}>
           {/* Untagged there is nothing to check out; the first tag brings it. */}
