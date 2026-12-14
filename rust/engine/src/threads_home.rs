@@ -65,13 +65,19 @@ pub fn scratch_of(workspace_dir: &Path, thread_id: &str) -> Option<PathBuf> {
     if thread_id.is_empty() {
         return None;
     }
+    Some(home_root(workspace_dir)?.join(thread_id))
+}
+
+/// The root the home's threads work in, when [workspace_dir] is the Threads
+/// home; None for any other workspace. Reads `workspaces.json`, so a listing
+/// asks once and joins each thread's id itself.
+fn home_root(workspace_dir: &Path) -> Option<PathBuf> {
     let data_root = crate::plugin_hooks::data_root_of(workspace_dir);
     let home = find(&data_root)?;
     if !threads::same_path(&home.to_string_lossy(), &workspace_dir.to_string_lossy()) {
         return None;
     }
-    let root = workspaces::root_of(&data_root, &home.to_string_lossy()).ok()?;
-    Some(root.join(thread_id))
+    workspaces::root_of(&data_root, &home.to_string_lossy()).ok()
 }
 
 /// The folders thread [thread_id] of [workspace_dir] works in, where its
@@ -268,11 +274,26 @@ fn has_files(dir: &Path) -> bool {
 /// root in the app's data, rather than in its own folder (made before each
 /// thread had one), no other thread listing them: its own files all the same.
 fn strays(home: &Path, records: &[Value], record: &Value) -> Vec<PathBuf> {
-    let id = record.get("id").and_then(Value::as_str).unwrap_or_default();
-    let Some(root) = scratch_of(home, id).and_then(|own| own.parent().map(Path::to_path_buf)) else { return Vec::new() };
-    // The old root in the app's data too: what was there when the home moved out (rehome) and could not follow stayed.
+    match home_root(home) {
+        Some(root) => strays_in(&home_roots(home, &root), records, record),
+        None => Vec::new(),
+    }
+}
+
+/// The folders a home thread's strays sit loose in: the home's [root], and
+/// its old root in the app's data, where what could not follow when the
+/// home moved out (rehome) stayed.
+fn home_roots(home: &Path, root: &Path) -> [String; 2] {
     let old_root = crate::plugin_hooks::data_root_of(home).join(ROOT);
-    let roots = [root.to_string_lossy().into_owned(), old_root.to_string_lossy().into_owned()];
+    [root.to_string_lossy().into_owned(), old_root.to_string_lossy().into_owned()]
+}
+
+/// [strays] with the home's [roots] read already.
+fn strays_in(roots: &[String; 2], records: &[Value], record: &Value) -> Vec<PathBuf> {
+    let id = record.get("id").and_then(Value::as_str).unwrap_or_default();
+    if id.is_empty() {
+        return Vec::new();
+    }
     let ids: Vec<&str> = records.iter().filter_map(|r| r.get("id").and_then(Value::as_str)).collect();
     let listed_elsewhere = |folder: &str| {
         records
@@ -334,17 +355,15 @@ pub fn adopt_strays(home: &Path, thread_id: &str) -> Result<usize, String> {
 /// whether it has made anything yet (`ownFiles`), so the app offers the move
 /// into a project only then. Other workspaces' records go as they are.
 pub fn with_own_files(workspace: &Path, records: Vec<Value>) -> Vec<Value> {
-    if !find(&crate::plugin_hooks::data_root_of(workspace))
-        .is_some_and(|home| threads::same_path(&home.to_string_lossy(), &workspace.to_string_lossy()))
-    {
-        return records;
-    }
+    // workspaces.json read once for the listing, not per thread.
+    let Some(root) = home_root(workspace) else { return records };
+    let roots = home_roots(workspace, &root);
     let all = records.clone();
     records
         .into_iter()
         .map(|mut record| {
             let id = record.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
-            let made = scratch_of(workspace, &id).is_some_and(|own| has_files(&own)) || !strays(workspace, &all, &record).is_empty();
+            let made = (!id.is_empty() && has_files(&root.join(&id))) || !strays_in(&roots, &all, &record).is_empty();
             if let Some(fields) = record.as_object_mut() {
                 fields.insert("ownFiles".into(), made.into());
             }
@@ -902,6 +921,30 @@ mod tests {
         assert!(workspaces::folders(&data, &home).is_empty(), "the home lets it go");
         assert!(workspaces::folders(&data, &project).iter().any(|f| threads::same_path(f, &dest.to_string_lossy())));
         assert!(!own.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn one_listing_reads_the_home_s_root_once_and_flags_each_thread_s_own_files() {
+        let data = scratch("listing");
+        let (home, project, _, plain) = home_project_thread(&data, "Plain");
+        let root = home_root(&home).unwrap();
+        assert_eq!(scratch_of(&home, &plain), Some(root.join(&plain)));
+        assert_eq!(home_root(&project), None, "a project is no home");
+        let made = |title: &str| {
+            let made = threads::create_thread(&home, title, Some("claude"), &[], false, false, false, &Map::new()).unwrap();
+            made["id"].as_str().unwrap().to_string()
+        };
+        let (own, loose) = (made("Own"), made("Loose"));
+        fs::create_dir_all(root.join(&own)).unwrap();
+        fs::write(root.join(&own).join("plan.md"), "plan").unwrap();
+        let stray = root.join("left-loose");
+        fs::create_dir_all(&stray).unwrap();
+        let stray_s = stray.to_string_lossy().into_owned();
+        threads::update_thread(&home, &loose, |r| threads::edited(r, |m| drop(m.insert("folders".into(), json!([stray_s]))))).unwrap();
+        let served = with_own_files(&home, threads::read_threads(&home).unwrap());
+        let flag = |id: &str| served.iter().find(|r| r["id"] == json!(id)).unwrap()["ownFiles"].clone();
+        assert_eq!((flag(&plain), flag(&own), flag(&loose)), (json!(false), json!(true), json!(true)));
         let _ = fs::remove_dir_all(&data);
     }
 
