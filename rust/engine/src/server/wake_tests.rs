@@ -205,6 +205,44 @@ async fn queued_turns_are_kept_on_disk_and_go_one_turn_each_in_order_as_turns_en
     assert!(!pane.join("queued_turns.json").exists());
 }
 
+/// A repo taken off (or put on) a thread mid-turn ends no turn: the chat is
+/// relaunched with the change only once its turn is over, the relay held
+/// behind the turn. The 0.1.4 run's Codex turn was killed
+/// (exit -9) by a kill the app sent right after a folder went on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_mid_turn_kills_no_turn_and_relaunches_the_chat_once_it_ends() {
+    let board = on_a_turn("repo-mid-turn", "claude");
+    let ws = board.root.join("workspaces").join("board");
+    let repo = board.root.join("repo").to_string_lossy().into_owned();
+    crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
+    let key = board.target.session_key();
+
+    let m = json!({"workspaceDir": board.given, "threadId": "t-wake", "folder": repo});
+    board.engine.remove_repo(0, m.as_object().unwrap(), None).await;
+    let off = crate::threads::read_threads(&ws).unwrap();
+    assert!(off[0]["folders"].as_array().is_none_or(|f| f.is_empty()), "the repo came off: {off:?}");
+
+    // Longer than terminate's SIGTERM grace, after which it sends SIGKILL.
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    {
+        let st = board.engine.state.locked();
+        assert!(st.sessions["s-turn"].running(), "the turn's process is not ended");
+    }
+    assert!(board.engine.on_turn(&board.target), "the turn is still running");
+    assert!(!board.engine.wakes.waking(&key), "the relaunch waits for the turn");
+    assert!(board.written().is_empty(), "the relay is not written into the running turn");
+
+    // Once it ends, the relaunch begins, carrying the change as its first send.
+    board.end_turn().await;
+    for _ in 0..300 {
+        if board.engine.wakes.waking(&key) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the chat was not relaunched once its turn ended");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_teammate_turn_waits_for_another_agents_turn_and_for_the_chat_a_changed_pick_is_ending() {
     use crate::teammate_chat::chat_on;

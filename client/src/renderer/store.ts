@@ -5592,8 +5592,8 @@ export async function stopThread(): Promise<void> {
 
 /**
  * Puts one of the workspace's repos on the open thread, in a worktree on
- * the thread's branch. An idle chat is ended so its next turn starts with
- * the new folder in reach; one on a turn keeps going and gets it later.
+ * the thread's branch. The engine relaunches a live chat with the new folder
+ * in reach once its turn ends; a turn running is never cut short.
  */
 export async function addRepoToThread(folder: string): Promise<void> {
   const { workspaceDir, threadId } = state;
@@ -5681,19 +5681,16 @@ export async function setThreadRepos(folders: string[]): Promise<void> {
   await reposMoved(threadId);
 }
 
-/** The thread's repos changed: reread, and end an idle chat so its next turn starts in them. */
+/**
+ * The thread's repos changed: reread. The engine that made the change
+ * relaunches a live chat itself once its turn ends; nothing is killed from
+ * here, as a send made just before could have started a turn by now.
+ */
 async function reposMoved(threadId: string): Promise<void> {
   await loadThreads();
   if (state.threadId !== threadId) return;
   set({ sendError: null });
   void loadCheckouts();
-  const key = watched?.threadId === threadId ? watched.key : undefined;
-  if (!key || state.chat?.working || !canRunChats(threadId)) return;
-  // The idle chat runs on the thread's own engine: a remote thread's is listed and ended on its host.
-  const host = hostOfThread(threadId) ?? "local";
-  const { sessions } = await ask({ type: "list" }, "sessions", host);
-  const live = sessions.find((s) => s.running && s.kind === "pipe" && s.key.boardDir === key.boardDir && s.key.paneId === key.paneId);
-  if (live) await bridge.ask({ type: "kill", sessionId: live.sessionId }, host === "local" ? undefined : host);
   chatMoved();
 }
 

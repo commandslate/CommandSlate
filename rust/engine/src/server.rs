@@ -4247,9 +4247,23 @@ impl Engine {
             let st = self.state.locked();
             st.sessions.values().filter(|s| s.running() && !s.cwd.is_empty()).map(|s| s.cwd.clone()).collect()
         };
-        let answer = tokio::task::spawn_blocking(move || worktrees::remove_repo_from_thread(&root, &workspace, &thread_id, &folder, delete, &live))
+        // As an add: a chat briefed with the repo is relaunched without it,
+        // once its turn ends; a turn running is never cut short.
+        let hold = self.setups.hold(&thread_id);
+        let (data, ws, id, off) = (root.clone(), workspace.clone(), thread_id.clone(), folder.clone());
+        let answer = tokio::task::spawn_blocking(move || worktrees::remove_repo_from_thread(&root, &ws, &id, &off, delete, &live))
             .await
             .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
+        self.setups.launches_done(&thread_id, Self::SETUP_WAIT).await;
+        let target = self.chat_target(m).await.ok();
+        let chat = target.as_ref().and_then(|t| self.live_chat(t).filter(|_| t.takes_stdin_turns()));
+        drop(hold);
+        let known = threads::known_workspace(&data, &workspace).ok();
+        if let (Ok(_), Some(target), Some(sid), Some(known)) = (&answer, target, chat, known) {
+            let leaf = Path::new(&folder).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(folder.clone());
+            let line = format!("The operator took {leaf} off this thread; your briefing no longer lists it.");
+            self.relaunch_with_repo(&workspace, &known, &target, sid, line);
+        }
         self.repo_reply(cid, rid, answer);
     }
 
