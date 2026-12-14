@@ -61,6 +61,7 @@ const bridge: Bridge = {
   setMinWidth: (width) => ipcRenderer.send(CHANNEL.setMinWidth, width),
   postNotice: (notice) => ipcRenderer.invoke(CHANNEL.postNotice, notice),
   starRepo: () => ipcRenderer.invoke(CHANNEL.starRepo),
+  ghStarStatus: () => ipcRenderer.invoke(CHANNEL.ghStarStatus),
   clearNotices: (ids) => ipcRenderer.send(CHANNEL.clearNotices, ids),
   setBadge: (count) => ipcRenderer.send(CHANNEL.setBadge, count),
   requestAttention: () => ipcRenderer.send(CHANNEL.requestAttention),

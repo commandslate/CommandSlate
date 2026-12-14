@@ -106,7 +106,10 @@ export type EnvironmentStatus = {
 };
 
 /** Where a target's device token is kept: sealed by the keychain, readable in a file only this account can open, or sealed but not openable now. */
-export type TokenKeeping = "keychain" | "file" | "unreadable";
+/** `gh` signed out or missing ("none"), else whether its account has starred the app's repo. */
+export type GhStar = "none" | "unstarred" | "starred";
+
+export type TokenKeeping ="keychain" | "file" | "unreadable";
 
 export type BridgeEvent =
   | { type: "status"; status: EngineStatus }
@@ -547,6 +550,8 @@ export interface Bridge {
   postNotice(notice: SystemNotice): Promise<boolean>;
   /** Stars the app's repository through the signed-in `gh`; false when that could not be done. */
   starRepo(): Promise<boolean>;
+  /** Whether `gh` is installed and signed in, and whether that account has starred the repo; asked once a run. */
+  ghStarStatus(): Promise<GhStar>;
   /** Withdraws the notifications posted under [ids], or every one of ours. */
   clearNotices(ids?: string[]): void;
   /** The Dock's (or the launcher's) count; 0 takes it away. */
@@ -701,6 +706,7 @@ export const CHANNEL = {
   setMinWidth: "cs:set-min-width",
   postNotice: "cs:post-notice",
   starRepo: "cs:star-repo",
+  ghStarStatus: "cs:gh-star-status",
   clearNotices: "cs:clear-notices",
   setBadge: "cs:set-badge",
   requestAttention: "cs:request-attention",

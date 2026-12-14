@@ -25,10 +25,13 @@ export function starPromptOf(raw: unknown): StarPromptState {
   };
 }
 
-/** Whether the counters say to ask now; the screen being quiet is the card's to check. */
-export function starDue(s: StarPromptState, now: number): boolean {
+/**
+ * Whether the counters say to ask now; the screen being quiet is the card's to check.
+ * With [gh] signed in a star is one click, so the first thread is enough.
+ */
+export function starDue(s: StarPromptState, now: number, gh = false): boolean {
   if (s.outcome) return false;
-  if (s.threads < THREADS_NEEDED || s.days.length < DAYS_NEEDED) return false;
+  if (gh ? s.threads < 1 : s.threads < THREADS_NEEDED || s.days.length < DAYS_NEEDED) return false;
   return s.askedAt === 0 || now - s.askedAt >= ASK_AGAIN_MS;
 }
 

@@ -69,7 +69,7 @@ import type {
 } from "../engine/wire.ts";
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
-import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
@@ -6972,6 +6972,20 @@ export function noteStarAsked(): void {
 }
 export const starAskedThisRun = () => askedThisRun;
 export const stopStarAsking = () => void saveStar({ ...starState(), outcome: "never" });
+
+let ghStar: Promise<GhStar> | null = null;
+/** Whether `gh` is signed in here and has starred the repo; asked of the main process once a run, on first need. */
+export function ghStarStatus(): Promise<GhStar> {
+  ghStar ??= bridge.ghStarStatus().catch((): GhStar => "none");
+  return ghStar;
+}
+
+/** `gh` says the operator starred the repo already: never asked again. */
+export function noteAlreadyStarred(): void {
+  askedThisRun = true;
+  set({ starredThisRun: true });
+  if (starState().outcome !== "starred") void saveStar({ ...starState(), outcome: "starred" });
+}
 
 /**
  * Stars through the signed-in `gh` on the operator's click; with no `gh`, or

@@ -105,6 +105,7 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.postNotice, false],
   // A tab never runs the host's `gh`; the page opens the repo in the tab's browser.
   [CHANNEL.starRepo, false],
+  [CHANNEL.ghStarStatus, "none"],
   [CHANNEL.clearNotices, undefined],
   [CHANNEL.setBadge, undefined],
   [CHANNEL.requestAttention, undefined],

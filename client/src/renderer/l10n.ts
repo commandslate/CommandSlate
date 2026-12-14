@@ -490,6 +490,8 @@ export const l10n = {
   starPrompt: {
     title: "Enjoying CommandSlate?",
     body: "A GitHub star helps other developers find it.",
+    /** The popup shown when `gh` is signed in, whose button stars in one click. */
+    popupBody: "A GitHub star helps other developers find it. One click stars it with your signed-in GitHub CLI.",
     star: "Star on GitHub",
     later: "Maybe later",
     never: "Don't ask again",
