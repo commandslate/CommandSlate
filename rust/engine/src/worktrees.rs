@@ -1161,8 +1161,13 @@ fn on_disk(path: &Path) -> String {
 /// another repo) is `ERROR_NOT_A_REPO`, which the app answers by offering
 /// git init there ([initialise] says yes: it is made a repo of its own).
 pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initialise: bool) -> Result<String, WriteError> {
+    picked_folder_made(data_root, workspace_dir, folder, initialise).map(|(folder, _)| folder)
+}
+
+/// [picked_folder], and whether it ran git init there.
+fn picked_folder_made(data_root: &Path, workspace_dir: &str, folder: &str, initialise: bool) -> Result<(String, bool), WriteError> {
     if let Ok(listed) = workspace_folder(data_root, workspace_dir, folder) {
-        return Ok(listed);
+        return Ok((listed, false));
     }
     let path = Path::new(folder);
     if !path.is_absolute() || !path.is_dir() {
@@ -1201,7 +1206,7 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initia
             return Err(unreadable(&top));
         }
         if normalize_folder(&on_disk(Path::new(top.stdout.trim()))) == normalize_folder(&real) {
-            return Ok(real);
+            return Ok((real, false));
         }
     }
     if !initialise {
@@ -1212,7 +1217,7 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initia
         let why = init.stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("git init failed").trim().to_string();
         return Err((ERROR_BAD_REQUEST, format!("git init in {real} failed: {why}")));
     }
-    Ok(real)
+    Ok((real, true))
 }
 
 /// Why [real], a folder as spelt on disk, can never go on a thread from the
@@ -1259,8 +1264,13 @@ pub fn add_picked_folder_to_thread(
     branch: Option<&str>,
 ) -> Result<Value, WriteError> {
     thread_taking_repos(data_root, workspace_dir, thread_id)?;
-    let folder = picked_folder(data_root, workspace_dir, folder, initialise)?;
-    add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, false)
+    let (folder, made) = picked_folder_made(data_root, workspace_dir, folder, initialise)?;
+    let mut body = add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, false)?;
+    if made {
+        // Said back, so whoever asked (an agent, unasked) is told git init ran.
+        body["initialised"] = true.into();
+    }
+    Ok(body)
 }
 
 /// Workspace [workspace_dir] and the record of thread [thread_id], when a
@@ -1276,6 +1286,11 @@ fn thread_taking_repos(data_root: &Path, workspace_dir: &str, thread_id: &str) -
         .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
     if record.get("parentId").is_some_and(|p| !p.is_null()) {
         return Err((ERROR_BAD_REQUEST, "a sub-thread works in its parent's repos".into()));
+    }
+    // Moved to another computer (tmove1): it runs there, and a folder on this one is out of its reach.
+    if let Some(moved) = record.get("movedTo").filter(|m| !m.is_null()) {
+        let computer = moved.get("computer").and_then(Value::as_str).filter(|c| !c.is_empty()).unwrap_or("another computer");
+        return Err((ERROR_BAD_REQUEST, format!("this thread now runs on {computer}, so a folder on this computer cannot go on it; add it there")));
     }
     Ok((ws, record))
 }

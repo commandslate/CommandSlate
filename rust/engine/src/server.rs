@@ -112,6 +112,9 @@ struct RepoPick {
     always: bool,
     /// Added unasked, by an earlier `always`.
     auto: bool,
+    /// A folder outside the workspace, by its absolute path: put on as a
+    /// folder the operator picks is, git-initialised when it is no repo.
+    anywhere: bool,
 }
 
 /// A repo request held as being answered; dropped, it may be answered again.
@@ -6165,7 +6168,7 @@ impl Engine {
             .flatten()
             .is_some_and(|r| r.id == request.id);
         if waiting {
-            let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true };
+            let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true, anywhere: request.anywhere };
             self.apply_repo_request(given, workspace, target, &request.id, pick).await;
         }
     }
@@ -6232,7 +6235,9 @@ impl Engine {
         // Only what the relay matched against the workspace may be picked.
         let path = Some(field("repo")).filter(|r| !r.is_empty()).unwrap_or_else(|| request.repo.clone());
         let linked = request.offers(&path).ok_or_else(|| (ERROR_BAD_REQUEST, format!("{path} is not a repo this request offers")))?;
-        let pick = RepoPick { path, linked, always: flag("alwaysAllow"), auto: false };
+        // A folder from outside the workspace is only ever the one the agent named.
+        let anywhere = request.anywhere && path == request.repo;
+        let pick = RepoPick { path, linked, always: flag("alwaysAllow"), auto: false, anywhere };
         let outcome = self.apply_repo_request(&given, &workspace, &target, &request.id, pick).await;
         Ok((target.thread_id, outcome, false))
     }
@@ -6260,6 +6265,16 @@ impl Engine {
             let mut outcome =
                 crate::repo_requests::Outcome { status: "failed", repo: pick.path.clone(), auto_approved: pick.auto, ..Default::default() };
             let cut = (|| {
+                // The picker's own route and guards (anyf1): off-limits folders, .git and bare
+                // repos refused, an unreadable repo never initialised, the thread checked before
+                // anything on disk changes. The agent named the folder on purpose, so one that
+                // is no git repo is made one without asking (initialise).
+                if pick.anywhere {
+                    let body = worktrees::add_picked_folder_to_thread(&root, &dir, &id, &pick.path, true, None, None).map_err(|(_, why)| why)?;
+                    outcome.initialised = body["initialised"] == Value::Bool(true);
+                    outcome.repo = body["folder"].as_str().map_or_else(|| pick.path.clone(), str::to_string);
+                    return Ok(body);
+                }
                 // Added without asking, so never the home folder or one holding the app's data.
                 if pick.auto && crate::folder_rename::holds_app_data_or_is_home(&root, &pick.path) {
                     return Err(format!("{} is the home folder or holds the app's own files, so it is not added to a thread", pick.path));

@@ -720,6 +720,55 @@ fn a_picked_folder_that_is_no_repo_is_refused_as_not_a_repo_and_nothing_changes(
     assert_eq!(reply["status"], "added");
     assert!(reply.get("worktree").is_none());
     assert!(plain.join(".git").is_dir());
+    // Said back, as an agent that asked for the folder is told git init ran.
+    assert_eq!(reply["initialised"], true);
+}
+
+#[test]
+fn a_folder_that_is_a_repo_already_is_not_said_to_be_initialised() {
+    let s = scratch("pick-said", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("api"));
+    let reply = pick_as(&s, &repo, true).expect("added");
+    assert!(reply["worktree"]["path"].is_string(), "a worktree of the repo: {reply}");
+    assert!(reply.get("initialised").is_none(), "{reply}");
+}
+
+#[test]
+fn a_thread_that_moved_to_another_computer_takes_no_folder_and_nothing_is_initialised() {
+    let mut moved = thread("Ship it");
+    moved["movedTo"] = json!({"computer": "Desk Linux", "threadId": "t-9999999999999999"});
+    let s = scratch("pick-moved", &["app"], moved);
+    let plain = s.root.join("elsewhere").join("notes");
+    fs::create_dir_all(&plain).unwrap();
+    let before = stored(&s);
+    let (code, why) = pick_as(&s, &plain, true).unwrap_err();
+    assert_eq!(code, "badRequest");
+    assert!(why.contains("runs on Desk Linux"), "{why}");
+    assert!(!plain.join(".git").exists(), "refused before anything on disk changed");
+    assert_eq!(stored(&s), before);
+}
+
+#[test]
+fn an_agents_request_for_a_folder_elsewhere_is_read_and_answered_as_one() {
+    use cs_engine::repo_requests::{pending, resolve, Outcome};
+    let pane = std::env::temp_dir().join(format!("cs-engine-anywhere-request-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&pane);
+    fs::create_dir_all(&pane).unwrap();
+    let asked = cs_engine::threads::dart_local_now();
+    let request = json!({"seq": 1, "requestId": "arq-1", "repo": "/elsewhere/notes", "linked": false, "anywhere": true,
+        "candidates": [], "reason": "notes", "timeoutSeconds": 60, "requestedAtIso": asked});
+    fs::write(pane.join("repo_request.json"), request.to_string()).unwrap();
+    let now = chrono::Local::now().timestamp_millis();
+    let got = pending(&pane, now).expect("waiting");
+    assert!(got.anywhere);
+    assert!(got.candidates.is_empty(), "only the folder named goes on");
+    let outcome = Outcome { status: "added", repo: "/elsewhere/notes".into(), auto_approved: true, initialised: true, ..Default::default() };
+    resolve(&pane, "arq-1", &outcome, now).unwrap();
+    // Its sequence line first, then the body.
+    let file = fs::read_to_string(pane.join("repo_request_result.json")).unwrap();
+    let written: Value = serde_json::from_str(file.split_once('\n').map_or(file.as_str(), |(_, body)| body)).unwrap();
+    assert_eq!(written["initialised"], true);
+    let _ = fs::remove_dir_all(&pane);
 }
 
 #[test]
