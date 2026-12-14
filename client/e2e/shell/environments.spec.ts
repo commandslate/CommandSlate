@@ -442,14 +442,17 @@ test("what is done to it here is done there: a reply, a new name, the archive an
   const onHost = () => hostThreads().find((t) => t.id === id) as (HostThread & { archivedAt?: string | null }) | undefined;
   const row = page.locator(`[data-thread="${id}"]`).first();
 
-  // A reply typed here is the other computer's agent's next turn.
+  // A reply typed here is the other computer's agent's next turn. This computer's calls so far include the
+  // thread first run opened on (312a92a74), so only what comes after the reply is read.
+  const localCalls = () => (existsSync(join(fakes, "claude.calls")) ? readFileSync(join(fakes, "claude.calls"), "utf8") : "");
+  const before = localCalls().length;
   await page.locator("[data-action=compose]").first().fill("Use the account id, not the email");
   await page.locator("[data-action=compose]").first().press("Enter");
   await shows(page.locator("[data-message=user]").filter({ hasText: "Use the account id, not the email" }), 30_000);
   await shows(row.locator("[data-row-working]"), 15_000);
   await expect(row.locator("[data-row-working]")).toHaveCount(0, { timeout: 60_000 });
   // This computer started no agent for it.
-  expect(existsSync(join(fakes, "claude.calls")) ? readFileSync(join(fakes, "claude.calls"), "utf8") : "").not.toContain("--input-format");
+  expect(localCalls().slice(before)).not.toContain("--input-format");
   expect(readFileSync(join(hostFakes, "claude.calls"), "utf8")).toContain("--input-format");
 
   await row.dblclick();
