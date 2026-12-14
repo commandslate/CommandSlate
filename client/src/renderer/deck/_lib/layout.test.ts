@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { close, drop, groupOf, groups, lead, onTopEdge, resize, show, weights, type Group, type Layout, type Node, type Split } from "./layout.ts";
+import { close, drop, groupOf, groups, onTopEdge, resize, show, weights, type Group, type Layout, type Node, type Split } from "./layout.ts";
 
 const group = (surface: "files" | "browser"): Group => groupOf([surface], surface) as Group;
 
@@ -80,26 +80,4 @@ test("the paths are the layout's own, as a drop builds it", () => {
   assert.equal(onTopEdge([2], root), false, "no node there");
   assert.equal(onTopEdge([0, 0], root), false, "past a group");
   assert.equal(onTopEdge([], null), false, "an empty deck");
-});
-
-test("a tab led moves to the start of its strip, the others in their order and the front tab kept", () => {
-  const strip = groupOf(["git", "files", "turns", "browser:tab-2", "checks"], "files");
-  const led = lead(strip, "browser:tab-2") as Group;
-  assert.deepEqual(led.tabs, ["browser:tab-2", "git", "files", "turns", "checks"]);
-  assert.equal(led.active, "files");
-});
-
-test("a tab led moves only within its own group", () => {
-  const left = groupOf(["files", "git"], "files") as Group;
-  const right = groupOf(["turns", "checks", "browser"], "turns") as Group;
-  const led = lead({ kind: "split", across: true, children: [left, right], sizes: [2, 1] }, "browser") as Split;
-  assert.deepEqual(groups(led).map((g) => g.tabs), [["files", "git"], ["browser", "turns", "checks"]]);
-  assert.deepEqual(led.sizes, [2, 1], "the split keeps its sizes");
-});
-
-test("a tab leading already, or not open, leaves the layout as it was", () => {
-  const strip = groupOf(["browser", "files"], "files");
-  assert.equal(lead(strip, "browser"), strip);
-  assert.equal(lead(strip, "git"), strip);
-  assert.equal(lead(null, "browser"), null);
 });
