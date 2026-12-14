@@ -335,14 +335,18 @@ fn free(base: PathBuf) -> PathBuf {
     (2..).map(|n| base.with_file_name(format!("{name}-{n}"))).find(|p| !p.exists()).unwrap_or(base)
 }
 
-/// [folder] with [old] at its start put as [new], or as it is when outside [old].
+/// [folder] with [old] at its start put as [new], or as it is when outside
+/// [old]. [old] is matched as the folders are compared (normalized), but the
+/// rest below it keeps [folder]'s own spelling, so `…/Game` stays `Game`.
 fn rebased(folder: &str, old: &Path, new: &Path) -> String {
     let old = old.to_string_lossy();
     if !crate::worktrees::within(folder, &old) {
         return folder.to_string();
     }
-    let rest = crate::worktrees::normalize_folder(folder);
-    let rest = rest.strip_prefix(crate::worktrees::normalize_folder(&old).trim_end_matches('/')).unwrap_or_default();
+    let spelt = folder.replace('\\', "/");
+    let old_spelt = old.replace('\\', "/");
+    let old_len = old_spelt.trim_end_matches('/').chars().count();
+    let rest: String = spelt.trim_end_matches('/').chars().skip(old_len).collect();
     format!("{}{rest}", new.to_string_lossy())
 }
 
@@ -736,6 +740,41 @@ mod tests {
         assert!(workspaces::folders(&data, &home).is_empty(), "the home lets it go");
         assert!(workspaces::folders(&data, &project).iter().any(|f| threads::same_path(f, &dest.to_string_lossy())));
         assert!(!own.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_path_below_the_moved_folder_keeps_its_own_spelling() {
+        let (old, new) = (Path::new("/Users/K/.cs/scratch/t-1"), Path::new("/Work/Acme/Thread-Title"));
+        assert_eq!(rebased("/Users/K/.cs/scratch/t-1/Game", old, new), "/Work/Acme/Thread-Title/Game");
+        assert_eq!(rebased("/users/k/.cs/scratch/t-1/My Notes/", old, new), "/Work/Acme/Thread-Title/My Notes", "matched normalized");
+        assert_eq!(rebased("/Users/K/.cs/scratch/t-1", old, new), "/Work/Acme/Thread-Title");
+        assert_eq!(rebased("/Users/K/.cs/scratch/t-10/Game", old, new), "/Users/K/.cs/scratch/t-10/Game", "outside it");
+    }
+
+    #[test]
+    fn several_folders_a_thread_made_move_under_their_own_names() {
+        let data = scratch("several");
+        let (home, project, root, id) = home_project_thread(&data, "Arcade");
+        let own = scratch_of(&home, &id).unwrap();
+        let (game, notes) = (own.join("Game"), own.join("Notes"));
+        for dir in [&game, &notes] {
+            fs::create_dir_all(dir).unwrap();
+            fs::write(dir.join("readme.md"), "hi").unwrap();
+        }
+        let listed = json!([game.to_string_lossy(), notes.to_string_lossy()]);
+        threads::update_thread(&home, &id, |r| threads::edited(r, |m| drop(m.insert("folders".into(), listed.clone())))).unwrap();
+
+        let moved = move_thread(&home, &project, &id, "Acme", false, Some(Files::Move)).unwrap();
+        let dest = root.join("arcade");
+        let (game, notes) = (dest.join("Game"), dest.join("Notes"));
+        assert!(game.is_dir() && notes.is_dir());
+        let folders: Vec<String> = folders_of(&moved.record);
+        assert!(folders.contains(&game.to_string_lossy().into_owned()), "{folders:?}");
+        assert!(folders.contains(&notes.to_string_lossy().into_owned()), "{folders:?}");
+        assert!(folders.iter().all(|f| Path::new(f).is_dir()), "every folder on the thread is there: {folders:?}");
+        let linked = workspaces::folders(&data, &project);
+        assert!(linked.contains(&game.to_string_lossy().into_owned()), "{linked:?}");
         let _ = fs::remove_dir_all(&data);
     }
 
