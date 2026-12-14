@@ -4332,7 +4332,31 @@ impl Engine {
     /// Starts [target]'s chat as a pipe session under the chat's own key, so
     /// the app, the phone link and `readThreadChat` all find it where they
     /// look, with its output recorded into the transcript.
+    ///
+    /// A start takes a while (repos set up, the chat wired) after its target
+    /// was read, and the thread can move to another provider meanwhile. The
+    /// move ends the chats it finds under the thread's keys; one registered
+    /// after that is caught here, as the record is read again only once the
+    /// session is under its key, and is ended rather than run the operator's
+    /// work on an agent the thread is not on.
     async fn start_chat(self: &Arc<Self>, workspace: &Path, target: &ChatTarget) -> Result<String, String> {
+        let sid = self.launch_chat(workspace, target).await?;
+        let (ws, id) = (workspace.to_path_buf(), target.thread_id.clone());
+        let now_on = tokio::task::spawn_blocking(move || threads::resolve_chat(&ws, &id).ok().map(|t| t.provider)).await.ok().flatten();
+        match now_on {
+            Some(on) if on != target.provider => {
+                if let Some(recorder) = self.state.locked().sessions.get(&sid).and_then(|s| s.recorder.as_ref()) {
+                    recorder.stopped();
+                }
+                self.terminate(&sid).await;
+                log(format!("thread {}: its {} chat was stopped as it started, the thread being on {on} now", target.thread_id, target.provider));
+                Err(format!("the thread moved to {on} while its {} chat was starting", target.provider))
+            }
+            _ => Ok(sid),
+        }
+    }
+
+    async fn launch_chat(self: &Arc<Self>, workspace: &Path, target: &ChatTarget) -> Result<String, String> {
         // A thread still having its repos put on it is briefed once they are on;
         // the launch is marked till it ends, so a repo added meanwhile waits to see it up.
         let (_launch, settled) = self.setups.launch(&target.thread_id, Self::SETUP_WAIT).await;
