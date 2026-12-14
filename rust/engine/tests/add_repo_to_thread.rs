@@ -123,7 +123,9 @@ fn cuts_the_thread_branch_into_a_short_worktree_and_files_it() {
     assert_eq!(record["folders"], json!([folder]));
     assert_eq!(record["worktrees"][0], *w);
     let keys: Vec<&String> = record.as_object().unwrap().keys().collect();
-    assert_eq!(keys, ["id", "title", "dir", "origin", "folders", "worktrees", "mode"]);
+    assert_eq!(keys, ["id", "title", "dir", "origin", "folders", "worktrees", "mode", "spelt"]);
+    // The folder as it is spelt on disk, read once as it went on.
+    assert_eq!(record["spelt"][&folder], json!(repo.to_string_lossy()));
 
     let again = add(&s, "command-slate").expect("asked again");
     assert_eq!(again["status"], "existing");
