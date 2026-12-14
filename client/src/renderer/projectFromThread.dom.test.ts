@@ -188,6 +188,15 @@ test("a move into a project with files of its own asks first, and moves them as 
   assert.deepEqual(made()[0]!.body, { type: "moveThreadToSpace", workspaceDir: HOME, threadId: "t-game", toWorkspaceDir: GAMES, files: "reference" });
 });
 
+test("a move from one project to another asks nothing about files", async () => {
+  const TOOLS = "/data/workspaces/tools";
+  getState().workspaces.push({ workspaceDir: TOOLS, name: "Tools", label: "Tools", folders: [], threadsHome: false } as unknown as State["workspaces"][number]);
+  getState().spaceThreads = { [GAMES]: [{ id: "t-game", title: "Starlight dodge", dir: "t-game", ownFiles: true }] } as unknown as State["spaceThreads"];
+  await moveThreadToProject("t-game", GAMES, TOOLS);
+  assert.equal(getState().movingFiles, null);
+  assert.deepEqual(made()[0]!.body, { type: "moveThreadToSpace", workspaceDir: GAMES, threadId: "t-game", toWorkspaceDir: TOOLS });
+});
+
 test("closing the files question moves nothing", async () => {
   getState().threads.push({ id: "t-game", title: "Starlight dodge", dir: "t-game", ownFiles: true } as State["threads"][number]);
   await moveThreadToProject("t-game", HOME, GAMES);

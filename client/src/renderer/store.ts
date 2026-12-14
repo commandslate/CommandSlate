@@ -6190,7 +6190,8 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
   const space = state.workspaces.find((w) => w.workspaceDir === to);
   const project = space?.threadsHome ? l10n.projectless.heading : (space?.label ?? "");
   const title = record?.title ?? "";
-  const leavesHome = !space?.threadsHome;
+  // Only a thread leaving the Threads home for a project has files to ask about; project to project, it has none.
+  const leavesHome = isThreadsHome(from) && !space?.threadsHome;
   if (leavesHome && record?.ownFiles && !files) {
     set({ movingFiles: { threadId, from, to, title, project } });
     return;
