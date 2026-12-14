@@ -197,7 +197,8 @@ const longMarker = (harness: string, check: string) => join(tmpdir(), `cs-e2e-lo
 
 const longTurn = (marker: string, token: string) =>
   [
-    "A short release check. Run exactly this one shell command in the foreground and wait for it to finish (it takes 30 seconds):",
+    "A short release check. Run exactly this one shell command yourself, with your own shell tool, in the foreground, and wait for it to finish (it takes 30 seconds).",
+    "Do not hand it to slatectl, a run session or the background: this check needs your turn to stay busy while it runs.",
     `python3 -c "import time, pathlib; p = pathlib.Path('${marker}'); p.write_text('start'); time.sleep(30); p.write_text('end')"`,
     `Then reply with ${token} and nothing else.`,
   ].join("\n");
