@@ -6080,6 +6080,8 @@ impl Engine {
                 }
                 // One read after the exit takes what the last turn left.
                 if !running {
+                    // A repo asked for just before the process went is still added, and the result written.
+                    eng.serve_repo_request(&given, &workspace, &target).await;
                     // A turn seen running whose process went before it ended: its coordinator still hears.
                     if open_since > told_for {
                         eng.sub_thread_turn_ended(&given, &workspace, &target, open_since, Ending::Stopped).await;
