@@ -1170,14 +1170,10 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initia
     }
     let real = std::fs::canonicalize(path).map_err(|e| (ERROR_BAD_REQUEST, format!("{folder} cannot be read: {e}")))?;
     let real = without_verbatim_prefix(&real.to_string_lossy());
-    if within(&real, &on_disk(data_root)) {
-        return Err((ERROR_BAD_REQUEST, format!("{real} is CommandSlate's own data folder, which the app writes to; choose a folder of your own")));
-    }
-    if within(&real, &on_disk(Path::new(&worktrees_root(data_root)))) {
-        return Err((
-            ERROR_BAD_REQUEST,
-            format!("{real} is in CommandSlate's worktrees folder, where threads keep their checkouts; choose the repo itself"),
-        ));
+    let home = home_dir().map(|h| on_disk(Path::new(&h)));
+    let worktrees = on_disk(Path::new(&worktrees_root(data_root)));
+    if let Some(why) = off_limits(&real, home.as_deref(), &on_disk(data_root), &worktrees) {
+        return Err((ERROR_BAD_REQUEST, why));
     }
     let leaf = Path::new(&real).file_name().map(|n| n.to_string_lossy().to_lowercase());
     let inside = git(&real, &["rev-parse", "--is-inside-git-dir", "--is-bare-repository"], None);
@@ -1188,9 +1184,25 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initia
         }
         return Err((ERROR_BAD_REQUEST, format!("{real} is a repo's .git folder; choose the folder that holds it")));
     }
-    let top = inside.ok.then(|| git(&real, &["rev-parse", "--show-toplevel"], None)).filter(|t| t.ok).map(|t| on_disk(Path::new(t.stdout.trim())));
-    if top.is_some_and(|top| normalize_folder(&top) == normalize_folder(&real)) {
-        return Ok(real);
+    // Only git's own "not a git repository" is no repo: a repo git refuses to read (dubious ownership, a bad
+    // config or index) says why, and is never offered git init over it.
+    let unreadable = |run: &Run| {
+        let why = run.stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("git could not read it").trim().to_string();
+        (ERROR_BAD_REQUEST, format!("git cannot read {real}: {why}"))
+    };
+    let no_repo = |run: &Run| run.stderr.contains("not a git repository") && !Path::new(&real).join(".git").exists();
+    if !inside.ok {
+        if !no_repo(&inside) {
+            return Err(unreadable(&inside));
+        }
+    } else {
+        let top = git(&real, &["rev-parse", "--show-toplevel"], None);
+        if !top.ok {
+            return Err(unreadable(&top));
+        }
+        if normalize_folder(&on_disk(Path::new(top.stdout.trim()))) == normalize_folder(&real) {
+            return Ok(real);
+        }
     }
     if !initialise {
         return Err((ERROR_NOT_A_REPO, format!("{real} is not a git repo")));
@@ -1203,11 +1215,40 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initia
     Ok(real)
 }
 
+/// Why [real], a folder as spelt on disk, can never go on a thread from the
+/// folder dialog, or None. Refused: a filesystem or drive root and the
+/// [home] folder itself, which git init would make one repo of everything
+/// under them; CommandSlate's own data folder [data] and worktrees root
+/// [worktrees] and anything in them, which the engine writes; and any folder
+/// that holds either, which a git init would swallow. Every path is
+/// compared as [within] does.
+pub fn off_limits(real: &str, home: Option<&str>, data: &str, worktrees: &str) -> Option<String> {
+    let trimmed = real.trim_end_matches(['/', '\\']);
+    if Path::new(real).parent().is_none() || trimmed.is_empty() || (trimmed.len() == 2 && trimmed.ends_with(':')) {
+        return Some(format!("{real} is the root of a disk; choose a project folder"));
+    }
+    if home.is_some_and(|h| normalize_folder(h) == normalize_folder(real)) {
+        return Some(format!("{real} is your home folder, which holds everything else; choose a project folder in it"));
+    }
+    if within(real, data) {
+        return Some(format!("{real} is CommandSlate's own data folder, which the app writes to; choose a folder of your own"));
+    }
+    if within(real, worktrees) {
+        return Some(format!("{real} is in CommandSlate's worktrees folder, where threads keep their checkouts; choose the repo itself"));
+    }
+    if within(data, real) || within(worktrees, real) {
+        return Some(format!("{real} holds CommandSlate's own folders, which the app writes to; choose a project folder"));
+    }
+    None
+}
+
 /// Puts [folder], picked from anywhere on this machine ([picked_folder]),
 /// on thread [thread_id] as a workspace's repo goes on: a worktree on the
 /// thread's branch, or in place while the repo has no commits. The
 /// workspace's folders are left as they are. [initialise] is the
 /// operator's yes to making a folder that is not a repo's top one a repo.
+/// The thread is checked first ([thread_taking_repos]), so a refused add
+/// never git-inits anything.
 pub fn add_picked_folder_to_thread(
     data_root: &Path,
     workspace_dir: &str,
@@ -1217,8 +1258,26 @@ pub fn add_picked_folder_to_thread(
     branch_prefix: Option<&str>,
     branch: Option<&str>,
 ) -> Result<Value, WriteError> {
+    thread_taking_repos(data_root, workspace_dir, thread_id)?;
     let folder = picked_folder(data_root, workspace_dir, folder, initialise)?;
     add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, false)
+}
+
+/// Workspace [workspace_dir] and the record of thread [thread_id], when a
+/// repo can go on it: the workspace is known and writable here, and the
+/// thread is there and no sub-thread, which works in its parent's repos.
+fn thread_taking_repos(data_root: &Path, workspace_dir: &str, thread_id: &str) -> Result<(PathBuf, Value), WriteError> {
+    let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
+    threads::writable(&ws)?;
+    let record = threads::read_threads(&ws)
+        .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?
+        .into_iter()
+        .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id))
+        .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
+    if record.get("parentId").is_some_and(|p| !p.is_null()) {
+        return Err((ERROR_BAD_REQUEST, "a sub-thread works in its parent's repos".into()));
+    }
+    Ok((ws, record))
 }
 
 /// Adds [folder] to thread [thread_id] and cuts its worktree, once the folder is linked. Refused while an app
@@ -1274,17 +1333,8 @@ fn add_folder_to_thread(
 ) -> Result<Value, WriteError> {
     let named = branch.map(sanitize_branch_name).filter(|b| !b.is_empty());
     let prefix = branch_prefix.filter(|p| crate::thread_namer::KINDS.contains(p)).unwrap_or(BRANCH_PREFIX);
-    let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
     let folder = folder.to_string();
-    threads::writable(&ws)?;
-    let record = threads::read_threads(&ws)
-        .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?
-        .into_iter()
-        .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id))
-        .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
-    if record.get("parentId").is_some_and(|p| !p.is_null()) {
-        return Err((ERROR_BAD_REQUEST, "a sub-thread works in its parent's repos".into()));
-    }
+    let (ws, record) = thread_taking_repos(data_root, workspace_dir, thread_id)?;
     let reply = |record: Value, worktree: Option<Value>, status: &str, extra: Map<String, Value>| {
         let mut body = json!({
             "type": "repoAdded",

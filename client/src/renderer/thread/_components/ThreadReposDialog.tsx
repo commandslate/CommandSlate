@@ -51,7 +51,11 @@ export function ThreadReposDialog(props: {
   const unlisted = (thread.folders ?? []).filter((f) => !listed.some((w) => key(w) === key(f)));
   // On a thread here, one the workspace does not list is a folder chosen from anywhere (anyf1): a row too, so it can
   // come off. A remote thread's record holds its host's paths, read in a while, so its unlisted ones are not drawn.
-  const elsewhere = props.remote ? [] : unlisted;
+  // The record lowercases its folders: each is drawn as spelt on disk, from its worktree or its checkout here.
+  const checkouts = useStore((s) => s.checkouts);
+  const spelt = (f: string) =>
+    thread.worktrees?.find((w) => key(w.folder) === key(f))?.folder ?? checkouts.find((c) => !c.worktree && key(c.path) === key(f))?.path ?? f;
+  const elsewhere = props.remote ? [] : unlisted.map(spelt);
   const all = [...listed, ...elsewhere];
   const [ticked, setTicked] = useState(() => new Set((thread.folders ?? []).map(key)));
   const [query, setQuery] = useState("");
