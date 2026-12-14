@@ -263,14 +263,14 @@ fn same_dir(a: &str, b: &str) -> bool {
     crate::worktrees::normalize_folder(&canonical(a)) == crate::worktrees::normalize_folder(&canonical(b))
 }
 
-/// Prepares one folder: `git init` where it is no repo, or
-/// sits inside another repo that tracks none of its files, then its plan.
-/// Nothing is committed. The error is the refusal's `sentence`.
 /// [folder] made a git repo unless it is one, as `create_project` makes one.
 pub(crate) fn make_repo(folder: &str) -> Result<(), String> {
     prepare_repo(folder).map(|_| ())
 }
 
+/// Prepares one folder: `git init` where it is no repo, or
+/// sits inside another repo that tracks none of its files, then its plan.
+/// Nothing is committed. The error is the refusal's `sentence`.
 fn prepare_repo(folder: &str) -> Result<Prepared, String> {
     let name = leaf(folder);
     let git = |args: &[&str]| crate::worktrees::git(folder, args, Some(GIT_TIMEOUT));
