@@ -5610,6 +5610,50 @@ export async function addRepoToThread(folder: string): Promise<void> {
 }
 
 /**
+ * Whether the open thread can take a folder from anywhere on this computer
+ * (anyf1): this computer's engine says so, and the thread runs here, as the
+ * folder dialog only sees this computer's folders.
+ */
+export const canChooseAnyFolder = (s: State, threadId: string | null | undefined = s.threadId): boolean =>
+  !!threadId && !s.remoteThreadHosts[threadId] && capsOf(s, threadId).includes("anyf1");
+
+/**
+ * The folders the operator picks in the folder dialog, each put on the open
+ * thread wherever it is on this computer (anyf1). One that is not a git repo
+ * goes on only if [initialise] says yes, once git init has run in it; a no
+ * leaves it off. The first refusal stops the rest, and is said under the
+ * composer as a failed add is.
+ */
+export async function chooseFoldersForThread(initialise: (folder: string) => Promise<boolean>): Promise<void> {
+  const { workspaceDir, threadId } = state;
+  if (!workspaceDir || !threadId) return;
+  const t = l10n.repoStrip;
+  const add = (folder: string) => ask({ type: "addRepoToThread", workspaceDir, threadId, folder, anywhere: true }, "repoAdded");
+  let added = 0;
+  try {
+    const picked = await bridge.pickFolders({ message: t.chooseFolderMessage, prompt: t.chooseFolderPrompt, many: true });
+    for (const folder of picked) {
+      try {
+        await add(folder);
+      } catch (e) {
+        if (!(e instanceof Refused && e.code === "notARepo")) throw e;
+        if (!(await initialise(folder))) continue;
+        const [init] = await initRepos([folder]);
+        if (init?.error) throw new Error(init.error);
+        await add(folder);
+      }
+      added++;
+    }
+  } catch (e) {
+    if (added > 0) await reposMoved(threadId);
+    const why = actionFailed("worktrees", "Could not put a chosen folder on the thread", e);
+    if (state.threadId === threadId) set({ sendError: why });
+    return;
+  }
+  if (added > 0) await reposMoved(threadId);
+}
+
+/**
  * Makes [folders] the open thread's repos, as the thread folders dialog
  * saves: each one ticked is added in a worktree, each one unticked comes off
  * with its worktree left on disk. A refusal stops at that repo and throws,

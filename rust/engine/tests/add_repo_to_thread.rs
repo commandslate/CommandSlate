@@ -6,7 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use cs_engine::worktrees::{add_repo_to_thread, add_repo_to_thread_as, catch_up, name_thread_branch, remove_repo_from_thread, MARKER_FILE};
+use cs_engine::worktrees::{
+    add_picked_folder_to_thread, add_repo_to_thread, add_repo_to_thread_as, catch_up, name_thread_branch, remove_repo_from_thread, MARKER_FILE,
+};
 use serde_json::{json, Value};
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -646,4 +648,108 @@ fn threads_cut_at_once_with_one_branch_name_each_get_their_own() {
     let mut branches: Vec<&str> = statuses.iter().map(|s| s.rsplit(' ').next().unwrap()).collect();
     branches.sort();
     assert_eq!(branches, ["feature/same", "feature/same-2", "feature/same-3", "feature/same-4"], "{statuses:?}");
+}
+
+// ---- a folder the operator picked from anywhere (anyf1)
+
+fn pick(s: &Scratch, folder: &Path) -> Result<Value, (&'static str, String)> {
+    add_picked_folder_to_thread(&s.root.join("data"), &s.workspace.to_string_lossy(), "t-122d962f533e30e2", &folder.to_string_lossy(), None, None)
+}
+
+/// A git repo with one commit at [dir], outside every workspace.
+fn outside_repo(dir: &Path) -> PathBuf {
+    fs::create_dir_all(dir).unwrap();
+    git(dir, &["init", "-q"]);
+    fs::write(dir.join("README"), "hi\n").unwrap();
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-q", "-m", "first"]);
+    fs::canonicalize(dir).unwrap()
+}
+
+#[test]
+fn a_picked_repo_outside_the_workspace_gets_a_worktree_and_the_workspace_is_left_alone() {
+    let s = scratch("pick-outside", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("tools"));
+    let before = cs_engine::threads::workspaces(&s.root.join("data")).unwrap();
+
+    let reply = pick(&s, &repo).expect("picked");
+    assert_eq!(reply["status"], "created");
+    assert_eq!(reply["folder"], repo.to_string_lossy().as_ref());
+    let path = reply["worktree"]["path"].as_str().unwrap();
+    assert_eq!(git(Path::new(path), &["rev-parse", "--abbrev-ref", "HEAD"]), "thread/t-122d962f533e30e2");
+    let rec = &stored(&s)[0];
+    assert_eq!(rec["folders"], json!([cs_engine::worktrees::normalize_folder(&repo.to_string_lossy())]));
+    // Not linked to the space: it is the thread's alone.
+    assert_eq!(cs_engine::threads::workspaces(&s.root.join("data")).unwrap(), before);
+
+    // It comes off as any repo does.
+    let off =
+        remove_repo_from_thread(&s.root.join("data"), &s.workspace.to_string_lossy(), "t-122d962f533e30e2", &repo.to_string_lossy(), false, &[]);
+    assert!(off.is_ok(), "{off:?}");
+    assert!(stored(&s)[0]["folders"].as_array().is_none_or(|f| f.is_empty()));
+}
+
+#[test]
+fn a_picked_workspace_folder_goes_on_as_the_workspace_spells_it() {
+    let s = scratch("pick-listed", &["app"], thread("Ship it"));
+    let reply = pick(&s, &s.root.join("src").join("app")).expect("picked");
+    assert_eq!(reply["folder"], s.root.join("src").join("app").to_string_lossy().as_ref());
+    assert_eq!(reply["status"], "created");
+}
+
+#[test]
+fn a_picked_folder_that_is_no_repo_is_refused_as_not_a_repo_and_nothing_changes() {
+    let s = scratch("pick-plain", &["app"], thread("Ship it"));
+    let plain = s.root.join("elsewhere").join("notes");
+    fs::create_dir_all(&plain).unwrap();
+    let before = stored(&s);
+    let (code, why) = pick(&s, &plain).unwrap_err();
+    assert_eq!(code, "notARepo", "{why}");
+    assert_eq!(stored(&s), before);
+
+    // Once git init has run in it (the app's yes), it goes on in place: it has no commit to branch from.
+    git(&plain, &["init", "-q"]);
+    let reply = pick(&s, &plain).expect("picked once a repo");
+    assert_eq!(reply["status"], "added");
+    assert!(reply.get("worktree").is_none());
+}
+
+#[test]
+fn a_picked_folder_inside_a_repo_or_missing_is_refused() {
+    let s = scratch("pick-inner", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("tools"));
+    let inner = repo.join("src");
+    fs::create_dir_all(&inner).unwrap();
+    let (code, why) = pick(&s, &inner).unwrap_err();
+    assert_eq!(code, "badRequest");
+    assert!(why.contains("inside the git repo"), "{why}");
+
+    let (code, _) = pick(&s, &s.root.join("not-there")).unwrap_err();
+    assert_eq!(code, "badRequest");
+    let (code, _) = pick(&s, Path::new("relative/path")).unwrap_err();
+    assert_eq!(code, "badRequest");
+}
+
+#[test]
+fn commandslates_own_data_folder_and_anything_in_it_is_refused() {
+    let s = scratch("pick-data", &["app"], thread("Ship it"));
+    let data = s.root.join("data");
+    // Even a repo there: the engine writes to that folder.
+    let inside = outside_repo(&data.join("plugins").join("mine"));
+    let before = stored(&s);
+    for folder in [data.clone(), inside] {
+        let (code, why) = pick(&s, &folder).unwrap_err();
+        assert_eq!(code, "badRequest");
+        assert!(why.contains("CommandSlate's own data folder"), "{why}");
+    }
+    assert_eq!(stored(&s), before);
+}
+
+#[test]
+fn a_repo_anywhere_but_the_data_folder_is_accepted_as_spelt_on_disk() {
+    // Only the data folder is refused: no home or root check, so a repo beside the data folder goes on.
+    let s = scratch("pick-beside", &["app"], thread("Ship it"));
+    let home = outside_repo(&s.root.join("beside-data"));
+    let reply = cs_engine::worktrees::picked_folder(&s.root.join("data"), &s.workspace.to_string_lossy(), &home.to_string_lossy());
+    assert_eq!(reply.unwrap(), home.to_string_lossy());
 }

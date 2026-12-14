@@ -3026,6 +3026,16 @@ export const l10n = {
     reposBehind: (n: number) => (n === 1 ? "1 repo is behind its base." : `${n} repos are behind their base.`),
     unreadable: (name: string, error: string) => `${name}: git could not read it. ${error}`,
     editRepos: "Add or remove repos on this thread",
+    // A folder from anywhere on this computer (anyf1).
+    addFolder: "Add folder",
+    chooseFolder: "Choose a folder…",
+    chooseFolderHint: "Put any git repo on this computer on this thread.",
+    chooseFolderMessage: "Choose folders for this thread",
+    chooseFolderPrompt: "Add",
+    initTitle: "Make it a git repo?",
+    initBody: (name: string) => `${name} isn't a git repo. Initialise one here? The thread then works in it directly, as a new repo with no commits has no branch to work on.`,
+    initAction: "Initialise",
+    initSkip: "Don't add it",
   },
   // The thread folders dialog.
   threadRepos: {
