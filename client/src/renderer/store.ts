@@ -104,7 +104,7 @@ import { AUTO_SUSPEND_GRACE_DEFAULT, settingOf } from "./lib/settings.ts";
 import { gridIn } from "./terminal/_lib/grid.ts";
 import { NoticeCenter, noticeSettingsOf, routeNotice, TEAMMATE_PREFIX, type NoticeKind } from "./notices/agentNotices.ts";
 import { formatBytes } from "./lib/bytes.ts";
-import { isWithin, leaf, parent, samePath } from "./lib/paths.ts";
+import { folderName, isWithin, leaf, parent, samePath } from "./lib/paths.ts";
 import { hostFoldersOf, isUnder, localFolderOf, remoteRepoStates, remoteRouteOf, type RemoteRepoState, type RemoteRouteContext } from "./lib/remoteRoute.ts";
 import { HostSpaces, hostSessionsHere } from "./lib/remoteSessions.ts";
 import { coalesce } from "./lib/coalesce.ts";
@@ -2211,16 +2211,19 @@ async function describeElsewhere(ref: ThreadRef, from: string): Promise<ThreadRe
   const computer = from === "local" ? await thisComputerName() : (state.environments.find((e) => e.id === from)?.name ?? l10n.environments.remoteHost);
   const worktrees = record.worktrees ?? [];
   const named = (folder: string) => worktrees.find((w) => w.folder.toLowerCase() === folder.toLowerCase());
-  const folders = [...new Set([...(record.folders ?? []), ...worktrees.map((w) => w.folder)].map((f) => f))];
+  // The record keeps its folders lowercased and a worktree its own spelling: one repo either way.
+  const kept = record.folders ?? [];
+  const folders = [...kept, ...worktrees.map((w) => w.folder).filter((f) => !kept.some((k) => samePath(k, f)))];
   const repos = await Promise.all(
     folders.map(async (folder) => {
       const w = named(folder);
-      if (!w?.branch) return { name: leaf(folder) };
+      const name = folderName(record, folder);
+      if (!w?.branch) return { name };
       const pushed = await ask({ type: "gitWrite", dir: w.path, op: "push" }, "gitWritten", from).then(
         (r) => (r.ok ? { pushed: true } : { pushed: false, pushNote: r.message || "git said no" }),
         (e: Error) => ({ pushed: false, pushNote: e.message }),
       );
-      return { name: leaf(folder), branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}), ...pushed };
+      return { name, branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}), ...pushed };
     }),
   );
   return { ...ref, elsewhere: { computer, state: refState(record), repos } };
@@ -6111,17 +6114,26 @@ export async function startProjectlessThread(): Promise<void> {
   await startEmptyThread(dir);
 }
 
+/** A folder as threads' folders are compared: either slash, no trailing one, any case. */
+const folderKey = (folder: string | undefined): string => (folder ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
 /**
  * Why [thread] cannot move to another project, or null when it can: the
  * engine's rule (threads_home::why_not_movable), said before it is asked.
  * Checkouts belong to a project's repos, so only a thread with none moves.
  * A thread with no project (it says ownFiles) is the exception: the repos it
- * made in its own folder are its files, and it moves only once it has some.
+ * made in its own folder are its files, and it moves only once it has some
+ * or has folders from elsewhere (customFolders), which go with it linked
+ * where they are, its worktrees of them kept.
  */
 export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
   if (thread.parentId) return l10n.projectless.notMovableSub;
-  if (thread.ownFiles === false) return l10n.projectless.notMovableEmpty;
-  const repos = (thread.ownFiles === undefined && (thread.folders?.length ?? 0) > 0) || (thread.worktrees?.length ?? 0) > 0;
+  const custom = new Set((thread.customFolders ?? []).map(folderKey));
+  if (thread.ownFiles === false && custom.size === 0) return l10n.projectless.notMovableEmpty;
+  const repos =
+    thread.ownFiles === undefined
+      ? (thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0
+      : (thread.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder)));
   if (repos) return l10n.projectless.notMovableRepos;
   if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
   if (thread.dir === ".") return l10n.projectless.notMovableOwn;
@@ -6277,9 +6289,11 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
     return "asked";
   }
   let filesAt: string | undefined;
+  let linked: string[] = [];
   try {
     const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
     filesAt = moved.filesAt;
+    linked = moved.linked ?? [];
   } catch (e) {
     // The thread made files since the list was read: asked now.
     if (e instanceof Refused && e.code === "filesChoice") {
@@ -6292,10 +6306,12 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
   selectWorkspace(to);
   await loadThreads();
   void loadWorkingWorkspaces();
-  if (filesAt) void loadWorkspaces();
+  if (filesAt || linked.length > 0) void loadWorkspaces();
   selectThread(threadId);
   const where = filesAt ? (files === "move" ? l10n.projectless.filesMoved(filesAt) : l10n.projectless.filesKept(filesAt)) : null;
-  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : [])]);
+  // Folders from elsewhere were linked into the project where they are, never moved.
+  const links = linked.map((folder) => l10n.projectless.folderLinked(folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder, project));
+  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : []), ...links]);
   return "moved";
 }
 

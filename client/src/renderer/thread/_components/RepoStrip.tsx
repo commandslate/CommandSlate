@@ -8,7 +8,7 @@ import { ChevronDown, ChevronUp, FileDiff, Folder, FolderOpen, FolderPlus, Folde
 import { useState } from "react";
 
 import type { Checkout } from "../../../engine/wire.ts";
-import { leaf } from "../../lib/paths.ts";
+import { leaf, repoName } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
 import { DiffCount } from "../../sidebar/_components/DiffCount.tsx";
 import { DiffDialog } from "../../source-control/_components/DiffDialog.tsx";
@@ -109,15 +109,15 @@ export function RepoStrip(props: {
           <div className={styles.menu} data-panel="repo-strip">
             {checkouts.map((c) =>
               c.error ? (
-                <MenuItem key={c.folder} icon={<FolderX size={14} />} disabled hint={t.unreadable(leaf(c.folder), c.error)} onClick={() => {}}>
-                  {leaf(c.folder)}
+                <MenuItem key={c.folder} icon={<FolderX size={14} />} disabled hint={t.unreadable(repoName(c), c.error)} onClick={() => {}}>
+                  {repoName(c)}
                 </MenuItem>
               ) : (
                 <div key={c.folder} className={styles.repo} data-repo={leaf(c.folder)}>
                   <div className={styles.head}>
                     <Folder size={14} className={styles.icon} />
                     <span className={styles.lines}>
-                      <span className={styles.name}>{leaf(c.folder)}</span>
+                      <span className={styles.name}>{repoName(c)}</span>
                       <span className={styles.facts}>{c.base ? t.branchWithBase(c.branch ?? "?", c.base) : (c.branch ?? "?")}</span>
                       <span className={styles.facts}>
                         {(c.behindBase ?? 0) > 0 ? t.countsBehind(c.changed ?? 0, c.ahead ?? 0, c.behindBase!) : t.counts(c.changed ?? 0, c.ahead ?? 0)}

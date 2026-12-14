@@ -612,6 +612,14 @@ export type ThreadRecord = {
    * Never written to threads.json.
    */
   ownFiles?: boolean;
+  /**
+   * home1, in the threads reply only: the folders a thread of the Threads home
+   * has on it from elsewhere on this computer (Add folder, add_repo_to_thread
+   * by path), outside its own folder. It moves into a project with them: each
+   * is linked into the project where it is, its worktree kept. Never written to
+   * threads.json.
+   */
+  customFolders?: string[];
   archivedAt?: string;
   /**
    * merged or abandoned; absent means open.
@@ -1027,7 +1035,16 @@ export type WorktreeUsageRow = {
  * fields absent, when the path is missing or not a work tree.
  */
 export type Checkout = {
+  /**
+   * The repo as the thread's record keeps it: lowercased on a case-insensitive
+   * disk. A key, not for showing.
+   */
   folder: string;
+  /**
+   * The repo's name as spelt on disk, to show. Older engines send none; a
+   * client falls back to folder's leaf.
+   */
+  name?: string;
   path: string;
   /**
    * The thread's own worktree rather than the main checkout.
@@ -11275,6 +11292,12 @@ export type ThreadMovedToSpaceReply = {
    * they moved to, or the folder they were left in.
    */
   filesAt?: string;
+  /**
+   * The thread's folders from elsewhere on this computer that were linked into
+   * the project where they are, as it left the Threads home: never moved,
+   * copied or made a repo again.
+   */
+  linked?: string[];
 };
 
 /**

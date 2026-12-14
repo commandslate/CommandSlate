@@ -15,7 +15,8 @@ import styles from "./FileTree.module.scss";
 import { FolderRows } from "./FolderRows.tsx";
 import { TreeRow } from "./TreeRow.tsx";
 
-export function FileTree(props: { repos: string[]; explorer: ExplorerState }) {
+/** [repos] are the names the repos are asked for by; [names] how each is shown, as spelt on disk. */
+export function FileTree(props: { repos: string[]; names?: Record<string, string>; explorer: ExplorerState }) {
   const { repos, explorer } = props;
   const [query, setQuery] = useState("");
   const [reads, setReads] = useState(0);
@@ -46,7 +47,7 @@ export function FileTree(props: { repos: string[]; explorer: ExplorerState }) {
             return (
               <div key={repo}>
                 <TreeRow
-                  name={repo}
+                  name={props.names?.[repo] ?? repo}
                   depth={0}
                   root
                   folder={open ? "open" : "closed"}

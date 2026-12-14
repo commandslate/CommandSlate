@@ -6,7 +6,7 @@
 import { Ellipsis, GitFork } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { leaf } from "../lib/paths.ts";
+import { leaf, repoName } from "../lib/paths.ts";
 import { l10n } from "../l10n.ts";
 import { deckCheckouts, useStore } from "../store.ts";
 import { EmptyState } from "../ui/EmptyState.tsx";
@@ -50,7 +50,7 @@ export function SourceControl() {
           <div key={checkout.folder} className={styles.repo} aria-current={checkout.folder === current?.folder}>
             <button className={styles.pick} disabled={!!checkout.error} data-repo={leaf(checkout.folder)} onClick={() => setPicked(checkout.folder)}>
               <GitFork size={14} />
-              <span className={styles.name}>{leaf(checkout.folder)}</span>
+              <span className={styles.name}>{repoName(checkout)}</span>
               <span className={styles.where}>
                 {checkout.error ?? l10n.checkoutLine(checkout.branch ?? l10n.detached, checkout.worktree ? l10n.worktree : l10n.mainCheckout)}
               </span>

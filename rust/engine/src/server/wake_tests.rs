@@ -60,7 +60,7 @@ fn on_a_turn(name: &str, provider: &str) -> Board {
         exited: watch::channel(false).0,
         reaped: watch::channel(false).0,
         cwd: String::new(),
-        recorder: matches!(provider, "claude" | "antigravity").then(|| {
+        recorder: matches!(provider, "claude" | "antigravity" | "codex").then(|| {
             let recorder = thread_chat::Recorder::start(workspace.clone(), target.clone(), "s-turn".into(), thread_chat::Conversation::Thread);
             recorder.turn_started(None);
             recorder
@@ -140,17 +140,23 @@ impl Board {
         self.engine.queue_turn_request(0, m.as_object().unwrap(), None).await;
     }
 
-    /// The Claude chat's running turn ends, as its result line ends it.
+    /// The chat's running turn ends, as its result line ends it: Claude's
+    /// `result`, Codex's `turn/completed`.
     async fn end_turn(&self) {
         static SEQ: AtomicI64 = AtomicI64::new(1);
         {
             let st = self.engine.state.locked();
             let recorder = st.sessions["s-turn"].recorder.as_ref().unwrap();
-            let line = json!({"type": "result", "subtype": "success", "is_error": false, "result": "done", "session_id": "conv-1"});
+            let line = match self.target.provider.as_str() {
+                "codex" => json!({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}}),
+                _ => json!({"type": "result", "subtype": "success", "is_error": false, "result": "done", "session_id": "conv-1"}),
+            };
             recorder.line(SEQ.fetch_add(1, Ordering::SeqCst), line.to_string().as_bytes());
         }
+        // A chat being relaunched reads as on a turn until it is up again; its own turn is what ends here.
+        let relaunching = || self.engine.wakes.waking(&self.target.session_key()) && !self.engine.turn_open("s-turn");
         for _ in 0..300 {
-            if !self.engine.on_turn(&self.target) {
+            if !self.engine.on_turn(&self.target) || relaunching() {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -208,10 +214,36 @@ async fn queued_turns_are_kept_on_disk_and_go_one_turn_each_in_order_as_turns_en
 /// A repo taken off (or put on) a thread mid-turn ends no turn: the chat is
 /// relaunched with the change only once its turn is over, the relay held
 /// behind the turn. The 0.1.4 run's Codex turn was killed
-/// (exit -9) by a kill the app sent right after a folder went on.
+/// (exit -9) by a kill the app sent right after a folder went on; with the
+/// kill gone, Codex's app-server, long-lived as Claude's chat is, kept the
+/// folders it was launched with until the engine relaunched it too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_repo_change_mid_turn_kills_no_turn_and_relaunches_the_chat_once_it_ends() {
-    let board = on_a_turn("repo-mid-turn", "claude");
+async fn a_repo_change_mid_turn_kills_no_claude_turn_and_relaunches_the_chat_once_it_ends() {
+    repo_change_mid_turn("claude").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_mid_turn_kills_no_codex_turn_and_relaunches_its_app_server_once_it_ends() {
+    repo_change_mid_turn("codex").await;
+}
+
+/// A chat that is a process per turn launches each turn with the repos as
+/// they are: a repo change relaunches nothing, and its turn runs on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_relaunches_no_chat_that_is_a_process_per_turn() {
+    let board = on_a_turn("repo-grok", "grok");
+    let ws = board.root.join("workspaces").join("board");
+    let repo = board.root.join("repo").to_string_lossy().into_owned();
+    crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
+    let m = json!({"workspaceDir": board.given, "threadId": "t-wake", "folder": repo});
+    board.engine.remove_repo(0, m.as_object().unwrap(), None).await;
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    assert!(board.engine.state.locked().sessions["s-turn"].running(), "its turn's process is not ended");
+    assert!(!board.engine.wakes.waking(&board.target.session_key()), "nothing is relaunched");
+}
+
+async fn repo_change_mid_turn(provider: &str) {
+    let board = on_a_turn(&format!("repo-mid-turn-{provider}"), provider);
     let ws = board.root.join("workspaces").join("board");
     let repo = board.root.join("repo").to_string_lossy().into_owned();
     crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
@@ -229,18 +261,75 @@ async fn a_repo_change_mid_turn_kills_no_turn_and_relaunches_the_chat_once_it_en
         assert!(st.sessions["s-turn"].running(), "the turn's process is not ended");
     }
     assert!(board.engine.on_turn(&board.target), "the turn is still running");
-    assert!(!board.engine.wakes.waking(&key), "the relaunch waits for the turn");
+    assert!(board.engine.wakes.held(&key), "the relaunch waits for the turn");
     assert!(board.written().is_empty(), "the relay is not written into the running turn");
 
-    // Once it ends, the relaunch begins, carrying the change as its first send.
+    // Messages sent quickly after the change, however many: each waits for
+    // the chat started again, behind the relay, none in the chat to be ended.
+    for (i, text) in ["first", "second", "third"].into_iter().enumerate() {
+        board.send(text, &format!("c-mid-{provider}-{i}")).await;
+    }
+    let waiting = |board: &Board| {
+        board.engine.wakes.peek(&key, |s| match &s.turn {
+            WakeTurn::Thread { text, .. } => text.clone(),
+            WakeTurn::Teammate { sent, .. } => sent.clone(),
+        })
+    };
+    let held = waiting(&board);
+    assert_eq!(held.len(), 4, "{held:?}");
+    assert!(held[0].contains("took") && held[0].contains("off this thread"), "the relay first: {held:?}");
+    assert_eq!(held[1..], ["first", "second", "third"]);
+    assert!(board.written().is_empty(), "no send is written into the running turn");
+    let transcript = std::fs::read_to_string(board.target.transcript()).unwrap_or_default();
+    assert!(!transcript.contains("\"first\""), "no send is kept ahead of the relay");
+
+    // Once it ends, the relaunch begins, carrying the change and the sends, in order.
     board.end_turn().await;
     for _ in 0..300 {
-        if board.engine.wakes.waking(&key) {
+        if !board.engine.wakes.held(&key) {
+            assert!(board.engine.wakes.waking(&key), "the relaunch is in flight");
+            assert!(board.written().is_empty(), "nothing went to the chat it ends");
             return;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("the chat was not relaunched once its turn ended");
+}
+
+/// A repo change while a launch is in flight (a pre-warm, or a send's) and
+/// two quick sends after it: the launch hands over only what was sent to it
+/// before, and both sends wait behind the relay for the chat started again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sends_made_while_a_launch_is_in_flight_after_a_repo_change_wait_for_the_chat_started_again() {
+    let board = on_a_turn("repo-in-flight", "claude");
+    board.end_turn().await;
+    let key = board.target.session_key();
+    assert!(board.engine.wakes.begin_prewarm(&key, 2), "a launch in flight");
+    board.engine.relaunch_with_repo(
+        &board.given,
+        &board.root.join("workspaces").join("board"),
+        &board.target,
+        "s-turn".into(),
+        "The operator put repo on this thread.".into(),
+    );
+    assert!(board.engine.wakes.held(&key), "the relaunch waits for the launch");
+    board.send("one", "c-flight-1").await;
+    board.send("two", "c-flight-2").await;
+    let texts = board.engine.wakes.peek(&key, |s| match &s.turn {
+        WakeTurn::Thread { text, .. } => text.clone(),
+        WakeTurn::Teammate { sent, .. } => sent.clone(),
+    });
+    assert_eq!(texts, ["The operator put repo on this thread.", "one", "two"]);
+    // The launch in flight is done and hands over nothing of theirs.
+    assert_eq!(board.engine.wakes.next(&key).map(|b| b.len()), None);
+    for _ in 0..300 {
+        if !board.engine.wakes.held(&key) {
+            assert!(board.written().is_empty(), "nothing went to the chat it ends");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the relaunch did not begin once the launch was done");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

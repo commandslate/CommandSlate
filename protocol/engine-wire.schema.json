@@ -1216,6 +1216,7 @@
         "folders": { "type": "array", "items": { "type": "string" } },
         "worktrees": { "type": "array", "items": { "$ref": "#/$defs/ThreadWorktree" } },
         "ownFiles": { "type": "boolean", "description": "home1, in the threads reply only: a thread of the Threads home has made files or a repo in its own folder; only then does it move into a project. Never written to threads.json." },
+        "customFolders": { "type": "array", "items": { "type": "string" }, "description": "home1, in the threads reply only: the folders a thread of the Threads home has on it from elsewhere on this computer (Add folder, add_repo_to_thread by path), outside its own folder. It moves into a project with them: each is linked into the project where it is, its worktree kept. Never written to threads.json." },
         "archivedAt": { "type": "string" },
         "outcome": { "type": "string", "description": "merged or abandoned; absent means open." },
         "pinned": { "type": "boolean" },
@@ -1482,7 +1483,8 @@
       "type": "object",
       "description": "One repo on a thread and the checkout it works in. error is set, and the git fields absent, when the path is missing or not a work tree.",
       "properties": {
-        "folder": { "type": "string" },
+        "folder": { "type": "string", "description": "The repo as the thread's record keeps it: lowercased on a case-insensitive disk. A key, not for showing." },
+        "name": { "type": "string", "description": "The repo's name as spelt on disk, to show. Older engines send none; a client falls back to folder's leaf." },
         "path": { "type": "string" },
         "worktree": { "type": "boolean", "description": "The thread's own worktree rather than the main checkout." },
         "branch": { "type": ["string", "null"], "description": "null for a detached HEAD." },
@@ -6885,7 +6887,8 @@
         "workspaceDir": { "type": "string", "description": "The workspace it left." },
         "toWorkspaceDir": { "type": "string" },
         "thread": { "$ref": "#/$defs/ThreadRecord" },
-        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." }
+        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." },
+        "linked": { "type": "array", "items": { "type": "string" }, "description": "The thread's folders from elsewhere on this computer that were linked into the project where they are, as it left the Threads home: never moved, copied or made a repo again." }
       },
       "required": ["workspaceDir", "toWorkspaceDir", "thread"]
     },

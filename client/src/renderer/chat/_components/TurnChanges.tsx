@@ -47,15 +47,17 @@ export function TurnChanges(props: { turn: Turn }) {
   const layout = useCardLayout();
   const [showing, setShowing] = useState<string | null>(null);
   // The checkouts this turn touched, as the thread has them now.
-  const touched = checkouts.filter((c) => !c.error && turn.repos.some((r) => r.name === leaf(c.folder)));
+  // A turn names a repo as spelt on disk and the thread keeps its folders lowercased, so they pair in any case.
+  const named = (c: { folder: string }, name: string) => leaf(c.folder).toLowerCase() === name.toLowerCase();
+  const touched = checkouts.filter((c) => !c.error && turn.repos.some((r) => named(c, r.name)));
   const shown = touched.find((c) => c.folder === showing);
   return (
     <>
       <TurnCard
         turn={turn}
         layout={layout}
-        openable={touched.map((c) => leaf(c.folder))}
-        onOpen={(repo) => setShowing(touched.find((c) => leaf(c.folder) === repo)?.folder ?? null)}
+        openable={turn.repos.filter((r) => touched.some((c) => named(c, r.name))).map((r) => r.name)}
+        onOpen={(repo) => setShowing(touched.find((c) => named(c, repo))?.folder ?? null)}
         onViewTurn={() => {
           pickTurn(turn.id);
           showSurface("turns");

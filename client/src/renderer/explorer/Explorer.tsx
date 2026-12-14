@@ -5,7 +5,7 @@
 import { FolderTree } from "lucide-react";
 
 import { FileLinks } from "../chat/_lib/fileLinks.ts";
-import { leaf } from "../lib/paths.ts";
+import { leaf, repoName } from "../lib/paths.ts";
 import { l10n } from "../l10n.ts";
 import { browsable, deckCheckouts, explorerKey, fileKey, NO_EXPLORER, useStore } from "../store.ts";
 import { EmptyState } from "../ui/EmptyState.tsx";
@@ -20,7 +20,10 @@ export function Explorer() {
   const checkouts = useStore(deckCheckouts);
   const explorer = useStore((s) => s.explorers[explorerKey(s) ?? ""]) ?? NO_EXPLORER;
   const view = useStore((s) => s.view);
-  const repos = checkouts.filter((c) => browsable(view, c)).map((c) => leaf(c.folder));
+  const browsed = checkouts.filter((c) => browsable(view, c));
+  // A repo is asked for by its folder's leaf; it is shown as spelt on disk.
+  const repos = browsed.map((c) => leaf(c.folder));
+  const names = Object.fromEntries(browsed.map((c) => [leaf(c.folder), repoName(c)]));
 
   if (repos.length === 0)
     return (
@@ -44,7 +47,7 @@ export function Explorer() {
             })}
           </div>
         )}
-        {(explorer.tree || !files) && <FileTree key={threadId} repos={repos} explorer={explorer} />}
+        {(explorer.tree || !files) && <FileTree key={threadId} repos={repos} names={names} explorer={explorer} />}
       </div>
       </FileLinks.Provider>
     </div>
