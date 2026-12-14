@@ -75,13 +75,15 @@ fn probe_budget(_launch: &ServerLaunch) -> std::time::Duration {
 }
 
 /// Starts [launch], says MCP `initialize` and asks `tools/list`: Ok with how
-/// many tools it lists, else why it could not.
+/// many tools it lists, else why it could not. The server is told it is a
+/// probe (`PROBE_ENV`), so it serves no pane and makes no workspace.
 fn probe(launch: &ServerLaunch, cwd: &Path, budget: std::time::Duration) -> Result<usize, String> {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::process::{Command, Stdio};
     use std::sync::mpsc;
     let mut child = Command::new(&launch.command)
         .args(&launch.args)
+        .env(crate::mcp_server::context::PROBE_ENV, "1")
         .current_dir(cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -197,9 +199,10 @@ fn checked() -> &'static std::sync::Mutex<Checked> {
 /// Whether [launch] starts a server that answers: probed once per launch
 /// (a rebuilt exe or an edited script is a new one) and kept for the
 /// engine's run, a failure for `FAILED_CHECK_KEPT`. Callers wait on one
-/// probe rather than start their own.
-pub fn check(launch: &ServerLaunch, cwd: &Path) -> Result<(), String> {
-    check_with(launch, FAILED_CHECK_KEPT, |launch| probe(launch, cwd, probe_budget(launch)).map(|_| ()))
+/// probe rather than start their own. It runs in the system's temp folder,
+/// never the app's data, which a server reads as a workspace's root.
+pub fn check(launch: &ServerLaunch) -> Result<(), String> {
+    check_with(launch, FAILED_CHECK_KEPT, |launch| probe(launch, &std::env::temp_dir(), probe_budget(launch)).map(|_| ()))
 }
 
 fn check_with(launch: &ServerLaunch, failure_kept: std::time::Duration, run: impl FnOnce(&ServerLaunch) -> Result<(), String>) -> Result<(), String> {
@@ -222,7 +225,7 @@ fn check_with(launch: &ServerLaunch, failure_kept: std::time::Duration, run: imp
 /// [locate] and [check] together: a launch known to answer, or why not.
 pub fn working(data_root: &Path) -> Result<ServerLaunch, String> {
     let launch = locate(data_root)?;
-    check(&launch, data_root)?;
+    check(&launch)?;
     Ok(launch)
 }
 
