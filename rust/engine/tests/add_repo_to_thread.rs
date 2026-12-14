@@ -777,6 +777,74 @@ fn a_windows_verbatim_prefix_is_dropped() {
 }
 
 #[test]
+fn a_disk_root_the_home_folder_and_any_folder_holding_commandslates_own_are_off_limits() {
+    use cs_engine::worktrees::off_limits;
+    let (home, data, wt) = ("/Users/k", "/Users/k/Library/Application Support/commandslate", "/Users/k/.cs/wt");
+    for root in ["/", r"C:\", "C:"] {
+        assert!(off_limits(root, Some(home), data, wt).is_some_and(|w| w.contains("root of a disk")), "{root}");
+    }
+    assert!(off_limits(home, Some(home), data, wt).is_some_and(|w| w.contains("home folder")));
+    // Ancestors of the data folder or the worktrees root: a git init there would swallow them.
+    for holder in ["/Users/k/Library", "/Users/k/Library/Application Support", "/Users/k/.cs"] {
+        assert!(off_limits(holder, Some(home), data, wt).is_some_and(|w| w.contains("holds CommandSlate's own folders")), "{holder}");
+    }
+    assert!(off_limits(&format!("{data}/plugins"), Some(home), data, wt).is_some_and(|w| w.contains("own data folder")));
+    assert!(off_limits(&format!("{wt}/cs-1234567"), Some(home), data, wt).is_some_and(|w| w.contains("worktrees folder")));
+    // A project folder anywhere else, the home folder's own included, is fine.
+    for fine in ["/Users/k/Developer/app", "/Users/k/.config", "/opt/src/tools", "/Users/kate"] {
+        assert_eq!(off_limits(fine, Some(home), data, wt), None, "{fine}");
+    }
+    assert_eq!(off_limits("/Users/k/Developer/app", None, data, wt), None);
+}
+
+#[test]
+fn a_folder_holding_the_data_folder_and_worktrees_root_is_never_initialised() {
+    // The scratch root holds both, as ~ holds ~/Library/... and ~/.cs/wt.
+    let s = scratch("pick-ancestor", &["app"], thread("Ship it"));
+    let (code, why) = pick_as(&s, &s.root, true).unwrap_err();
+    assert_eq!(code, "badRequest", "{why}");
+    assert!(why.contains("holds CommandSlate's own folders"), "{why}");
+    assert!(!s.root.join(".git").exists());
+}
+
+#[test]
+fn a_refused_thread_leaves_the_folder_untouched_even_with_a_yes() {
+    let s = scratch(
+        "pick-order",
+        &["app"],
+        json!({"id": "t-122d962f533e30e2", "title": "Sub", "dir": "t-122d962f533e30e2", "parentId": "t-0000000000000000"}),
+    );
+    let plain = s.root.join("elsewhere").join("notes");
+    fs::create_dir_all(&plain).unwrap();
+    let (code, why) = pick_as(&s, &plain, true).unwrap_err();
+    assert_eq!(code, "badRequest");
+    assert!(why.contains("sub-thread"), "{why}");
+    assert!(!plain.join(".git").exists(), "nothing was initialised for a refused add");
+
+    // An unknown thread is refused before the folder is looked at too, notARepo included.
+    let (data, ws) = (s.root.join("data"), s.workspace.to_string_lossy().into_owned());
+    for yes in [false, true] {
+        let (code, _) = add_picked_folder_to_thread(&data, &ws, "t-ffffffffffffffff", &plain.to_string_lossy(), yes, None, None).unwrap_err();
+        assert_eq!(code, "unknownThread");
+    }
+    assert!(!plain.join(".git").exists());
+}
+
+#[test]
+fn a_repo_git_cannot_read_says_why_and_is_never_offered_git_init() {
+    // As dubious ownership or a broken index would: git refuses the repo, which is not "no repo".
+    let s = scratch("pick-unreadable", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("broken"));
+    fs::write(repo.join(".git").join("config"), "[core\nthis is not config\n").unwrap();
+    for yes in [false, true] {
+        let (code, why) = pick_as(&s, &repo, yes).unwrap_err();
+        assert_eq!(code, "badRequest", "{why}");
+        assert!(why.contains("git cannot read"), "{why}");
+    }
+    assert_eq!(stored(&s)[0].get("folders"), None);
+}
+
+#[test]
 fn a_missing_or_relative_folder_is_refused() {
     let s = scratch("pick-missing", &["app"], thread("Ship it"));
     let (code, _) = pick(&s, &s.root.join("not-there")).unwrap_err();
