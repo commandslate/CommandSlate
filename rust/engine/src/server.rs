@@ -4204,7 +4204,7 @@ impl Engine {
         .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
         self.setups.launches_done(&thread_id, Self::SETUP_WAIT).await;
         let target = self.chat_target(m).await.ok();
-        let live = target.as_ref().and_then(|t| self.live_chat(t).filter(|_| t.takes_stdin_turns()));
+        let live = target.as_ref().and_then(|t| self.chat_briefed_at_launch(t));
         drop(hold);
         let known = threads::known_workspace(&data, &workspace).ok();
         if let (Ok(body), Some(target), Some(sid), Some(known)) = (&answer, target, live, known) {
@@ -4256,7 +4256,7 @@ impl Engine {
             .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
         self.setups.launches_done(&thread_id, Self::SETUP_WAIT).await;
         let target = self.chat_target(m).await.ok();
-        let chat = target.as_ref().and_then(|t| self.live_chat(t).filter(|_| t.takes_stdin_turns()));
+        let chat = target.as_ref().and_then(|t| self.chat_briefed_at_launch(t));
         drop(hold);
         let known = threads::known_workspace(&data, &workspace).ok();
         if let (Ok(_), Some(target), Some(sid), Some(known)) = (&answer, target, chat, known) {
@@ -4311,6 +4311,14 @@ impl Engine {
     }
 
     // A thread's chat run by the engine (run1).
+
+    /// The live chat a repo change relaunches once its turn ends, so its
+    /// launch carries the thread's repos as they are now: a long-lived one,
+    /// Claude's on stdin or Codex's app-server. A chat that is a process per
+    /// turn (Grok, Antigravity) launches each turn with them already.
+    fn chat_briefed_at_launch(&self, target: &ChatTarget) -> Option<String> {
+        self.live_chat(target).filter(|_| !crate::providers::per_turn(&target.provider))
+    }
 
     /// The running pipe session of [target]'s chat.
     fn live_chat(&self, target: &ChatTarget) -> Option<String> {
@@ -6269,7 +6277,7 @@ impl Engine {
         pick: RepoPick,
     ) -> crate::repo_requests::Outcome {
         let root = PathBuf::from(&self.config.data_root);
-        let sid = self.live_chat(target).filter(|_| target.takes_stdin_turns());
+        let sid = self.chat_briefed_at_launch(target);
         let relaunch = sid.is_some();
         let pane = crate::questions::pane_dir(target);
         let (dir, id, request) = (given.to_string(), target.thread_id.clone(), request_id.to_string());
@@ -6363,7 +6371,7 @@ impl Engine {
         add: bool,
     ) -> crate::repo_requests::Outcome {
         let root = PathBuf::from(&self.config.data_root);
-        let sid = self.live_chat(target).filter(|_| target.takes_stdin_turns());
+        let sid = self.chat_briefed_at_launch(target);
         let relaunch = sid.is_some();
         let pane = crate::questions::pane_dir(target);
         let (dir, id) = (given.to_string(), target.thread_id.clone());
