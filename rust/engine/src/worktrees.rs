@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Map, Value};
 
 use crate::threads::{self, WriteError};
-use crate::wire::{ERROR_BAD_REQUEST, ERROR_UNKNOWN_THREAD, ERROR_UNKNOWN_WORKSPACE, ERROR_WORKTREE_REFUSED};
+use crate::wire::{ERROR_BAD_REQUEST, ERROR_NOT_A_REPO, ERROR_UNKNOWN_THREAD, ERROR_UNKNOWN_WORKSPACE, ERROR_WORKTREE_REFUSED};
 use crate::worktree_guard as guard;
 use crate::worktree_setup as setup;
 
@@ -1130,6 +1130,54 @@ pub fn workspace_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> 
         .flat_map(|w| str_list(w, "folders"))
         .find(|f| normalize_folder(f) == want)
         .ok_or_else(|| (ERROR_BAD_REQUEST, format!("{folder} is not a folder of this workspace; link it in the app first")))
+}
+
+/// [folder], a folder the operator picked from anywhere on this machine
+/// (anyf1), as it is spelt on disk: a workspace's folder keeps the
+/// workspace's spelling. Refused when it is not there, is or is in
+/// CommandSlate's own data folder ([data_root], which the engine writes),
+/// is in no git repo (`ERROR_NOT_A_REPO`, which the app answers by offering
+/// git init), or is inside a repo but not its top folder.
+pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> Result<String, WriteError> {
+    if let Ok(listed) = workspace_folder(data_root, workspace_dir, folder) {
+        return Ok(listed);
+    }
+    let path = Path::new(folder);
+    if !path.is_absolute() || !path.is_dir() {
+        return Err((ERROR_BAD_REQUEST, format!("{folder} is not a folder on this computer")));
+    }
+    let real = std::fs::canonicalize(path).map_err(|e| (ERROR_BAD_REQUEST, format!("{folder} cannot be read: {e}")))?;
+    let real = real.to_string_lossy().into_owned();
+    let data = std::fs::canonicalize(data_root).unwrap_or_else(|_| data_root.to_path_buf());
+    if within(&real, &data.to_string_lossy()) {
+        return Err((ERROR_BAD_REQUEST, format!("{real} is CommandSlate's own data folder, which the app writes to; choose a folder of your own")));
+    }
+    let top = git(&real, &["rev-parse", "--show-toplevel"], None);
+    if !top.ok {
+        return Err((ERROR_NOT_A_REPO, format!("{real} is not a git repo")));
+    }
+    let top = top.stdout.trim();
+    let top_real = std::fs::canonicalize(top).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| top.to_string());
+    if normalize_folder(&top_real) != normalize_folder(&real) {
+        return Err((ERROR_BAD_REQUEST, format!("{real} is inside the git repo {top_real}; choose that folder instead")));
+    }
+    Ok(real)
+}
+
+/// Puts [folder], picked from anywhere on this machine ([picked_folder]),
+/// on thread [thread_id] as a workspace's repo goes on: a worktree on the
+/// thread's branch, or in place while the repo has no commits. The
+/// workspace's folders are left as they are.
+pub fn add_picked_folder_to_thread(
+    data_root: &Path,
+    workspace_dir: &str,
+    thread_id: &str,
+    folder: &str,
+    branch_prefix: Option<&str>,
+    branch: Option<&str>,
+) -> Result<Value, WriteError> {
+    let folder = picked_folder(data_root, workspace_dir, folder)?;
+    add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, false)
 }
 
 /// Adds [folder] to thread [thread_id] and cuts its worktree, once the folder is linked. Refused while an app

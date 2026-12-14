@@ -130,6 +130,7 @@ export const CAPABILITIES = [
   "wsf1",
   "wsf2",
   "mvf1",
+  "anyf1",
   "wf1",
   "wf2",
   "ulim1",
@@ -246,6 +247,7 @@ export const ERROR_CODES = [
   "badRequest",
   "notAGitRead",
   "worktreeRefused",
+  "notARepo",
   "unknownTeammate",
   "teamUnreadable",
   "workspaceExists",
@@ -8014,6 +8016,13 @@ export type AddRepoToThreadRequest = {
    * that already has a branch keeps it.
    */
   branch?: string;
+  /**
+   * folder is one the operator picked from anywhere on the engine's machine,
+   * not only the workspace's (anyf1). It must be a git repo's top folder
+   * (notARepo when it is in no repo) and not in CommandSlate's own data folder;
+   * it goes on the thread without being linked to the workspace.
+   */
+  anywhere?: boolean;
 };
 
 /**

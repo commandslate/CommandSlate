@@ -302,6 +302,12 @@ pub const CAP_WORKSPACE_FOLDER_PICKER: &str = "wsf2";
 /// space.
 pub const CAP_MOVE_FOLDER_IN: &str = "mvf1";
 
+/// addRepoToThread with anywhere: a git repo the operator picked from anywhere
+/// on the engine's machine goes on a thread without being linked to its
+/// workspace; refused as notARepo when it is not one, and inside CommandSlate's
+/// own data folder.
+pub const CAP_ANY_FOLDER: &str = "anyf1";
+
 /// A Claude Code chat's Workflow runs: readThreadChat's workflowRuns,
 /// stopWorkflow and workflowAgent, for the chat's run card and the Workflows
 /// tab.
@@ -910,7 +916,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 144] = [
+pub const CAPABILITIES: [&str; 145] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -957,6 +963,7 @@ pub const CAPABILITIES: [&str; 144] = [
     CAP_WORKSPACE_FOLDERS,
     CAP_WORKSPACE_FOLDER_PICKER,
     CAP_MOVE_FOLDER_IN,
+    CAP_ANY_FOLDER,
     CAP_WORKFLOW_RUNS,
     CAP_TEAMMATE_WORKFLOW_RUNS,
     CAP_USAGE_LIMIT_CARD,
@@ -1103,6 +1110,11 @@ pub const ERROR_NOT_A_GIT_READ: &str = "notAGitRead";
 /// commits, its branch and the fallbacks are taken, or git refused. The message
 /// says which, as the app's notice does.
 pub const ERROR_WORKTREE_REFUSED: &str = "worktreeRefused";
+
+/// The folder addRepoToThread was given with anywhere is not inside a git repo;
+/// nothing was changed. The app offers to git init it (initRepos) and asks
+/// again (anyf1).
+pub const ERROR_NOT_A_REPO: &str = "notARepo";
 
 /// The workspace's team.json has no teammate with that id.
 pub const ERROR_UNKNOWN_TEAMMATE: &str = "unknownTeammate";

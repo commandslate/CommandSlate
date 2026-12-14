@@ -1,5 +1,5 @@
 // The thread folders dialog: the workspace's repos as tick boxes, the
-// thread's own ticked. Save adds each newly ticked one in a worktree and
+// thread's own ticked, with any it has from outside the workspace after them. Save adds each newly ticked one in a worktree and
 // takes each unticked one off, asking first when that leaves a worktree
 // behind on disk.
 import { useEffect, useState } from "react";
@@ -47,7 +47,10 @@ export function ThreadReposDialog(props: {
 }) {
   const { thread, folders, onClose } = props;
   const hostOnly = props.remote?.hostOnly ?? [];
-  const all = [...folders, ...hostOnly];
+  // On the thread but not the workspace's (a folder chosen from anywhere, anyf1): listed too, so it can come off.
+  const listed = [...folders, ...hostOnly];
+  const elsewhere = (thread.folders ?? []).filter((f) => !listed.some((w) => key(w) === key(f)));
+  const all = [...listed, ...elsewhere];
   const [ticked, setTicked] = useState(() => new Set((thread.folders ?? []).map(key)));
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -56,7 +59,7 @@ export function ThreadReposDialog(props: {
   const worktrees = new Set((thread.worktrees ?? []).map((w) => key(w.folder)));
   const words = query.trim().toLowerCase();
   const matches = (f: string) => !words || leaf(f).toLowerCase().includes(words);
-  const shownHere = folders.filter(matches);
+  const shownHere = [...folders, ...elsewhere].filter(matches);
   const shownThere = hostOnly.filter(matches);
   const shown = [...shownHere, ...shownThere];
   const toggle = (folder: string) =>
@@ -65,10 +68,8 @@ export function ThreadReposDialog(props: {
       if (!next.delete(key(folder))) next.add(key(folder));
       return next;
     });
-  const picked = all.filter((f) => ticked.has(key(f)));
-  // A repo on the thread the workspace no longer lists stays unless it was unticked here: it is not shown.
-  const unlisted = (thread.folders ?? []).filter((f) => !all.some((w) => key(w) === key(f)));
-  const next = [...picked, ...unlisted];
+  // Every folder on the thread is a row, so the ticked ones are the next set.
+  const next = all.filter((f) => ticked.has(key(f)));
   const orphaned = (thread.folders ?? []).filter((f) => worktrees.has(key(f)) && !next.some((n) => key(n) === key(f)));
   const store = () => (props.onSave ?? setThreadRepos)(next);
   const save = () => attempt(store);

@@ -4183,14 +4183,21 @@ impl Engine {
         let (workspace, thread_id, folder) = (field("workspaceDir"), field("threadId"), field("folder"));
         let prefix = m.get("branchPrefix").and_then(Value::as_str).map(str::to_string);
         let branch = m.get("branch").and_then(Value::as_str).map(str::to_string);
+        // A folder the operator picked from anywhere on this machine (anyf1).
+        let anywhere = m.get("anywhere").and_then(Value::as_bool).unwrap_or(false);
         // No chat of the thread launches while the repo goes on; one launched
         // before was briefed without it, and is relaunched once it is on.
         let hold = self.setups.hold(&thread_id);
         let (ws, data, id) = (workspace.clone(), root.clone(), thread_id.clone());
-        let answer =
-            tokio::task::spawn_blocking(move || worktrees::add_repo_to_thread_under(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref()))
-                .await
-                .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
+        let answer = tokio::task::spawn_blocking(move || {
+            if anywhere {
+                worktrees::add_picked_folder_to_thread(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref())
+            } else {
+                worktrees::add_repo_to_thread_under(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref())
+            }
+        })
+        .await
+        .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
         self.setups.launches_done(&thread_id, Self::SETUP_WAIT).await;
         let target = self.chat_target(m).await.ok();
         let live = target.as_ref().and_then(|t| self.live_chat(t).filter(|_| t.takes_stdin_turns()));

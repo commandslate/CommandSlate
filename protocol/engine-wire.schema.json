@@ -335,6 +335,11 @@
       "description": "moveFolderIn: a folder from anywhere on the engine's machine moved into a workspace's root (or a named root), so a project made elsewhere can join a space."
     },
     {
+      "value": "anyf1",
+      "x-rust": "CAP_ANY_FOLDER",
+      "description": "addRepoToThread with anywhere: a git repo the operator picked from anywhere on the engine's machine goes on a thread without being linked to its workspace; refused as notARepo when it is not one, and inside CommandSlate's own data folder."
+    },
+    {
       "value": "wf1",
       "x-rust": "CAP_WORKFLOW_RUNS",
       "description": "A Claude Code chat's Workflow runs: readThreadChat's workflowRuns, stopWorkflow and workflowAgent, for the chat's run card and the Workflows tab."
@@ -885,6 +890,11 @@
       "value": "worktreeRefused",
       "x-rust": "ERROR_WORKTREE_REFUSED",
       "description": "No worktree was cut, and the thread was left as it was: the repo has no commits, its branch and the fallbacks are taken, or git refused. The message says which, as the app's notice does."
+    },
+    {
+      "value": "notARepo",
+      "x-rust": "ERROR_NOT_A_REPO",
+      "description": "The folder addRepoToThread was given with anywhere is not inside a git repo; nothing was changed. The app offers to git init it (initRepos) and asks again (anyf1)."
     },
     {
       "value": "unknownTeammate",
@@ -5172,7 +5182,8 @@
         "threadId": { "type": "string" },
         "folder": { "type": "string", "description": "A folder workspaces.json lists for the workspace, in any case." },
         "branchPrefix": { "type": "string", "enum": ["feature", "hotfix", "chore", "docs", "refactor"], "description": "The kind nameThread gave, as the branch's prefix when this cuts the thread's first worktree; feature when absent. A thread that already has a branch keeps it." },
-        "branch": { "type": "string", "description": "The branch to cut the thread's first worktree on, sanitized, as a teammate's proposed thread names it (tprop1); over branchPrefix. A thread that already has a branch keeps it." }
+        "branch": { "type": "string", "description": "The branch to cut the thread's first worktree on, sanitized, as a teammate's proposed thread names it (tprop1); over branchPrefix. A thread that already has a branch keeps it." },
+        "anywhere": { "type": "boolean", "description": "folder is one the operator picked from anywhere on the engine's machine, not only the workspace's (anyf1). It must be a git repo's top folder (notARepo when it is in no repo) and not in CommandSlate's own data folder; it goes on the thread without being linked to the workspace." }
       },
       "required": ["workspaceDir", "threadId", "folder"]
     },

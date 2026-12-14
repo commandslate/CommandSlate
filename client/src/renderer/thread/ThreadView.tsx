@@ -24,12 +24,14 @@ import { HostAwayNote, HostChip } from "./_components/HostChip.tsx";
 import { RepoStrip } from "./_components/RepoStrip.tsx";
 import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
 import { ThreadTitle } from "./_components/ThreadTitle.tsx";
+import { useChooseFolders } from "./_components/useChooseFolders.tsx";
 import { threadOptions } from "../lib/mention.ts";
 import { leaf } from "../lib/paths.ts";
 import { useRead } from "../lib/useRead.ts";
 import { lastTurns, listTurns } from "../turn-diffs/_lib/turns.ts";
 import {
   addRepoToThread,
+  canChooseAnyFolder,
   answerApproval,
   answerQuestion,
   answerRepoRequest,
@@ -204,6 +206,10 @@ export function ThreadView() {
   /** A move to another agent the engine refused, held for the question that shows why and tries again. */
   const [moving, setMoving] = useState<TuningPick | null>(null);
   const [editingRepos, setEditingRepos] = useState(false);
+  // A folder from anywhere on this computer (anyf1); a sub-thread works in its parent's, and a Mod Space thread in its mod.
+  const anyFolder = useStore((s) => canChooseAnyFolder(s)) && canAddRepos && !modSpace && !thread?.parentId;
+  const chooser = useChooseFolders();
+  const chooseFolder = anyFolder ? chooser.choose : undefined;
   const pick = useCallback(
     (change: TuningPick) => {
       if (!tuning || !changesAgent(tuning, change)) return void pickTuning(change);
@@ -249,8 +255,8 @@ export function ThreadView() {
     () =>
       threadId === undefined ? null : (
         <>
-          {/* Shown even with no repos ("0 repos"): its menu is where a thread gets them. */}
-          <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
+          {/* Shown even with no repos (Add folder, or "0 repos" on an older engine): it is where a thread gets them. */}
+          <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} onChooseFolder={chooseFolder} />
           {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
           <Spacer />
           {/* The account its chat runs on, beside the model it runs. */}
@@ -265,7 +271,7 @@ export function ThreadView() {
           <ModelPicker access tuning={tuning} onPick={pick} />
         </>
       ),
-    [threadId, checkouts, canAddRepos, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
+    [threadId, checkouts, canAddRepos, chooseFolder, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
 
   // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.
@@ -410,6 +416,7 @@ export function ThreadView() {
         </FileLinks.Provider>
       )}
       {editingRepos && threadHere && <ThreadReposEditor thread={threadHere} folders={folders ?? []} onClose={() => setEditingRepos(false)} />}
+      {chooser.dialog}
       {moving?.provider && (
         <Confirm
           title={l10n.switchAgentTitle(providerName(providers, moving.provider))}
