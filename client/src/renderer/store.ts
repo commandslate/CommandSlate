@@ -2292,7 +2292,8 @@ export async function loadWorkspaces(): Promise<void> {
   try {
     const listed = (await ask({ type: "workspaces" }, "workspaces")).workspaces;
     // A space mirrored here that its source keeps off this computer, and has no threads here, is not listed.
-    const workspaces = listed.filter((w) => !w.hidden);
+    // The Threads home (home1) is never named as a space: wherever it shows, it reads as the Threads section.
+    const workspaces = listed.filter((w) => !w.hidden).map((w) => (w.threadsHome ? { ...w, label: l10n.projectless.heading } : w));
     const known = workspaces.some((w) => w.workspaceDir === state.workspaceDir);
     const workspaceDir = known ? state.workspaceDir : (workspaces[0]?.workspaceDir ?? null);
     set({ workspaces, workspacesLoaded: true, workspaceDir, openWorkspaces: keptOpen(state.openWorkspaces, workspaces, workspaceDir) });
@@ -5987,6 +5988,115 @@ export async function startEmptyThread(workspaceDir: string, groupId?: string): 
   if (state.workspaceDir !== workspaceDir) return;
   await loadThreads();
   selectThread(thread.id);
+}
+
+/** The workspace threads with no project live in (home1), once the first has been started. */
+export const threadsHomeOf = (s: { workspaces: Workspace[] }): Workspace | undefined => s.workspaces.find((w) => w.threadsHome === true);
+
+/** Whether [workspaceDir] is the Threads home rather than a project. */
+export const isThreadsHome = (workspaceDir: string | null | undefined): boolean =>
+  workspaceDir != null && state.workspaces.some((w) => w.threadsHome === true && w.workspaceDir === workspaceDir);
+
+/** Whether the engine keeps threads with no project (home1). */
+export const hasThreadsHome = (s: State): boolean => s.status?.capabilities?.includes("home1") ?? false;
+
+/** The Threads home's dir, made on the first ask. */
+async function ensureThreadsHome(): Promise<string> {
+  const home = threadsHomeOf(state);
+  if (home) return home.workspaceDir;
+  const { workspaceDir } = await ask({ type: "ensureThreadsHome" }, "threadsHome");
+  await loadWorkspaces();
+  return workspaceDir;
+}
+
+/**
+ * A new thread with no project, as a chat app starts one: a plain chat in
+ * the Threads home, with its own folder as scratch, opened at once on what
+ * to work on. It runs on the app-wide defaults, with no team.
+ */
+export async function startProjectlessThread(): Promise<void> {
+  let dir: string;
+  try {
+    dir = await ensureThreadsHome();
+  } catch (e) {
+    notify("error", [l10n.projectless.notStarted(failureReason(e))]);
+    return;
+  }
+  selectWorkspace(dir);
+  await startEmptyThread(dir);
+}
+
+/**
+ * Why [thread] cannot move to another project, or null when it can: the
+ * engine's rule (threads_home::why_not_movable), said before it is asked.
+ * Checkouts belong to a project's repos, so only a thread with none moves.
+ */
+export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
+  if (thread.parentId) return l10n.projectless.notMovableSub;
+  if ((thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0) return l10n.projectless.notMovableRepos;
+  if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
+  if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
+  return null;
+}
+
+/**
+ * A new project made from [threadId] at once, with no dialog: named from the
+ * thread's title (renamed later if the operator wants), its folder made where
+ * New project makes one, and the thread moved into it. A thread that cannot
+ * move (whyNotMovable) is refused before anything is made.
+ */
+export async function createProjectFromThread(threadId: string, from: string): Promise<void> {
+  const threads = state.spaceThreads[from] ?? (state.workspaceDir === from ? state.threads : []);
+  const record = threads.find((t) => t.id === threadId) ?? threadById(state.threads, threadId);
+  const title = record?.title ?? "";
+  const why = record ? whyNotMovable(record, threads) : null;
+  if (why) {
+    notify("error", [l10n.projectless.notMoved(title, why)]);
+    return;
+  }
+  const name = projectNameOf(title);
+  let workspaceDir: string;
+  try {
+    workspaceDir = await createWorkspace([], name, await newSpaceFolder(name));
+  } catch (e) {
+    notify("error", [l10n.projectless.notCreated(name, failureReason(e))]);
+    return;
+  }
+  await moveThreadToProject(threadId, from, workspaceDir);
+}
+
+/** Takes [threadId] out of its project [from], into the Threads section (home1). */
+export async function moveThreadToThreads(threadId: string, from: string): Promise<void> {
+  let home: string;
+  try {
+    home = await ensureThreadsHome();
+  } catch (e) {
+    notify("error", [l10n.projectless.notMoved(state.spaceThreads[from]?.find((t) => t.id === threadId)?.title ?? "", failureReason(e))]);
+    return;
+  }
+  await moveThreadToProject(threadId, from, home);
+}
+
+/**
+ * Moves [threadId] from workspace [from] into the project [to] (home1) and
+ * opens it there. Refused with why when it cannot move; its next turn starts
+ * a fresh session briefed with the conversation.
+ */
+export async function moveThreadToProject(threadId: string, from: string, to: string): Promise<void> {
+  const record = threadById(state.threads, threadId) ?? state.spaceThreads[from]?.find((t) => t.id === threadId);
+  const space = state.workspaces.find((w) => w.workspaceDir === to);
+  const project = space?.threadsHome ? l10n.projectless.heading : (space?.label ?? "");
+  try {
+    await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to }, "threadMovedToSpace");
+  } catch (e) {
+    notify("error", [l10n.projectless.notMoved(record?.title ?? "", failureReason(e))]);
+    return;
+  }
+  selectWorkspace(to);
+  await loadThreads();
+  void loadWorkingWorkspaces();
+  selectThread(threadId);
+  notify("success", [l10n.projectless.moved(record?.title ?? "", project)]);
 }
 
 /**

@@ -14,6 +14,7 @@ import { CloseThreadDialog } from "./_components/CloseThreadDialog.tsx";
 import { MergeBackDialog } from "./_components/MergeBackDialog.tsx";
 import { MergeBranchDialog } from "./_components/MergeBranchDialog.tsx";
 import { THREAD_DRAG } from "./_components/DropZone.tsx";
+import { THREAD_MOVE, type MoveDrag } from "./_components/MoveDrop.tsx";
 import { indented, RowLines, type RowFacts } from "./_components/RowLines.tsx";
 import { ThreadCard } from "./_components/ThreadCard.tsx";
 import { ThreadMenu } from "./_components/ThreadMenu.tsx";
@@ -50,6 +51,8 @@ export const ThreadRow = memo(function ThreadRow(props: {
   current: boolean;
   live: boolean;
   onDrag: (threadId: string | null) => void;
+  /** Any row, on screen or not, dragged to move it to another space (home1). */
+  onMoveDrag?: (drag: MoveDrag | null) => void;
   /** The space the thread is in; the one on screen unless given. */
   workspaceDir?: string;
   /** False for another space's thread, as the Needs you strip shows one. */
@@ -186,9 +189,16 @@ export const ThreadRow = memo(function ThreadRow(props: {
           e.dataTransfer.effectAllowed = "move";
           dragOut.start(e);
           if (onScreen) props.onDrag(thread.id);
+          // Any row moves onto another space's head: its space goes with it, as the drag's type alone says it is one.
+          const from = workspaceDir ?? getState().workspaceDir;
+          if (props.onMoveDrag && from) {
+            e.dataTransfer.setData(THREAD_MOVE, thread.id);
+            props.onMoveDrag({ threadId: thread.id, workspaceDir: from });
+          }
         }}
         onDragEnd={(e) => {
           props.onDrag(null);
+          props.onMoveDrag?.(null);
           // Let go outside the window, with nothing taking it, the thread pops out into a window of its own, under the pointer.
           dragOut.end(e);
         }}

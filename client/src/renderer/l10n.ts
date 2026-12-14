@@ -2102,6 +2102,33 @@ export const l10n = {
     ask: "What do you want to work on?",
     failed: (why: string) => `Could not make a new thread: ${why}`,
   },
+  /** Threads with no project (home1): the Threads section at the top of the sidebar, and moving one into a project. */
+  projectless: {
+    /** The section's heading. Never "space" or "project": these threads have none. */
+    heading: "Threads",
+    newThread: "New thread",
+    newThreadHint: "A plain chat with no project. Move it into a project later.",
+    /** The palette's entry. */
+    paletteNewThread: "New thread without a project",
+    empty: "Chats with no project land here. Drag one onto a project to move it there.",
+    fold: "Fold threads",
+    unfold: "Show threads",
+    moveTo: "Move to project",
+    newProject: "New project from this thread",
+    /** Makes a project at once, named from the thread, and moves the thread into it; no dialog. */
+    createProject: "Create project from thread",
+    notCreated: (project: string, why: string) => `Could not create ${project}: ${why}`,
+    noProjects: "No projects yet",
+    /** On a project's head while a thread is dragged over it. */
+    dropHere: (project: string) => `Move to ${project}`,
+    moved: (thread: string, project: string) => (thread ? `Moved “${thread}” to ${project}.` : `Moved the thread to ${project}.`),
+    notMoved: (thread: string, why: string) => (thread ? `Could not move “${thread}”: ${why}` : `Could not move the thread: ${why}`),
+    notStarted: (why: string) => `Could not start a thread: ${why}`,
+    notMovableRepos: "It has repos checked out, which belong to its project. Only a thread with no repos moves.",
+    notMovableSub: "A sub-thread stays with its coordinator.",
+    notMovableSubs: "It has sub-threads; close them first.",
+    notMovableTeammate: "A teammate's thread stays with its teammate.",
+  },
   /** The operator's own groups of threads in a space's list (tgrp1), such as "Upcoming" or "Current". */
   threadGroup: {
     /** A group's right-click: an empty thread made in the group. */

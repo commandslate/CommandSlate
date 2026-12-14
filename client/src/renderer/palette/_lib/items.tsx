@@ -22,6 +22,7 @@ import {
   closeFrontTab,
   deckShown,
   forWorkspace,
+  hasThreadsHome,
   openAppInBrowser,
   openNewSpace,
   pinThread,
@@ -30,6 +31,7 @@ import {
   setSetting,
   showSurface,
   showView,
+  startProjectlessThread,
   type State,
   type Workspace,
 } from "../../store.ts";
@@ -198,6 +200,8 @@ function commands(s: State): Item[] {
     // the palette is over; the rest belong to the workspace window.
     // New thread and New project ask what on, on a page of the palette. With no space open there is nothing to ask.
     spaceOpen(s) ? { id: "command:newThread", kind: "command", label: l10n.newThread, icon: <SquarePen size={ICON} />, page: "newThread" } : command("newThread", l10n.newThread, <SquarePen size={ICON} />, () => forWorkspace({ kind: "newThread" })),
+    // A plain chat with no project (home1), from anywhere, as a chat app starts one.
+    ...(hasThreadsHome(s) ? [command("newProjectlessThread", l10n.projectless.paletteNewThread, <MessageSquare size={ICON} />, () => void startProjectlessThread())] : []),
     ...(canMakeProjects(s) ? [{ id: "command:newProject", kind: "command", label: l10n.newProject, icon: <FolderPlus size={ICON} />, page: "newProject" } satisfies Item] : []),
     // A new space's name, then its repos, in New space's own dialog.
     command("newSpace", l10n.newWorkspace, <Layers size={ICON} />, openNewSpace),
@@ -279,8 +283,10 @@ function plugins(s: State): Item[] {
  * to one, and its actions open it.
  */
 function spaceRows(s: State): Item[] {
-  if (s.workspaces.length < 2) return [];
-  return s.workspaces.map((workspace): Item => {
+  // The Threads home is no project: its threads are listed, never it.
+  const projects = s.workspaces.filter((w) => !w.threadsHome);
+  if (projects.length < 2) return [];
+  return projects.map((workspace): Item => {
     const dir = workspace.workspaceDir;
     return {
       id: `space:${dir}`,
