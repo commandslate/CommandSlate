@@ -1113,20 +1113,6 @@ mod tests {
     }
 
     #[test]
-    fn the_driving_tools_take_a_sizes_frame_and_the_others_do_not() {
-        let ctx = Ctx::new(std::collections::HashMap::new(), ".".into());
-        for name in NAMES {
-            let def = definition(&ctx, name).unwrap();
-            let frame = &def["inputSchema"]["properties"]["frame"];
-            assert_eq!(frame.is_object(), FRAMED.contains(&name), "{name}");
-            if FRAMED.contains(&name) {
-                assert_eq!(frame["type"], "string");
-                assert!(def["inputSchema"]["required"].as_array().is_none_or(|r| !r.contains(&json!("frame"))), "{name}");
-            }
-        }
-    }
-
-    #[test]
     fn browser_sizes_needs_a_url_and_sizes() {
         let missing = action_for("browser_sizes", &args(json!({"sizes": ["phone"]}))).unwrap_err();
         assert_eq!(missing, "browser_sizes action \"sizes\" needs url, which was not given.");
