@@ -29,6 +29,17 @@ fn a_path_in_the_folder_moves_with_it_and_keeps_its_spelling() {
 }
 
 #[test]
+fn a_path_spelt_in_another_case_keeps_its_own_spelling() {
+    // macOS: the list has /Users/Me/Code/App and the root spelt /Users/me/Code is renamed.
+    let moved = rebase_as("/Users/Me/Code/App", "/Users/me/Code", "/Users/me/Code2", true);
+    assert_eq!(moved.as_deref(), Some("/Users/me/Code2/App"), "not lowercased");
+    assert_eq!(rebase_as("/USERS/ME/CODE", "/Users/me/Code", "/Users/me/Code2", true).as_deref(), Some("/Users/me/Code2"));
+    // Only a lowercased key comes back lowercased.
+    let key = rebase_as("/users/me/code/app", "/Users/me/Code", "/Users/me/Code2", true);
+    assert_eq!(key.as_deref(), Some("/users/me/code2/app"));
+}
+
+#[test]
 fn where_case_counts_a_folder_spelt_otherwise_is_another_folder() {
     // Linux: renaming proj leaves Proj and what is in it alone.
     assert_eq!(rebase_as("/home/u/Proj", "/home/u/proj", "/home/u/proj2", false), None);

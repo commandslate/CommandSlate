@@ -22,9 +22,10 @@ pub(crate) fn rebase(text: &str, old: &str, new: &str) -> Option<String> {
     rebase_as(text, old, new, threads::case_insensitive())
 }
 
-/// [rebase], matching in any case when [any_case]. A path spelt as [old]
-/// keeps the new spelling; one that matched only in another case (a
-/// lowercased key) is lowercased.
+/// [rebase], matching in any case when [any_case]. The part of [text] past
+/// [old] keeps the text's own spelling, which is not ours to re-spell
+/// (root CLAUDE.md, paths other tools key by); only a text that was itself a
+/// lowercased key and matched [old] in another case comes back lowercased.
 fn rebase_as(text: &str, old: &str, new: &str, any_case: bool) -> Option<String> {
     let spelt = text.replace('\\', "/");
     let (old_spelt, new) = (old.replace('\\', "/"), new.replace('\\', "/"));
@@ -38,7 +39,8 @@ fn rebase_as(text: &str, old: &str, new: &str, any_case: bool) -> Option<String>
         return None;
     };
     let moved = format!("{new}{rest}");
-    Some(if spelt.starts_with(old_spelt) { moved } else { normalize_folder(&moved) })
+    let key = folded(&spelt, false) == normalize_folder(&spelt);
+    Some(if key && !spelt.starts_with(old_spelt) { normalize_folder(&moved) } else { moved })
 }
 
 /// [path] with `/` for separators and no trailing one, lowercased when [any_case].
