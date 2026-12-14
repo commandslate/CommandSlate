@@ -29,7 +29,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -168,7 +168,14 @@ async function pastFirstRun(page: Page): Promise<void> {
   await page.locator("[data-action=continue]").click();
 }
 
+/** Each send this worker made, when, and whether a repo went on or off the thread in the 2 minutes before. */
+const sends: { at: number; text: string; afterRepo: boolean }[] = [];
+/** When a repo last went on or off the open thread (Add folder, an agent's add, a removal). */
+let repoChangedAt = 0;
+const repoChanged = () => void (repoChangedAt = Date.now());
+
 async function send(page: Page, text: string): Promise<void> {
+  sends.push({ at: Date.now(), text, afterRepo: Date.now() - repoChangedAt < 120_000 });
   const idea = page.locator("[data-action=idea]").filter({ visible: true });
   if ((await idea.count()) > 0) {
     await idea.first().fill(text);
@@ -185,9 +192,13 @@ async function send(page: Page, text: string): Promise<void> {
  * finishes: the spec acts while it runs, and "end" proves the turn was not cut short. Python, not `sleep`,
  * which an operator's own Claude Code hooks may refuse.
  */
+/** Where a long turn writes its marker: the OS temp folder, which every harness's sandbox lets the agent write. */
+const longMarker = (harness: string, check: string) => join(tmpdir(), `cs-e2e-long-${harness}-${check}-${process.pid}-${Date.now()}.txt`);
+
 const longTurn = (marker: string, token: string) =>
   [
-    "A short release check. Run exactly this one shell command in the foreground and wait for it to finish (it takes 30 seconds):",
+    "A short release check. Run exactly this one shell command yourself, with your own shell tool, in the foreground, and wait for it to finish (it takes 30 seconds).",
+    "Do not hand it to slatectl, a run session or the background: this check needs your turn to stay busy while it runs.",
     `python3 -c "import time, pathlib; p = pathlib.Path('${marker}'); p.write_text('start'); time.sleep(30); p.write_text('end')"`,
     `Then reply with ${token} and nothing else.`,
   ].join("\n");
@@ -352,6 +363,39 @@ function toolCwd(dataDir: string, threadId: string): string | null {
   return found[0]?.workingDirectory ?? null;
 }
 
+/**
+ * For each send made after a repo change: how long from the operator's send to the engine writing the turn into
+ * the chat log, and to the agent's first output after it. Null where the turn never reached a chat log.
+ */
+function repoTurnLatency(dataDir: string): { text: string; toLog: number | null; toAgent: number | null; file?: string }[] {
+  const ms = (ts: string) => Date.parse(ts.replace(/(\.\d{3})\d*/, "$1"));
+  const logs = (readdirSync(join(dataDir, "workspaces"), { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".ndjson") && f.includes(`${"chat"}`))
+    .map((f) => ({ file: f, lines: readFileSync(join(dataDir, "workspaces", f), "utf8")
+        .split("\n")
+        .flatMap((l) => {
+          // A log still being written can end in half a line.
+          try {
+            return [JSON.parse(l) as Record<string, string>];
+          } catch {
+            return [];
+          }
+        }),
+    }));
+  return sends
+    .filter((s) => s.afterRepo)
+    .map((s) => {
+      for (const { file, lines } of logs) {
+        const i = lines.findIndex((e) => e.kind === "turn" && e.role === "user" && e.text === s.text);
+        if (i < 0) continue;
+        const logged = ms(lines[i]!.ts!);
+        const first = lines.slice(i + 1).find((e) => e.kind === "raw" && ms(e.ts!) >= logged);
+        return { text: s.text.slice(0, 60), toLog: Math.round((logged - s.at) / 100) / 10, toAgent: first ? Math.round((ms(first.ts!) - s.at) / 100) / 10 : null, file: basename(file) };
+      }
+      return { text: s.text.slice(0, 60), toLog: null, toAgent: null };
+    });
+}
+
 // ------------------------------------------------------------------ one harness
 
 for (const harness of HARNESSES) {
@@ -360,6 +404,8 @@ for (const harness of HARNESSES) {
     const scratch = makeScratch();
     const slate = new Slate(scratch);
     const report: Report = { harness, scratch: scratch.root, checks: [] };
+    sends.length = 0;
+    repoChangedAt = 0;
     const dir = join(out, "release-edges", harness);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
@@ -399,30 +445,34 @@ for (const harness of HARNESSES) {
       const addFolder = page.locator("[data-action=repo-add-folder]").filter({ visible: true });
       await expect(addFolder).toBeVisible({ timeout: 60_000 });
 
-      // The harness, its quickest model, full access.
-      await page.locator("[data-action=model]").filter({ visible: true }).first().click();
-      const tab = page.locator(`[data-tab="${harness}"]`);
-      if ((await tab.count()) === 0 || (await tab.getAttribute("aria-disabled")) === "true") {
-        report.skipped = `${harness} cannot run here: ${(await tab.getAttribute("title").catch(() => null)) ?? "no tab in the model menu"}`;
-        await shot("harness unavailable");
-        test.skip(true, report.skipped);
-      }
-      await tab.click();
-      const options = page.locator(`[role=option][data-agent="${harness}"]:not([aria-disabled=true])`);
-      if ((await options.count()) === 0) {
-        report.skipped = `${harness} is not installed or signed in (no model to pick)`;
-        await shot("harness not signed in");
-        test.skip(true, report.skipped);
-      }
-      const quick = options.filter({ hasText: /haiku|mini|fast|flash|lite/i });
-      const pick = (await quick.count()) > 0 ? quick.first() : options.first();
-      report.model = (await pick.getAttribute("data-model")) ?? (await pick.innerText());
-      await pick.click();
-      const full = page.locator("[data-menu-layer] [data-action=access-full]");
-      await page.waitForTimeout(500);
-      if ((await full.count()) === 0) await page.locator("[data-action=model]").filter({ visible: true }).first().click();
-      await full.click();
-      await page.keyboard.press("Escape");
+      // The harness, its quickest model, full access: on the first thread, and on each new thread a check opens,
+      // which otherwise starts on the app's default agent.
+      const pickHarness = async (): Promise<void> => {
+        await page.locator("[data-action=model]").filter({ visible: true }).first().click();
+        const tab = page.locator(`[data-tab="${harness}"]`);
+        if ((await tab.count()) === 0 || (await tab.getAttribute("aria-disabled")) === "true") {
+          report.skipped = `${harness} cannot run here: ${(await tab.getAttribute("title").catch(() => null)) ?? "no tab in the model menu"}`;
+          await shot("harness unavailable");
+          test.skip(true, report.skipped);
+        }
+        await tab.click();
+        const options = page.locator(`[role=option][data-agent="${harness}"]:not([aria-disabled=true])`);
+        if ((await options.count()) === 0) {
+          report.skipped = `${harness} is not installed or signed in (no model to pick)`;
+          await shot("harness not signed in");
+          test.skip(true, report.skipped);
+        }
+        const quick = options.filter({ hasText: /haiku|mini|fast|flash|lite/i });
+        const pick = (await quick.count()) > 0 ? quick.first() : options.first();
+        report.model = (await pick.getAttribute("data-model")) ?? (await pick.innerText());
+        await pick.click();
+        const full = page.locator("[data-menu-layer] [data-action=access-full]");
+        await page.waitForTimeout(500);
+        if ((await full.count()) === 0) await page.locator("[data-action=model]").filter({ visible: true }).first().click();
+        await full.click();
+        await page.keyboard.press("Escape");
+      };
+      await pickHarness();
       save();
 
       const strip = () => page.locator("[data-action=repo-strip]").filter({ visible: true }).first();
@@ -434,6 +484,7 @@ for (const harness of HARNESSES) {
           await strip().click();
           await page.locator("[data-action=repo-choose-folder]").filter({ visible: true }).first().click();
         }
+        repoChanged();
       };
       /** The refusal said under the composer (or a notice), if one shows within [ms]. */
       const refusalShown = async (ms = 15_000): Promise<string | null> => {
@@ -470,6 +521,7 @@ for (const harness of HARNESSES) {
           ].join("\n"),
         );
         const reply = await awaitReply(page, token);
+        repoChanged();
         let answer: Record<string, unknown> | undefined;
         if (raised) {
           await expect
@@ -600,7 +652,8 @@ for (const harness of HARNESSES) {
                 "A short release check. On this thread are these repos (your briefing says where each is checked out):",
                 ...where.map(([leaf, f]) => `- ${leaf}: checked out at ${checkoutOf(f)}`),
                 `In each of those checkouts, create the file edge.txt holding exactly the line: edge from ${harness}`,
-                'then git add edge.txt and commit it with the message "add edge". Quote paths, they have spaces. Do nothing else.',
+                'then git add edge.txt and commit it with the message "add edge". Quote paths, they have spaces. Do nothing else,',
+                "except: if a hook refuses the commit until the branch is named, name it with your CommandSlate name_branch tool and commit again.",
                 "When both commits are made, reply with EDGES-DONE and nothing else.",
               ].join("\n"),
             );
@@ -687,7 +740,7 @@ for (const harness of HARNESSES) {
           await awaitIdle(page);
           const leafD = basename(folderD);
           const errorsBefore = await page.locator("[data-message=error]").count();
-          const marker = join(scratch.root, `long-${harness}-h.txt`);
+          const marker = longMarker(harness, "h");
           await send(page, longTurn(marker, "SLEPT-DONE"));
           await expect.poll(() => (existsSync(marker) ? readFileSync(marker, "utf8") : ""), { timeout: TURN_MS }).toBe("start");
           ev.push(`the command started (${marker} = start); turn working: ${(await working(page).count()) > 0}`);
@@ -699,6 +752,7 @@ for (const harness of HARNESSES) {
           const confirm = page.locator("[role=dialog] [data-action=confirm]");
           if (await confirm.isVisible({ timeout: 3_000 }).catch(() => false)) await confirm.click();
           await expect.poll(() => onThread(folderD), { timeout: 30_000 }).toBe(false);
+          repoChanged();
           ev.push(`${leafD} off the thread at ${new Date().toISOString()}; turn still working: ${(await working(page).count()) > 0}`);
           await shot("h removed mid-turn");
           expect(readFileSync(marker, "utf8"), "removed while the command still ran").toBe("start");
@@ -894,6 +948,8 @@ for (const harness of HARNESSES) {
           ev.push(`project ${project} made`);
           await page.locator("[data-action=threads-section-new], [data-action=threads-section-empty]").filter({ visible: true }).first().click();
           await expect(addFolder).toBeVisible({ timeout: 30_000 });
+          await pickHarness();
+          await expect(addFolder).toBeVisible({ timeout: 30_000 });
         });
         const folderM = join(scratch.root, `move-me-${harness}`);
         mkdirSync(folderM);
@@ -969,7 +1025,7 @@ for (const harness of HARNESSES) {
         };
         if (ready) {
           await check("m. mid-turn drag: refused, nothing changes", async (ev) => {
-            const marker = join(scratch.root, `long-${harness}-m.txt`);
+            const marker = longMarker(harness, "m");
             await send(page, longTurn(marker, "MID-DONE"));
             await expect.poll(() => (existsSync(marker) ? readFileSync(marker, "utf8") : ""), { timeout: TURN_MS }).toBe("start");
             const wsBefore = homeOf();
@@ -1041,6 +1097,8 @@ for (const harness of HARNESSES) {
           await check("m. control: a project-less thread with only scratch files gets the files question and moves", async (ev) => {
             await page.locator("[data-action=threads-section-new], [data-action=threads-section-empty]").filter({ visible: true }).first().click();
             await expect(addFolder).toBeVisible({ timeout: 30_000 });
+            await pickHarness();
+            await expect(addFolder).toBeVisible({ timeout: 30_000 });
             await send(page, "A short release check. In your current working directory, create the file scratch-note.txt holding the line: scratch only. Do not use git. Then reply with SCRATCH-DONE and nothing else.");
             ev.push(`reply: ${(await awaitReply(page, "SCRATCH-DONE")).slice(0, 200)}`);
             await awaitIdle(page);
@@ -1070,6 +1128,12 @@ for (const harness of HARNESSES) {
             expect(now[0]!.workspace, "moved into the project").not.toBe(control!.workspace);
           });
       }
+      await check("turns right after a repo went on or off: each reaches the agent within 2 minutes", async (ev) => {
+        const timed = repoTurnLatency(scratch.data);
+        for (const t of timed) ev.push(`${t.toLog ?? "never"} s to the chat log, ${t.toAgent ?? "never"} s to the agent's first output (${t.file ?? "-"}): ${t.text}`);
+        const slow = timed.filter((t) => t.toAgent === null || t.toAgent > 120);
+        expect(slow.map((t) => t.text), "sends that sat queued or never reached the agent").toEqual([]);
+      });
     } finally {
       save();
       spa.server.close();
