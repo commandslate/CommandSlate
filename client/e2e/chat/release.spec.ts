@@ -7,7 +7,10 @@
 // 2. A project-less thread: its repo chip reads Add folder; a refused pick
 //    (CommandSlate's own data folder) says why and inits nothing; a plain
 //    folder is made a git repo on a yes and the chip reads 1 repo; then a real
-//    turn makes hello.txt and commits it there.
+//    turn makes hello.txt and commits it there. The agent's own
+//    add_repo_to_thread, by path: the data folder is refused with no .git, and
+//    a plain folder outside the workspace is git-initialised, put on the
+//    thread, and the tool's result says so.
 // 3. The Browser's Sizes canvas: the agent lays a local page out at several
 //    sizes and clicks its button in the phone frame; the page's pushState
 //    reaches every frame, no frame loads the page again, and the tool's
@@ -134,6 +137,23 @@ async function awaitReply(page: Page, token: string): Promise<string> {
     await page.waitForTimeout(1_000);
   }
   throw new Error(`no ${token} reply within ${(TURN_MS * 2) / 1000}s`);
+}
+
+/** What the engine answered every add_repo_to_thread call of this run (each pane's repo_request_result.json), by request id. */
+function repoResults(dataDir: string): Record<string, Record<string, unknown>> {
+  const found: Record<string, Record<string, unknown>> = {};
+  for (const name of readdirSync(dataDir, { recursive: true }) as string[]) {
+    if (basename(name) !== "repo_request_result.json") continue;
+    // A sequence line first, then the body.
+    const text = readFileSync(join(dataDir, name), "utf8").replace(/^<!--.*-->\n/, "");
+    try {
+      const body = JSON.parse(text) as Record<string, unknown>;
+      found[String(body.requestId)] = body;
+    } catch {
+      // Being written: the next poll reads it whole.
+    }
+  }
+  return found;
 }
 
 /** Claude Code's own transcripts of this run's scratch (keyed by the chat's folder): each line's JSON, or null when there are none. */
@@ -396,6 +416,56 @@ for (const harness of HARNESSES) {
           expect(log, "a commit with hello.txt").not.toBe("");
           expect(git(where!, "status", "--porcelain", "--", "hello.txt"), "hello.txt committed, not left changed").toBe("");
         });
+
+      // 2e. The agent's own add_repo_to_thread, by path: CommandSlate's data folder is refused and left
+      // without a .git; a plain folder outside the workspace is git-initialised and put on the thread,
+      // and the tool's result says it was initialised. Read from the engine's answer file, not the agent's word.
+      const agentFolder = join(scratch.root, `agent-${harness}`);
+      mkdirSync(agentFolder);
+      const ask = (folder: string, why: string, token: string) =>
+        [
+          "Another short release check. Call your CommandSlate add_repo_to_thread tool exactly once, with",
+          `repo: "${folder}"`,
+          `reason: "${why}"`,
+          "Do nothing else: no shell commands, no mkdir, no git, and do not call it again whatever it answers.",
+          `Then reply with ${token} followed by the tool result's status and its "initialised" field (or none), and nothing else.`,
+        ].join("\n");
+      /** The engine's answer to this pane's newest add_repo_to_thread call that is not [before]. */
+      const answered = async (before: string[]): Promise<Record<string, unknown>> => {
+        let found: Record<string, unknown> | undefined;
+        await expect
+          .poll(() => (found = Object.values(repoResults(scratch.data)).find((r) => !before.includes(String(r.requestId)))), { timeout: TURN_MS })
+          .toBeTruthy();
+        return found!;
+      };
+      await check("agent add_repo_to_thread: data folder refused (no .git), a folder elsewhere git-initialised and on the thread", async (ev) => {
+        let seen = Object.keys(repoResults(scratch.data));
+        await send(page, ask(scratch.data, "release check: this folder must be refused", "REFUSE-DONE"));
+        ev.push(`reply: ${(await awaitReply(page, "REFUSE-DONE")).slice(0, 200)}`);
+        const refused = await answered(seen);
+        ev.push(`engine answered: ${JSON.stringify(refused).slice(0, 400)}`);
+        expect(refused.status, "the data folder is refused").toBe("failed");
+        expect(String(refused.detail)).toMatch(/CommandSlate's own data folder|holds CommandSlate's own folders/);
+        expect(existsSync(join(scratch.data, ".git")), `${scratch.data}/.git`).toBe(false);
+        ev.push(`no ${scratch.data}/.git`);
+
+        seen = Object.keys(repoResults(scratch.data));
+        await send(page, ask(agentFolder, "release check: work in this folder", "AGENT-ADD-DONE"));
+        ev.push(`reply: ${(await awaitReply(page, "AGENT-ADD-DONE")).slice(0, 200)}`);
+        const result = await answered(seen);
+        ev.push(`engine answered: ${JSON.stringify(result).slice(0, 400)}`);
+        expect(result.status).toBe("added");
+        expect(result.initialised, "the result says git init ran").toBe(true);
+        expect(existsSync(join(agentFolder, ".git")), `${agentFolder}/.git`).toBe(true);
+        ev.push(`${agentFolder}/.git exists`);
+        const leaf = basename(agentFolder);
+        const record = slate.threadsOnDisk().find((t) => Array.isArray(t.folders) && (t.folders as string[]).some((f) => f.toLowerCase().endsWith(leaf)));
+        expect(record, `a thread with ${leaf} on it`).toBeTruthy();
+        ev.push(`thread ${record!.id} folders=${JSON.stringify(record!.folders)}`);
+        const chip = page.locator("[data-action=repo-strip]").filter({ visible: true }).first();
+        await expect(chip).toContainText(added ? "2 repos" : "1 repo", { timeout: 20_000 });
+        ev.push(`chip: "${(await chip.innerText()).trim()}"`);
+      });
 
       // 3. The Sizes canvas: a pushState in the phone frame reaches every frame, with no reload.
       await check("sizes: phone-frame click mirrors ?q to every frame, no reload, result names phone", async (ev) => {
