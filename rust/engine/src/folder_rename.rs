@@ -211,12 +211,15 @@ pub fn threads_within(data_root: &Path, dir: &str) -> Vec<(PathBuf, String)> {
 
 /// The rename itself, once [plan] allowed it and whatever ran in the folder
 /// has stopped. [display_name] names the workspace too. Answers the
-/// workspace as `updateWorkspace` does.
-pub fn rename(data_root: &Path, workspace_dir: &str, plan: &Plan, display_name: Option<String>) -> Result<Value, WsError> {
+/// workspace as `updateWorkspace` does, with what did not follow the folder
+/// (one sentence each): once the folder has moved, the rest is done as far
+/// as it goes and the failures are told, not taken as the rename failing.
+pub fn rename(data_root: &Path, workspace_dir: &str, plan: &Plan, display_name: Option<String>) -> Result<(Value, Vec<String>), WsError> {
     let Plan { old, new } = plan;
     let failed = |e: std::io::Error| (ERROR_BAD_REQUEST, format!("{old} could not be renamed to {new}: {e}"));
     fs::rename(old, new).map_err(failed)?;
-    let workspace = match rebase_workspaces(data_root, workspace_dir, old, new, display_name) {
+    let mut not_followed = Vec::new();
+    let workspace = match rebase_workspaces(data_root, workspace_dir, old, new, display_name, &mut not_followed) {
         Ok(workspace) => workspace,
         Err(why) => {
             // The list could not follow, so the folder goes back rather than be lost to it.
@@ -224,29 +227,42 @@ pub fn rename(data_root: &Path, workspace_dir: &str, plan: &Plan, display_name: 
             return Err(why);
         }
     };
-    let worktree_paths = rebase_threads(data_root, old, new);
+    let worktree_paths = rebase_threads(data_root, old, new, &mut not_followed);
     // Before the link: git takes a link that still reaches the repo as nothing to repair.
-    repair_worktrees(data_root, new, &worktree_paths);
-    leave_link(old, new);
-    let _ = crate::folder_trust::carry(data_root, old, new);
-    carry_conversations(data_root, old, new, &worktree_paths);
-    Ok(workspace)
+    repair_worktrees(data_root, new, &worktree_paths, &mut not_followed);
+    if let Err(e) = leave_link(old, new) {
+        not_followed.push(format!("No link could be left at {old} for other apps: {e}."));
+    }
+    if let Err((_, why)) = crate::folder_trust::carry(data_root, old, new) {
+        not_followed.push(format!("The folder's trust answers did not follow: {why}."));
+    }
+    carry_conversations(data_root, old, new, &worktree_paths, &mut not_followed);
+    Ok((workspace, not_followed))
 }
 
 /// A link at the old name to the new one, unless the name only changed case.
-fn leave_link(old: &str, new: &str) {
+fn leave_link(old: &str, new: &str) -> std::io::Result<()> {
     if normalize_folder(old) == normalize_folder(new) && threads::case_insensitive() {
-        return;
+        return Ok(());
     }
     #[cfg(unix)]
-    let _ = std::os::unix::fs::symlink(new, old);
+    let made = std::os::unix::fs::symlink(new, old);
     #[cfg(windows)]
-    let _ = std::os::windows::fs::symlink_dir(new, old);
+    let made = std::os::windows::fs::symlink_dir(new, old);
+    made
 }
 
 /// Each workspace's root and folders under [old] moved under [new]; the one
 /// at [workspace_dir] first, as the rename fails with it.
-fn rebase_workspaces(data_root: &Path, workspace_dir: &str, old: &str, new: &str, display_name: Option<String>) -> Result<Value, WsError> {
+/// Another workspace that could not follow goes in [not_followed].
+fn rebase_workspaces(
+    data_root: &Path,
+    workspace_dir: &str,
+    old: &str,
+    new: &str,
+    display_name: Option<String>,
+    not_followed: &mut Vec<String>,
+) -> Result<Value, WsError> {
     let entries = workspaces::read_entries(data_root)?;
     let mut changes: Vec<(String, workspaces::Change)> = Vec::new();
     for entry in entries.iter().filter_map(Value::as_object) {
@@ -270,8 +286,10 @@ fn rebase_workspaces(data_root: &Path, workspace_dir: &str, old: &str, new: &str
     let mut answered = None;
     for (dir, change) in changes {
         let told = workspaces::update(data_root, &dir, change);
-        if answered.is_none() {
-            answered = Some(told?);
+        match told {
+            _ if answered.is_none() => answered = Some(told?),
+            Err((_, why)) => not_followed.push(format!("The space at {dir} still names the old path: {why}.")),
+            Ok(_) => {}
         }
     }
     answered.ok_or_else(|| (ERROR_UNKNOWN_WORKSPACE, format!("no workspace at {workspace_dir}")))
@@ -279,15 +297,22 @@ fn rebase_workspaces(data_root: &Path, workspace_dir: &str, old: &str, new: &str
 
 /// Every thread record naming a path under [old] rewritten under [new], in
 /// every workspace, with the markers in its worktrees. Answers the
-/// worktree paths the records hold, as they are now.
-fn rebase_threads(data_root: &Path, old: &str, new: &str) -> Vec<String> {
+/// worktree paths the records hold, as they are now. What could not be
+/// rewritten goes in [not_followed].
+fn rebase_threads(data_root: &Path, old: &str, new: &str, not_followed: &mut Vec<String>) -> Vec<String> {
     let mut paths = Vec::new();
     for (ws, id) in threads_within(data_root, old) {
         let updated = threads::update_thread(&ws, &id, |mut record| {
             rebase_value(&mut record, old, new);
             record
         });
-        let Ok(record) = updated else { continue };
+        let record = match updated {
+            Ok(record) => record,
+            Err((_, why)) => {
+                not_followed.push(format!("Thread {id} still names the old path: {why}."));
+                continue;
+            }
+        };
         for key in ["worktrees", "runWorktrees"] {
             for worktree in record.get(key).and_then(Value::as_array).into_iter().flatten() {
                 if let Some(path) = worktree.get("path").and_then(Value::as_str) {
@@ -296,26 +321,30 @@ fn rebase_threads(data_root: &Path, old: &str, new: &str) -> Vec<String> {
             }
         }
     }
-    for path in &paths {
-        rebase_marker(Path::new(path), old, new);
-    }
     paths.sort();
     paths.dedup();
+    for path in &paths {
+        if let Err(e) = rebase_marker(Path::new(path), old, new) {
+            not_followed.push(format!("The worktree at {path} still names the old path in its marker: {e}."));
+        }
+    }
     paths
 }
 
 /// The worktree marker in [dir] naming its repo under [new], when it named one under [old].
-fn rebase_marker(dir: &Path, old: &str, new: &str) {
-    let Some(mut marker) = worktrees::read_marker(dir) else { return };
+fn rebase_marker(dir: &Path, old: &str, new: &str) -> std::io::Result<()> {
+    let Some(mut marker) = worktrees::read_marker(dir) else { return Ok(()) };
     if rebase_value(&mut marker, old, new) {
         let text = format!("{}\n", crate::protocol::dart_json_indented(&marker));
-        let _ = fs::write(dir.join(worktrees::MARKER_FILE), text);
+        fs::write(dir.join(worktrees::MARKER_FILE), text)?;
     }
+    Ok(())
 }
 
 /// git's links between each repo now under [new] and its worktrees, set
-/// again: the repo's to the worktrees and each worktree's back to it.
-fn repair_worktrees(data_root: &Path, new: &str, worktree_paths: &[String]) {
+/// again: the repo's to the worktrees and each worktree's back to it. A
+/// repo git could not repair goes in [not_followed].
+fn repair_worktrees(data_root: &Path, new: &str, worktree_paths: &[String], not_followed: &mut Vec<String>) {
     let mut repos: Vec<String> = Vec::new();
     if Path::new(new).join(".git").exists() {
         repos.push(new.to_string());
@@ -331,13 +360,18 @@ fn repair_worktrees(data_root: &Path, new: &str, worktree_paths: &[String]) {
     for repo in repos {
         let mut args = vec!["worktree", "repair"];
         args.extend(inside.iter().copied());
-        let _ = worktrees::git(&repo, &args, None);
+        let run = worktrees::git(&repo, &args, None);
+        if !run.ok {
+            let why = run.stderr.trim();
+            not_followed.push(format!("git could not relink the worktrees of {repo}: {why}."));
+        }
     }
 }
 
 /// Claude's conversations kept under each old path copied to the new one,
 /// so a thread resumes there: the folder, the folders in it, and worktrees.
-fn carry_conversations(data_root: &Path, old: &str, new: &str, worktree_paths: &[String]) {
+/// One that could not be copied goes in [not_followed].
+fn carry_conversations(data_root: &Path, old: &str, new: &str, worktree_paths: &[String], not_followed: &mut Vec<String>) {
     let homes = crate::worktree_move::claude_homes(data_root);
     let mut pairs = vec![(old.to_string(), new.to_string())];
     for entry in workspaces::read_entries(data_root).unwrap_or_default().iter().filter_map(Value::as_object) {
@@ -353,7 +387,9 @@ fn carry_conversations(data_root: &Path, old: &str, new: &str, worktree_paths: &
         }
     }
     for (from, to) in pairs {
-        crate::worktree_move::carry_claude_project(&from, &to, &homes);
+        if let Err(e) = crate::worktree_move::carry_claude_project(&from, &to, &homes) {
+            not_followed.push(format!("Claude's conversations in {from} were not copied to {to}: {e}."));
+        }
     }
 }
 

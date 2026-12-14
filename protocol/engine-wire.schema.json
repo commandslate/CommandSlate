@@ -5797,9 +5797,14 @@
     },
     {
       "type": "workspace",
-      "description": "The answer to createWorkspace, updateWorkspace, setWorkspaceIcon and findWorkspaceIcon: the workspace as it now stands.",
+      "description": "The answer to createWorkspace, updateWorkspace, setWorkspaceIcon, findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now stands.",
       "properties": {
-        "workspace": { "$ref": "#/$defs/Workspace" }
+        "workspace": { "$ref": "#/$defs/Workspace" },
+        "notFollowed": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "renameWorkspaceFolder only, when not empty: what did not follow the folder to its new name, one sentence each. The folder has moved all the same."
+        }
       },
       "required": ["workspace"]
     },

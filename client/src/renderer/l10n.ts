@@ -2364,6 +2364,7 @@ export const l10n = {
   wsRenameFolderProject: (name: string) => `Name the project ${name} too`,
   wsRenameFolderAbout: "Chats, runs and terminals working in it stop first. A link at the old name keeps old paths working.",
   wsRenameFolderConfirm: "Rename",
+  wsRenameFolderPartly: (path: string) => `The folder is now ${path}, but these still point at the old name:`,
   wsRepos: "Repos",
   wsAgents: "Agents",
   wsDefaultAgent: "Default agent",

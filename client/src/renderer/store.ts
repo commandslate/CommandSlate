@@ -4229,11 +4229,17 @@ export async function saveWorkspace(workspaceDir: string, change: { displayName?
  * folders, every path the app keeps to it following, and the project named
  * [displayName] too when given. The space in front is read again, as its
  * threads may name paths in it even when another space's folder moved.
+ * Answers what did not follow the folder, one sentence each: the folder has
+ * moved even when that is not empty.
  */
-export async function renameWorkspaceFolder(workspaceDir: string, path: string, name: string, displayName?: string): Promise<void> {
-  await ask({ type: "renameWorkspaceFolder", workspaceDir, path, name: name.trim(), ...(displayName !== undefined && { displayName }) }, "workspace");
+export async function renameWorkspaceFolder(workspaceDir: string, path: string, name: string, displayName?: string): Promise<string[]> {
+  const answer = await ask(
+    { type: "renameWorkspaceFolder", workspaceDir, path, name: name.trim(), ...(displayName !== undefined && { displayName }) },
+    "workspace",
+  );
   await loadWorkspaces();
   if (state.workspaceDir) void refreshWorkspace();
+  return answer.notFollowed ?? [];
 }
 
 /** Makes the picture at [path] a workspace's icon; an empty path takes the icon off. */

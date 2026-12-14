@@ -163,7 +163,8 @@ fn a_root_renamed_takes_its_projects_threads_and_worktrees_along() {
     assert_eq!(threads_within(&data, &s(&root)), vec![(dir.clone(), id.clone())]);
 
     let planned = plan(&data, &s(&dir), &s(&root), "Arcade").unwrap();
-    let told = rename(&data, &s(&dir), &planned, Some("Arcade".into())).unwrap();
+    let (told, not_followed) = rename(&data, &s(&dir), &planned, Some("Arcade".into())).unwrap();
+    assert!(not_followed.is_empty(), "{not_followed:?}");
     let new_root = projects.join("Arcade");
     let new_repo = new_root.join("dodge");
 
@@ -197,6 +198,46 @@ fn a_root_renamed_takes_its_projects_threads_and_worktrees_along() {
     let _ = fs::remove_dir_all(&data);
 }
 
+#[cfg(unix)]
+#[test]
+fn what_does_not_follow_a_moved_folder_is_told_not_dropped() {
+    use std::os::unix::fs::PermissionsExt;
+    let data = scratch("partial");
+    let root = data.join("projects").join("Games");
+    let repo = root.join("dodge");
+    fs::create_dir_all(&repo).unwrap();
+    let ws = workspaces::create(&data, Some("Games"), &[json!(s(&repo))], Some(&s(&root))).unwrap();
+    let dir = PathBuf::from(ws["workspaceDir"].as_str().unwrap());
+    // A worktree whose marker cannot be written.
+    let wt = data.join("wt").join("dodge-t1");
+    fs::create_dir_all(&wt).unwrap();
+    let marker = wt.join(worktrees::MARKER_FILE);
+    fs::write(&marker, json!({"repo": s(&repo), "thread": "t-1"}).to_string()).unwrap();
+    fs::set_permissions(&marker, fs::Permissions::from_mode(0o444)).unwrap();
+    if fs::OpenOptions::new().write(true).open(&marker).is_ok() {
+        // Root writes a read-only file, so nothing would fail.
+        let _ = fs::remove_dir_all(&data);
+        return;
+    }
+    let made = threads::create_thread(&dir, "Dodge", Some("claude"), &[s(&repo)], false, false, false, &Map::new()).unwrap();
+    let id = made["id"].as_str().unwrap().to_string();
+    threads::update_thread(&dir, &id, |r| {
+        threads::edited(r, |m| {
+            m.insert("worktrees".into(), json!([{"folder": s(&repo), "path": s(&wt), "branch": "t1"}]));
+        })
+    })
+    .unwrap();
+
+    let planned = plan(&data, &s(&dir), &s(&root), "Arcade").unwrap();
+    let (told, not_followed) = rename(&data, &s(&dir), &planned, None).unwrap();
+    // The folder moved and the rest followed as far as it could.
+    assert_eq!(told["root"], json!(s(&data.join("projects").join("Arcade"))), "{told}");
+    assert_eq!(not_followed.len(), 1, "{not_followed:?}");
+    assert!(not_followed[0].contains(&s(&wt)) && not_followed[0].contains("marker"), "{not_followed:?}");
+    fs::set_permissions(&marker, fs::Permissions::from_mode(0o644)).unwrap();
+    let _ = fs::remove_dir_all(&data);
+}
+
 #[test]
 fn a_trust_answer_carries_to_the_new_name() {
     let data = scratch("trust");
@@ -205,7 +246,7 @@ fn a_trust_answer_carries_to_the_new_name() {
     crate::folder_trust::set(&data, &s(&old.join("dodge")), true).unwrap();
     let new = data.join("Arcade");
     fs::rename(&old, &new).unwrap();
-    leave_link(&s(&old), &s(&new));
+    leave_link(&s(&old), &s(&new)).unwrap();
     crate::folder_trust::carry(&data, &s(&old), &s(&new)).unwrap();
     let listed = crate::folder_trust::list(&data, Vec::new()).to_string();
     let real_new = crate::folder_trust::canonical(&s(&new));
