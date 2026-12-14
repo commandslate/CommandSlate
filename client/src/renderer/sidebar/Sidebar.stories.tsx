@@ -1,4 +1,5 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect } from "react";
 import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
 
 import { mocked, SAMPLE_MACHINE, SAMPLE_STATUS } from "../../../.storybook/mocks/index.ts";
@@ -33,6 +34,7 @@ import {
 } from "../../../.storybook/samples/sidebar.tsx";
 import { pluginAsks, PLUGINS_STATUS, SIDEBAR_STATUS, withPluginList } from "../../../.storybook/samples/plugins.tsx";
 import { l10n } from "../l10n.ts";
+import { putPlugins } from "../plugins/_lib/plugins.ts";
 import { Sidebar } from "./Sidebar.tsx";
 
 /** The window's left column: the thread list at its starting width and a window's height. */
@@ -738,6 +740,38 @@ export const ThreadsSectionCreateProjectClicked: Story = {
     await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-action="create-project"]')!);
     await waitFor(() => expect((window as { moved?: { toWorkspaceDir: string } }).moved?.toWorkspaceDir).toBe(workspaceDir("sketch-a-cli")));
     await expect((window as { created?: { name?: string } }).created?.name).toBe("Sketch A CLI");
+  },
+};
+
+/** Issues installed, with one page that asks for a sidebar row. Put back as no list when the story leaves. */
+const withIssuesPage: Decorator = (Story) => {
+  useEffect(() => {
+    putPlugins({
+      installed: [
+        {
+          manifest: { format: "commandslate.plugin/1", id: "issues", name: "Issues", version: "1.5.1", contributes: { pages: [{ id: "issues", title: "Issues", icon: { lucide: "ticket" } }] } },
+          dir: "/Users/sample/.commandslate/plugins/issues",
+          enabled: true,
+          runs: false,
+          installedAt: "2026-12-01T09:00:00.000Z",
+        },
+      ],
+    });
+    return () => putPlugins({ installed: null });
+  }, []);
+  return <Story />;
+};
+
+/** No project yet, only threads with no project (the first run's path): a plugin's page still has its row, above the threads. */
+export const ThreadsSectionOnlyPluginPages: Story = {
+  decorators: [withIssuesPage],
+  parameters: mocked({
+    store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS, workspaces: [THREADS_HOME], workspaceDir: THREADS_HOME.workspaceDir, threads: HOME_THREADS }),
+  }),
+  play: async ({ canvasElement }) => {
+    const pages = await waitFor(() => canvasElement.querySelector('[data-pages="no-space"]') ?? Promise.reject(new Error("no pages")));
+    await waitFor(() => expect(pages.querySelector('[data-action="page-issues-issues"]')).not.toBeNull());
+    await expect(canvasElement.querySelector("[data-space-pages]")).toBeNull();
   },
 };
 
