@@ -4224,6 +4224,18 @@ export async function saveWorkspace(workspaceDir: string, change: { displayName?
   if ((change.folders || change.root) && workspaceDir === state.workspaceDir) void refreshWorkspace();
 }
 
+/**
+ * Renames a workspace's folder on disk (wsren1): its root or one of its
+ * folders, every path the app keeps to it following, and the project named
+ * [displayName] too when given. The space in front is read again, as its
+ * threads may name paths in it even when another space's folder moved.
+ */
+export async function renameWorkspaceFolder(workspaceDir: string, path: string, name: string, displayName?: string): Promise<void> {
+  await ask({ type: "renameWorkspaceFolder", workspaceDir, path, name: name.trim(), ...(displayName !== undefined && { displayName }) }, "workspace");
+  await loadWorkspaces();
+  if (state.workspaceDir) void refreshWorkspace();
+}
+
 /** Makes the picture at [path] a workspace's icon; an empty path takes the icon off. */
 export async function setWorkspaceIcon(workspaceDir: string, path: string): Promise<void> {
   await ask({ type: "setWorkspaceIcon", workspaceDir, path }, "workspace");

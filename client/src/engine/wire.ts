@@ -193,6 +193,7 @@ export const CAPABILITIES = [
   "pname1",
   "modsp1",
   "home1",
+  "wsren1",
   "hook1",
   "route1",
   "prtext1",
@@ -5851,6 +5852,38 @@ export type UpdateWorkspaceRequest = {
 };
 
 /**
+ * Rename a workspace's root, or one of its folders, on disk in its own parent
+ * folder (wsren1). Every workspace's root and folders, every thread record,
+ * worktree marker, git worktree link, trust answer and Claude conversation
+ * under it follow to the new path, and a link is left at the old name. Chats,
+ * runs and terminals working in it stop first; refused as chatUnavailable while
+ * a thread there is on a turn, as mirroredWorkspace for a mirrored space, and
+ * as badRequest for the Threads home, a bad or taken name, or a folder holding
+ * the app's own files or the home folder. Replies workspace.
+ */
+export type RenameWorkspaceFolderRequest = {
+  type: "renameWorkspaceFolder";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  /**
+   * The folder to rename: the workspace's root or one of its folders, as
+   * listed.
+   */
+  path: string;
+  /**
+   * Its new name, one path segment.
+   */
+  name: string;
+  /**
+   * When given, the workspace's label too.
+   */
+  displayName?: string;
+};
+
+/**
  * Give a workspace its own icon from a picture on disk, or take it off
  * (wsicon1). An SVG is kept as it is; any other picture is scaled to fit 128px
  * and kept as a PNG, in the workspace's dir. Refused as badRequest for a file
@@ -9055,6 +9088,7 @@ export type Request =
   | PreviewThreadRemovalRequest
   | CreateWorkspaceRequest
   | UpdateWorkspaceRequest
+  | RenameWorkspaceFolderRequest
   | SetWorkspaceIconRequest
   | FindWorkspaceIconRequest
   | RemoveWorkspaceRequest

@@ -120,6 +120,35 @@ fn save(data_root: &Path, entries: &[Map<String, Value>]) -> Result<(), WsError>
     write_file(&file(data_root), &dart_json_indented(&json!({"version": 1, "folders": folders})))
 }
 
+/// After a folder's rename (wsren1): each answer for [old] or a folder in it
+/// is given again for the same place under [new], so nothing is asked twice.
+/// The old answers stay, as a link is left at the old path.
+pub(crate) fn carry(data_root: &Path, old: &str, new: &str) -> Result<(), WsError> {
+    let _held = WRITES.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = entries(data_root);
+    // Answers are kept by real path: the old one is real through its parent, as a link is left at it now.
+    let real_old = Path::new(old).parent().zip(Path::new(old).file_name()).map(|(p, n)| Path::new(&canonical(&p.to_string_lossy())).join(n));
+    let real_old = real_old.map_or_else(|| old.to_string(), |p| p.to_string_lossy().into_owned());
+    let real_new = canonical(new);
+    let carried: Vec<Map<String, Value>> = all
+        .iter()
+        .filter_map(|e| {
+            let path =
+                crate::folder_rename::rebase(path_of(e), old, new).or_else(|| crate::folder_rename::rebase(path_of(e), &real_old, &real_new))?;
+            let mut copy = e.clone();
+            copy.insert("path".into(), json!(path));
+            Some(copy)
+        })
+        .filter(|c| !all.iter().any(|e| key_of(path_of(e)) == key_of(path_of(c))))
+        .collect();
+    if carried.is_empty() {
+        return Ok(());
+    }
+    all.extend(carried);
+    all.sort_by(|a, b| path_of(a).cmp(path_of(b)));
+    save(data_root, &all)
+}
+
 /// The answers as a client lists them.
 pub fn list(data_root: &Path, failures: Vec<String>) -> Value {
     let folders: Vec<Value> = entries(data_root).into_iter().map(Value::Object).collect();
