@@ -291,6 +291,13 @@ fn one_checkout(folder: &str, worktrees: &[Value], reads: Reads) -> Value {
             }
         }
     }
+    // The record keeps its folders lowercased on a case-insensitive disk; the
+    // name shown is the repo's as spelt on disk: the worktree's folder keeps
+    // it, and the main checkout's path was read from the disk.
+    let spelt =
+        worktree.and_then(|w| w.get("folder").and_then(Value::as_str)).map(crate::worktrees::spelt_on_disk).unwrap_or_else(|| path.to_string());
+    let name = Path::new(&spelt).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| folder.to_string());
+    summary.insert("name".into(), name.into());
     summary.insert("folder".into(), folder.into());
     summary.insert("worktree".into(), worktree.is_some().into());
     json!(summary)
@@ -555,6 +562,34 @@ mod tests {
         let [checkout] = thread_checkouts(&without, reads).try_into().unwrap();
         assert_eq!(checkout["path"], json!(repo));
         assert_ne!(checkout["error"], json!("missing"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_checkout_is_named_as_its_repo_is_spelt_on_disk_not_as_the_record_keeps_it() {
+        let root = std::env::temp_dir().join(format!("cs-git-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repo = root.join("Code/MyProject");
+        let wt = root.join("wt/myproject-x");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::create_dir_all(&wt).unwrap();
+        let (repo, wt) = (repo.to_string_lossy().into_owned(), wt.to_string_lossy().into_owned());
+        let key = crate::worktrees::normalize_folder(&repo);
+        let reads = Reads { native: false, local_base: false };
+        let named = |record: Value| {
+            let [checkout] = thread_checkouts(&record, reads).try_into().unwrap();
+            (checkout["name"].clone(), checkout["folder"].clone())
+        };
+
+        // In place, as a folder added through Add folder that has no commit yet.
+        assert_eq!(named(json!({"folders": [key]})), (json!("MyProject"), json!(key)), "the key stays the record's");
+        // In its worktree, whose leaf is not the repo's.
+        assert_eq!(named(json!({"folders": [key], "worktrees": [{"folder": repo, "path": wt}]})).0, json!("MyProject"));
+        // A worktree that kept the folder as the record spells it.
+        assert_eq!(named(json!({"folders": [key], "worktrees": [{"folder": key, "path": wt}]})).0, json!("MyProject"));
+        // Gone from the disk: named as the record has it.
+        let gone = format!("{}/Gone", root.to_string_lossy());
+        assert_eq!(named(json!({"folders": [gone]})).0, json!("Gone"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

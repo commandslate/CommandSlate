@@ -1035,7 +1035,16 @@ export type WorktreeUsageRow = {
  * fields absent, when the path is missing or not a work tree.
  */
 export type Checkout = {
+  /**
+   * The repo as the thread's record keeps it: lowercased on a case-insensitive
+   * disk. A key, not for showing.
+   */
   folder: string;
+  /**
+   * The repo's name as spelt on disk, to show. Older engines send none; a
+   * client falls back to folder's leaf.
+   */
+  name?: string;
   path: string;
   /**
    * The thread's own worktree rather than the main checkout.

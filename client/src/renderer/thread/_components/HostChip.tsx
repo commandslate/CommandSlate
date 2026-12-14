@@ -7,7 +7,7 @@ import { l10n } from "../../l10n.ts";
 import { ago } from "../../lib/ago.ts";
 import { homeRelative } from "../../lib/displayPath.ts";
 import { environmentAddress, environmentStateDot, environmentStateLabel } from "../../lib/environmentState.ts";
-import { leaf, samePath } from "../../lib/paths.ts";
+import { folderName, leaf, samePath } from "../../lib/paths.ts";
 import { showSettings, threadById, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { cx } from "../../ui/cx.ts";
@@ -154,7 +154,7 @@ export function HostChip(props: { threadId: string }) {
               <span className={styles.facts}>{t.reposThere(name)}</span>
               {repos.map((r) => (
                 <span key={r.folder} className={styles.repo}>
-                  <span className={styles.repoName}>{leaf(r.folder)}</span>
+                  <span className={styles.repoName}>{folderName(thread, r.folder)}</span>
                   <code className={styles.path}>{r.shown}</code>
                 </span>
               ))}

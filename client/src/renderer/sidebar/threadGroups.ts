@@ -1,5 +1,5 @@
 import type { ThreadListRow, ThreadRecord } from "../../engine/wire.ts";
-import { leaf } from "../lib/paths.ts";
+import { folderName, leaf } from "../lib/paths.ts";
 import { l10n } from "../l10n.ts";
 
 type GroupKey = Exclude<ThreadListRow["group"], "archived">;
@@ -10,7 +10,8 @@ type ThreadGroup = { key: GroupKey; label: string; threads: ThreadRecord[] };
 export function repoLine(thread: ThreadRecord): string {
   const folders = thread.folders ?? [];
   if (folders.length === 0) return "";
-  return folders.length === 1 ? leaf(folders[0]!) : l10n.rowRepoMore(leaf(folders[0]!), folders.length - 1);
+  const first = folderName(thread, folders[0]!);
+  return folders.length === 1 ? first : l10n.rowRepoMore(first, folders.length - 1);
 }
 
 /** A thread's branches as one line: the first, then how many more differ from it. */

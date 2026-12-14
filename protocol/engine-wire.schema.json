@@ -1483,7 +1483,8 @@
       "type": "object",
       "description": "One repo on a thread and the checkout it works in. error is set, and the git fields absent, when the path is missing or not a work tree.",
       "properties": {
-        "folder": { "type": "string" },
+        "folder": { "type": "string", "description": "The repo as the thread's record keeps it: lowercased on a case-insensitive disk. A key, not for showing." },
+        "name": { "type": "string", "description": "The repo's name as spelt on disk, to show. Older engines send none; a client falls back to folder's leaf." },
         "path": { "type": "string" },
         "worktree": { "type": "boolean", "description": "The thread's own worktree rather than the main checkout." },
         "branch": { "type": ["string", "null"], "description": "null for a detached HEAD." },

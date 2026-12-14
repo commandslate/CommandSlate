@@ -104,7 +104,7 @@ import { AUTO_SUSPEND_GRACE_DEFAULT, settingOf } from "./lib/settings.ts";
 import { gridIn } from "./terminal/_lib/grid.ts";
 import { NoticeCenter, noticeSettingsOf, routeNotice, TEAMMATE_PREFIX, type NoticeKind } from "./notices/agentNotices.ts";
 import { formatBytes } from "./lib/bytes.ts";
-import { isWithin, leaf, parent, samePath } from "./lib/paths.ts";
+import { folderName, isWithin, leaf, parent, samePath } from "./lib/paths.ts";
 import { hostFoldersOf, isUnder, localFolderOf, remoteRepoStates, remoteRouteOf, type RemoteRepoState, type RemoteRouteContext } from "./lib/remoteRoute.ts";
 import { HostSpaces, hostSessionsHere } from "./lib/remoteSessions.ts";
 import { coalesce } from "./lib/coalesce.ts";
@@ -2211,16 +2211,19 @@ async function describeElsewhere(ref: ThreadRef, from: string): Promise<ThreadRe
   const computer = from === "local" ? await thisComputerName() : (state.environments.find((e) => e.id === from)?.name ?? l10n.environments.remoteHost);
   const worktrees = record.worktrees ?? [];
   const named = (folder: string) => worktrees.find((w) => w.folder.toLowerCase() === folder.toLowerCase());
-  const folders = [...new Set([...(record.folders ?? []), ...worktrees.map((w) => w.folder)].map((f) => f))];
+  // The record keeps its folders lowercased and a worktree its own spelling: one repo either way.
+  const kept = record.folders ?? [];
+  const folders = [...kept, ...worktrees.map((w) => w.folder).filter((f) => !kept.some((k) => samePath(k, f)))];
   const repos = await Promise.all(
     folders.map(async (folder) => {
       const w = named(folder);
-      if (!w?.branch) return { name: leaf(folder) };
+      const name = folderName(record, folder);
+      if (!w?.branch) return { name };
       const pushed = await ask({ type: "gitWrite", dir: w.path, op: "push" }, "gitWritten", from).then(
         (r) => (r.ok ? { pushed: true } : { pushed: false, pushNote: r.message || "git said no" }),
         (e: Error) => ({ pushed: false, pushNote: e.message }),
       );
-      return { name: leaf(folder), branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}), ...pushed };
+      return { name, branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}), ...pushed };
     }),
   );
   return { ...ref, elsewhere: { computer, state: refState(record), repos } };

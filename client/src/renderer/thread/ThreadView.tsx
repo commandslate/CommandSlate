@@ -26,7 +26,7 @@ import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
 import { ThreadTitle } from "./_components/ThreadTitle.tsx";
 import { useChooseFolders } from "./_components/useChooseFolders.tsx";
 import { threadOptions } from "../lib/mention.ts";
-import { leaf } from "../lib/paths.ts";
+import { folderName } from "../lib/paths.ts";
 import { useRead } from "../lib/useRead.ts";
 import { lastTurns, listTurns } from "../turn-diffs/_lib/turns.ts";
 import {
@@ -339,7 +339,7 @@ export function ThreadView() {
   // otherwise the title stands alone, the agent and its account being by the composer.
   const sub = POPPED_THREAD
     ? thread.folders?.[0]
-      ? l10n.threadWindowSubtitle(workspaceLabel ?? "", leaf(thread.folders[0]))
+      ? l10n.threadWindowSubtitle(workspaceLabel ?? "", folderName(thread, thread.folders[0], checkouts, folders))
       : (workspaceLabel ?? "")
     : undefined;
   return (

@@ -360,7 +360,8 @@ for (const harness of HARNESSES) {
       });
 
       // 2c. A plain folder: asked to make it a repo; yes makes .git and the chip says 1 repo.
-      const plain = join(scratch.root, `plain-${harness}`);
+      // Spelt with a capital: the thread keeps its folders lowercased on macOS and Windows, and the menu shows the disk's spelling.
+      const plain = join(scratch.root, `Plain-${harness}`);
       mkdirSync(plain);
       const added = await check("plain folder: asked to git init, yes -> .git and 1 repo", async (ev) => {
         await slate.app.evaluate((_, folder) => void (process.env.CS_DESKTOP_PICK = folder), plain);
@@ -374,10 +375,15 @@ for (const harness of HARNESSES) {
         const chip = page.locator("[data-action=repo-strip]").filter({ visible: true }).first();
         await expect(chip).toContainText("1 repo", { timeout: 20_000 });
         ev.push(`chip: "${(await chip.innerText()).trim()}"`);
+        await chip.click();
+        const menu = page.locator("[data-panel=repo-strip]").filter({ visible: true }).first();
+        await expect(menu).toContainText(`Plain-${harness}`, { timeout: 20_000 });
+        ev.push(`menu names it as spelt on disk: "${(await menu.innerText()).replace(/\s+/g, " ").slice(0, 200)}"`);
+        await page.keyboard.press("Escape");
       });
 
       // 2d. A real turn in that thread: hello.txt, committed. Sent as an operator would, straight after the add.
-      const leaf = `plain-${harness}`;
+      const leaf = `Plain-${harness}`;
       const hello = [
         `This is a short release check. The git repo on this thread is the folder named ${leaf}.`,
         `In it, create the file hello.txt holding exactly one line: hello from ${harness}`,
@@ -408,7 +414,7 @@ for (const harness of HARNESSES) {
           const reply = await awaitReply(page, "HELLO-DONE");
           ev.push(`reply: ${reply.slice(0, 200)}`);
           // The thread's checkout: its worktree when it has one, else the folder itself (a repo with no commits is worked in place).
-          const record = slate.threadsOnDisk().find((t) => Array.isArray(t.folders) && (t.folders as string[]).some((f) => f.toLowerCase().includes(leaf)));
+          const record = slate.threadsOnDisk().find((t) => Array.isArray(t.folders) && (t.folders as string[]).some((f) => f.toLowerCase().includes(leaf.toLowerCase())));
           const worktrees = ((record?.worktrees as { path: string }[] | undefined) ?? []).map((w) => w.path);
           ev.push(`thread ${record?.id ?? "?"} folders=${JSON.stringify(record?.folders)} worktrees=${JSON.stringify(worktrees)}`);
           const where = [...worktrees, plain].find((p) => existsSync(join(p, "hello.txt")));
@@ -541,7 +547,7 @@ for (const harness of HARNESSES) {
       if (added)
         await check("drag to a project: thread moves, its folders linked where they are, untouched; next turn reaches the agent", async (ev) => {
           await expect(page.locator("[data-part=turn-status][data-working]")).toHaveCount(0, { timeout: TURN_MS });
-          const record = slate.threadsOnDisk().find((t) => Array.isArray(t.folders) && (t.folders as string[]).some((f) => f.toLowerCase().includes(leaf)));
+          const record = slate.threadsOnDisk().find((t) => Array.isArray(t.folders) && (t.folders as string[]).some((f) => f.toLowerCase().includes(leaf.toLowerCase())));
           expect(record, `the thread with ${leaf} on it`).toBeTruthy();
           const folders = record!.folders as string[];
           ev.push(`thread ${record!.id} folders=${JSON.stringify(folders)} worktrees=${JSON.stringify(record!.worktrees ?? [])}`);
@@ -604,7 +610,7 @@ for (const harness of HARNESSES) {
           await send(page, `Short check after a move. Without running anything, reply with MOVED-DONE followed by the folder names of the git repos on this thread, and nothing else.`);
           const reply = await awaitReply(page, "MOVED-DONE");
           ev.push(`reply: ${reply.slice(0, 300)}`);
-          expect(reply.toLowerCase()).toContain(leaf);
+          expect(reply.toLowerCase()).toContain(leaf.toLowerCase());
         });
     } finally {
       save();
