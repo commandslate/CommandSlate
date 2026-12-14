@@ -242,6 +242,9 @@ pub struct Engine {
     turn_queues: Mutex<HashSet<PathBuf>>,
     /// Sleeping chats being woken (wake1) and the sends waiting on each.
     wakes: crate::wake::Wakes<WakeSend>,
+    /// The turns being handed to each chat, by session id: a turn's record
+    /// goes in before its chat is on it, and a relaunch ends no chat meanwhile.
+    delivering: Mutex<HashMap<String, usize>>,
     /// The sends taken under a client id, so one made again is not delivered twice.
     sent: crate::wake::Sent,
     /// The quiet-chat suspender has started.
@@ -315,6 +318,31 @@ enum WakeTurn {
     Thread { record: String, text: String, now: bool },
     /// A teammate's: kept as [record], the agent sent [sent].
     Teammate { record: String, sent: String },
+}
+
+/// A turn being handed to chat [sid], counted in `Engine::delivering` while it lives.
+struct Delivering {
+    engine: Arc<Engine>,
+    sid: String,
+}
+
+impl Delivering {
+    fn new(engine: &Arc<Engine>, sid: &str) -> Self {
+        *engine.delivering.locked().entry(sid.to_string()).or_default() += 1;
+        Self { engine: engine.clone(), sid: sid.to_string() }
+    }
+}
+
+impl Drop for Delivering {
+    fn drop(&mut self) {
+        let mut all = self.engine.delivering.locked();
+        if let Some(n) = all.get_mut(&self.sid) {
+            *n -= 1;
+            if *n == 0 {
+                all.remove(&self.sid);
+            }
+        }
+    }
 }
 
 /// What a teammate's chat is started from.
@@ -866,6 +894,7 @@ impl Engine {
             per_turn_chats: Mutex::new(HashSet::new()),
             turn_queues: Mutex::new(HashSet::new()),
             wakes: Default::default(),
+            delivering: Mutex::new(HashMap::new()),
             sent: Default::default(),
             suspender: AtomicBool::new(false),
             suspend_retry: Mutex::new(HashMap::new()),
@@ -5687,6 +5716,8 @@ impl Engine {
         if self.holds_turn(target, now) {
             return self.hold_turn(target, record, text);
         }
+        // From its record to the chat's turn opening, a relaunch waits.
+        let _delivering = Delivering::new(self, sid);
         // The thread's pick as it stands now: a Codex turn carries it, and a
         // Claude Code chat between turns is moved to it ahead of this one.
         let (ws, t) = (workspace.to_path_buf(), target.clone());
@@ -6413,33 +6444,34 @@ impl Engine {
         let (eng, given, workspace, target) = (self.clone(), given.to_string(), workspace.to_path_buf(), target.clone());
         let record = threads::relay_turn_line(&target.provider, &line, &threads::dart_utc_now());
         let relay = WakeSend { client_id: None, accepted: Instant::now(), turn: WakeTurn::Thread { record, text: line, now: false } };
-        // Begins the relaunch when [sid] is idle: None once begun, else the
-        // relay back to try again.
-        let begin = |eng: &Arc<Self>, target: &ChatTarget, sid: &str, relay: WakeSend| -> Option<WakeSend> {
-            if eng.turn_open(sid) {
-                return Some(relay);
-            }
-            eng.wakes.begin_with(&target.session_key(), relay).err()
-        };
         if self.live_chat(&target).as_deref() != Some(sid.as_str()) {
             return;
         }
-        let mut waiting = begin(self, &target, &sid, relay);
+        let key = target.session_key();
+        // From here every send waits behind the relay for the chat started
+        // again, however many and however soon after: none goes to the chat
+        // about to be ended, where it would be lost with it.
+        let began = self.wakes.relaunch(&key, relay, self.busy_chat(&sid));
+        if began == crate::wake::Relaunch::Joined {
+            return;
+        }
         tokio::spawn(async move {
             // The asking turn ends first (the tool's answer tells the agent
-            // to), and a send's launch in flight hands its turns over.
-            while let Some(relay) = waiting {
-                tokio::time::sleep(PANE_POLL).await;
-                if eng.live_chat(&target).as_deref() != Some(sid.as_str()) {
-                    return;
+            // to), and a launch in flight hands its turns over, to the chat
+            // they were sent to before the change.
+            if began == crate::wake::Relaunch::Held {
+                while !eng.wakes.promote(&key, eng.busy_chat(&sid)) {
+                    tokio::time::sleep(PANE_POLL).await;
                 }
-                waiting = begin(&eng, &target, &sid, relay);
             }
-            // A turn begun just before the relaunch was: it ends first, its sends held.
-            while eng.turn_open(&sid) {
+            // A turn begun just before the relaunch was: it ends first.
+            while eng.busy_chat(&sid) {
                 tokio::time::sleep(PANE_POLL).await;
             }
-            eng.terminate(&sid).await;
+            // Gone meanwhile (stopped, or ended on its own): the sends held go to a chat started for them.
+            if eng.live_chat(&target).as_deref() == Some(sid.as_str()) {
+                eng.terminate(&sid).await;
+            }
             eng.clone().wake(given, workspace, target.clone(), None, false).await;
             let st = eng.state.locked();
             eng.announce_chat(&st, &target.thread_id);
@@ -7053,6 +7085,11 @@ impl Engine {
     fn turn_open(&self, sid: &str) -> bool {
         let st = self.state.locked();
         st.sessions.get(sid).and_then(|s| s.recorder.as_ref()).is_some_and(|r| r.turns().open)
+    }
+
+    /// Whether chat [sid] is on a turn or being handed one, which a relaunch waits out.
+    fn busy_chat(&self, sid: &str) -> bool {
+        self.delivering.locked().contains_key(sid) || self.turn_open(sid)
     }
 
     /// Sends [text] to chat [sid] as a turn that is not the operator's own words.

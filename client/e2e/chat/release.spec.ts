@@ -428,6 +428,42 @@ for (const harness of HARNESSES) {
           expect(git(where!, "status", "--porcelain", "--", "hello.txt"), "hello.txt committed, not left changed").toBe("");
         });
 
+      // 2d'. Add folder, then two quick messages as an operator types them: the chat is relaunched to
+      // hear of the folder, and both messages reach the chat started again, after its relay, in order.
+      const second = join(scratch.root, `Second-${harness}`);
+      mkdirSync(second);
+      let secondAdded = false;
+      if (added)
+        await check("Add folder then two quick messages: both reach the agent, in order, after the relay", async (ev) => {
+          await expect(page.locator("[data-part=turn-status][data-working]")).toHaveCount(0, { timeout: TURN_MS });
+          await slate.app.evaluate((_, folder) => void (process.env.CS_DESKTOP_PICK = folder), second);
+          await page.locator("[data-action=repo-strip]").filter({ visible: true }).first().click();
+          await page.locator("[data-action=repo-choose-folder]").filter({ visible: true }).first().click();
+          await expect(page.getByText("Make it a git repo?")).toBeVisible({ timeout: 20_000 });
+          await page.locator("[data-action=repo-init]").click();
+          await expect(page.locator("[data-action=repo-strip]").filter({ visible: true }).first()).toContainText("2 repos", { timeout: 20_000 });
+          secondAdded = true;
+          await send(page, "A two-part release check, part one. Reply with TWO-A-DONE and nothing else.");
+          await send(page, "Part two. Reply with TWO-B-DONE and nothing else.");
+          ev.push("sent both straight after the add");
+          try {
+            ev.push(`reply: ${(await awaitReply(page, "TWO-B-DONE")).slice(0, 200)}`);
+            const first = await replies(page, "TWO-A-DONE");
+            expect(first.length, "part one answered too").toBeGreaterThan(0);
+            // In the chat as kept: the relay, then part one, then part two.
+            const rows = await page.locator("[data-message=relay], [data-message=user]").allInnerTexts();
+            const at = (needle: string) => rows.findLastIndex((r) => r.toLowerCase().includes(needle.toLowerCase()));
+            const [relay, one, two] = [at(`Second-${harness}`), at("part one"), at("Part two")];
+            ev.push(`rows at: relay ${relay}, part one ${one}, part two ${two}`);
+            expect(relay, "the relay of the add").toBeGreaterThanOrEqual(0);
+            expect(one, "part one after the relay").toBeGreaterThan(relay);
+            expect(two, "part two after part one").toBeGreaterThan(one);
+          } finally {
+            const prompts = harness === "claude" ? claudePrompts(scratch.root) : null;
+            if (prompts) ev.push(`claude transcript prompts (what the CLI received): ${JSON.stringify(prompts.slice(-4))}`);
+          }
+        });
+
       // 2e. The agent's own add_repo_to_thread, by path: CommandSlate's data folder is refused and left
       // without a .git; a plain folder outside the workspace is git-initialised and put on the thread,
       // and the tool's result says it was initialised. Read from the engine's answer file, not the agent's word.
@@ -474,7 +510,8 @@ for (const harness of HARNESSES) {
         expect(record, `a thread with ${leaf} on it`).toBeTruthy();
         ev.push(`thread ${record!.id} folders=${JSON.stringify(record!.folders)}`);
         const chip = page.locator("[data-action=repo-strip]").filter({ visible: true }).first();
-        await expect(chip).toContainText(added ? "2 repos" : "1 repo", { timeout: 20_000 });
+        const repos = 1 + (added ? 1 : 0) + (secondAdded ? 1 : 0);
+        await expect(chip).toContainText(repos === 1 ? "1 repo" : `${repos} repos`, { timeout: 20_000 });
         ev.push(`chip: "${(await chip.innerText()).trim()}"`);
       });
 
