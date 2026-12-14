@@ -6150,22 +6150,48 @@ export async function answerCreatingProject(create: boolean): Promise<void> {
     return;
   }
   const files: FilesChoice | undefined = open.files === null ? undefined : open.files ? "move" : "reference";
-  await moveThreadToProject(open.threadId, open.from, workspaceDir, files);
+  const moved = await moveThreadToProject(open.threadId, open.from, workspaceDir, files, true);
+  if (moved === "refused") await dropMadeProject(workspaceDir, open.from);
+}
+
+/**
+ * Takes back the project Create project from thread made for a move the
+ * engine refused, so no empty project is left; the thread's own project opens
+ * again. Its folder stays where it is: it may have been there before.
+ */
+async function dropMadeProject(workspaceDir: string, from: string): Promise<void> {
+  if (state.workspaceDir === workspaceDir) selectWorkspace(from);
+  try {
+    await removeWorkspace(workspaceDir);
+  } catch (e) {
+    recordQuiet("threads", "Could not remove the project made for a refused move", e);
+  }
 }
 
 /** What becomes of a thread's own files as it leaves the Threads section (home1). */
 export type FilesChoice = "move" | "reference";
 
-/** The files question open for a thread leaving the Threads section for the project [to]. */
-export type MovingFiles = { threadId: string; from: string; to: string; title: string; project: string };
+/**
+ * The files question open for a thread leaving the Threads section for the
+ * project [to]; [made] when Create project from thread made [to] for this move.
+ */
+export type MovingFiles = { threadId: string; from: string; to: string; title: string; project: string; made?: true };
 
-/** The operator's answer to the files question: the move goes on as asked, or with no answer, nothing moves. */
+/**
+ * The operator's answer to the files question: the move goes on as asked, or
+ * with no answer, nothing moves. A project made for the move goes again when
+ * nothing moves.
+ */
 export async function answerMovingFiles(files: FilesChoice | null): Promise<void> {
   const asked = state.movingFiles;
   set({ movingFiles: null });
-  if (!asked || !files) return;
-  await moveThreadToProject(asked.threadId, asked.from, asked.to, files);
+  if (!asked) return;
+  const moved = files ? await moveThreadToProject(asked.threadId, asked.from, asked.to, files, asked.made) : "refused";
+  if (moved === "refused" && asked.made) await dropMadeProject(asked.to, asked.from);
 }
+
+/** How a move ended: the thread moved, the files question is open, or it did not move. */
+export type MoveOutcome = "moved" | "asked" | "refused";
 
 /** Takes [threadId] out of its project [from], into the Threads section (home1). */
 export async function moveThreadToThreads(threadId: string, from: string): Promise<void> {
@@ -6184,17 +6210,20 @@ export async function moveThreadToThreads(threadId: string, from: string): Promi
  * opens it there. Refused with why when it cannot move; its next turn starts
  * a fresh session briefed with the conversation. A thread with no project
  * and files of its own is asked first whether they go with it ([files]).
+ * [made] marks [to] as made for this move, so the files question can take it
+ * back. Says how the move ended.
  */
-export async function moveThreadToProject(threadId: string, from: string, to: string, files?: FilesChoice): Promise<void> {
+export async function moveThreadToProject(threadId: string, from: string, to: string, files?: FilesChoice, made?: true): Promise<MoveOutcome> {
   const record = state.spaceThreads[from]?.find((t) => t.id === threadId) ?? threadById(state.threads, threadId);
   const space = state.workspaces.find((w) => w.workspaceDir === to);
   const project = space?.threadsHome ? l10n.projectless.heading : (space?.label ?? "");
   const title = record?.title ?? "";
+  const asking: MovingFiles = { threadId, from, to, title, project, ...(made ? { made } : {}) };
   // Only a thread leaving the Threads home for a project has files to ask about; project to project, it has none.
   const leavesHome = isThreadsHome(from) && !space?.threadsHome;
   if (leavesHome && record?.ownFiles && !files) {
-    set({ movingFiles: { threadId, from, to, title, project } });
-    return;
+    set({ movingFiles: asking });
+    return "asked";
   }
   let filesAt: string | undefined;
   try {
@@ -6202,9 +6231,12 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
     filesAt = moved.filesAt;
   } catch (e) {
     // The thread made files since the list was read: asked now.
-    if (e instanceof Refused && e.code === "filesChoice") set({ movingFiles: { threadId, from, to, title, project } });
-    else notify("error", [l10n.projectless.notMoved(title, failureReason(e))]);
-    return;
+    if (e instanceof Refused && e.code === "filesChoice") {
+      set({ movingFiles: asking });
+      return "asked";
+    }
+    notify("error", [l10n.projectless.notMoved(title, failureReason(e))]);
+    return "refused";
   }
   selectWorkspace(to);
   await loadThreads();
@@ -6213,6 +6245,7 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
   selectThread(threadId);
   const where = filesAt ? (files === "move" ? l10n.projectless.filesMoved(filesAt) : l10n.projectless.filesKept(filesAt)) : null;
   notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : [])]);
+  return "moved";
 }
 
 /**
