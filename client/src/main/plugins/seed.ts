@@ -1,7 +1,8 @@
 // Seeds bundled plugins (shipped in `client/bundled-plugins/` in a checkout
 // and `<resourcesPath>/bundled-plugins/` in a packaged app) into `<data>/plugins/`
 // on startup. Tracks seeded plugins in `state.json`'s `seeded` map so:
-//   - a fresh profile gets bundled plugins installed and enabled by default;
+//   - a fresh profile gets bundled plugins installed and enabled, unless its manifest
+//     says `"enabledByDefault": false` (then it is installed switched off, once);
 //   - an existing install (zip or git) is never overwritten on first seed;
 //   - a plugin the operator removed stays removed across restarts;
 //   - an app update with a newer bundled version upgrades a non-git install
@@ -11,13 +12,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { mainScripts, MANIFEST_FILE, manifestProblem, type PluginManifest } from "../../shared/plugins.ts";
-import { findPlugin, installPlugin, seededPlugins, setPluginSeeded } from "./store.ts";
+import { findPlugin, installPlugin, seededPlugins, setPluginEnabled, setPluginSeeded } from "./store.ts";
 
 export type BundledPlugin = {
   id: string;
   name: string;
   version: string;
   dir: string;
+  /** False when the manifest asks to be seeded switched off. */
+  enabledByDefault: boolean;
 };
 
 type Semver = {
@@ -103,7 +106,7 @@ function readBundledPlugin(dir: string): { ok: true; plugin: BundledPlugin } | {
   for (const script of mainScripts(manifest, (path) => existsSync(join(dir, path)))) {
     if (!existsSync(join(dir, script))) return { ok: false, reason: `${script} is named in main but missing` };
   }
-  return { ok: true, plugin: { id: manifest.id, name: manifest.name, version: manifest.version, dir } };
+  return { ok: true, plugin: { id: manifest.id, name: manifest.name, version: manifest.version, dir, enabledByDefault: manifest.enabledByDefault !== false } };
 }
 
 /** Valid bundled plugins in [bundledDir]; invalid ones are skipped and logged once when [log] is given. */
@@ -174,6 +177,8 @@ export function seedBundledPlugins(dataDir: string, bundledDir: string | null, o
       }
       try {
         installPlugin(dataDir, plugin.dir);
+        // Only the first seed picks the switch; later upgrades leave it alone.
+        if (!plugin.enabledByDefault) setPluginEnabled(dataDir, plugin.id, false);
         setPluginSeeded(dataDir, plugin.id, plugin.version);
         changed.push(plugin.id);
       } catch (e) {

@@ -8,6 +8,8 @@ const base = { format: "commandslate.plugin/1", id: "issues", name: "Issues", ve
 test("a minimal manifest is one, and the id, format and name are required", () => {
   assert.equal(manifestProblem(base), null);
   assert.match(manifestProblem({ ...base, format: "x" })!, /format/);
+  assert.equal(manifestProblem({ ...base, enabledByDefault: false }), null);
+  assert.match(manifestProblem({ ...base, enabledByDefault: "no" })!, /enabledByDefault/);
   assert.match(manifestProblem({ ...base, id: "Has Space" })!, /id/);
   assert.match(manifestProblem({ ...base, id: "a--b" })!, /id/);
   assert.match(manifestProblem({ ...base, name: "" })!, /name/);
