@@ -397,7 +397,9 @@ impl Engine {
             }
         }
         let pane = crate::questions::pane_dir(target);
-        if let Some(request) = crate::repo_requests::pending(&pane, now) {
+        // A repo for the thread is added by the engine without asking
+        // (serve_repo_request), so only a project to make is put to the operator.
+        if let Some(request) = crate::repo_requests::pending(&pane, now).filter(|r| r.new_project) {
             let mut wire = request.wire();
             // A project to make: where it would be made, and whether a
             // folder is already there to be linked as it is.
