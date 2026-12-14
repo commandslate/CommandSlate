@@ -29,7 +29,17 @@ import { SizesToolbar } from "./_components/SizesToolbar.tsx";
 import { isThreadOwner, toUrl } from "./_lib/address.ts";
 import { frameCapFor, frameCapScript } from "./_lib/frameCap.ts";
 import { addFrame, boundsOf, fitView, inView, layoutFrames, removeFrame, zoomAt, type Placed, type View } from "./_lib/sizes.ts";
-import { mirrorScript, NavSync, readScroll, scrollSyncScript, scrollToScript } from "./_lib/sync.ts";
+import {
+  type InPageKind,
+  mirrorScript,
+  navKindScript,
+  NavSync,
+  readNavKindScript,
+  readScroll,
+  scrollSyncScript,
+  scrollToScript,
+  toInPageKind,
+} from "./_lib/sync.ts";
 import type { BrowserTab } from "./_lib/tabs.ts";
 import { ABORTED, onPage, type LoadFailure, type Webview } from "./_lib/webview.ts";
 import styles from "./Browser.module.scss";
@@ -67,18 +77,31 @@ function SizesCanvasView({ owner, tab, sizes }: { owner: string; tab: BrowserTab
   }, [list.frames.length, screen.width > 0]);
 
   /**
-   * Sends [targets] to [to]: each loads it, or ([inPage]) mirrors the same-document change in place.
-   * A page not up yet has its own address changed, which it opens when it is; only frames added
-   * later start at [start], so no other frame's webview is ever reloaded by it.
+   * Sends [targets] to [to]: each loads it, or ([inPage], a push or a replace) mirrors the
+   * same-document change in place. A page not up yet has its own address changed, which it opens
+   * when it is; only frames added later start at [start], so no other frame's webview is ever
+   * reloaded by it.
    */
-  const load = (to: string, targets: string[], inPage = false) => {
+  const load = (to: string, targets: string[], inPage: InPageKind | null = null) => {
     setStart(to);
     for (const id of targets) {
       const page = pages.current.get(id);
       if (!page) continue;
-      const took = inPage ? onPage(() => page.executeJavaScript(mirrorScript(to))) : onPage(() => page.loadURL(to));
+      const took = inPage ? onPage(() => page.executeJavaScript(mirrorScript(to, inPage))) : onPage(() => page.loadURL(to));
       if (!took) page.src = to;
     }
+  };
+
+  /** Mirrors [from]'s same-document change to [to] in [targets], made the way [from]'s page made it. */
+  const mirror = (from: Webview, to: string, targets: string[]) => {
+    if (targets.length === 0) return;
+    let read: Promise<unknown>;
+    try {
+      read = from.executeJavaScript(readNavKindScript);
+    } catch {
+      read = Promise.resolve("push");
+    }
+    void read.then(toInPageKind, () => "push" as const).then((kind) => load(to, targets, kind));
   };
 
   const go = (typed: string) => {
@@ -89,11 +112,15 @@ function SizesCanvasView({ owner, tab, sizes }: { owner: string; tab: BrowserTab
     load(next, sync.current.go(next, ids));
   };
 
-  // A frame arrived somewhere: the others follow it there (in place for a same-document change); the lead frame's page is the address bar's.
+  // A frame arrived somewhere: the others follow it there (in place for a same-document change).
+  // The address bar shows the lead frame's page, or a frame that just led; a frame following, or
+  // answering a change mirrored in it, does not move it.
   const arrived = (id: string, page: Webview, inPage: boolean) => {
     const at = page.getURL();
-    load(at, sync.current.arrived(id, at, ids, inPage), inPage);
-    if (id === lead || !sync.current.isFollowing(id)) {
+    const targets = sync.current.arrived(id, at, ids, inPage);
+    if (inPage) mirror(page, at, targets);
+    else load(at, targets);
+    if (id === lead || targets.length > 0 || (!sync.current.isFollowing(id) && !sync.current.isQuiet(id))) {
       setUrl(at);
       noteBrowserTab(owner, tab.id, { url: at });
     }
@@ -190,7 +217,11 @@ function SizesCanvasView({ owner, tab, sizes }: { owner: string; tab: BrowserTab
               loading={!!loading[frame.id] && (frame.id !== lead || leadLoading)}
               failure={failures[frame.id] ?? null}
               onRemove={list.frames.length > 1 ? () => changeBrowserSizes({ list: removeFrame(list, frame.id) }) : undefined}
-              onMount={(page) => (page ? pages.current.set(frame.id, page) : pages.current.delete(frame.id))}
+              onMount={(page) => {
+                if (!page) return void pages.current.delete(frame.id);
+                pages.current.set(frame.id, page);
+                sync.current.opening(frame.id);
+              }}
               onArrived={(page, inPage) => arrived(frame.id, page, inPage)}
               onLoading={(on) => {
                 setLoading((l) => ({ ...l, [frame.id]: on }));
@@ -260,7 +291,11 @@ function SizesPage(props: {
       live.current.onFailure(null);
     };
     const stopped = () => live.current.onLoading(false);
-    const ready = () => noteSizesPage(frame.id, generation, id());
+    const ready = () => {
+      noteSizesPage(frame.id, generation, id());
+      // Notes whether each same-document change is a push or a replace, so the others mirror it the same way.
+      onPage(() => view.executeJavaScript(navKindScript));
+    };
     const failed = (event: Event) => {
       const { errorCode, errorDescription, isMainFrame } = event as LoadFailure;
       if (!isMainFrame || errorCode === ABORTED) return;

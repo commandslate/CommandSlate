@@ -9413,9 +9413,11 @@ async function sizesControl(notice: BrowserControlNotice, run: (extra: Partial<O
 /**
  * While [owner]'s Sizes canvas is up, the frame an agent's other browser tool works on: the one
  * its `frame` names (an id or a size), or the first. Null when there is no canvas and no frame
- * asked for, so the request goes to the Browser's page as ever.
+ * asked for, so the request goes to the Browser's page as ever. A canvas kept in the store but
+ * not on screen (the Browser panel closed, the deck on something else) has no pages: [open]
+ * brings the Browser back first, as the unframed path does, and its frames are waited for.
  */
-async function sizesFrameControl(owner: string, params: Record<string, unknown>): Promise<Partial<BrowserControlJob> | null> {
+async function sizesFrameControl(owner: string, params: Record<string, unknown>, open: () => void): Promise<Partial<BrowserControlJob> | null> {
   const canvas = browserSizesOf(state, owner);
   const asked = typeof params.frame === "string" ? params.frame.trim() : params.frame;
   if (!canvas) {
@@ -9428,6 +9430,7 @@ async function sizesFrameControl(owner: string, params: Record<string, unknown>)
   // A frame just laid out (or added) gets a moment for its page to come up, as a Browser opened for an agent does.
   const until = Date.now() + BROWSER_MOUNT_MS;
   const up = () => typeof state.browserSizesPages[frame.id]?.page === "number" || !!state.browserSizesPages[frame.id]?.failure;
+  if (!up()) open();
   while (!up() && Date.now() < until && state.browserSizes?.generation === canvas.generation) await new Promise((done) => setTimeout(done, 100));
   if (state.browserSizes?.generation !== canvas.generation) return { refused: "The Sizes canvas was closed or replaced while waiting for its frame." };
   const held = state.browserSizesPages[frame.id];
@@ -9460,8 +9463,17 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   if (route.kind === "unavailable") return run({ unavailable: route.message });
   if (notice.request.action === "sizes") return sizesControl(notice, run);
   const owner = `thread:${notice.threadId}`;
+  // Brings the thread's Browser on screen for the agent: on the page a navigate asks for, or as it was.
+  const openForAgent = () => {
+    // A host's page is already on the port forwarded here.
+    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId, true);
+    else {
+      showSurface("browser");
+      leadAgentBrowser(notice.threadId);
+    }
+  };
   if (notice.request.action !== "tabs") {
-    const framed = await sizesFrameControl(owner, notice.request.params ?? {});
+    const framed = await sizesFrameControl(owner, notice.request.params ?? {}, openForAgent);
     if (framed) return run(framed);
   }
   const isTabs = notice.request.action === "tabs";
@@ -9471,14 +9483,7 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   // The tab every action works on, as it is now that any change is made.
   const front = browserTabs.activeTab(browserTabsOf(state, owner)).id;
   const onFront = () => state.browserPageTab === front;
-  if (typeof state.browserPage !== "number" || !onFront()) {
-    // A host's page is already on the port forwarded here.
-    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId, true);
-    else {
-      showSurface("browser");
-      leadAgentBrowser(notice.threadId);
-    }
-  }
+  if (typeof state.browserPage !== "number" || !onFront()) openForAgent();
   const until = Date.now() + BROWSER_MOUNT_MS;
   // A page being opened is waited for; an empty tab is an answer of its own once it has drawn.
   const settled = () => onFront() && (typeof state.browserPage === "number" || (state.browserPage === "empty" && !opens));

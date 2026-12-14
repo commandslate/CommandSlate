@@ -35,8 +35,6 @@ export class NavSync {
   private readonly loading = new Set<string>();
   /** Frames whose own same-document changes are ignored until this time. */
   private readonly quiet = new Map<string, number>();
-  /** Frames that have arrived somewhere or stopped loading at least once. */
-  private readonly known = new Set<string>();
 
   constructor(
     /** Where every frame is meant to be. */
@@ -60,18 +58,20 @@ export class NavSync {
   }
 
   /**
+   * Frame [id] has mounted and is loading the page every frame starts on: where that load lands
+   * (a redirect, an app rewriting its address as it boots) is its own, until the load stops.
+   */
+  opening(id: string): void {
+    this.loading.add(id);
+  }
+
+  /**
    * Frame [id] has arrived at [url], by a load or ([inPage]) a same-document
-   * change. The frames that must follow it, or none: it is loading its first
-   * page, it is following, its page is tidying its own address, or it is
+   * change. The frames that must follow it, or none: it is loading a page it
+   * was sent to (or its first), its page is tidying its own address, or it is
    * where every frame already is.
    */
   arrived(id: string, url: string, ids: readonly string[], inPage = false): string[] {
-    if (!this.known.has(id)) {
-      // The page a frame opens on (as it mounts) is where every frame is starting; what it lands on is its own.
-      this.known.add(id);
-      this.loading.add(id);
-      return [];
-    }
     if (this.loading.has(id)) return [];
     if (inPage && (this.quiet.get(id) ?? 0) > this.now()) return [];
     if (sameUrl(url, this.url)) return [];
@@ -80,7 +80,6 @@ export class NavSync {
 
   /** Frame [id]'s load has stopped: what it does from now is its own again, after a moment for its page to settle its address. */
   settled(id: string): void {
-    this.known.add(id);
     if (this.loading.delete(id)) this.quiet.set(id, this.now() + QUIET_MS);
   }
 
@@ -88,32 +87,62 @@ export class NavSync {
   forget(id: string): void {
     this.loading.delete(id);
     this.quiet.delete(id);
-    this.known.delete(id);
   }
 
-  /** Whether frame [id] is on its way somewhere another frame sent it, so what it reports is not the canvas's address. */
+  /**
+   * Whether frame [id] is loading a page another frame sent it to (or its first), so what it
+   * reports is not the canvas's address. A frame only in its quiet spell is not following.
+   */
   isFollowing(id: string): boolean {
-    return this.loading.has(id) || (this.quiet.get(id) ?? 0) > this.now();
+    return this.loading.has(id);
+  }
+
+  /** Whether frame [id]'s own same-document changes are being ignored for now (just loaded, or a change was just mirrored in it). */
+  isQuiet(id: string): boolean {
+    return (this.quiet.get(id) ?? 0) > this.now();
   }
 }
 
+/** How a same-document change was made: a new history entry, or the current one replaced (a traversal is mirrored as a replace). */
+export type InPageKind = "push" | "replace";
+
+/** Where each frame's page notes how its last same-document change was made, from the Navigation API's `navigate` event. */
+export const NAV_KIND_MARK = "__csSizesNavKind";
+
+/** The script, run in every frame as its page is ready, that notes [NAV_KIND_MARK]. */
+export const navKindScript = `(() => {
+  const w = window;
+  if (w.${NAV_KIND_MARK} !== undefined || !w.navigation) return;
+  w.${NAV_KIND_MARK} = "push";
+  w.navigation.addEventListener("navigate", (event) => {
+    w.${NAV_KIND_MARK} = event.navigationType === "push" ? "push" : "replace";
+  });
+})();`;
+
+/** The script that reads [NAV_KIND_MARK] in the frame a same-document change was made in. */
+export const readNavKindScript = `window.${NAV_KIND_MARK} || "push"`;
+
+/** The kind a frame's [NAV_KIND_MARK] reports; anything else is a push. */
+export const toInPageKind = (value: unknown): InPageKind => (value === "replace" ? "replace" : "push");
+
 /**
  * The script that mirrors a same-document change to [url] in another frame,
- * with no load: a new hash is set as a hash, anything else is pushed onto the
- * page's history and announced with `popstate`, which a single-page app's
- * router answers. True when the page took it, false when [url] is not on the
- * page's own origin (a frame redirected elsewhere keeps its page).
+ * with no load, made the same way ([kind]) as in the frame it came from: a new
+ * hash is set as a hash, anything else goes through `history` and is
+ * announced with `popstate`, which a single-page app's router answers. True
+ * when the page took it, false when [url] is not on the page's own origin (a
+ * frame redirected elsewhere keeps its page).
  */
-export const mirrorScript = (url: string): string => `(() => {
+export const mirrorScript = (url: string, kind: InPageKind = "push"): string => `(() => {
   let to;
   try { to = new URL(${JSON.stringify(url)}, location.href); } catch { return false; }
   if (to.origin !== location.origin) return false;
   if (to.href === location.href) return true;
   if (to.pathname === location.pathname && to.search === location.search) {
-    location.hash = to.hash;
+    ${kind === "replace" ? "location.replace(to.href);" : "location.hash = to.hash;"}
     return true;
   }
-  history.pushState(null, "", to.href);
+  history.${kind === "replace" ? "replaceState" : "pushState"}(null, "", to.href);
   dispatchEvent(new PopStateEvent("popstate", { state: null }));
   return true;
 })();`;
