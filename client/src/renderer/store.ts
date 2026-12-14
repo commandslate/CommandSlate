@@ -6074,6 +6074,7 @@ export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): st
   const repos = (thread.ownFiles === undefined && (thread.folders?.length ?? 0) > 0) || (thread.worktrees?.length ?? 0) > 0;
   if (repos) return l10n.projectless.notMovableRepos;
   if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
+  if (thread.dir === ".") return l10n.projectless.notMovableOwn;
   if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
   return null;
 }
