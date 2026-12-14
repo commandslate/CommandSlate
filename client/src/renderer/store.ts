@@ -5717,11 +5717,15 @@ export async function answerQuestion(requestId: string, answer: { dismissed?: bo
  * Answers the repo the open thread's agent asked to have on the thread, or
  * the project it asked to have made ([addToThread] puts that on it too).
  */
-export async function answerRepoRequest(requestId: string, answer: { accept: boolean; repo?: string; alwaysAllow?: boolean; addToThread?: boolean }): Promise<void> {
+export async function answerRepoRequest(
+  requestId: string,
+  answer: { accept: boolean; repo?: string; alwaysAllow?: boolean; addToThread?: boolean; name?: string },
+): Promise<void> {
   const { workspaceDir, threadId } = state;
   if (!workspaceDir || !threadId) return;
   const asked = state.chat?.repoRequest;
-  const name = asked?.requestId === requestId ? asked.repo.trim() : "";
+  // A project the operator renamed is told by its new name.
+  const name = answer.name?.trim() || (asked?.requestId === requestId ? asked.repo.trim() : "");
   try {
     const answered = await ask({ type: "answerRepoRequest", workspaceDir, threadId, requestId, ...answer }, "repoRequestAnswered");
     set({ sendError: null });

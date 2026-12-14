@@ -5137,6 +5137,11 @@ export type AnswerRepoRequestRequest = {
    * Add it to this thread). Defaults to the request's addToThread.
    */
   addToThread?: boolean;
+  /**
+   * A new project only: the name the operator gave it, in place of the one the
+   * agent proposed. Checked as the agent's would be.
+   */
+  name?: string;
 };
 
 /**

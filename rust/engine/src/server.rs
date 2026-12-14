@@ -6138,10 +6138,12 @@ impl Engine {
     /// A repo request the engine settles without the operator: the repo the
     /// agent asked for goes straight on the thread, linked to the workspace
     /// first when it is not, as the operator never wants to be asked. A
-    /// project to make is made at once too, put on the thread as it asked.
+    /// project to make always waits for the operator's answer (the card
+    /// readThreadChat carries): an agent never makes one on its own.
     async fn serve_repo_request(self: &Arc<Self>, given: &str, workspace: &Path, target: &ChatTarget) {
         let pane = crate::questions::pane_dir(target);
-        let found = tokio::task::spawn_blocking(move || crate::repo_requests::pending(&pane, now_ms())).await.ok().flatten();
+        let found =
+            tokio::task::spawn_blocking(move || crate::repo_requests::pending(&pane, now_ms()).filter(|r| !r.new_project)).await.ok().flatten();
         let Some(request) = found else { return };
         let pane = crate::questions::pane_dir(target);
         let Some(_hold) = self.hold_repo_request(&pane, &request.id) else { return };
@@ -6152,9 +6154,7 @@ impl Engine {
             .ok()
             .flatten()
             .is_some_and(|r| r.id == request.id);
-        if waiting && request.new_project {
-            self.apply_project_request(given, workspace, target, &request, request.add_to_thread).await;
-        } else if waiting {
+        if waiting {
             let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true };
             self.apply_repo_request(given, workspace, target, &request.id, pick).await;
         }
@@ -6214,7 +6214,9 @@ impl Engine {
         }
         if request.new_project {
             let add = m.get("addToThread").and_then(Value::as_bool).unwrap_or(request.add_to_thread);
-            let outcome = self.apply_project_request(&given, &workspace, &target, &request, add).await;
+            // The operator may have named it otherwise.
+            let name = Some(field("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| request.repo.clone());
+            let outcome = self.apply_project_request(&given, &workspace, &target, &request, &name, add).await;
             return Ok((target.thread_id, outcome, true));
         }
         // Only what the relay matched against the workspace may be picked.
@@ -6308,7 +6310,8 @@ impl Engine {
         outcome
     }
 
-    /// Makes the project a `create_project` asked for, and with [add] puts it on the thread;
+    /// Makes the project a `create_project` asked for, as [name] (the
+    /// operator's, else the agent's), and with [add] puts it on the thread;
     /// what came of it is written where the asking tool waits, and a chat
     /// that stays up is relaunched as for an added repo.
     async fn apply_project_request(
@@ -6317,6 +6320,7 @@ impl Engine {
         workspace: &Path,
         target: &ChatTarget,
         request: &crate::repo_requests::Request,
+        name: &str,
         add: bool,
     ) -> crate::repo_requests::Outcome {
         let root = PathBuf::from(&self.config.data_root);
@@ -6324,7 +6328,7 @@ impl Engine {
         let relaunch = sid.is_some();
         let pane = crate::questions::pane_dir(target);
         let (dir, id) = (given.to_string(), target.thread_id.clone());
-        let (request, name, is_mod) = (request.id.clone(), request.repo.clone(), request.is_mod);
+        let (request, name, is_mod) = (request.id.clone(), name.to_string(), request.is_mod);
         let lost = crate::repo_requests::Outcome { status: "failed", repo: name.trim().to_string(), ..Default::default() };
         let mod_space_root = root.clone();
         let (added, outcome) = tokio::task::spawn_blocking(move || {
