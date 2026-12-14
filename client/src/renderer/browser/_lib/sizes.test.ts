@@ -2,7 +2,27 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { frameCapFor, FROZEN } from "./frameCap.ts";
-import { addFrame, boundsOf, defaultFrames, fitView, FRAME_GAP, inView, LABEL_HEIGHT, layoutFrames, MAX_FRAMES, parseSize, parseSizes, removeFrame, zoomAt } from "./sizes.ts";
+import { addFrame, boundsOf, defaultFrames, fitView, FRAME_GAP, inView, LABEL_HEIGHT, layoutFrames, MAX_FRAMES, parseSize, parseSizes, pickFrame, removeFrame, zoomAt } from "./sizes.ts";
+
+test("an agent's tools work on the first frame unless frame names another, by id or size", () => {
+  const { frames } = defaultFrames();
+  const id = (asked: unknown) => {
+    const picked = pickFrame(frames, asked);
+    return "frame" in picked ? picked.frame.id : picked.error;
+  };
+  assert.equal(id(undefined), "frame-1");
+  assert.equal(id("  "), "frame-1");
+  assert.equal(id("frame-3"), "frame-3");
+  assert.equal(id("Desktop"), "frame-4");
+  assert.equal(id(" tablet "), "frame-2");
+  assert.equal(id("1280x800"), "frame-3");
+  const missing = id("watch");
+  assert.match(missing, /no frame "watch"/);
+  assert.ok(missing.includes("frame-1 (phone, 390x844)"), missing);
+  assert.match(id(2), /as a string/);
+  const none = pickFrame([], undefined);
+  assert.ok("error" in none && /no frames/.test(none.error));
+});
 
 const listOf = (sizes: unknown[]) => {
   const parsed = parseSizes(sizes);

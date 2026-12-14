@@ -39,12 +39,14 @@ export type BrowserControlJob = BrowserControlNotice & {
   opened?: string;
   /** For `sizes`: the Sizes canvas the window opened, each frame's page (null when it never came up) or why it did not load. */
   sizes?: { url: string; frames: SizesFrameJob[] };
+  /** While the Sizes canvas is up: the frame [webContentsId] is (the agent's `frame`, or the first), named back in the answer. */
+  frame?: { id: string; size: string };
   /** A paired computer's thread (brw2): the answer goes to its engine, and workspaceDir is its folder there. */
   environmentId?: string;
 };
 
-/** One frame of an agent's `sizes` request: its size, and its page in the window. */
-export type SizesFrameJob = { size: string; width: number; height: number; webContentsId: number | null; failure?: string };
+/** One frame of an agent's `sizes` request: its id (which the other browser tools' `frame` takes), its size, and its page in the window. */
+export type SizesFrameJob = { frame: string; size: string; width: number; height: number; webContentsId: number | null; failure?: string };
 
 /** What the Browser draws over its page while an agent drives it; the main process sends it whole on every change. */
 export type BrowserActivity = {

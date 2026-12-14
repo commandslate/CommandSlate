@@ -31,6 +31,11 @@ pub const NAMES: [&str; 6] = ["browse", "open_in_browser", "browser_read", "brow
 /// (`MAX_FRAMES` in the client's `browser/_lib/sizes.ts`).
 pub const MAX_SIZES: usize = 6;
 
+/// The tools that take `frame`: which Sizes canvas frame to work on while
+/// `browser_sizes` has the canvas up (the app picks it, the first by default).
+const FRAMED: [&str; 3] = ["browser_read", "browser_act", "browser_eval"];
+const FRAME_DESCRIPTION: &str = "While the Sizes canvas (browser_sizes) is up: the frame to work on, by id (\"frame-2\") or size (\"phone\", \"1366x768\"); default the first. A navigation in it moves every frame.";
+
 /// `browser_sizes` waits for every size's page, so it gets longer by default.
 const SIZES_TIMEOUT_S: i64 = 45;
 
@@ -417,6 +422,12 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
         }),
         _ => return None,
     };
+    let mut schema = schema;
+    if FRAMED.contains(&name) {
+        if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+            properties.insert("frame".into(), json!({"type": "string", "description": FRAME_DESCRIPTION}));
+        }
+    }
     Some(json!({"name": name, "description": description, "inputSchema": schema}))
 }
 
@@ -1099,6 +1110,20 @@ mod tests {
     fn browser_sizes_is_listed_with_its_description_and_cap() {
         assert!(NAMES.contains(&"browser_sizes"));
         assert_eq!(action_for("browser_sizes", &args(json!({"url": "localhost:4799", "sizes": ["phone"]}))), Ok("sizes"));
+    }
+
+    #[test]
+    fn the_driving_tools_take_a_sizes_frame_and_the_others_do_not() {
+        let ctx = Ctx::new(std::collections::HashMap::new(), ".".into());
+        for name in NAMES {
+            let def = definition(&ctx, name).unwrap();
+            let frame = &def["inputSchema"]["properties"]["frame"];
+            assert_eq!(frame.is_object(), FRAMED.contains(&name), "{name}");
+            if FRAMED.contains(&name) {
+                assert_eq!(frame["type"], "string");
+                assert!(def["inputSchema"]["required"].as_array().is_none_or(|r| !r.contains(&json!("frame"))), "{name}");
+            }
+        }
     }
 
     #[test]

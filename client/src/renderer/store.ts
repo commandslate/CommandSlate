@@ -9360,10 +9360,37 @@ async function sizesControl(notice: BrowserControlNotice, run: (extra: Partial<O
       url,
       frames: frames.map((f) => {
         const held = state.browserSizesPages[f.id];
-        return { size: f.size, width: f.width, height: f.height, webContentsId: held?.page ?? null, ...(held?.failure && { failure: held.failure }) };
+        return { frame: f.id, size: f.size, width: f.width, height: f.height, webContentsId: held?.page ?? null, ...(held?.failure && { failure: held.failure }) };
       }),
     },
   });
+}
+
+/**
+ * While [owner]'s Sizes canvas is up, the frame an agent's other browser tool works on: the one
+ * its `frame` names (an id or a size), or the first. Null when there is no canvas and no frame
+ * asked for, so the request goes to the Browser's page as ever.
+ */
+async function sizesFrameControl(owner: string, params: Record<string, unknown>): Promise<Partial<BrowserControlJob> | null> {
+  const canvas = browserSizesOf(state, owner);
+  const asked = typeof params.frame === "string" ? params.frame.trim() : params.frame;
+  if (!canvas) {
+    if (asked === undefined || asked === null || asked === "") return null;
+    return { refused: "frame picks one of the Sizes canvas's frames, and the canvas is not open. Leave frame out, or lay the page out with browser_sizes first." };
+  }
+  const picked = browserSizes.pickFrame(canvas.list.frames, asked);
+  if ("error" in picked) return { refused: picked.error };
+  const { frame } = picked;
+  // A frame just laid out (or added) gets a moment for its page to come up, as a Browser opened for an agent does.
+  const until = Date.now() + BROWSER_MOUNT_MS;
+  const up = () => typeof state.browserSizesPages[frame.id]?.page === "number" || !!state.browserSizesPages[frame.id]?.failure;
+  while (!up() && Date.now() < until && state.browserSizes?.generation === canvas.generation) await new Promise((done) => setTimeout(done, 100));
+  if (state.browserSizes?.generation !== canvas.generation) return { refused: "The Sizes canvas was closed or replaced while waiting for its frame." };
+  const held = state.browserSizesPages[frame.id];
+  if (typeof held?.page !== "number") {
+    return { refused: `Frame ${frame.id} (${frame.size}) has no page up yet${held?.failure ? `: ${held.failure}` : ""}. Try again in a moment.` };
+  }
+  return { webContentsId: held.page, frame: { id: frame.id, size: frame.size } };
 }
 
 /** How long a Browser opened for an agent gets to come up before the agent is told it has not. */
@@ -9389,6 +9416,10 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   if (route.kind === "unavailable") return run({ unavailable: route.message });
   if (notice.request.action === "sizes") return sizesControl(notice, run);
   const owner = `thread:${notice.threadId}`;
+  if (notice.request.action !== "tabs") {
+    const framed = await sizesFrameControl(owner, notice.request.params ?? {});
+    if (framed) return run(framed);
+  }
   const isTabs = notice.request.action === "tabs";
   const change = isTabs ? changeAgentTabs(owner, notice.request.params ?? {}) : {};
   if (change.refused) return run({ refused: change.refused });

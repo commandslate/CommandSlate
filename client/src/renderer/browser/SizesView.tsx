@@ -29,7 +29,7 @@ import { SizesToolbar } from "./_components/SizesToolbar.tsx";
 import { isThreadOwner, toUrl } from "./_lib/address.ts";
 import { frameCapFor, frameCapScript } from "./_lib/frameCap.ts";
 import { addFrame, boundsOf, fitView, inView, layoutFrames, removeFrame, zoomAt, type Placed, type View } from "./_lib/sizes.ts";
-import { NavSync, readScroll, scrollSyncScript, scrollToScript } from "./_lib/sync.ts";
+import { mirrorScript, NavSync, readScroll, scrollSyncScript, scrollToScript } from "./_lib/sync.ts";
 import type { BrowserTab } from "./_lib/tabs.ts";
 import { ABORTED, onPage, type LoadFailure, type Webview } from "./_lib/webview.ts";
 import styles from "./Browser.module.scss";
@@ -66,14 +66,19 @@ function SizesCanvasView({ owner, tab, sizes }: { owner: string; tab: BrowserTab
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refits on the frame count and the first size only.
   }, [list.frames.length, screen.width > 0]);
 
-  /** Sends [ids] (every frame but [from]) to [to]; a page not up yet starts there instead. */
-  const load = (to: string, targets: string[]) => {
-    let pending = false;
+  /**
+   * Sends [targets] to [to]: each loads it, or ([inPage]) mirrors the same-document change in place.
+   * A page not up yet has its own address changed, which it opens when it is; only frames added
+   * later start at [start], so no other frame's webview is ever reloaded by it.
+   */
+  const load = (to: string, targets: string[], inPage = false) => {
+    setStart(to);
     for (const id of targets) {
       const page = pages.current.get(id);
-      if (!page || !onPage(() => page.loadURL(to))) pending = true;
+      if (!page) continue;
+      const took = inPage ? onPage(() => page.executeJavaScript(mirrorScript(to))) : onPage(() => page.loadURL(to));
+      if (!took) page.src = to;
     }
-    if (pending) setStart(to);
   };
 
   const go = (typed: string) => {
@@ -84,10 +89,10 @@ function SizesCanvasView({ owner, tab, sizes }: { owner: string; tab: BrowserTab
     load(next, sync.current.go(next, ids));
   };
 
-  // A frame arrived somewhere: the others follow it there; the lead frame's page is the address bar's.
-  const arrived = (id: string, page: Webview) => {
+  // A frame arrived somewhere: the others follow it there (in place for a same-document change); the lead frame's page is the address bar's.
+  const arrived = (id: string, page: Webview, inPage: boolean) => {
     const at = page.getURL();
-    load(at, sync.current.arrived(id, at, ids));
+    load(at, sync.current.arrived(id, at, ids, inPage), inPage);
     if (id === lead || !sync.current.isFollowing(id)) {
       setUrl(at);
       noteBrowserTab(owner, tab.id, { url: at });
@@ -186,7 +191,7 @@ function SizesCanvasView({ owner, tab, sizes }: { owner: string; tab: BrowserTab
               failure={failures[frame.id] ?? null}
               onRemove={list.frames.length > 1 ? () => changeBrowserSizes({ list: removeFrame(list, frame.id) }) : undefined}
               onMount={(page) => (page ? pages.current.set(frame.id, page) : pages.current.delete(frame.id))}
-              onArrived={(page) => arrived(frame.id, page)}
+              onArrived={(page, inPage) => arrived(frame.id, page, inPage)}
               onLoading={(on) => {
                 setLoading((l) => ({ ...l, [frame.id]: on }));
                 if (!on) sync.current.settled(frame.id);
@@ -221,7 +226,7 @@ function SizesPage(props: {
   failure: string | null;
   onRemove?: () => void;
   onMount: (page: Webview | null) => void;
-  onArrived: (page: Webview) => void;
+  onArrived: (page: Webview, inPage: boolean) => void;
   onLoading: (on: boolean) => void;
   onFailure: (why: string | null) => void;
   onScrolled: (fraction: number) => void;
@@ -229,6 +234,8 @@ function SizesPage(props: {
 }) {
   const ref = useRef<Webview>(null);
   const { frame, generation } = props;
+  // The page this frame opens on, kept: a webview whose `src` changes reloads, so later moves go through the page itself.
+  const [src] = useState(props.start);
   // The handlers are bound once per page; they call the props as they are now.
   const live = useRef(props);
   live.current = props;
@@ -244,9 +251,9 @@ function SizesPage(props: {
         return null;
       }
     };
-    const moved = () => live.current.onArrived(view);
+    const moved = () => live.current.onArrived(view, false);
     const movedInPage = (event: Event) => {
-      if ((event as Event & { isMainFrame?: boolean }).isMainFrame !== false) moved();
+      if ((event as Event & { isMainFrame?: boolean }).isMainFrame !== false) live.current.onArrived(view, true);
     };
     const started = () => {
       live.current.onLoading(true);
@@ -301,7 +308,7 @@ function SizesPage(props: {
     <SizeFrame frame={frame} zoom={props.zoom} paused={!props.seen} loading={props.loading} failure={props.failure} onRemove={props.onRemove}>
       <webview
         ref={ref}
-        src={props.start}
+        src={src}
         partition="persist:browser"
         data-frame-page={frame.id}
         onMouseEnter={() => setHovered(true)}

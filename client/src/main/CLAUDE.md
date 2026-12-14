@@ -114,7 +114,9 @@ Protocol.
 - `sizes.ts`: `browser_sizes`. The window opens the Browser's Sizes canvas
   and names each frame's page; this waits for each to load and screenshots
   each one at its own CSS size (clipped with `captureBeyondViewport`, since
-  the canvas draws frames scaled down).
+  the canvas draws frames scaled down). While the canvas is up the other
+  tools drive one frame: the first, or the one their `frame` names (picked
+  in the window by `pickFrame`), and `serve.ts` names it back in `data.frame`.
 - `buffers.ts`, `keys.ts`, `viewport.ts`, `activity.ts`: console/network
   buffers, key chords, viewport sizes (re-exported from
   `shared/viewport.ts`, which the renderer's Sizes canvas reads too), the
