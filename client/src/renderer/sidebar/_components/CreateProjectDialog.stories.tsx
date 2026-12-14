@@ -17,10 +17,11 @@ const OPEN = {
 };
 
 const dialog = () => waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]') ?? Promise.reject(new Error("no dialog")));
+const nameField = (box: HTMLElement) => box.querySelector<HTMLInputElement>('[data-field="project-name"]')!;
 
 /**
- * Create project from thread: the name the quick model thought of, editable,
- * its other names as chips, and whether the thread's files go in.
+ * Create project from thread: what to name it, one field filled in with the
+ * automatic name, and whether the thread's files go in.
  */
 const meta = {
   title: "Sidebar/CreateProjectDialog",
@@ -31,37 +32,36 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Named and ready: the best name fills the field, the others are a click away. */
-export const Suggested: Story = {
+/** The question, asked once, and the quick model's best name in the field, focused; no presets beside it. */
+export const Named: Story = {
   play: async () => {
     const box = await dialog();
-    await expect(box.textContent).toContain(l10n.projectless.createTitle);
-    await expect(box.querySelector<HTMLInputElement>('[data-field="project-name"]')?.value).toBe("Starlight Dodge");
-    await expect(box.querySelectorAll('[data-action="pick-project-name"]').length).toBe(3);
+    await expect(box.textContent?.split(l10n.projectless.createTitle).length).toBe(2);
+    await expect(nameField(box).value).toBe("Starlight Dodge");
+    await waitFor(() => expect(document.activeElement).toBe(nameField(box)));
+    await expect(box.querySelectorAll("[aria-pressed]").length).toBe(0);
     await expect(box.querySelector('[data-action="move-files"]')?.getAttribute("aria-checked")).toBe("true");
   },
 };
 
-/** Still thinking: the name from the thread stands while names are asked for. */
-export const Thinking: Story = {
+/** Before the quick model answers: the thread's own name stands in the field. */
+export const FromTheThread: Story = {
   parameters: mocked({ store: { creatingProject: { ...OPEN, name: "Build Starlight Dodge game", names: null } } }),
   play: async () => {
     const box = await dialog();
-    await expect(box.textContent).toContain(l10n.projectless.createSuggesting);
+    await expect(nameField(box).value).toBe("Build Starlight Dodge game");
   },
 };
 
-/** A chip picks its name, and typing marks the name as the operator's own. */
-export const PickAndType: Story = {
+/** Typing makes the name the operator's own, so a later guess leaves it; Enter creates. */
+export const TypeAndEnter: Story = {
   play: async () => {
     const box = await dialog();
-    const chip = [...box.querySelectorAll<HTMLElement>('[data-action="pick-project-name"]')].find((b) => b.textContent === "Comet Run")!;
-    await userEvent.click(chip);
-    await waitFor(() => expect(getState().creatingProject?.name).toBe("Comet Run"));
-    const field = box.querySelector<HTMLInputElement>('[data-field="project-name"]')!;
-    await userEvent.clear(field);
-    await userEvent.type(field, "Dodger");
+    await userEvent.clear(nameField(box));
+    await userEvent.type(nameField(box), "Dodger");
     await waitFor(() => expect(getState().creatingProject).toMatchObject({ name: "Dodger", edited: true }));
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(getState().creatingProject).toBeNull());
   },
 };
 
@@ -74,11 +74,14 @@ export const NothingToMove: Story = {
   },
 };
 
-/** An emptied name cannot be created. */
+/** An emptied name cannot be created, by the button or by Enter. */
 export const NoName: Story = {
   parameters: mocked({ store: { creatingProject: { ...OPEN, name: "  " } } }),
   play: async () => {
     const box = await dialog();
     await expect(box.querySelector<HTMLButtonElement>('[data-action="create-project"]')?.disabled).toBe(true);
+    nameField(box).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(getState().creatingProject).not.toBeNull();
   },
 };
