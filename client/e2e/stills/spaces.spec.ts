@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK } from "../harness.ts";
+import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES as ORRERY, LIGHTS } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -276,7 +276,7 @@ test("spaces stills", async () => {
   // Named accounts keep every email out of the pictures; the theme is Default, in dark.
   nameStillsAccounts(scratch.data);
   const settings = join(scratch.data, "settings.json");
-  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), workspacesRoot: SPACES_ROOT, ...STILLS_LOOK, threadRows: STILLS_ROWS, sidebarRows: STILLS_SIDEBAR }));
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), workspacesRoot: SPACES_ROOT, ...STILLS_LOOK, ...STILLS_QUIET, threadRows: STILLS_ROWS, sidebarRows: STILLS_SIDEBAR }));
   const slate = new Slate(scratch);
   await slate.launch({ CS_DESKTOP_HANDSFREE: "1" }, { scale: 2 });
   const { page } = slate;
@@ -354,6 +354,14 @@ test("spaces stills", async () => {
       await expect(spare).toHaveCount(0, { timeout: 15_000 });
     }
     await expect(currentSpace).toContainText(SPACES[0]!.label);
+    // A first run with no space opens on a new chat with no project (App.tsx). Never written in, it would sit
+    // atop the sidebar as "New thread" in every still: deleted through its row's menu, as a person would.
+    for (const empty of slate.threadsOnDisk().filter((t) => t.provisionalTitle === true && t.lastActiveAt === t.createdAt)) {
+      await page.locator(`[data-thread="${empty.id}"]`).filter({ visible: true }).first().click({ button: "right" });
+      await page.locator("[data-action=delete-thread]").click();
+      await page.locator("[role=dialog] [data-action=confirm]").click();
+      await expect.poll(() => slate.threadsOnDisk().some((t) => t.id === empty.id), { timeout: 15_000 }).toBe(false);
+    }
 
     if (THREADS) {
       // From each project row's New thread on the hub, as a person starts one (slatectl needs an attached board,

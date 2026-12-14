@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK } from "../harness.ts";
+import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -48,7 +48,7 @@ test("providers still", async () => {
   const scratch = makeScratch();
   nameStillsAccounts(scratch.data);
   const settings = join(scratch.data, "settings.json");
-  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), ...STILLS_LOOK, threadRows: STILLS_ROWS, sidebarRows: STILLS_SIDEBAR }));
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), ...STILLS_LOOK, ...STILLS_QUIET, threadRows: STILLS_ROWS, sidebarRows: STILLS_SIDEBAR }));
   const slate = new Slate(scratch);
   // At 2x whatever screen the run is on, so the still is 2880 x 1800 for the site's retina layouts.
   await slate.launch({ CS_DESKTOP_HANDSFREE: "1" }, { scale: 2 });

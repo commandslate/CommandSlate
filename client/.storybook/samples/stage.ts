@@ -7,11 +7,22 @@
 // the story loads, so "4m" and the check durations stay true.
 import type { ChatMessage, ChatTodo, Checkout, CiCheck, PullRequest, PullRequestsRepo, ThreadCi, ThreadListRow, ThreadRecord, Workspace } from "../../src/engine/wire.ts";
 import type { Layout } from "../../src/renderer/deck/_lib/layout.ts";
+import { copiedLines } from "../../src/renderer/lib/partLayout.ts";
+import { ROW_PRESETS, storedRowLayout, type RowItem } from "../../src/renderer/sidebar/rowLayout.ts";
 import type { State, ThreadWork } from "../../src/renderer/store.ts";
 import type { BridgeMock } from "../mocks/index.ts";
 import { SAMPLE_MACHINE } from "../mocks/index.ts";
 import { READY, RESOURCES } from "../mocks/sampleBoard.ts";
 import { PROVIDERS } from "./sidebar.tsx";
+
+/**
+ * The settings every staged still wears: dark, and the One line thread rows,
+ * as the engine-run stills have them (STILLS_ROWS in e2e/harness.ts).
+ */
+export const STILLS_SETTINGS: State["settings"] = {
+  themeMode: "dark",
+  threadRows: storedRowLayout({ lines: copiedLines<RowItem>(ROW_PRESETS.oneLine), density: "comfortable" }),
+};
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -486,7 +497,7 @@ export function stageStore(scene: Scene): Partial<State> {
     deckHidden: false,
     deckMax: false,
     sidebarOpen: true,
-    settings: { themeMode: "dark" },
+    settings: STILLS_SETTINGS,
     providers: PROVIDERS,
     tuning: { type: "tuning", provider: "claude", model: "sonnet", effort: "high", picked: true },
   };
