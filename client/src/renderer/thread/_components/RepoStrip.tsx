@@ -32,6 +32,8 @@ export function RepoStrip(props: {
    * the dialog straight away, and the menu offers Choose a folder.
    */
   onChooseFolder?: () => void;
+  /** Whether the thread's record has no folders, which picks Add folder; the loaded checkouts decide when absent. */
+  noRepos?: boolean;
 }) {
   const busy = useStore((s) => s.chat?.threadId === props.threadId && s.chat.working);
   const queued = useStore(() => mergeQueued(props.threadId));
@@ -49,13 +51,37 @@ export function RepoStrip(props: {
     mergeBaseAfterReply(props.threadId);
   };
 
-  // No repos yet: the chip is the way to add one, so it opens the folder dialog itself.
-  if (checkouts.length === 0 && props.onChooseFolder) {
+  // No repos yet: the chip is the way to add one, so it opens the folder dialog itself. The record says so, not
+  // the checkouts, which are empty while they load. The space's own repos stay a chevron away.
+  if ((props.noRepos ?? checkouts.length === 0) && props.onChooseFolder) {
     return (
-      <button className={styles.chip} data-action="repo-add-folder" onClick={props.onChooseFolder}>
-        <FolderPlus size={13} />
-        <span className={styles.chipLabel}>{t.addFolder}</span>
-      </button>
+      <span className={styles.split}>
+        <button className={styles.chip} data-action="repo-add-folder" onClick={props.onChooseFolder}>
+          <FolderPlus size={13} />
+          <span className={styles.chipLabel}>{t.addFolder}</span>
+        </button>
+        {props.onEditRepos && (
+          <Menu
+            up
+            trigger={(open, toggle) => (
+              <button className={styles.chip} aria-expanded={open} aria-label={t.editRepos} title={t.editRepos} data-action="repo-strip" onClick={toggle}>
+                {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className={styles.menu} data-panel="repo-strip">
+                <MenuItem icon={<FolderOpen size={14} />} data-action="repo-choose-folder" hint={t.chooseFolderHint} onClick={() => (close(), props.onChooseFolder!())}>
+                  {t.chooseFolder}
+                </MenuItem>
+                <MenuItem icon={<FolderPlus size={14} />} data-action="repo-edit" onClick={() => (close(), props.onEditRepos!())}>
+                  {t.editRepos}
+                </MenuItem>
+              </div>
+            )}
+          </Menu>
+        )}
+      </span>
     );
   }
 

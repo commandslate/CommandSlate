@@ -1,7 +1,7 @@
 // Choose a folder: the folder dialog for folders from anywhere on this
-// computer (anyf1), each put on the open thread. One that is not a git repo
-// asks first whether to make it one; no leaves it off.
-import { type ReactNode, useCallback, useRef, useState } from "react";
+// computer (anyf1), each put on the open thread. One that is not a git
+// repo's top folder asks first whether to make it one; no leaves it off.
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { leaf } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
@@ -19,9 +19,21 @@ const t = l10n.repoStrip;
 export function useChooseFolders(run: typeof chooseFoldersForThread = chooseFoldersForThread): { choose: () => void; dialog: ReactNode } {
   const [asking, setAsking] = useState<string | null>(null);
   const answer = useRef<((yes: boolean) => void) | null>(null);
+  /** A run under way: another choose waits for it to end rather than ask over it. */
+  const running = useRef(false);
+  // A question still open when the composer goes is a no, so its run ends.
+  useEffect(
+    () => () => {
+      answer.current?.(false);
+      answer.current = null;
+    },
+    [],
+  );
   const initialise = useCallback(
     (folder: string) =>
       new Promise<boolean>((resolve) => {
+        // Never two questions at once: one still open is a no.
+        answer.current?.(false);
         answer.current = resolve;
         setAsking(folder);
       }),
@@ -32,7 +44,13 @@ export function useChooseFolders(run: typeof chooseFoldersForThread = chooseFold
     answer.current = null;
     setAsking(null);
   };
-  const choose = useCallback(() => void run(initialise), [run, initialise]);
+  const choose = useCallback(() => {
+    if (running.current) return;
+    running.current = true;
+    void run(initialise).finally(() => {
+      running.current = false;
+    });
+  }, [run, initialise]);
   const dialog = asking && (
     <Dialog title={t.initTitle} onClose={() => reply(false)}>
       <DialogBody>{t.initBody(leaf(asking))}</DialogBody>

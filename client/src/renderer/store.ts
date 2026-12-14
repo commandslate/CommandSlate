@@ -5619,16 +5619,17 @@ export const canChooseAnyFolder = (s: State, threadId: string | null | undefined
 
 /**
  * The folders the operator picks in the folder dialog, each put on the open
- * thread wherever it is on this computer (anyf1). One that is not a git repo
- * goes on only if [initialise] says yes, once git init has run in it; a no
- * leaves it off. The first refusal stops the rest, and is said under the
+ * thread wherever it is on this computer (anyf1). One that is not a git
+ * repo's top folder goes on only if [initialise] says yes, when the engine
+ * git-inits it; a no leaves it off. The first refusal stops the rest, and is said under the
  * composer as a failed add is.
  */
 export async function chooseFoldersForThread(initialise: (folder: string) => Promise<boolean>): Promise<void> {
   const { workspaceDir, threadId } = state;
   if (!workspaceDir || !threadId) return;
   const t = l10n.repoStrip;
-  const add = (folder: string) => ask({ type: "addRepoToThread", workspaceDir, threadId, folder, anywhere: true }, "repoAdded");
+  // With [yes], the engine git-inits a folder that is no repo's top one, after its own checks on the folder.
+  const add = (folder: string, yes = false) => ask({ type: "addRepoToThread", workspaceDir, threadId, folder, anywhere: true, initialise: yes || undefined }, "repoAdded");
   let added = 0;
   try {
     const picked = await bridge.pickFolders({ message: t.chooseFolderMessage, prompt: t.chooseFolderPrompt, many: true });
@@ -5638,9 +5639,7 @@ export async function chooseFoldersForThread(initialise: (folder: string) => Pro
       } catch (e) {
         if (!(e instanceof Refused && e.code === "notARepo")) throw e;
         if (!(await initialise(folder))) continue;
-        const [init] = await initRepos([folder]);
-        if (init?.error) throw new Error(init.error);
-        await add(folder);
+        await add(folder, true);
       }
       added++;
     }

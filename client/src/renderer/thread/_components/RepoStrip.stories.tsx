@@ -122,7 +122,16 @@ export const NoRepos: Story = { args: { checkouts: [] } };
 export const NoReposOpen: Story = { args: { checkouts: [], onEditRepos: () => {} }, play: open };
 
 /** No repos, where any folder on this computer can go on (anyf1): the chip is Add folder, and opens the folder dialog itself. */
-export const AddFolder: Story = { args: { checkouts: [], onEditRepos: () => {}, onChooseFolder: () => {} } };
+export const AddFolder: Story = { args: { checkouts: [], noRepos: true, onEditRepos: () => {}, onChooseFolder: () => {} } };
+
+/** The chevron beside Add folder: the space's own repos, for a space that has some. */
+export const AddFolderOpen: Story = { ...AddFolder, play: open };
+
+/** A space with no repos of its own: Add folder alone. */
+export const AddFolderOnly: Story = { args: { checkouts: [], noRepos: true, onChooseFolder: () => {} } };
+
+/** A thread with repos whose checkouts are still loading keeps the count, not Add folder. */
+export const ReposLoading: Story = { args: { checkouts: [], noRepos: false, onEditRepos: () => {}, onChooseFolder: () => {} } };
 
 /** With repos, the menu offers Choose a folder beside the repos dialog. */
 export const ChooseFolderInMenu: Story = { args: { onEditRepos: () => {}, onChooseFolder: () => {} }, play: open };

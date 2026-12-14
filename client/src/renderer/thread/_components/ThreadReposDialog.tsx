@@ -47,9 +47,11 @@ export function ThreadReposDialog(props: {
 }) {
   const { thread, folders, onClose } = props;
   const hostOnly = props.remote?.hostOnly ?? [];
-  // On the thread but not the workspace's (a folder chosen from anywhere, anyf1): listed too, so it can come off.
   const listed = [...folders, ...hostOnly];
-  const elsewhere = (thread.folders ?? []).filter((f) => !listed.some((w) => key(w) === key(f)));
+  const unlisted = (thread.folders ?? []).filter((f) => !listed.some((w) => key(w) === key(f)));
+  // On a thread here, one the workspace does not list is a folder chosen from anywhere (anyf1): a row too, so it can
+  // come off. A remote thread's record holds its host's paths, read in a while, so its unlisted ones are not drawn.
+  const elsewhere = props.remote ? [] : unlisted;
   const all = [...listed, ...elsewhere];
   const [ticked, setTicked] = useState(() => new Set((thread.folders ?? []).map(key)));
   const [query, setQuery] = useState("");
@@ -68,8 +70,9 @@ export function ThreadReposDialog(props: {
       if (!next.delete(key(folder))) next.add(key(folder));
       return next;
     });
-  // Every folder on the thread is a row, so the ticked ones are the next set.
-  const next = all.filter((f) => ticked.has(key(f)));
+  const picked = all.filter((f) => ticked.has(key(f)));
+  // A remote thread's repo the workspace does not list stays unless it was unticked here: it is not shown.
+  const next = [...picked, ...(props.remote ? unlisted : [])];
   const orphaned = (thread.folders ?? []).filter((f) => worktrees.has(key(f)) && !next.some((n) => key(n) === key(f)));
   const store = () => (props.onSave ?? setThreadRepos)(next);
   const save = () => attempt(store);

@@ -8018,11 +8018,18 @@ export type AddRepoToThreadRequest = {
   branch?: string;
   /**
    * folder is one the operator picked from anywhere on the engine's machine,
-   * not only the workspace's (anyf1). It must be a git repo's top folder
-   * (notARepo when it is in no repo) and not in CommandSlate's own data folder;
-   * it goes on the thread without being linked to the workspace.
+   * not only the workspace's (anyf1). It goes on the thread without being
+   * linked to the workspace. Refused in CommandSlate's own data folder or
+   * worktrees root, and for a .git folder or bare repo; notARepo when it is not
+   * a git repo's top folder (in no repo, or inside another repo's folders).
    */
   anywhere?: boolean;
+  /**
+   * With anywhere: the operator said yes to making the folder a repo, so a
+   * folder that would be notARepo is git-initialised (a repo of its own) and
+   * goes on (anyf1).
+   */
+  initialise?: boolean;
 };
 
 /**

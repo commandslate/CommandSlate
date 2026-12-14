@@ -1132,13 +1132,35 @@ pub fn workspace_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> 
         .ok_or_else(|| (ERROR_BAD_REQUEST, format!("{folder} is not a folder of this workspace; link it in the app first")))
 }
 
+/// [path] without the verbatim prefix Windows' `canonicalize` puts on
+/// (`\\?\C:\x` is `C:\x`, `\\?\UNC\server\share` is `\\server\share`), so it
+/// is spelt as the app, git and the thread record spell it. Unchanged on
+/// macOS and Linux, which never have one.
+pub fn without_verbatim_prefix(path: &str) -> String {
+    if let Some(share) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{share}");
+    }
+    path.strip_prefix(r"\\?\").unwrap_or(path).to_string()
+}
+
+/// [path] as it is spelt on disk, symlinks resolved and with no verbatim
+/// prefix; as given when it cannot be read (a folder not made yet).
+fn on_disk(path: &Path) -> String {
+    std::fs::canonicalize(path)
+        .map(|p| without_verbatim_prefix(&p.to_string_lossy()))
+        .unwrap_or_else(|_| without_verbatim_prefix(&path.to_string_lossy()))
+}
+
 /// [folder], a folder the operator picked from anywhere on this machine
 /// (anyf1), as it is spelt on disk: a workspace's folder keeps the
-/// workspace's spelling. Refused when it is not there, is or is in
-/// CommandSlate's own data folder ([data_root], which the engine writes),
-/// is in no git repo (`ERROR_NOT_A_REPO`, which the app answers by offering
-/// git init), or is inside a repo but not its top folder.
-pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> Result<String, WriteError> {
+/// workspace's spelling. Refused when it is not there; is or is in
+/// CommandSlate's own data folder ([data_root], which the engine writes) or
+/// the worktrees root (every thread's checkouts, [worktrees_root]); is a
+/// repo's `.git` folder or a bare repo, which have no files to work in.
+/// One that is not a repo's top folder (in no repo, or a folder inside
+/// another repo) is `ERROR_NOT_A_REPO`, which the app answers by offering
+/// git init there ([initialise] says yes: it is made a repo of its own).
+pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initialise: bool) -> Result<String, WriteError> {
     if let Ok(listed) = workspace_folder(data_root, workspace_dir, folder) {
         return Ok(listed);
     }
@@ -1147,19 +1169,36 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> Res
         return Err((ERROR_BAD_REQUEST, format!("{folder} is not a folder on this computer")));
     }
     let real = std::fs::canonicalize(path).map_err(|e| (ERROR_BAD_REQUEST, format!("{folder} cannot be read: {e}")))?;
-    let real = real.to_string_lossy().into_owned();
-    let data = std::fs::canonicalize(data_root).unwrap_or_else(|_| data_root.to_path_buf());
-    if within(&real, &data.to_string_lossy()) {
+    let real = without_verbatim_prefix(&real.to_string_lossy());
+    if within(&real, &on_disk(data_root)) {
         return Err((ERROR_BAD_REQUEST, format!("{real} is CommandSlate's own data folder, which the app writes to; choose a folder of your own")));
     }
-    let top = git(&real, &["rev-parse", "--show-toplevel"], None);
-    if !top.ok {
+    if within(&real, &on_disk(Path::new(&worktrees_root(data_root)))) {
+        return Err((
+            ERROR_BAD_REQUEST,
+            format!("{real} is in CommandSlate's worktrees folder, where threads keep their checkouts; choose the repo itself"),
+        ));
+    }
+    let leaf = Path::new(&real).file_name().map(|n| n.to_string_lossy().to_lowercase());
+    let inside = git(&real, &["rev-parse", "--is-inside-git-dir", "--is-bare-repository"], None);
+    let says: Vec<&str> = inside.stdout.lines().map(str::trim).collect();
+    if leaf.as_deref() == Some(".git") || (inside.ok && says.first() == Some(&"true")) {
+        if says.get(1) == Some(&"true") {
+            return Err((ERROR_BAD_REQUEST, format!("{real} is a bare git repo, which has no files to work in; choose a checkout of it")));
+        }
+        return Err((ERROR_BAD_REQUEST, format!("{real} is a repo's .git folder; choose the folder that holds it")));
+    }
+    let top = inside.ok.then(|| git(&real, &["rev-parse", "--show-toplevel"], None)).filter(|t| t.ok).map(|t| on_disk(Path::new(t.stdout.trim())));
+    if top.is_some_and(|top| normalize_folder(&top) == normalize_folder(&real)) {
+        return Ok(real);
+    }
+    if !initialise {
         return Err((ERROR_NOT_A_REPO, format!("{real} is not a git repo")));
     }
-    let top = top.stdout.trim();
-    let top_real = std::fs::canonicalize(top).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| top.to_string());
-    if normalize_folder(&top_real) != normalize_folder(&real) {
-        return Err((ERROR_BAD_REQUEST, format!("{real} is inside the git repo {top_real}; choose that folder instead")));
+    let init = git(&real, &["init", "-q"], None);
+    if !init.ok {
+        let why = init.stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("git init failed").trim().to_string();
+        return Err((ERROR_BAD_REQUEST, format!("git init in {real} failed: {why}")));
     }
     Ok(real)
 }
@@ -1167,16 +1206,18 @@ pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> Res
 /// Puts [folder], picked from anywhere on this machine ([picked_folder]),
 /// on thread [thread_id] as a workspace's repo goes on: a worktree on the
 /// thread's branch, or in place while the repo has no commits. The
-/// workspace's folders are left as they are.
+/// workspace's folders are left as they are. [initialise] is the
+/// operator's yes to making a folder that is not a repo's top one a repo.
 pub fn add_picked_folder_to_thread(
     data_root: &Path,
     workspace_dir: &str,
     thread_id: &str,
     folder: &str,
+    initialise: bool,
     branch_prefix: Option<&str>,
     branch: Option<&str>,
 ) -> Result<Value, WriteError> {
-    let folder = picked_folder(data_root, workspace_dir, folder)?;
+    let folder = picked_folder(data_root, workspace_dir, folder, initialise)?;
     add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, false)
 }
 

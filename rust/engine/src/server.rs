@@ -4185,13 +4185,14 @@ impl Engine {
         let branch = m.get("branch").and_then(Value::as_str).map(str::to_string);
         // A folder the operator picked from anywhere on this machine (anyf1).
         let anywhere = m.get("anywhere").and_then(Value::as_bool).unwrap_or(false);
+        let initialise = m.get("initialise").and_then(Value::as_bool).unwrap_or(false);
         // No chat of the thread launches while the repo goes on; one launched
         // before was briefed without it, and is relaunched once it is on.
         let hold = self.setups.hold(&thread_id);
         let (ws, data, id) = (workspace.clone(), root.clone(), thread_id.clone());
         let answer = tokio::task::spawn_blocking(move || {
             if anywhere {
-                worktrees::add_picked_folder_to_thread(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref())
+                worktrees::add_picked_folder_to_thread(&root, &ws, &id, &folder, initialise, prefix.as_deref(), branch.as_deref())
             } else {
                 worktrees::add_repo_to_thread_under(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref())
             }
