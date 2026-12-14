@@ -184,13 +184,15 @@ fn has_files(dir: &Path) -> bool {
     fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
 }
 
-/// The folders [record] lists that sit loose in the home's root rather than
-/// in its own folder (made before each thread had one), no other thread
-/// listing them: its own files all the same.
+/// The folders [record] lists that sit loose in the home's root, or its old
+/// root in the app's data, rather than in its own folder (made before each
+/// thread had one), no other thread listing them: its own files all the same.
 fn strays(home: &Path, records: &[Value], record: &Value) -> Vec<PathBuf> {
     let id = record.get("id").and_then(Value::as_str).unwrap_or_default();
     let Some(root) = scratch_of(home, id).and_then(|own| own.parent().map(Path::to_path_buf)) else { return Vec::new() };
-    let root_s = root.to_string_lossy();
+    // The old root in the app's data too: what was there when the home moved out (rehome) and could not follow stayed.
+    let old_root = crate::plugin_hooks::data_root_of(home).join(ROOT);
+    let roots = [root.to_string_lossy().into_owned(), old_root.to_string_lossy().into_owned()];
     let ids: Vec<&str> = records.iter().filter_map(|r| r.get("id").and_then(Value::as_str)).collect();
     let listed_elsewhere = |folder: &str| {
         records
@@ -202,7 +204,7 @@ fn strays(home: &Path, records: &[Value], record: &Value) -> Vec<PathBuf> {
         .into_iter()
         .filter(|f| {
             let path = Path::new(f);
-            let loose = path.parent().is_some_and(|p| threads::same_path(&p.to_string_lossy(), &root_s));
+            let loose = path.parent().is_some_and(|p| roots.iter().any(|r| threads::same_path(&p.to_string_lossy(), r)));
             let named_for_a_thread = path.file_name().is_some_and(|n| ids.contains(&n.to_string_lossy().as_ref()));
             loose && !named_for_a_thread && path.is_dir() && !listed_elsewhere(f)
         })
@@ -774,6 +776,24 @@ mod tests {
         assert_eq!(fs::read_to_string(dest.join("game.js")).unwrap(), "play");
         assert_eq!(moved.record["folders"], json!([dest.to_string_lossy()]));
         assert!(!repo.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_folder_left_in_the_home_s_old_root_is_gathered_too() {
+        let data = scratch("stray-old-root");
+        let (home, _, _, id) = home_project_thread(&data, "Arcade");
+        // Left in the app's data when the home moved out, its name taken in the new root.
+        let left = data.join(ROOT).join("starlight-dodge");
+        fs::create_dir_all(&left).unwrap();
+        fs::write(left.join("game.js"), "play").unwrap();
+        let left_s = left.to_string_lossy().into_owned();
+        threads::update_thread(&home, &id, |r| threads::edited(r, |m| drop(m.insert("folders".into(), json!([left_s]))))).unwrap();
+        assert_eq!(with_own_files(&home, threads::read_threads(&home).unwrap())[0]["ownFiles"], json!(true));
+        assert_eq!(adopt_strays(&home, &id).unwrap(), 1);
+        let own = scratch_of(&home, &id).unwrap();
+        assert_eq!(fs::read_to_string(own.join("starlight-dodge").join("game.js")).unwrap(), "play");
+        assert!(!left.exists());
         let _ = fs::remove_dir_all(&data);
     }
 
