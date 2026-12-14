@@ -263,6 +263,7 @@ export const ERROR_CODES = [
   "mirroredWorkspace",
   "preflightFailed",
   "pushDeclined",
+  "filesChoice",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -602,6 +603,12 @@ export type ThreadRecord = {
   provider?: string;
   folders?: string[];
   worktrees?: ThreadWorktree[];
+  /**
+   * home1, in the threads reply only: a thread of the Threads home has made
+   * files or a repo in its own folder; only then does it move into a project.
+   * Never written to threads.json.
+   */
+  ownFiles?: boolean;
   archivedAt?: string;
   /**
    * merged or abandoned; absent means open.
@@ -2744,7 +2751,8 @@ export type ChatBackgroundWork = {
   startedAt: number;
   endedAt?: number;
   /**
-   * stopBackgroundWork can stop it.
+   * stopBackgroundWork can stop it: any running work on an engine that notes
+   * the operator's stop (older engines only a live Claude Code task).
    */
   canStop?: boolean;
   /**
@@ -4827,8 +4835,10 @@ export type SignInMcpServerRequest = {
 };
 
 /**
- * Stop a background command or monitor where the harness allows it (bgw1; its
- * canStop). Refused as chatUnavailable otherwise. Replies ok.
+ * Stop a running background command or monitor (bgw1; its canStop). The stop is
+ * noted beside the chat, so it is no longer watched even when the harness
+ * cannot stop its task or never reports its end; a live Claude Code chat is
+ * also asked to stop the task. badRequest when it is not running. Replies ok.
  */
 export type StopBackgroundWorkRequest = {
   type: "stopBackgroundWork";
@@ -5215,8 +5225,8 @@ export type EnsureModSpaceRequest = {
 
 /**
  * The Threads home (home1), the workspace threads with no project live in, made
- * when there is none yet, rooted under the engine's data and never shared.
- * Replies threadsHome.
+ * when there is none yet, rooted in the scratch folder beside the worktrees
+ * root (~/.cs/scratch) and never shared. Replies threadsHome.
  */
 export type EnsureThreadsHomeRequest = {
   type: "ensureThreadsHome";
@@ -5230,8 +5240,11 @@ export type EnsureThreadsHomeRequest = {
  * Move a thread to another workspace of this engine (home1): its record, its
  * folder, its side chats and its model pick; its next turn goes out in a fresh
  * session briefed with the conversation. Only a top-level thread with no repos,
- * worktrees or sub-threads, not a teammate's, moves (badRequest says why); one
- * on a turn is refused as chatUnavailable. Replies threadMovedToSpace.
+ * worktrees or sub-threads, not a teammate's, moves (badRequest says why); a
+ * thread with no project may hold repos it made in its own folder, in place.
+ * One on a turn is refused as chatUnavailable. A thread leaving the Threads
+ * home with files in its own folder is refused as filesChoice until files says
+ * what becomes of them. Replies threadMovedToSpace.
  */
 export type MoveThreadToSpaceRequest = {
   type: "moveThreadToSpace";
@@ -5248,6 +5261,13 @@ export type MoveThreadToSpaceRequest = {
    * The workspace it goes to.
    */
   toWorkspaceDir: string;
+  /**
+   * Out of the Threads home: move puts the thread's own files in a folder of
+   * the project's root (the repo it made, else one named for the thread, made a
+   * git repo), linked to the project and on the thread; reference leaves them
+   * where they are and tells the agent where.
+   */
+  files?: "move" | "reference";
 };
 
 /**
@@ -11190,6 +11210,11 @@ export type ThreadMovedToSpaceReply = {
   workspaceDir: string;
   toWorkspaceDir: string;
   thread: ThreadRecord;
+  /**
+   * Where the thread's own files are now, when it had any: the project folder
+   * they moved to, or the folder they were left in.
+   */
+  filesAt?: string;
 };
 
 /**

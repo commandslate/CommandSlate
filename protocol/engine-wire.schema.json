@@ -970,6 +970,11 @@
       "value": "pushDeclined",
       "x-rust": "ERROR_PUSH_DECLINED",
       "description": "tmove1: the operator said no to a move's push, or nobody could or did answer its confirm card. Nothing was pushed."
+    },
+    {
+      "value": "filesChoice",
+      "x-rust": "ERROR_FILES_CHOICE",
+      "description": "home1: the thread leaving the Threads home has files of its own; ask again with files move or reference. Nothing moved."
     }
   ],
   "$defs": {
@@ -1195,6 +1200,7 @@
         "provider": { "type": "string" },
         "folders": { "type": "array", "items": { "type": "string" } },
         "worktrees": { "type": "array", "items": { "$ref": "#/$defs/ThreadWorktree" } },
+        "ownFiles": { "type": "boolean", "description": "home1, in the threads reply only: a thread of the Threads home has made files or a repo in its own folder; only then does it move into a project. Never written to threads.json." },
         "archivedAt": { "type": "string" },
         "outcome": { "type": "string", "description": "merged or abandoned; absent means open." },
         "pinned": { "type": "boolean" },
@@ -2454,7 +2460,7 @@
         "exitCode": { "type": "integer" },
         "startedAt": { "type": "integer", "description": "Epoch milliseconds." },
         "endedAt": { "type": "integer" },
-        "canStop": { "type": "boolean", "description": "stopBackgroundWork can stop it." },
+        "canStop": { "type": "boolean", "description": "stopBackgroundWork can stop it: any running work on an engine that notes the operator's stop (older engines only a live Claude Code task)." },
         "hasOutput": { "type": "boolean", "description": "backgroundWorkOutput has something to show." }
       },
       "required": ["id", "kind", "label", "status", "startedAt"]
@@ -3661,7 +3667,7 @@
     },
     {
       "type": "stopBackgroundWork",
-      "description": "Stop a background command or monitor where the harness allows it (bgw1; its canStop). Refused as chatUnavailable otherwise. Replies ok.",
+      "description": "Stop a running background command or monitor (bgw1; its canStop). The stop is noted beside the chat, so it is no longer watched even when the harness cannot stop its task or never reports its end; a live Claude Code chat is also asked to stop the task. badRequest when it is not running. Replies ok.",
       "properties": {
         "workspaceDir": { "type": "string" },
         "threadId": { "type": "string" },
@@ -3831,16 +3837,21 @@
     },
     {
       "type": "ensureThreadsHome",
-      "description": "The Threads home (home1), the workspace threads with no project live in, made when there is none yet, rooted under the engine's data and never shared. Replies threadsHome.",
+      "description": "The Threads home (home1), the workspace threads with no project live in, made when there is none yet, rooted in the scratch folder beside the worktrees root (~/.cs/scratch) and never shared. Replies threadsHome.",
       "properties": {}
     },
     {
       "type": "moveThreadToSpace",
-      "description": "Move a thread to another workspace of this engine (home1): its record, its folder, its side chats and its model pick; its next turn goes out in a fresh session briefed with the conversation. Only a top-level thread with no repos, worktrees or sub-threads, not a teammate's, moves (badRequest says why); one on a turn is refused as chatUnavailable. Replies threadMovedToSpace.",
+      "description": "Move a thread to another workspace of this engine (home1): its record, its folder, its side chats and its model pick; its next turn goes out in a fresh session briefed with the conversation. Only a top-level thread with no repos, worktrees or sub-threads, not a teammate's, moves (badRequest says why); a thread with no project may hold repos it made in its own folder, in place. One on a turn is refused as chatUnavailable. A thread leaving the Threads home with files in its own folder is refused as filesChoice until files says what becomes of them. Replies threadMovedToSpace.",
       "properties": {
         "workspaceDir": { "type": "string", "description": "The workspace the thread is in." },
         "threadId": { "type": "string" },
-        "toWorkspaceDir": { "type": "string", "description": "The workspace it goes to." }
+        "toWorkspaceDir": { "type": "string", "description": "The workspace it goes to." },
+        "files": {
+          "type": "string",
+          "enum": ["move", "reference"],
+          "description": "Out of the Threads home: move puts the thread's own files in a folder of the project's root (the repo it made, else one named for the thread, made a git repo), linked to the project and on the thread; reference leaves them where they are and tells the agent where."
+        }
       },
       "required": ["workspaceDir", "threadId", "toWorkspaceDir"]
     },
@@ -6839,7 +6850,8 @@
       "properties": {
         "workspaceDir": { "type": "string", "description": "The workspace it left." },
         "toWorkspaceDir": { "type": "string" },
-        "thread": { "$ref": "#/$defs/ThreadRecord" }
+        "thread": { "$ref": "#/$defs/ThreadRecord" },
+        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." }
       },
       "required": ["workspaceDir", "toWorkspaceDir", "thread"]
     },

@@ -273,6 +273,7 @@ pub fn brief(data_root: &Path, workspace_dir: &Path, target: &ChatTarget) -> Res
     let places = skill_places(data_root, workspace_dir, target);
     input.skills = crate::skills::briefing_block(&crate::skills::scan(&places), &target.provider, &places);
     input.coordination = coordination(workspace_dir, &target.thread_id, &record);
+    input.scratch_dir = crate::threads_home::scratch_of(workspace_dir, &target.thread_id).map(|p| p.to_string_lossy().into_owned());
     let briefing = crate::thread_brief::briefing(&input);
     let file = crate::thread_brief::write_bootstrap(target, &briefing)?;
     Ok((crate::thread_brief::durable_pointer(target, &file), briefing))
@@ -345,10 +346,18 @@ fn coordination(workspace_dir: &Path, thread_id: &str, record: &Map<String, Valu
 /// paths against.
 pub fn working_directory(workspace_dir: &Path, target: &ChatTarget) -> Result<String, String> {
     if target.takes_stdin_turns() {
-        fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
-        return Ok(target.thread_dir.to_string_lossy().into_owned());
+        let own = own_directory(workspace_dir, target);
+        fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+        return Ok(own.to_string_lossy().into_owned());
     }
     Ok(home_and_others(workspace_dir, target)?.0)
+}
+
+/// Where a thread with no repos works: a thread with no project in its
+/// scratch folder outside the app's data (`~/.cs/scratch/<id>`), any other
+/// in its own folder.
+fn own_directory(workspace_dir: &Path, target: &ChatTarget) -> PathBuf {
+    crate::threads_home::scratch_of(workspace_dir, &target.thread_id).unwrap_or_else(|| target.thread_dir.clone())
 }
 
 /// [id]'s provider and where its CLI is.
@@ -362,8 +371,9 @@ fn installed(id: &str) -> Result<(&'static providers::Provider, String), String>
 /// only thread's agent runs in its first worktree; the thread's own
 /// directory when it has none. The rest are the other folders it may write.
 fn home_and_others(workspace_dir: &Path, target: &ChatTarget) -> Result<(String, Vec<String>), String> {
-    fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
-    let own = fs::canonicalize(&target.thread_dir).unwrap_or_else(|_| target.thread_dir.clone()).to_string_lossy().into_owned();
+    let own = own_directory(workspace_dir, target);
+    fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    let own = fs::canonicalize(&own).unwrap_or(own).to_string_lossy().into_owned();
     let mut folders = thread_folders(workspace_dir, &target.thread_id);
     if folders.is_empty() {
         return Ok((own, Vec::new()));

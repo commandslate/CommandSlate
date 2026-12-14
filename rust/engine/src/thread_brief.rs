@@ -208,6 +208,10 @@ pub struct Input {
     /// The thread is still titled from its request's first line, and no
     /// name is coming but its agent's (`name_thread`).
     pub unnamed_title: bool,
+    /// A thread with no project's scratch folder, which is also where it
+    /// works (`threads_home::scratch_of`); None for any other thread, whose
+    /// scratch is under its own directory.
+    pub scratch_dir: Option<String>,
 }
 
 /// A thread that starts and gathers sub-threads, or one of those sub-threads.
@@ -376,12 +380,12 @@ fn add_repo_block(requestable: &[String]) -> String {
     render("thread-scope/add_repo", &[("repos_line", &line)])
 }
 
-fn command_cli_block(workspace_dir: &str) -> String {
+fn command_cli_block(workspace_dir: &str, scratch_dir: Option<&str>) -> String {
     let cli = render("thread-scope/command_cli", &[]);
     if workspace_dir.trim().is_empty() {
         return cli;
     }
-    let scratch = Path::new(workspace_dir.trim()).join("scratch");
+    let scratch = scratch_dir.map(PathBuf::from).unwrap_or_else(|| Path::new(workspace_dir.trim()).join("scratch"));
     let scratch = render("thread-scope/scratch", &[("scratch_dir", &scratch.to_string_lossy())]);
     format!("{cli}\n\n{scratch}")
 }
@@ -452,7 +456,7 @@ fn solo_bootstrap(input: &Input) -> String {
         main_mode,
         render("chat-only/workspace", &[("live_workspace", &live_workspace), ("files", &files_rule(input))]),
         add_repo_block(&input.requestable),
-        command_cli_block(&input.workspace_dir),
+        command_cli_block(&input.workspace_dir, input.scratch_dir.as_deref()),
         render("chat-only/closing", &[]),
     ];
     let kept: Vec<String> = parts.into_iter().filter(|part| !part.trim().is_empty()).collect();
@@ -663,6 +667,7 @@ pub fn input_for(
         new_space_layout: text(record, crate::threads::NEW_SPACE_LAYOUT).unwrap_or("auto").to_string(),
         unnamed_branch,
         unnamed_title: record.get(crate::threads::PROVISIONAL_TITLE) == Some(&Value::Bool(true)),
+        scratch_dir: None,
     }
 }
 

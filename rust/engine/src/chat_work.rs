@@ -11,7 +11,9 @@
 mod plan;
 mod runs;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
@@ -53,6 +55,32 @@ pub struct Work {
     env: Option<Vec<(String, String)>>,
 }
 
+/// The background runs the operator stopped by hand (watch1), by call id, with
+/// when: kept beside [transcript], since a run whose task the harness cannot
+/// stop, or whose end never reached the transcript, would be watched forever.
+pub fn operator_stopped(transcript: &Path) -> HashMap<String, i64> {
+    let text = std::fs::read_to_string(stopped_file(transcript)).unwrap_or_default();
+    text.lines()
+        .filter_map(|line| {
+            let (id, at) = line.split_once('\t')?;
+            Some((id.to_string(), at.parse().ok()?))
+        })
+        .collect()
+}
+
+/// Notes that the operator stopped run [id] at [at], for [operator_stopped].
+pub fn note_operator_stopped(transcript: &Path, id: &str, at: i64) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(stopped_file(transcript))?;
+    writeln!(file, "{id}\t{at}")
+}
+
+fn stopped_file(transcript: &Path) -> PathBuf {
+    let mut name = transcript.file_name().unwrap_or_default().to_os_string();
+    name.push(".stopped");
+    transcript.with_file_name(name)
+}
+
 fn touch(touched: &mut Vec<String>, id: &str) {
     if touched.last().map(String::as_str) != Some(id) {
         touched.push(id.to_string());
@@ -88,6 +116,21 @@ impl Work {
     /// The background work still running, summed (watch1); None when none runs.
     pub fn watching(&self) -> Option<Watching> {
         Watching::of(self.background())
+    }
+
+    /// This work with the runs the operator stopped ([operator_stopped]) ended
+    /// as stopped, as every reader of a watch must see it; borrowed when none is.
+    pub fn stopped_by(&self, stopped: &HashMap<String, i64>) -> Cow<'_, Work> {
+        let hit = |r: &BackgroundRun| r.status == WorkStatus::Running && stopped.contains_key(&r.tool_id);
+        if !self.background.values().any(hit) {
+            return Cow::Borrowed(self);
+        }
+        let mut work = self.clone();
+        for run in work.background.values_mut().filter(|r| hit(r)) {
+            run.status = WorkStatus::Stopped;
+            run.ended_at = stopped.get(&run.tool_id).copied();
+        }
+        Cow::Owned(work)
     }
 
     /// The agent's plan as it stands.
