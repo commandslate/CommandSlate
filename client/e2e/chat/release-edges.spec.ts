@@ -29,7 +29,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -192,6 +192,9 @@ async function send(page: Page, text: string): Promise<void> {
  * finishes: the spec acts while it runs, and "end" proves the turn was not cut short. Python, not `sleep`,
  * which an operator's own Claude Code hooks may refuse.
  */
+/** Where a long turn writes its marker: the OS temp folder, which every harness's sandbox lets the agent write. */
+const longMarker = (harness: string, check: string) => join(tmpdir(), `cs-e2e-long-${harness}-${check}-${process.pid}-${Date.now()}.txt`);
+
 const longTurn = (marker: string, token: string) =>
   [
     "A short release check. Run exactly this one shell command in the foreground and wait for it to finish (it takes 30 seconds):",
@@ -367,7 +370,17 @@ function repoTurnLatency(dataDir: string): { text: string; toLog: number | null;
   const ms = (ts: string) => Date.parse(ts.replace(/(\.\d{3})\d*/, "$1"));
   const logs = (readdirSync(join(dataDir, "workspaces"), { recursive: true }) as string[])
     .filter((f) => f.endsWith(".ndjson") && f.includes(`${"chat"}`))
-    .map((f) => ({ file: f, lines: readFileSync(join(dataDir, "workspaces", f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, string>) }));
+    .map((f) => ({ file: f, lines: readFileSync(join(dataDir, "workspaces", f), "utf8")
+        .split("\n")
+        .flatMap((l) => {
+          // A log still being written can end in half a line.
+          try {
+            return [JSON.parse(l) as Record<string, string>];
+          } catch {
+            return [];
+          }
+        }),
+    }));
   return sends
     .filter((s) => s.afterRepo)
     .map((s) => {
@@ -726,7 +739,7 @@ for (const harness of HARNESSES) {
           await awaitIdle(page);
           const leafD = basename(folderD);
           const errorsBefore = await page.locator("[data-message=error]").count();
-          const marker = join(scratch.root, `long-${harness}-h.txt`);
+          const marker = longMarker(harness, "h");
           await send(page, longTurn(marker, "SLEPT-DONE"));
           await expect.poll(() => (existsSync(marker) ? readFileSync(marker, "utf8") : ""), { timeout: TURN_MS }).toBe("start");
           ev.push(`the command started (${marker} = start); turn working: ${(await working(page).count()) > 0}`);
@@ -1011,7 +1024,7 @@ for (const harness of HARNESSES) {
         };
         if (ready) {
           await check("m. mid-turn drag: refused, nothing changes", async (ev) => {
-            const marker = join(scratch.root, `long-${harness}-m.txt`);
+            const marker = longMarker(harness, "m");
             await send(page, longTurn(marker, "MID-DONE"));
             await expect.poll(() => (existsSync(marker) ? readFileSync(marker, "utf8") : ""), { timeout: TURN_MS }).toBe("start");
             const wsBefore = homeOf();
