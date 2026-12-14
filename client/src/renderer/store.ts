@@ -9018,7 +9018,7 @@ function askBrowser(url: string, owner: string): void {
  * screen with room for the chat; otherwise the Browser waits in its deck,
  * counted, for when the thread is back.
  */
-export function openInBrowser(url: string, threadId: string | null = state.threadId): void {
+export function openInBrowser(url: string, threadId: string | null = state.threadId, byAgent = false): void {
   // A browser tab has no Browser panel; the app window opens the page as it always does.
   if (!threadId || !CAPABILITIES.browserPanel) return;
   // A remote thread's dev server listens on its own computer: its port is opened here first.
@@ -9026,18 +9026,32 @@ export function openInBrowser(url: string, threadId: string | null = state.threa
   const port = host ? loopbackPort(url) : null;
   if (host && port && state.environments.find((e) => e.id === host.environmentId)?.capabilities?.includes("tun1")) {
     void bridge.forwardHostPort(host.environmentId, port).then(
-      (forwarded) => showInBrowser(forwarded.ok ? onLocalPort(url, forwarded.port) : url, threadId),
-      () => showInBrowser(url, threadId),
+      (forwarded) => showInBrowser(forwarded.ok ? onLocalPort(url, forwarded.port) : url, threadId, byAgent),
+      () => showInBrowser(url, threadId, byAgent),
     );
     return;
   }
-  showInBrowser(url, threadId);
+  showInBrowser(url, threadId, byAgent);
 }
 
-function showInBrowser(url: string, threadId: string): void {
+/** Opens [url] in [threadId]'s deck Browser; one an agent opened leads its strip (`leadAgentBrowser`). */
+function showInBrowser(url: string, threadId: string, byAgent = false): void {
   askBrowser(url, `thread:${threadId}`);
-  if (state.view === "thread" && state.threadId === threadId && (deckShown(state) || roomForDeck(state))) return showSurface("browser");
-  holdOnThread(threadId, { surface: "browser", url });
+  if (state.view === "thread" && state.threadId === threadId && (deckShown(state) || roomForDeck(state))) showSurface("browser");
+  else holdOnThread(threadId, { surface: "browser", url });
+  if (byAgent) leadAgentBrowser(threadId);
+}
+
+/**
+ * An agent opened [threadId]'s Browser: its page's tab moves to the start of
+ * the strip it is in (a Browser not open before lands in the corner group, as
+ * `show` and `hold` place it), so the operator sees it without hunting. The
+ * strip's other tabs keep their order, and the deck saves it as it saves any change.
+ */
+function leadAgentBrowser(threadId: string): void {
+  const front = frontBrowserSurface(`thread:${threadId}`);
+  // A deck kept off screen may still hold its Browser as a bare `browser`, renamed to its page when shown.
+  changeThreadDeck(threadId, (deck) => deckLayout.lead(deck, deckLayout.isOpen(deck, front) ? front : "browser"));
 }
 
 /** Opens [url] in the Browser of the deck on screen, its own owner's: a page linked in a teammate's chat opens beside it. */
@@ -9227,8 +9241,11 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   const onFront = () => state.browserPageTab === front;
   if (typeof state.browserPage !== "number" || !onFront()) {
     // A host's page is already on the port forwarded here.
-    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId);
-    else showSurface("browser");
+    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId, true);
+    else {
+      showSurface("browser");
+      leadAgentBrowser(notice.threadId);
+    }
   }
   const until = Date.now() + BROWSER_MOUNT_MS;
   // A page being opened is waited for; an empty tab is an answer of its own once it has drawn.
@@ -9395,7 +9412,7 @@ bridge.onEvent((event) => {
       }
       // The asking thread's deck only, in the window that holds it.
       else if (reply.type === "previewRequest" && reply.workspaceDir === state.workspaceDir && holdsThread({ popped: state.popped, poppedThread: POPPED_THREAD, teammateWindow: POPPED_TEAMMATE !== null }, reply.threadId)) {
-        if (reply.url) openInBrowser(reply.url, reply.threadId);
+        if (reply.url) openInBrowser(reply.url, reply.threadId, true);
         else closeThreadBrowser(reply.threadId);
       }
       else if (reply.type === "sideQuestionChanged") {
