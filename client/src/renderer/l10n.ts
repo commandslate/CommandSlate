@@ -1390,7 +1390,6 @@ export const l10n = {
   worktree: "worktree",
   mainCheckout: "main checkout",
   detached: "detached HEAD",
-  scReviewAll: "Review all changes",
   turnFilesChanged: (files: number, repos: number) =>
     repos === 1 ? (files === 1 ? "1 file changed" : `${files} files changed`) : files === 1 ? `1 file changed in ${repos} repos` : `${files} files changed in ${repos} repos`,
   turnUnreadableIn: (repos: string[]) => (repos.length === 1 ? `Could not read ${repos[0]}` : `Could not read ${repos.length} repos`),
