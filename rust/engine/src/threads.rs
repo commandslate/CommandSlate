@@ -787,8 +787,9 @@ impl ChatTarget {
     }
 }
 
-/// The record's dir, and the provider whose transcript
-/// was written last (a provider switch does not always write the record).
+/// The record's dir and provider. Only a record with no provider (one from
+/// before providers were recorded) falls back to the provider whose
+/// transcript was written last, then to the workspace's default agent.
 pub fn resolve_chat(workspace_dir: &Path, thread_id: &str) -> Result<ChatTarget, String> {
     if !valid_thread_id(thread_id) {
         return Err(format!("no thread {thread_id}"));
@@ -801,6 +802,13 @@ pub fn resolve_chat(workspace_dir: &Path, thread_id: &str) -> Result<ChatTarget,
     } else {
         workspace_dir.join("threads").join(thread_id)
     };
+    // The record's provider is the thread's agent: set_provider, a fork, a
+    // move and a teammate switch all write it. A transcript is only read
+    // for a record with none, so a chat that started on another harness
+    // (a pre-warm racing a provider switch) never takes the thread over.
+    if let Some(provider) = record.get("provider").and_then(Value::as_str).filter(|p| CHAT_PROVIDERS.contains(p)) {
+        return Ok(ChatTarget { thread_id: thread_id.into(), thread_dir, provider: provider.into() });
+    }
     let mut newest: Option<(SystemTime, &str)> = None;
     for provider in CHAT_PROVIDERS {
         let target = ChatTarget { thread_id: thread_id.into(), thread_dir: thread_dir.clone(), provider: provider.into() };
@@ -812,13 +820,7 @@ pub fn resolve_chat(workspace_dir: &Path, thread_id: &str) -> Result<ChatTarget,
     }
     let provider = match newest {
         Some((_, p)) => p.to_string(),
-        None => record
-            .get("provider")
-            .and_then(Value::as_str)
-            .filter(|p| CHAT_PROVIDERS.contains(p))
-            .or_else(|| crate::workspace_settings::default_agent(workspace_dir, crate::workspace_settings::ready_here))
-            .unwrap_or("claude")
-            .to_string(),
+        None => crate::workspace_settings::default_agent(workspace_dir, crate::workspace_settings::ready_here).unwrap_or("claude").to_string(),
     };
     Ok(ChatTarget { thread_id: thread_id.into(), thread_dir, provider })
 }
@@ -1173,7 +1175,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_a_thread_chat_from_the_newest_transcript() {
+    fn resolves_a_thread_chat_from_its_record() {
         let root = scratch("resolve");
         let ws = root.join("workspaces").join("demo-1");
         fs::create_dir_all(ws.join("threads/t-1/chat")).unwrap();
@@ -1184,13 +1186,46 @@ mod tests {
         let dir = known_workspace(&root, listed[0]["workspaceDir"].as_str().unwrap()).unwrap();
         assert_eq!(read_threads(&dir).unwrap()[0]["extra"]["kept"], true);
         assert_eq!(resolve_chat(&dir, "t-1").unwrap().provider, "codex");
+        // Another harness's newer transcript does not take the thread over.
         fs::write(ws.join("threads/t-1/chat/t-1-claude.ndjson"), "").unwrap();
         let target = resolve_chat(&dir, "t-1").unwrap();
-        assert_eq!(target.provider, "claude");
-        assert_eq!(target.session_key().pane_id, "chat:t-1:claude");
+        assert_eq!(target.provider, "codex");
+        assert_eq!(target.session_key().pane_id, "chat:t-1:codex");
         assert!(resolve_chat(&dir, "../t-1").is_err());
         assert!(known_workspace(&root, "/elsewhere").is_err());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_record_with_no_provider_resolves_to_its_newest_transcript() {
+        let ws = scratch("resolve-legacy");
+        fs::create_dir_all(ws.join("threads/t-1/chat")).unwrap();
+        seed_threads(&ws, r#"[{"id":"t-1","title":"One","dir":"t-1"}]"#);
+        fs::write(ws.join("threads/t-1/chat/t-1-codex.ndjson"), "").unwrap();
+        assert_eq!(resolve_chat(&ws, "t-1").unwrap().provider, "codex");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// The 0.1.4 edge run's grok thread: a pre-warm made claude's chat while
+    /// the operator moved the thread to grok, and claude's transcript, being
+    /// the newest, then ran every turn and relaunch. The record decides.
+    #[test]
+    fn a_thread_runs_the_provider_on_its_record_after_a_switch() {
+        let ws = scratch("resolve-switch");
+        seed_threads(&ws, r#"[{"id":"t-1","title":"One","dir":"t-1","provider":"claude"}]"#);
+        assert_eq!(resolve_chat(&ws, "t-1").unwrap().provider, "claude");
+        set_provider(&ws, "t-1", "grok").unwrap();
+        assert_eq!(resolve_chat(&ws, "t-1").unwrap().provider, "grok");
+        // The racing claude chat writes its transcript after the switch.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(ws.join("threads/t-1/chat/t-1-claude.ndjson"), "{}\n").unwrap();
+        let target = resolve_chat(&ws, "t-1").unwrap();
+        assert_eq!(target.provider, "grok");
+        assert_eq!(target.session_key().pane_id, "chat:t-1:grok");
+        // And back: a switch to claude is honoured just the same.
+        set_provider(&ws, "t-1", "claude").unwrap();
+        assert_eq!(resolve_chat(&ws, "t-1").unwrap().provider, "claude");
+        let _ = fs::remove_dir_all(&ws);
     }
 
     #[test]
