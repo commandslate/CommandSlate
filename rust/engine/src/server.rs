@@ -4349,7 +4349,10 @@ impl Engine {
                     recorder.stopped();
                 }
                 self.terminate(&sid).await;
-                log(format!("thread {}: its {} chat was stopped as it started, the thread being on {on} now", target.thread_id, target.provider));
+                let said =
+                    format!("thread {}: its {} chat was stopped as it started, the thread being on {on} now", target.thread_id, target.provider);
+                crate::chat_mcp::diagnose_as(Path::new(&self.config.data_root), "chat", &said);
+                log(said);
                 Err(format!("the thread moved to {on} while its {} chat was starting", target.provider))
             }
             _ => Ok(sid),
