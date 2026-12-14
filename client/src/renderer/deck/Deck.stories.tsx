@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
 
 import { mocked } from "../../../.storybook/mocks/index.ts";
 import { deckFrame, explorerOf, THREAD_ID, threadStore, threadWork } from "../../../.storybook/samples/deck.tsx";
 import { gitRead, PLAN_COMMIT_FIRST, shipPlan } from "../../../.storybook/samples/git.ts";
 import { DASHBOARD, pluginAsks, pluginStore, OPEN_PRS, withPluginList } from "../../../.storybook/samples/plugins.tsx";
-import { pluginSurface, type Layout } from "./_lib/layout.ts";
+import { groupOf, lead, pluginSurface, show, type Layout } from "./_lib/layout.ts";
 import { Deck } from "./Deck.tsx";
 
 /** The engine answers for the surfaces the deck shows: Source Control's git and the Explorer's files. */
@@ -99,6 +100,21 @@ export const ColumnsUnderGroup: Story = {
       },
     ],
   }),
+};
+
+/**
+ * An agent opened the Browser on a deck the operator had ordered Source
+ * Control, Turn diffs, Explorer: the Browser's tab leads the strip, the
+ * operator's order of the rest kept. Built by the same moves the store makes.
+ */
+export const AgentOpenedBrowserFirst: Story = {
+  parameters: withDeck(lead(show(groupOf(["git", "turns", "files"], "git"), "browser"), "browser")),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const tabs = [...canvasElement.querySelectorAll("[data-tab]")].map((t) => t.getAttribute("data-tab"));
+      expect(tabs).toEqual(["browser", "git", "turns", "files"]);
+    });
+  },
 };
 
 /** Maximized: the corner's button reads Restore. */

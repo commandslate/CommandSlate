@@ -21,7 +21,7 @@ import { Effect, Fiber } from "effect";
 import { expect, type Page, test } from "@playwright/test";
 
 import * as Engine from "../../src/engine/engine.ts";
-import { cleanEnv, createProject, engine, firstSpace, makeScratch, nameNewSpace, nameProject, shows, Slate, writeStoryboard } from "../harness.ts";
+import { cleanEnv, createNewSpace, createProject, engine, firstSpace, makeScratch, nameNewSpace, nameProject, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const PROJECT = "shop";
 const HOST_NAME = "Garage Mac";
@@ -600,7 +600,7 @@ test("from another space, its thread stays listed under its own, with what the o
   await page.locator("[role=dialog] [data-action=space-from-folders]").click();
   await nameNewSpace(page, "Second");
   await shows(page.locator("[role=dialog] [data-repo=notes]"), 30_000);
-  await page.locator("[role=dialog] [data-action=space-open]").click();
+  await createNewSpace(page);
   await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator("aside [data-space][aria-current=true]")).toContainText("Second", { timeout: 30_000 });
 

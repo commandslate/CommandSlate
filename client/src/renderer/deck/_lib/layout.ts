@@ -180,6 +180,16 @@ export function hold(layout: Layout, surface: Surface): Layout {
   return changeGroups(layout, (g) => (g === target ? { ...g, tabs: [...g.tabs, surface] } : g));
 }
 
+/**
+ * Moves [surface]'s tab to the start of its group's strip, the strip's other
+ * tabs in the order they were and the one in front unchanged. A surface not
+ * open, or leading already, leaves the layout as it was.
+ */
+export function lead(layout: Layout, surface: Surface): Layout {
+  if (!groups(layout).some((g) => g.tabs.includes(surface) && g.tabs[0] !== surface)) return layout;
+  return changeGroups(layout, (g) => (g.tabs.includes(surface) ? { ...g, tabs: [surface, ...g.tabs.filter((t) => t !== surface)] } : g));
+}
+
 /** [from]'s tab named [to] where it stands, in front if it was; when [to] is open already, [from] just closes and [to] comes to the front. */
 export function rename(layout: Layout, from: Surface, to: Surface): Layout {
   if (!isOpen(layout, from)) return layout;
