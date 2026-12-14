@@ -1216,6 +1216,7 @@
         "folders": { "type": "array", "items": { "type": "string" } },
         "worktrees": { "type": "array", "items": { "$ref": "#/$defs/ThreadWorktree" } },
         "ownFiles": { "type": "boolean", "description": "home1, in the threads reply only: a thread of the Threads home has made files or a repo in its own folder; only then does it move into a project. Never written to threads.json." },
+        "customFolders": { "type": "array", "items": { "type": "string" }, "description": "home1, in the threads reply only: the folders a thread of the Threads home has on it from elsewhere on this computer (Add folder, add_repo_to_thread by path), outside its own folder. It moves into a project with them: each is linked into the project where it is, its worktree kept. Never written to threads.json." },
         "archivedAt": { "type": "string" },
         "outcome": { "type": "string", "description": "merged or abandoned; absent means open." },
         "pinned": { "type": "boolean" },
@@ -6885,7 +6886,8 @@
         "workspaceDir": { "type": "string", "description": "The workspace it left." },
         "toWorkspaceDir": { "type": "string" },
         "thread": { "$ref": "#/$defs/ThreadRecord" },
-        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." }
+        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." },
+        "linked": { "type": "array", "items": { "type": "string" }, "description": "The thread's folders from elsewhere on this computer that were linked into the project where they are, as it left the Threads home: never moved, copied or made a repo again." }
       },
       "required": ["workspaceDir", "toWorkspaceDir", "thread"]
     },

@@ -2152,6 +2152,8 @@ export const l10n = {
     /** After a move, where the thread's own files are. */
     filesMoved: (at: string) => `Its files are in ${at}, a git repo of the project.`,
     filesKept: (at: string) => `Its files stayed in ${at}.`,
+    /** After a move, a folder from elsewhere on this computer that went with the thread. */
+    folderLinked: (folder: string, project: string) => `Linked ${folder} into ${project}, where it is on disk.`,
     /** Asked as a thread with files of its own leaves the Threads section. */
     filesTitle: (project: string) => `Move its files into ${project}?`,
     filesLead: (thread: string, project: string) =>

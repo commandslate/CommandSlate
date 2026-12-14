@@ -6111,17 +6111,26 @@ export async function startProjectlessThread(): Promise<void> {
   await startEmptyThread(dir);
 }
 
+/** A folder as threads' folders are compared: either slash, no trailing one, any case. */
+const folderKey = (folder: string | undefined): string => (folder ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
 /**
  * Why [thread] cannot move to another project, or null when it can: the
  * engine's rule (threads_home::why_not_movable), said before it is asked.
  * Checkouts belong to a project's repos, so only a thread with none moves.
  * A thread with no project (it says ownFiles) is the exception: the repos it
- * made in its own folder are its files, and it moves only once it has some.
+ * made in its own folder are its files, and it moves only once it has some
+ * or has folders from elsewhere (customFolders), which go with it linked
+ * where they are, its worktrees of them kept.
  */
 export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
   if (thread.parentId) return l10n.projectless.notMovableSub;
-  if (thread.ownFiles === false) return l10n.projectless.notMovableEmpty;
-  const repos = (thread.ownFiles === undefined && (thread.folders?.length ?? 0) > 0) || (thread.worktrees?.length ?? 0) > 0;
+  const custom = new Set((thread.customFolders ?? []).map(folderKey));
+  if (thread.ownFiles === false && custom.size === 0) return l10n.projectless.notMovableEmpty;
+  const repos =
+    thread.ownFiles === undefined
+      ? (thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0
+      : (thread.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder)));
   if (repos) return l10n.projectless.notMovableRepos;
   if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
   if (thread.dir === ".") return l10n.projectless.notMovableOwn;
@@ -6277,9 +6286,11 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
     return "asked";
   }
   let filesAt: string | undefined;
+  let linked: string[] = [];
   try {
     const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
     filesAt = moved.filesAt;
+    linked = moved.linked ?? [];
   } catch (e) {
     // The thread made files since the list was read: asked now.
     if (e instanceof Refused && e.code === "filesChoice") {
@@ -6292,10 +6303,12 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
   selectWorkspace(to);
   await loadThreads();
   void loadWorkingWorkspaces();
-  if (filesAt) void loadWorkspaces();
+  if (filesAt || linked.length > 0) void loadWorkspaces();
   selectThread(threadId);
   const where = filesAt ? (files === "move" ? l10n.projectless.filesMoved(filesAt) : l10n.projectless.filesKept(filesAt)) : null;
-  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : [])]);
+  // Folders from elsewhere were linked into the project where they are, never moved.
+  const links = linked.map((folder) => l10n.projectless.folderLinked(folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder, project));
+  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : []), ...links]);
   return "moved";
 }
 
