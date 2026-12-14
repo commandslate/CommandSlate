@@ -1168,10 +1168,25 @@ pub fn add_repo_to_thread_as(
     branch: Option<&str>,
     quick: bool,
 ) -> Result<Value, WriteError> {
+    let folder = workspace_folder(data_root, workspace_dir, folder)?;
+    add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, quick)
+}
+
+/// [add_repo_to_thread_as] for [folder] as it is already spelt: a
+/// workspace's folder, or one the operator picked ([picked_folder]).
+fn add_folder_to_thread(
+    data_root: &Path,
+    workspace_dir: &str,
+    thread_id: &str,
+    folder: &str,
+    branch_prefix: Option<&str>,
+    branch: Option<&str>,
+    quick: bool,
+) -> Result<Value, WriteError> {
     let named = branch.map(sanitize_branch_name).filter(|b| !b.is_empty());
     let prefix = branch_prefix.filter(|p| crate::thread_namer::KINDS.contains(p)).unwrap_or(BRANCH_PREFIX);
     let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
-    let folder = workspace_folder(data_root, workspace_dir, folder)?;
+    let folder = folder.to_string();
     threads::writable(&ws)?;
     let record = threads::read_threads(&ws)
         .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?
@@ -1209,7 +1224,7 @@ pub fn add_repo_to_thread_as(
     let head = git(&folder, &["rev-parse", "--verify", "--quiet", "HEAD"], None);
     if !head.ok {
         // An unborn repo has no commit to branch from, so the thread works in its checkout.
-        return add_repo_in_place(data_root, workspace_dir, thread_id, &folder);
+        return add_folder_in_place(&ws, thread_id, &folder);
     }
 
     let mut folders: Vec<String> = str_list(&record, "folders");
@@ -1642,6 +1657,13 @@ fn rename_in_marker(worktree: &str, branch: &str, title: &str) {
 pub fn add_repo_in_place(data_root: &Path, workspace_dir: &str, thread_id: &str, folder: &str) -> Result<Value, WriteError> {
     let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
     let folder = workspace_folder(data_root, workspace_dir, folder)?;
+    add_folder_in_place(&ws, thread_id, &folder)
+}
+
+/// [add_repo_in_place] for [folder] as it is already spelt, in known workspace [ws].
+fn add_folder_in_place(ws: &Path, thread_id: &str, folder: &str) -> Result<Value, WriteError> {
+    let ws = ws.to_path_buf();
+    let folder = folder.to_string();
     threads::writable(&ws)?;
     let record = threads::read_threads(&ws)
         .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?
