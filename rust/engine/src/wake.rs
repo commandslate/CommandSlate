@@ -66,6 +66,19 @@ impl<T> Wakes<T> {
         }
     }
 
+    /// Begins a launch for [key] that [send] goes first after, as a chat
+    /// relaunched to hear of a new repo begins: every send from now waits
+    /// behind it, so none goes to the chat being ended. Hands [send] back
+    /// when a launch is in flight already.
+    pub fn begin_with(&self, key: &SessionKey, send: T) -> Result<(), T> {
+        let mut all = self.launching.locked();
+        if all.contains_key(key) {
+            return Err(send);
+        }
+        all.insert(key.clone(), Launching { sends: vec![send], prewarm: false });
+        Ok(())
+    }
+
     /// Begins a pre-warm's launch for [key]: false when one is in flight
     /// already, or [limit] pre-warms are.
     pub fn begin_prewarm(&self, key: &SessionKey, limit: usize) -> bool {
@@ -301,6 +314,20 @@ mod tests {
         assert!(wakes.failed(&k).is_empty());
         assert_eq!(wakes.next(&k), None);
         assert!(!wakes.waking(&k));
+    }
+
+    #[test]
+    fn a_relaunch_goes_first_and_sends_made_meanwhile_wait_behind_it() {
+        let wakes = Wakes::default();
+        let k = key("chat:t:claude");
+        assert_eq!(wakes.begin_with(&k, "relay"), Ok(()));
+        // The operator's first message, sent while the chat is relaunched.
+        assert_eq!(wakes.queue(&k, "hello"), Queued::Behind);
+        assert_eq!(wakes.next(&k), Some(vec!["relay", "hello"]));
+        assert_eq!(wakes.next(&k), None);
+        // A send's launch in flight: the relaunch waits for it.
+        assert_eq!(wakes.queue(&k, "first"), Queued::Launch);
+        assert_eq!(wakes.begin_with(&k, "relay"), Err("relay"));
     }
 
     #[test]
