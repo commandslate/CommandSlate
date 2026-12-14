@@ -64,17 +64,17 @@ impl Engine {
         if running {
             return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
         }
-        // Its quiet chat, and anything else still open in its folder, end here: they start again from the new one.
-        let own = from.join("threads").join(&id);
+        // Its quiet chat, and anything else still open in its folders (a home thread's scratch too), end here: they start again from the new one.
+        let dirs: Vec<String> = crate::threads_home::work_dirs(&from, &id).iter().map(|d| d.to_string_lossy().into_owned()).collect();
         let sids: Vec<String> = {
             let st = self.state.locked();
             let chat = format!("chat:{id}:");
-            let own = own.to_string_lossy().into_owned();
+            let open_in = |cwd: &str| !cwd.is_empty() && dirs.iter().any(|d| worktrees::within(cwd, d));
             st.by_key
                 .iter()
                 .filter(|(key, _)| key.pane_id.starts_with(&chat))
                 .map(|(_, sid)| sid.clone())
-                .chain(st.sessions.values().filter(|s| s.running() && !s.cwd.is_empty() && worktrees::within(&s.cwd, &own)).map(|s| s.id.clone()))
+                .chain(st.sessions.values().filter(|s| s.running() && open_in(&s.cwd)).map(|s| s.id.clone()))
                 .collect()
         };
         self.end_thread_runs(&from, std::slice::from_ref(&id)).await;

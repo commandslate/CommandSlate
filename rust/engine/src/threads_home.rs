@@ -73,6 +73,14 @@ pub fn scratch_of(workspace_dir: &Path, thread_id: &str) -> Option<PathBuf> {
     Some(root.join(thread_id))
 }
 
+/// The folders thread [thread_id] of [workspace_dir] works in, where its
+/// terminals and runs are: its folder under `threads`, and in the home its
+/// [scratch_of] too. What is open in them ends before the thread moves.
+pub fn work_dirs(workspace_dir: &Path, thread_id: &str) -> Vec<PathBuf> {
+    let own = workspace_dir.join("threads").join(thread_id);
+    std::iter::once(own).chain(scratch_of(workspace_dir, thread_id)).collect()
+}
+
 /// Moves what is in [from] into [to] (made if missing), one entry at a time
 /// so a folder already there keeps what it has; an entry whose name is
 /// taken stays where it is. [from] goes once it is empty.
@@ -765,6 +773,16 @@ mod tests {
         assert!(workspaces::folders(&data, &home).is_empty(), "the home lets it go");
         assert!(workspaces::folders(&data, &project).iter().any(|f| threads::same_path(f, &dest.to_string_lossy())));
         assert!(!own.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_home_thread_works_in_its_scratch_as_well_as_its_folder() {
+        let data = scratch("work-dirs");
+        let (home, project, _, id) = home_project_thread(&data, "Arcade");
+        let dirs = work_dirs(&home, &id);
+        assert_eq!(dirs, vec![home.join("threads").join(&id), scratch_of(&home, &id).unwrap()], "its terminals there end before it moves");
+        assert_eq!(work_dirs(&project, "t-1"), vec![project.join("threads").join("t-1")], "a project's thread works in its folder");
         let _ = fs::remove_dir_all(&data);
     }
 
