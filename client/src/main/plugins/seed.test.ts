@@ -149,6 +149,47 @@ test("a profile that already seeded the plugin keeps its switch, and an upgrade 
   }
 });
 
+test("restoring a removed plugin brings it back on, whatever enabledByDefault says", () => {
+  const tmp = makeTemp("cs-seed-restore-off-");
+  try {
+    const dataDir = join(tmp, "data");
+    const bundledDir = join(tmp, "bundled");
+    writePlugin(bundledDir, "issues", "1.3.1", { enabledByDefault: false });
+    seedBundledPlugins(dataDir, bundledDir);
+    setPluginEnabled(dataDir, "issues", true);
+    removePlugin(dataDir, "issues");
+
+    assert.deepEqual(restoreBundledPlugins(dataDir, bundledDir), ["issues"]);
+    assert.equal(findPlugin(dataDir, "issues")!.enabled, true);
+    assert.equal(seededPlugins(dataDir).issues, "1.3.1");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a failed first seed leaves nothing installed, so the retry still switches it off", () => {
+  const tmp = makeTemp("cs-seed-fail-");
+  try {
+    const dataDir = join(tmp, "data");
+    const bundledDir = join(tmp, "bundled");
+    writePlugin(bundledDir, "issues", "1.3.1", { enabledByDefault: false });
+    // A directory where the state file's temp copy goes makes every state write fail.
+    mkdirSync(join(dataDir, "plugins", "state.json.tmp"), { recursive: true });
+
+    const logs: string[] = [];
+    assert.deepEqual(seedBundledPlugins(dataDir, bundledDir, { log: (m) => logs.push(m) }), []);
+    assert.equal(logs.length, 1);
+    assert.equal(findPlugin(dataDir, "issues"), undefined);
+    assert.deepEqual(seededPlugins(dataDir), {});
+
+    rmSync(join(dataDir, "plugins", "state.json.tmp"), { recursive: true });
+    assert.deepEqual(seedBundledPlugins(dataDir, bundledDir), ["issues"]);
+    assert.equal(findPlugin(dataDir, "issues")!.enabled, false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("the shipped Issues plugin seeds switched off", () => {
   const tmp = makeTemp("cs-seed-shipped-");
   try {

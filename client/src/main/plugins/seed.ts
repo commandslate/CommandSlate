@@ -158,7 +158,7 @@ export function removedBundledPlugins(dataDir: string, bundledDir: string | null
  * Seeds or upgrades bundled plugins into [dataDir]. Returns the ids that were
  * installed or upgraded so the caller can notify open windows.
  */
-export function seedBundledPlugins(dataDir: string, bundledDir: string | null, options: { log?: (message: string) => void } = {}): string[] {
+export function seedBundledPlugins(dataDir: string, bundledDir: string | null, options: { log?: (message: string) => void; restoring?: boolean } = {}): string[] {
   const log = options.log ?? ((msg: string) => console.warn(msg));
   const bundled = listBundledPlugins(bundledDir, log);
   if (bundled.length === 0) return [];
@@ -176,9 +176,11 @@ export function seedBundledPlugins(dataDir: string, bundledDir: string | null, o
         continue;
       }
       try {
+        // Only a first seed picks the switch (never a restore, never an upgrade). It goes
+        // down before the install so a failure leaves nothing installed and the next start
+        // seeds again, rather than an installed, unrecorded plugin that stays on.
+        if (!plugin.enabledByDefault && !options.restoring) setPluginEnabled(dataDir, plugin.id, false);
         installPlugin(dataDir, plugin.dir);
-        // Only the first seed picks the switch; later upgrades leave it alone.
-        if (!plugin.enabledByDefault) setPluginEnabled(dataDir, plugin.id, false);
         setPluginSeeded(dataDir, plugin.id, plugin.version);
         changed.push(plugin.id);
       } catch (e) {
@@ -212,5 +214,6 @@ export function seedBundledPlugins(dataDir: string, bundledDir: string | null, o
 export function restoreBundledPlugins(dataDir: string, bundledDir: string | null, options: { log?: (message: string) => void } = {}): string[] {
   const missing = removedBundledPlugins(dataDir, bundledDir);
   for (const { id } of missing) setPluginSeeded(dataDir, id, null);
-  return seedBundledPlugins(dataDir, bundledDir, options);
+  // The operator asked for these back, so they come back on whatever enabledByDefault says.
+  return seedBundledPlugins(dataDir, bundledDir, { ...options, restoring: true });
 }
