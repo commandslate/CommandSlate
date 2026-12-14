@@ -28,7 +28,18 @@ import { ThreadPanel } from "./shell/ThreadPanel.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { MoveThreadQuestion } from "./thread/_components/MoveThreadDialog.tsx";
 import { ThemeStack } from "./theme-stack/ThemeStack.tsx";
-import { closeFlyout, panelRoom, POPPED_WINDOW, showView, SIDEBAR_SQUEEZED, sidebarDocked as isSidebarDocked, toggleSidebar, useStore } from "./store.ts";
+import {
+  closeFlyout,
+  hasThreadsHome,
+  panelRoom,
+  POPPED_WINDOW,
+  showView,
+  SIDEBAR_SQUEEZED,
+  sidebarDocked as isSidebarDocked,
+  startProjectlessThread,
+  toggleSidebar,
+  useStore,
+} from "./store.ts";
 import { cx } from "./ui/cx.ts";
 import { Flyover } from "./ui/Flyover.tsx";
 import { setIconPack } from "./ui/icons/iconPack.ts";
@@ -45,15 +56,26 @@ const TeamPanel = lazyNamed(() => import("./team/TeamPanel.tsx"), "TeamPanel");
 const TerminalPanel = lazyNamed(() => import("./terminal/TerminalPanel.tsx"), "TerminalPanel", { preload: true });
 const FirstRun = lazyNamed(() => import("./onboarding/FirstRun.tsx"), "FirstRun");
 
+/** The first run's thread is started once a window, however often the effect runs. */
+let startedOnThread = false;
+
 export function App() {
   const { theme, vision, dark } = useDeck();
   const view = useStore((s) => s.view);
   const ready = useStore((s) => s.status?.state === "ready");
   const workspacesLoaded = useStore((s) => s.workspacesLoaded);
   const hasWorkspace = useStore((s) => s.workspaces.length > 0);
+  const projectless = useStore(hasThreadsHome);
   const platform = useStore((s) => s.machine?.platform);
   const settled = useStore((s) => s.permissions?.steps);
   const firstRun = pendingSteps(platform, settled);
+  // With threads that need no project (home1), the first run asks for no space: it opens on a new thread, as a chat app does.
+  const startsOnThread = ready && workspacesLoaded && !hasWorkspace && projectless && firstRun.length === 0 && !POPPED_WINDOW;
+  useEffect(() => {
+    if (!startsOnThread || startedOnThread) return;
+    startedOnThread = true;
+    void startProjectlessThread();
+  }, [startsOnThread]);
   const board = useStore((s) => s.workspaceDir !== null && s.workspaces.length > 0);
   // A popped window is only ever opened from a board, so it always answers them.
   const chords = POPPED_WINDOW || (board && firstRun.length === 0);
@@ -88,7 +110,7 @@ export function App() {
       <BackdropLayer />
       {/* A component that fails redraws the screen rather than leaving the window on its backdrop alone. */}
       <ScreenBoundary>
-        <Screen firstRun={firstRun} welcome={ready && workspacesLoaded && !hasWorkspace} />
+        <Screen firstRun={firstRun} welcome={ready && workspacesLoaded && !hasWorkspace && !projectless} />
         <ThemeStack enabled={chords} />
       </ScreenBoundary>
       {/* Every title in the window shows as the app's own tooltip, quicker than the OS's. */}

@@ -294,13 +294,17 @@ export const shows = (locator: Locator, timeout = TURN_MS) => expect(locator).to
 export const FIRST_SPACE = "Default space";
 
 /**
- * The first run's space, after the permissions: the board is up with New
- * project open over it, started empty and named here, which opens it.
- * Nothing is made before this, so a run that skips it stays on the first
- * run's page.
+ * The first run's space, after the permissions. The board opens on a new
+ * thread with no project (home1), so New project is opened from the
+ * sidebar; an engine without home1 has it open already. Started empty and
+ * named here, which opens it.
  */
 export async function firstSpace(page: Page, name = FIRST_SPACE): Promise<void> {
-  await page.locator("[role=dialog] [data-action=space-empty]").click({ timeout: 30_000 });
+  const empty = page.locator("[role=dialog] [data-action=space-empty]");
+  const newSpace = page.locator("[data-action=new-space]").first();
+  await expect(empty.or(newSpace)).toBeVisible({ timeout: 30_000 });
+  if (!(await empty.isVisible())) await newSpace.click();
+  await empty.click({ timeout: 30_000 });
   await nameNewSpace(page, name);
   await createNewSpace(page);
   await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
