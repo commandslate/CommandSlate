@@ -29,44 +29,6 @@
   }
 }
 
-/* Held at one chip's height so the dialog does not jump as names arrive. */
-.suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--cs-space-xs);
-  min-height: 28px;
-}
-
-.thinking {
-  font-size: var(--cs-text-small);
-  color: var(--cs-text-tertiary);
-}
-
-.chip {
-  height: 28px;
-  padding: 0 var(--cs-space-md);
-  border: 1px solid var(--cs-border);
-  border-radius: var(--cs-radius-pill);
-  font-size: var(--cs-text-small);
-  font-weight: 500;
-  color: var(--cs-text-secondary);
-  transition:
-    background 120ms,
-    color 120ms;
-
-  &:hover {
-    background: color-mix(in srgb, var(--cs-text-primary) 8%, transparent);
-    color: var(--cs-text-primary);
-  }
-
-  &[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--cs-text-primary) 14%, transparent);
-    border-color: color-mix(in srgb, var(--cs-text-primary) 28%, transparent);
-    color: var(--cs-text-primary);
-  }
-}
-
 .files {
   display: flex;
   flex-direction: column;

@@ -2123,11 +2123,9 @@ export const l10n = {
     newProject: "New project from this thread",
     /** Asks the new project's name, suggested from the thread, then makes it and moves the thread into it. */
     createProject: "Create project from thread",
-    createTitle: "Create a project from this thread",
-    createLead: (thread: string) => `${thread ? `“${thread}”` : "This thread"} moves into it. Name it, or pick a suggestion.`,
+    createTitle: "What do you want to name it?",
+    createLead: (thread: string) => `${thread ? `“${thread}”` : "This thread"} moves into the new project.`,
     createNameLabel: "Project name",
-    createSuggestions: "Suggested names",
-    createSuggesting: "Thinking of names…",
     createFiles: "Move its files into the project as a git repo",
     createFilesAbout: "Unticked, they stay where they are and the thread is pointed at them.",
     createConfirm: "Create project",
