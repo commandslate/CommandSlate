@@ -130,10 +130,9 @@ test("first run: onboarding to a space with a project", async ({}, info) => {
   await expect(page.getByText(shown).first()).toBeVisible({ timeout: 30_000 });
   // The space opens on its board with the caret in the idea box.
   await expect(page.locator("textarea[data-action=idea]")).toBeFocused();
-  // Bundled Issues plugin is installed and enabled by default on a fresh profile.
-  const issuesRow = page.locator("[data-action=page-issues-issues]");
-  await expect(issuesRow).toBeVisible({ timeout: 15_000 });
-  await expect(issuesRow).toContainText("Issues");
+  // Bundled Issues plugin is installed but switched off on a fresh profile, so it has no sidebar row.
+  // (Nothing later in this spec uses Issues; an operator turns it on in Settings > Plugins.)
+  await expect(page.locator("[data-action=page-issues-issues]")).toHaveCount(0, { timeout: 5_000 });
   await expect(page.getByText("No folders yet", { exact: true })).toBeVisible();
   await nameProject(page, PROJECT);
   await createProject(page);
