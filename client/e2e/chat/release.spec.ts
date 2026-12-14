@@ -15,14 +15,19 @@
 //    sizes and clicks its button in the phone frame; the page's pushState
 //    reaches every frame, no frame loads the page again, and the tool's
 //    result names the phone frame.
+// 4. The project-less thread, with those folders from elsewhere on it, dragged
+//    onto a project: it moves, each folder is linked into the project where it
+//    is (its .git and HEAD as they were, nothing copied), and a turn there
+//    still reaches the agent.
 //
 // Each check is recorded pass or fail with its evidence in
 // e2e/.out/release/<harness>.json, a picture of each step beside it; one
 // failing check does not stop the others. `npm run e2e:release`.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { DatabaseSync } from "node:sqlite";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -530,6 +535,77 @@ for (const harness of HARNESSES) {
         expect(named || inTranscript || /phone/i.test(reply) ? true : false, "the browser_act result (or the reply quoting it) names the phone frame").toBe(true);
         if (!named && !inTranscript) ev.push("NOTE: phone frame named only in the agent's reply, not found in the tool's own result");
       });
+
+      // 4. The thread, with its folders from elsewhere on it, dragged onto a project: it moves, each folder is
+      // linked into the project where it is (never moved, copied or made a repo again), and its agent answers there.
+      if (added)
+        await check("drag to a project: thread moves, its folders linked where they are, untouched; next turn reaches the agent", async (ev) => {
+          await expect(page.locator("[data-part=turn-status][data-working]")).toHaveCount(0, { timeout: TURN_MS });
+          const record = slate.threadsOnDisk().find((t) => Array.isArray(t.folders) && (t.folders as string[]).some((f) => f.toLowerCase().includes(leaf)));
+          expect(record, `the thread with ${leaf} on it`).toBeTruthy();
+          const folders = record!.folders as string[];
+          ev.push(`thread ${record!.id} folders=${JSON.stringify(folders)} worktrees=${JSON.stringify(record!.worktrees ?? [])}`);
+          // Its .git and HEAD: a repo with no commits yet has none to name.
+          const headOf = (f: string): string => {
+            if (!existsSync(join(f, ".git"))) return "(no .git)";
+            try {
+              return git(f, "rev-parse", "--verify", "-q", "HEAD");
+            } catch {
+              return "(unborn)";
+            }
+          };
+          const before = folders.map((f) => ({ f, head: headOf(f) }));
+          ev.push(`before: ${JSON.stringify(before)}`);
+          const projectRoot = join(scratch.root, `drag-project-${harness}`);
+          mkdirSync(projectRoot);
+          const made = (await page.evaluate(
+            (body) => (window as unknown as { commandslate: { ask(b: unknown): Promise<{ ok: boolean; reply?: { workspace?: { workspaceDir?: string } }; reason?: string }> } }).commandslate.ask(body),
+            { type: "createWorkspace", name: `Drag ${harness}`, folders: [], root: projectRoot },
+          ));
+          const projectDir = made.reply?.workspace?.workspaceDir;
+          expect(projectDir, `project made: ${JSON.stringify(made).slice(0, 300)}`).toBeTruthy();
+          // Made behind the app's back: the window reads the projects again as it reloads.
+          await page.reload();
+          const head = page.locator(`[data-move-to="${projectDir}"]`).first();
+          await expect(head).toBeVisible({ timeout: 20_000 });
+          await page.locator(`[data-thread="${record!.id}"]`).filter({ visible: true }).first().dragTo(head);
+          // Only its own scratch files are asked about; folders from elsewhere are not.
+          const asked = page.locator("[data-action=files-reference]");
+          if (await asked.isVisible({ timeout: 3_000 }).catch(() => false)) {
+            ev.push("asked about its own scratch files: left them where they are");
+            await asked.click();
+          } else ev.push("no files question");
+          const linkedNote = page.getByText(new RegExp(`Linked ${leaf} into Drag ${harness}`)).first();
+          await expect(linkedNote).toBeVisible({ timeout: 20_000 });
+          ev.push(`notice: "${(await linkedNote.innerText()).trim()}"`);
+          await shot("dragged onto the project");
+          // The engine's own record: in the project now, its folders on it and in the project's.
+          const db = new DatabaseSync(join(scratch.data, "commandslate.sqlite"), { readOnly: true, timeout: 5_000 });
+          let rows: { name: string; folders: string; data_folder: string }[];
+          let where: { workspace: string } | undefined;
+          try {
+            rows = db.prepare("SELECT name, folders, data_folder FROM workspaces").all() as typeof rows;
+            where = db.prepare("SELECT workspace FROM threads WHERE id = ?").get(record!.id) as typeof where;
+          } finally {
+            db.close();
+          }
+          const project = rows.find((r) => r.name === `Drag ${harness}`);
+          ev.push(`project folders: ${project?.folders}; thread's workspace: ${where?.workspace} (project's: ${project?.data_folder})`);
+          expect(where?.workspace, "the thread is in the project now").toBe(project?.data_folder);
+          // Listed as each is spelt on disk, whatever the thread's record keeps for comparing.
+          for (const f of folders) expect(JSON.parse(project?.folders ?? "[]") as string[], `${f} linked into the project`).toContain(realpathSync.native(f));
+          const moved = slate.threadsOnDisk().find((t) => t.id === record!.id);
+          expect(moved?.folders, "its folders stay on it").toEqual(folders);
+          const after = folders.map((f) => ({ f, head: headOf(f) }));
+          ev.push(`after: ${JSON.stringify(after)}`);
+          expect(after, "each folder where it was, its .git and HEAD as they were").toEqual(before);
+          expect(readdirSync(projectRoot), "nothing copied into the project's root").toEqual([]);
+          // A real turn there: the agent still has the folder.
+          await send(page, `Short check after a move. Without running anything, reply with MOVED-DONE followed by the folder names of the git repos on this thread, and nothing else.`);
+          const reply = await awaitReply(page, "MOVED-DONE");
+          ev.push(`reply: ${reply.slice(0, 300)}`);
+          expect(reply.toLowerCase()).toContain(leaf);
+        });
     } finally {
       save();
       spa.server.close();
