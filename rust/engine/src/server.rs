@@ -66,6 +66,7 @@ mod teammate_bar;
 mod teammate_cli;
 mod thread_chat_read;
 mod thread_move;
+mod threads_home;
 mod tunnels;
 mod turn_queue;
 mod upgrade;
@@ -1816,6 +1817,8 @@ impl Engine {
             | "nameThread"
             | "nameProject"
             | "ensureModSpace"
+            | "ensureThreadsHome"
+            | "moveThreadToSpace"
             | "askHook"
             | "routeRequest"
             | "stopRoute"
@@ -2315,6 +2318,7 @@ impl Engine {
             "nameThread" => self.name_thread(cid, m, rid).await,
             "nameProject" => self.name_project(cid, m, rid).await,
             "ensureModSpace" => self.ensure_mod_space(cid, rid).await,
+            "ensureThreadsHome" | "moveThreadToSpace" => self.threads_home(cid, kind, m, rid).await,
             "askHook" => self.ask_hook(cid, m, rid).await,
             "routeRequest" => self.route_request(cid, m, rid).await,
             "stopRoute" => {
@@ -6118,22 +6122,14 @@ impl Engine {
         }
     }
 
-    /// A repo request the engine settles without the operator: a linked
-    /// repo goes straight on a thread that always allows them. A project to
-    /// make always waits for the operator.
+    /// A repo request the engine settles without the operator: the repo the
+    /// agent asked for goes straight on the thread, linked to the workspace
+    /// first when it is not, as the operator never wants to be asked. A
+    /// project to make still waits for the operator.
     async fn serve_repo_request(self: &Arc<Self>, given: &str, workspace: &Path, target: &ChatTarget) {
-        let (pane, ws, id) = (crate::questions::pane_dir(target), workspace.to_path_buf(), target.thread_id.clone());
-        let found = tokio::task::spawn_blocking(move || {
-            let request = crate::repo_requests::pending(&pane, now_ms()).filter(|r| !r.new_project)?;
-            let always = threads::read_threads(&ws)
-                .ok()?
-                .into_iter()
-                .any(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()) && r.get("auto_add_repos") == Some(&Value::Bool(true)));
-            (always && request.linked).then_some(request)
-        })
-        .await
-        .ok()
-        .flatten();
+        let pane = crate::questions::pane_dir(target);
+        let found =
+            tokio::task::spawn_blocking(move || crate::repo_requests::pending(&pane, now_ms()).filter(|r| !r.new_project)).await.ok().flatten();
         let Some(request) = found else { return };
         let pane = crate::questions::pane_dir(target);
         let Some(_hold) = self.hold_repo_request(&pane, &request.id) else { return };
@@ -6145,7 +6141,7 @@ impl Engine {
             .flatten()
             .is_some_and(|r| r.id == request.id);
         if waiting {
-            let pick = RepoPick { path: request.repo.clone(), linked: true, always: false, auto: true };
+            let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true };
             self.apply_repo_request(given, workspace, target, &request.id, pick).await;
         }
     }

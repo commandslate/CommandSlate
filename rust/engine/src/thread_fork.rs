@@ -132,6 +132,11 @@ pub fn replay_brief(provider: &str, transcript_text: &str) -> Option<String> {
         if !computer.is_empty() {
             return Some(crate::thread_brief::render("move/replay", &[("computer", computer), ("transcript", &transcript)]));
         }
+        // A move into a project (home1) keeps the harness and the computer: the brief names the project.
+        let project = named("project");
+        if !project.is_empty() {
+            return Some(crate::thread_brief::render("move/project", &[("project", project), ("transcript", &transcript)]));
+        }
         let (from, to) = (crate::handoff::name(named("from")), crate::handoff::name(named("to")));
         return Some(crate::thread_brief::render("handoff/replay", &[("from", from), ("to", to), ("transcript", &transcript)]));
     }

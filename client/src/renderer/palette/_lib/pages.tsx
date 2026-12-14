@@ -2,12 +2,12 @@
 // row's actions, what a new thread starts on, and where a new project comes
 // from. Each is the rows for what is typed, which on the link and name pages
 // is the answer itself rather than a filter.
-import { BookMarked, Folder, FolderInput, FolderPlus, Link, Lock, SquarePen } from "lucide-react";
+import { BookMarked, Folder, FolderInput, FolderPlus, Link, Lock, MessageSquare, SquarePen } from "lucide-react";
 
 import type { HostRepoSource } from "../../../engine/wire.ts";
 import { leaf, within } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
-import { canMoveFoldersIn, cloneRepo, forWorkspace, linkProject, makeProject, moveProjectIn, notify, type State } from "../../store.ts";
+import { canMoveFoldersIn, cloneRepo, forWorkspace, hasThreadsHome, linkProject, makeProject, moveProjectIn, notify, startProjectlessThread, type State } from "../../store.ts";
 import { isRepoLink, nameFromLink } from "../../workspaces/_components/CloneDialog.tsx";
 import { rank, type Item, type PageId } from "./rank.ts";
 
@@ -42,6 +42,8 @@ function actionsOf(item: Item): Item[] {
 function threadStarts(s: State): Item[] {
   const space = spaceOf(s);
   return [
+    // No project at all (home1): a plain chat, movable into a project later.
+    ...(hasThreadsHome(s) ? [{ id: "newThread:projectless", kind: "command", label: l10n.projectless.paletteNewThread, icon: <MessageSquare size={ICON} />, detail: l10n.projectless.newThreadHint, run: () => void startProjectlessThread() } satisfies Item] : []),
     ...(space?.folders ?? []).map((folder): Item => {
       const shown = within(within(folder, space?.root), s.machine?.home);
       return {

@@ -665,6 +665,11 @@ pub const CAP_PROJECT_NAMER: &str = "pname1";
 /// thread starts there.
 pub const CAP_MOD_SPACE: &str = "modsp1";
 
+/// ensureThreadsHome and moveThreadToSpace: threads with no project, in a
+/// workspace the engine makes on the first ask and lists as threadsHome, and a
+/// thread with no repos moved from one workspace to another.
+pub const CAP_THREADS_HOME: &str = "home1";
+
 /// askHook: the installed plugins asked at one of the engine's hooks.
 pub const CAP_PLUGIN_HOOKS: &str = "hook1";
 
@@ -901,7 +906,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 142] = [
+pub const CAPABILITIES: [&str; 143] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1010,6 +1015,7 @@ pub const CAPABILITIES: [&str; 142] = [
     CAP_THREAD_NAMER,
     CAP_PROJECT_NAMER,
     CAP_MOD_SPACE,
+    CAP_THREADS_HOME,
     CAP_PLUGIN_HOOKS,
     CAP_PROJECT_ROUTER,
     CAP_PULL_REQUEST_TEXT,
@@ -1633,6 +1639,19 @@ pub mod request {
     /// new workspaces go in. A thread that makes a mod starts there. Replies
     /// modSpace.
     pub const ENSURE_MOD_SPACE: &str = "ensureModSpace";
+
+    /// The Threads home (home1), the workspace threads with no project live in,
+    /// made when there is none yet, rooted under the engine's data and never
+    /// shared. Replies threadsHome.
+    pub const ENSURE_THREADS_HOME: &str = "ensureThreadsHome";
+
+    /// Move a thread to another workspace of this engine (home1): its record,
+    /// its folder, its side chats and its model pick; its next turn goes out in
+    /// a fresh session briefed with the conversation. Only a top-level thread
+    /// with no repos, worktrees or sub-threads, not a teammate's, moves
+    /// (badRequest says why); one on a turn is refused as chatUnavailable.
+    /// Replies threadMovedToSpace.
+    pub const MOVE_THREAD_TO_SPACE: &str = "moveThreadToSpace";
 
     /// Ask the installed plugins that are on and list hook in their manifest's
     /// contributes.hooks (hook1), all at once through the plugin inbox, and
@@ -3173,6 +3192,14 @@ pub mod reply {
     /// The answer to nameProject: up to four names, each one or two words, best
     /// first.
     pub const PROJECT_NAMES: &str = "projectNames";
+
+    /// The answer to ensureThreadsHome: the home's workspace dir, and whether
+    /// this ask made it.
+    pub const THREADS_HOME: &str = "threadsHome";
+
+    /// The answer to moveThreadToSpace: the thread's record as the workspace it
+    /// went to keeps it.
+    pub const THREAD_MOVED_TO_SPACE: &str = "threadMovedToSpace";
 
     /// The answer to ensureModSpace: the Mod Space's workspace dir, and whether
     /// this ask made it.

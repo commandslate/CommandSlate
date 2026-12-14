@@ -998,6 +998,23 @@ pub fn store_session(workspace_dir: &Path, target: &ChatTarget, session_id: Opti
     }
 }
 
+/// Forgets every conversation [thread_id]'s chats kept in [workspace_dir],
+/// for a thread that leaves it: the harness keys a resume by the old folder.
+pub fn forget_sessions(workspace_dir: &Path, thread_id: &str) {
+    let mut all = read_sessions(workspace_dir);
+    let prefix = format!("{thread_id}::");
+    let before = all.len();
+    all.retain(|key, _| !key.starts_with(&prefix));
+    if all.len() == before {
+        return;
+    }
+    let file = sessions_file(workspace_dir);
+    let tmp = file.with_extension(format!("json.tmp-{}", std::process::id()));
+    if fs::write(&tmp, dart_json_indented(&Value::Object(all))).is_ok() {
+        let _ = fs::rename(&tmp, &file);
+    }
+}
+
 /// The workspace's folder of files attached to a turn.
 const DROPPED: &str = "dropped";
 

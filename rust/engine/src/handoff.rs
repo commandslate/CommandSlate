@@ -93,6 +93,20 @@ fn computer_mark(provider: &str, computer: &str, here: &str) -> String {
     }))
 }
 
+/// The mark a thread moved into the project [project] (home1) opens its own
+/// turns from: the same harness either side, on a fresh session, since its
+/// folder moved and the harness keys a resume by the folder.
+pub fn project_mark(provider: &str, project: &str) -> String {
+    crate::protocol::dart_json(&json!({
+        "v": 1,
+        "ts": threads::dart_utc_now(),
+        "provider": provider,
+        "kind": "handoff",
+        "text": format!("Moved to {project}"),
+        "from": {"from": provider, "to": provider, "project": project},
+    }))
+}
+
 /// The transcript a thread moved here from another computer (tmove1) opens
 /// on: [text], the transcript it had there, each line as [carried] keeps it,
 /// a turn the move cut short closed, then the mark naming [computer] and
