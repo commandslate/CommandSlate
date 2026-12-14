@@ -34,6 +34,11 @@ pub struct Request {
     /// `create_project` with `mod`: the project is a CommandSlate mod, made
     /// in the Mod Space rather than the asking space's root.
     pub is_mod: bool,
+    /// [repo] is a folder outside the workspace, named by its absolute
+    /// path: it goes on as a folder the operator picks would
+    /// (`worktrees::add_picked_folder_to_thread`), made a git repo first
+    /// when it is not one, and never linked to the workspace.
+    pub anywhere: bool,
     pub asked_ms: i64,
     pub timeout_seconds: i64,
 }
@@ -105,6 +110,7 @@ pub fn pending(pane: &Path, now_ms: i64) -> Option<Request> {
         new_project: request.get("newProject") == Some(&Value::Bool(true)),
         add_to_thread: request.get("addToThread") != Some(&Value::Bool(false)),
         is_mod: request.get("mod") == Some(&Value::Bool(true)),
+        anywhere: request.get("anywhere") == Some(&Value::Bool(true)),
         asked_ms,
         timeout_seconds,
     })
@@ -123,6 +129,8 @@ pub struct Outcome {
     /// The agent is relaunched with the repo in reach once its turn ends.
     pub relaunch: bool,
     pub auto_approved: bool,
+    /// git init ran in the folder to put it on the thread.
+    pub initialised: bool,
     pub detail: Option<String>,
     /// The branch the operator's notice names: the worktree's, else the
     /// thread's. Not written to the result.
@@ -150,6 +158,9 @@ pub fn resolve(pane: &Path, id: &str, outcome: &Outcome, now_ms: i64) -> Result<
     body.insert("next".into(), json!(if outcome.relaunch { "relaunch" } else { "none" }));
     if outcome.auto_approved {
         body.insert("autoApproved".into(), json!(true));
+    }
+    if outcome.initialised {
+        body.insert("initialised".into(), json!(true));
     }
     if let Some(detail) = outcome.detail.as_deref().filter(|d| !d.is_empty()) {
         body.insert("detail".into(), json!(detail));

@@ -364,7 +364,7 @@ fn base_definition(ctx: &Ctx, name: &str) -> Option<Value> {
         "add_repo_to_thread" => json!({
             "type": "object",
             "properties": {
-                "repo": {"type": "string", "description": "The repo you need, as you understand it: a folder name such as \"command-slate-api\", or a path. The board matches it against the workspace repos not on this thread yet."},
+                "repo": {"type": "string", "description": "The repo you need, as you understand it: a folder name such as \"command-slate-api\", or a path. A name is matched against the workspace repos not on this thread yet; an absolute path outside the workspace folder adds that folder itself, git-initialised first when it is not a repo."},
                 "reason": {"type": "string", "description": "One or two sentences on what you need to change there and why. Shown to the operator on the card."},
                 "timeout_seconds": timeout(),
             },
@@ -1718,17 +1718,28 @@ fn on_thread_match(query: &str, thread_folders: &[String]) -> Option<String> {
         .cloned()
 }
 
-fn directly_inside(path: &str, root: &str) -> bool {
-    let key = |s: &str| {
-        let mut s = s.replace('\\', "/").to_lowercase();
-        while s.len() > 1 && s.ends_with('/') {
-            s.pop();
-        }
-        s
+/// The folder [query] names when it is a path (`~/…` and one relative to
+/// the pane's folder included) that lands outside [workspace_root]: the
+/// absolute path, as spelt on disk when it is there. None for a name, and
+/// for a path in the workspace folder, which is matched as a name is. The
+/// engine judges the folder itself (`worktrees::picked_folder`).
+fn outside_path(ctx: &Ctx, query: &str, workspace_root: &str) -> Option<String> {
+    let home = || crate::worktrees::home_dir().unwrap_or_default();
+    let path = if query == "~" {
+        home()
+    } else if let Some(rest) = query.strip_prefix("~/").or_else(|| query.strip_prefix("~\\")) {
+        Path::new(&home()).join(rest).to_string_lossy().into_owned()
+    } else if query.contains('/') || query.contains('\\') {
+        ctx.resolve(query)
+    } else {
+        return None;
     };
-    let (p, r) = (key(path), key(root));
-    let Some(rest) = p.strip_prefix(&format!("{r}/")) else { return false };
-    !rest.is_empty() && !rest.contains('/')
+    let real = |p: &str| fs::canonicalize(p).map_or_else(|_| p.to_string(), |r| crate::worktrees::without_verbatim_prefix(&r.to_string_lossy()));
+    let (path, root) = (real(&path), real(workspace_root));
+    let key = |s: &str| normalize_folder_path(s).trim_end_matches('/').to_string();
+    let (p, r) = (key(&path), key(&root));
+    let inside = !r.is_empty() && (p == r || p.starts_with(&format!("{r}/")));
+    (!inside && Path::new(&path).is_absolute()).then_some(path)
 }
 
 fn add_repo_to_thread(ctx: &Ctx, args: &Map<String, Value>) -> Answer {
@@ -1782,15 +1793,12 @@ fn add_repo_to_thread(ctx: &Ctx, args: &Map<String, Value>) -> Answer {
     let mut found = candidates(&ctx.folders(), &thread_folders, &discover_root_repos(&workspace_root));
     found.truncate(MAX_CANDIDATES);
     let chosen = match_candidate(&query, &found);
-    let outside = (query.contains('/') || query.contains('\\')) && Path::new(&query).is_dir() && !directly_inside(&query, &workspace_root);
-    if chosen.is_none() && outside {
-        return Answer::Text(json_out(json!({
-            "status": "outside_workspace",
-            "query": query,
-            "workspaceRoot": workspace_root,
-            "summary": format!("\"{query}\" is not inside the workspace folder ({workspace_root}), and a thread only takes repos from inside it. Nothing was raised. Do not link, copy or edit it yourself: tell the operator, who can move its folder into the workspace folder and then you can ask again."),
-        })));
-    }
+    // A path that lands outside the workspace folder goes on as the folder
+    // it names, from anywhere on this computer (anyf1); a name is matched
+    // against the workspace's repos as ever.
+    let elsewhere = chosen.is_none().then(|| outside_path(ctx, &query, &workspace_root)).flatten();
+    let anywhere = elsewhere.is_some();
+    let chosen = chosen.or_else(|| elsewhere.map(|path| Candidate { path, linked: false }));
     let Some(chosen) = chosen else {
         let already = thread_folders.iter().any(|f| {
             normalize_folder_path(f) == normalize_folder_path(&query) || repo_leaf_name(f).to_lowercase() == repo_leaf_name(&query).to_lowercase()
@@ -1835,7 +1843,7 @@ fn add_repo_to_thread(ctx: &Ctx, args: &Map<String, Value>) -> Answer {
     }
     let seq = channels::next_seq(&request_file);
     let request = format!("arq-{seq}");
-    let raised = json!({
+    let mut raised = json!({
         "requestId": request,
         "repo": chosen.path,
         "linked": chosen.linked,
@@ -1845,6 +1853,11 @@ fn add_repo_to_thread(ctx: &Ctx, args: &Map<String, Value>) -> Answer {
         "timeoutSeconds": timeout,
         "requestedAtIso": dart_local_now(),
     });
+    if anywhere {
+        // Only the folder named goes on: no workspace repo is offered in its place.
+        raised["anywhere"] = json!(true);
+        raised["candidates"] = json!([]);
+    }
     if let Err(e) = channels::write(&request_file, seq, &raised) {
         return Answer::Thrown(e);
     }
@@ -1891,6 +1904,9 @@ pub(super) fn repo_result_json(request: &str, found: Option<&Map<String, Value>>
     if b.get("autoApproved") == Some(&Value::Bool(true)) {
         out.insert("autoApproved".into(), json!(true));
     }
+    if b.get("initialised") == Some(&Value::Bool(true)) {
+        out.insert("initialised".into(), json!(true));
+    }
     if !s("detail").is_empty() {
         out.insert("detail".into(), json!(s("detail")));
     }
@@ -1920,7 +1936,12 @@ pub(super) fn repo_request_summary(r: &Map<String, Value>) -> String {
                 "relaunch" => " END YOUR TURN NOW. The board relaunches you into this same session with the new folder in scope and tells you to continue. Do not edit it before then - you cannot yet.",
                 _ => "",
             };
-            let note = detail.map_or(String::new(), |d| format!(" {d}"));
+            let mut note = detail.map_or(String::new(), |d| format!(" {d}"));
+            if r.get("initialised") == Some(&Value::Bool(true)) {
+                note = format!(
+                    " It was not a git repo, so CommandSlate INITIALISED one there (git init in {repo}): it has no commits yet, so work in that folder itself; its first commit is part of the work.{note}"
+                );
+            }
             format!("{name} is now on this thread.{place}{note}{how}{next}")
         }
         "declined" => format!("The operator said no, so {name} was not added and your scope is unchanged. Carry on within your scope, write down the change you needed in {name}, and do not try to make it."),
@@ -1932,8 +1953,36 @@ pub(super) fn repo_request_summary(r: &Map<String, Value>) -> String {
         ))
         .to_string(),
         _ => format!(
-            "The operator said yes but {name} could not be added: {}. Nothing was forced and your scope is unchanged. Report this rather than retrying.",
+            "{} {name} could not be added: {}. Nothing was forced and your scope is unchanged. Report this rather than retrying.",
+            if r.get("autoApproved") == Some(&Value::Bool(true)) { "REFUSED:" } else { "The operator said yes but" },
             detail.unwrap_or("no detail")
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn only_a_path_that_lands_outside_the_workspace_takes_the_folder_route() {
+        let base = fs::canonicalize(std::env::temp_dir()).unwrap().join(format!("cs-outside-path-{}", std::process::id()));
+        let (root, away) = (base.join("code"), base.join("away"));
+        fs::create_dir_all(root.join("api")).unwrap();
+        fs::create_dir_all(&away).unwrap();
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let ctx = Ctx::new(HashMap::new(), s(&root.join("api")));
+        let outside = |q: &str| outside_path(&ctx, q, &s(&root));
+        // A name is matched against the workspace repos, as ever.
+        assert_eq!(outside("command-slate-api"), None);
+        // In the workspace folder: matched as a name is, never the folder route.
+        assert_eq!(outside(&s(&root.join("api"))), None);
+        assert_eq!(outside(&s(&root)), None);
+        assert_eq!(outside("../other"), None, "relative to the pane's folder, still in the workspace");
+        // Outside it: the folder itself, absolute and as spelt on disk.
+        assert_eq!(outside(&s(&away)), Some(s(&away)));
+        assert_eq!(outside("../../away"), Some(s(&away)));
+        let _ = fs::remove_dir_all(&base);
     }
 }
