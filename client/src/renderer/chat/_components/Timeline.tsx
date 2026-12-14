@@ -328,6 +328,24 @@ export function Timeline(props: {
   const [gap, setGap] = useState(0);
   // The row being read, and how far into it the view starts.
   const anchor = useRef<Anchor | null>(null);
+  // Room under the column, in pixels, so the row being read can stay put when the view grows taller (a question card
+  // leaving the composer) or the rows under it shrink: without it the browser clamps the scroll and the line read
+  // jumps. It goes as rows come under the view, and once the chat follows its foot again.
+  const slack = useRef(0);
+  const setSlack = useCallback((px: number) => {
+    const next = Math.max(0, Math.ceil(px));
+    if (next === slack.current) return;
+    slack.current = next;
+    if (column.current) column.current.style.paddingBottom = next ? `${next}px` : "";
+  }, []);
+  /** Puts the view's top at [want], with as much slack under the rows as that needs. */
+  const placeAt = useCallback(
+    (el: HTMLElement, want: number) => {
+      setSlack(want + el.clientHeight - (el.scrollHeight - slack.current));
+      if (Math.abs(el.scrollTop - want) >= 1) placed.current = el.scrollTop = want;
+    },
+    [setSlack],
+  );
 
   /**
    * Scrolls so the view is where it was: at the foot when following it,
@@ -338,16 +356,16 @@ export function Timeline(props: {
     const el = scroller.current;
     if (!el) return true;
     if (following.current) {
+      setSlack(0);
       if (!jumping.current) el.scrollTop = el.scrollHeight;
       return true;
     }
     const a = anchor.current;
     const row = a && elements.current.get(a.key);
     if (!a || !row) return !a;
-    const want = el.scrollTop + row.getBoundingClientRect().top - el.getBoundingClientRect().top + a.into;
-    if (Math.abs(el.scrollTop - want) >= 1) placed.current = el.scrollTop = want;
+    placeAt(el, el.scrollTop + row.getBoundingClientRect().top - el.getBoundingClientRect().top + a.into);
     return true;
-  }, []);
+  }, [setSlack, placeAt]);
 
   const resizeRaf = useRef<number | null>(null);
   const observer = useMemo(
@@ -520,6 +538,7 @@ export function Timeline(props: {
     if (!el) return;
     following.current = true;
     setAtFoot(true);
+    setSlack(0);
     const foot = el.scrollHeight - el.clientHeight;
     if (!smooth) {
       el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
@@ -536,6 +555,7 @@ export function Timeline(props: {
     following.current = true;
     jumping.current = false;
     anchor.current = null;
+    setSlack(0);
     // Heights are by row, and rows are another chat's now: a long session would keep every chat's.
     heights.current = new Map();
     for (const key of elements.current.keys()) fresh.current.add(key);
@@ -573,10 +593,7 @@ export function Timeline(props: {
     // A row not drawn (a page just came above it) is placed from the offsets; it is drawn next.
     if (!keepPlace() && anchor.current) {
       const to = restore(keys, tops, anchor.current);
-      if (to !== null) {
-        const want = to + listTop();
-        if (Math.abs(el.scrollTop - want) >= 1) placed.current = el.scrollTop = want;
-      }
+      if (to !== null) placeAt(el, to + listTop());
     }
     look();
     // What moves the rows, not the view: a scroll near the foot must not be pulled back down.
@@ -592,7 +609,8 @@ export function Timeline(props: {
         const key = rows[i]!.key;
         following.current = false;
         jumping.current = false;
-        setAtFoot(el.scrollHeight - el.scrollTop - el.clientHeight < AT_FOOT_WITHIN);
+        // Not following now, so the way back down shows.
+        setAtFoot(false);
         const drawn = elements.current.get(key);
         // A third of the way down: where the eye looks for it.
         if (!drawn) {
@@ -635,7 +653,13 @@ export function Timeline(props: {
         }}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const there = el.scrollHeight - el.scrollTop - el.clientHeight < AT_FOOT_WITHIN;
+          // Up and pinned at the end: the browser clamped the scroll (the view grew, or the rows shrank) before anything
+          // put it back. Away from the foot that is never the operator: put the row being read back where it was, with
+          // slack under it, before the clamped place is taken as the one to hold.
+          const clamped = el.scrollTop < lastTop.current && el.scrollTop >= el.scrollHeight - el.clientHeight - 1;
+          if (clamped && !following.current && !jumping.current && !(placed.current !== null && Math.abs(el.scrollTop - placed.current) < 1)) keepPlace();
+          // The foot of the rows, not of the slack under them.
+          const there = el.scrollHeight - slack.current - el.scrollTop - el.clientHeight < AT_FOOT_WITHIN;
           const top = el.scrollTop;
           const down = top > lastTop.current;
           const ours = placed.current !== null && Math.abs(top - placed.current) < 1;
@@ -646,8 +670,13 @@ export function Timeline(props: {
           } else if (following.current) {
             // Left only by going up: a list that grew before the view caught up is still followed.
             if (!there && !down) following.current = false;
-          } else if (there && down && !ours) following.current = true;
-          setAtFoot(there || jumping.current);
+          } else if (there && down && !ours) {
+            following.current = true;
+            setSlack(0);
+          }
+          // The way back down shows whenever the chat is not following: a scroll the browser clamped can leave the view
+          // at the foot without following it, and the rows that come next grow under it with no scroll to say so.
+          setAtFoot(following.current || jumping.current);
           if (scrollRaf.current === null) {
             scrollRaf.current = requestAnimationFrame(() => {
               scrollRaf.current = null;
