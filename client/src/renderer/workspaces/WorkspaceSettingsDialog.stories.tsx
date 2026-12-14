@@ -173,6 +173,24 @@ export const RenameFolderDone: Story = {
   },
 };
 
+/** Renamed, but not everything followed: what still names the old path, until closed. */
+export const RenameFolderPartly: Story = {
+  parameters: withRename(() => ({
+    type: "workspace",
+    workspace: { ...ACME, root: "/Users/sam/Developer/Acme platform", label: "Acme platform" },
+    notFollowed: ["Thread t-1 still names the old path: the threads file is read-only."],
+  })),
+  play: async ({ args }) => {
+    await renameTo("Acme platform");
+    await userEvent.click(field("[data-action=rename-folder]"));
+    await waitFor(() => expect(document.body).toHaveTextContent("still point at the old name"));
+    await expect(document.body).toHaveTextContent("Thread t-1 still names the old path");
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await userEvent.click(field("[data-action=rename-folder-close]"));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+  },
+};
+
 /** The engine refused: a folder of that name is there already. */
 export const RenameFolderRefused: Story = {
   parameters: withRename(() => ({ ok: false, reason: "/Users/sam/Developer/acme-web already exists" })),

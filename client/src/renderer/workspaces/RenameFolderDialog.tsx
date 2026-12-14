@@ -19,15 +19,41 @@ export function RenameFolderDialog(props: { workspace: Workspace; path: string; 
   const home = useStore((s) => s.machine?.home ?? "");
   const [name, setName] = useState(leaf(props.path));
   const [project, setProject] = useState(true);
-  const { refused, busy, attempt } = useAttempt(props.onDone);
+  // What did not follow a folder that moved: shown until closed, rather than closing at once.
+  const [notFollowed, setNotFollowed] = useState<string[]>([]);
+  const { refused, busy, attempt } = useAttempt(() => undefined);
   const typed = name.trim();
   const shown = (path: string) => (within(path, home) === path ? path : `~/${within(path, home)}`);
   const above = parent(props.path);
   const becomes = above ? `${above.replace(/[\\/]+$/, "")}/${typed}` : typed;
   const ready = typed !== "" && typed !== leaf(props.path) && !busy;
   const rename = () => {
-    if (ready) attempt(() => renameWorkspaceFolder(props.workspace.workspaceDir, props.path, typed, project ? typed : undefined));
+    if (!ready) return;
+    attempt(async () => {
+      const left = await renameWorkspaceFolder(props.workspace.workspaceDir, props.path, typed, project ? typed : undefined);
+      if (left.length === 0) props.onDone();
+      else setNotFollowed(left);
+    });
   };
+  if (notFollowed.length > 0) {
+    return (
+      <Dialog title={l10n.wsRenameFolderTitle} onClose={props.onDone}>
+        <div className={styles.body} data-field="rename-not-followed">
+          <span className={styles.lead}>{l10n.wsRenameFolderPartly(shown(becomes))}</span>
+          <ul className={styles.notFollowed}>
+            {notFollowed.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+        <DialogActions>
+          <Button variant="primary" data-action="rename-folder-close" onClick={props.onDone}>
+            {l10n.close}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
   return (
     <Dialog title={l10n.wsRenameFolderTitle} onClose={props.onClose}>
       <div className={styles.body}>

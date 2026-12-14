@@ -3,17 +3,19 @@ import { useEffect, useState } from "react";
 
 import type { RepoRequest as Asked } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
-import { leaf } from "../../lib/paths.ts";
+import { leaf, parent } from "../../lib/paths.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Checkbox } from "../../ui/Checkbox.tsx";
+import { Dialog, DialogActions } from "../../ui/Dialog.tsx";
 import { Select } from "../../ui/Select.tsx";
 import styles from "./RepoRequest.module.scss";
 
 /**
  * The operator's answer to a repo request: no, or yes to one of the repos it
- * offers. For a project to make, yes with whether it goes on the thread too.
+ * offers. For a project to make, yes with whether it goes on the thread too,
+ * and the name the operator gave it when not the agent's.
  */
-export type RepoAnswer = { accept: boolean; repo?: string; alwaysAllow?: boolean; addToThread?: boolean };
+export type RepoAnswer = { accept: boolean; repo?: string; alwaysAllow?: boolean; addToThread?: boolean; name?: string };
 
 /**
  * The repo the agent asked for with `add_repo_to_thread`: which one and
@@ -85,48 +87,87 @@ export function RepoRequest(props: { asked?: Asked; onAnswer: (requestId: string
 }
 
 /**
- * The project the agent asked to have made with `create_project`: its name
- * and why, where it is made, and whether it goes on the thread too, which
- * starts on what the agent asked. One per request: a new one is a new card.
+ * The project the agent asked to have made with `create_project`, which an
+ * agent never makes on its own: the Create project dialog opens on it, its
+ * name filled in from the agent's, to confirm, rename or not create. The
+ * card stays under it, so a dialog closed is opened again. One per request:
+ * a new one is a new card.
  */
 function ProjectRequest(props: { asked: Asked; onAnswer: (requestId: string, answer: RepoAnswer) => Promise<void> }) {
   const { asked } = props;
   const [add, setAdd] = useState(asked.addToThread !== false);
+  const [name, setName] = useState(asked.repo);
+  const [naming, setNaming] = useState(true);
   const [busy, setBusy] = useState(false);
-  const name = asked.repo;
+  const proposed = asked.repo;
+  const typed = name.trim();
   const reason = asked.reason.trim();
+  const message = reason ? l10n.projectRequestMessage(proposed, reason) : l10n.projectRequestMessageNoReason(proposed);
+  // Where it is made, under the name as typed.
+  const above = asked.path ? parent(asked.path) : null;
+  const where = above && typed ? `${above.replace(/[\\/]+$/, "")}/${typed}` : null;
   const answer = (given: RepoAnswer) => {
     setBusy(true);
     void props.onAnswer(asked.requestId, given).finally(() => setBusy(false));
   };
+  const create = () => {
+    if (typed && !busy) answer({ accept: true, addToThread: add, ...(typed !== proposed && { name: typed }) });
+  };
 
   return (
     <div className={styles.band}>
-      <section className={styles.card} data-repo-request={asked.requestId} data-new-project={name} aria-label={l10n.projectRequestTitle}>
+      <section className={styles.card} data-repo-request={asked.requestId} data-new-project={proposed} aria-label={l10n.projectRequestTitle}>
         <header className={styles.head}>
           <FolderPlus size={15} className={styles.icon} />
           <span className={styles.title}>{l10n.projectRequestTitle}</span>
         </header>
-        <p className={styles.words}>{reason ? l10n.projectRequestMessage(name, reason) : l10n.projectRequestMessageNoReason(name)}</p>
-        <p className={styles.note}>{asked.mod ? l10n.projectRequestWhereMod : l10n.projectRequestWhere}</p>
-        {asked.path && (
-          <p className={styles.path} title={asked.path}>
-            {asked.path}
-          </p>
-        )}
-        {asked.exists && <p className={styles.note}>{l10n.projectRequestExists(name)}</p>}
-        <Checkbox checked={add} onChange={setAdd} data-action="project-add-to-thread">
-          {l10n.projectRequestAddToThread}
-        </Checkbox>
+        <p className={styles.words}>{message}</p>
         <footer className={styles.answers}>
           <Button variant="quiet" disabled={busy} data-action="repo-no" onClick={() => answer({ accept: false })}>
             {l10n.repoRequestNo}
           </Button>
-          <Button variant="primary" disabled={busy} data-action="project-create" onClick={() => answer({ accept: true, addToThread: add })}>
-            {l10n.projectRequestCreate}
+          <Button variant="primary" disabled={busy} data-action="project-review" onClick={() => setNaming(true)}>
+            {l10n.projectRequestReview}
           </Button>
         </footer>
       </section>
+      {naming && (
+        <Dialog title={l10n.projectless.createTitle} onClose={() => setNaming(false)}>
+          <div className={styles.dialogBody} data-project-request={asked.requestId}>
+            <span className={styles.dialogNote}>{message}</span>
+            <input
+              autoFocus
+              className={styles.projectName}
+              data-field="project-name"
+              aria-label={l10n.projectless.createNameLabel}
+              value={name}
+              disabled={busy}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") create();
+              }}
+            />
+            <span className={styles.dialogNote}>{asked.mod ? l10n.projectRequestWhereMod : l10n.projectRequestWhere}</span>
+            {where && (
+              <span className={styles.dialogPath} title={where}>
+                {l10n.projectRequestBecomes(where)}
+              </span>
+            )}
+            {asked.exists && typed === proposed && <span className={styles.dialogNote}>{l10n.projectRequestExists(proposed)}</span>}
+            <Checkbox checked={add} onChange={setAdd} data-action="project-add-to-thread">
+              {l10n.projectRequestAddToThread}
+            </Checkbox>
+          </div>
+          <DialogActions>
+            <Button disabled={busy} data-action="project-decline" onClick={() => answer({ accept: false })}>
+              {l10n.projectRequestDecline}
+            </Button>
+            <Button variant="primary" disabled={busy || !typed} data-action="project-create" onClick={create}>
+              {l10n.projectless.createConfirm}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
     </div>
   );
 }

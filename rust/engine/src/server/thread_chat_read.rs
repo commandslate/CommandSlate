@@ -397,9 +397,12 @@ impl Engine {
             }
         }
         let pane = crate::questions::pane_dir(target);
-        // A repo for the thread is added by the engine without asking
-        // (serve_repo_request), so only a project to make is put to the operator.
-        if let Some(request) = crate::repo_requests::pending(&pane, now).filter(|r| r.new_project) {
+        // A repo for the thread is added by the engine without asking while
+        // the chat's watcher runs (serve_repo_request), so it is put to the
+        // operator only when nothing runs to add it: the agent's process went,
+        // or the engine restarted, before it was. A project to make always is.
+        let unserved = live.is_none() && !self.per_turn_chats.locked().contains(&target.session_key());
+        if let Some(request) = crate::repo_requests::pending(&pane, now).filter(|r| r.new_project || unserved) {
             let mut wire = request.wire();
             // A project to make: where it would be made, and whether a
             // folder is already there to be linked as it is.
@@ -904,6 +907,45 @@ mod tests {
         for key in META {
             assert_eq!(copy.get(key), fresh.get(key), "{key}");
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A repo asked for is added by the chat's watcher, so its card is shown
+    /// only when no chat runs to add it; a project to make always is.
+    #[test]
+    fn a_repo_request_nothing_runs_to_add_is_put_to_the_operator() {
+        let root = std::env::temp_dir().join(format!("cs-chat-repo-ask-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let engine =
+            Engine::new(Config { data_root: root.to_string_lossy().into_owned(), version: "test".into(), idle_shutdown: Duration::from_secs(600) });
+        let target = ChatTarget { thread_id: "t-ask".into(), thread_dir: root.join("threads").join("t-ask"), provider: "claude".into() };
+        append(&target.transcript(), &turn("add the api", 1));
+        let pane = crate::questions::pane_dir(&target);
+        let ask = |new_project: bool| {
+            let body = json!({
+                "requestId": if new_project { "rr-project" } else { "rr-repo" },
+                "repo": "api",
+                "linked": true,
+                "reason": "the route lives there",
+                "newProject": new_project,
+                "timeoutSeconds": 600,
+                "requestedAtIso": threads::dart_local_now(),
+            });
+            std::fs::create_dir_all(&pane).unwrap();
+            std::fs::write(pane.join("repo_request.json"), format!("<!-- cs-seq: 1 -->\n{body}")).unwrap();
+        };
+        let shown = || {
+            let cache = engine.chat_cache_of(&target).unwrap();
+            let cache = cache.lock().unwrap();
+            let reply = engine.chat_reply("ws", &target, &cache, &ChatAsk::default(), None);
+            reply.get("repoRequest").and_then(|r| r["requestId"].as_str()).map(String::from)
+        };
+        ask(false);
+        assert_eq!(shown().as_deref(), Some("rr-repo"), "no chat runs to add it");
+        live_session(&engine, &target, "s", &[]);
+        assert_eq!(shown(), None, "the running chat's watcher adds it");
+        ask(true);
+        assert_eq!(shown().as_deref(), Some("rr-project"), "a project always waits for the operator");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

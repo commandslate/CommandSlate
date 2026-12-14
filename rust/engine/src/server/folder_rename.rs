@@ -62,7 +62,7 @@ impl Engine {
         for sid in &sids {
             self.terminate(sid).await;
         }
-        let workspace = {
+        let (workspace, not_followed) = {
             let (root, dir) = (root.clone(), dir.clone());
             tokio::task::spawn_blocking(move || crate::folder_rename::rename(&root, &dir, &plan, display_name))
                 .await
@@ -77,6 +77,10 @@ impl Engine {
             self.tell_workspaces_changed(&ws.to_string_lossy());
         }
         self.tell_workspaces_changed(&dir);
-        Ok(json!({"type": reply::WORKSPACE, "workspace": workspace}))
+        let mut body = json!({"type": reply::WORKSPACE, "workspace": workspace});
+        if !not_followed.is_empty() {
+            body["notFollowed"] = json!(not_followed);
+        }
+        Ok(body)
     }
 }

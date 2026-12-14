@@ -3802,7 +3802,8 @@
         "accept": { "type": "boolean" },
         "repo": { "type": "string", "description": "Another of the request's candidates to add instead of the one proposed. Not for a new project." },
         "alwaysAllow": { "type": "boolean", "description": "Later requests for linked repos on this thread are added without asking. Not for a new project." },
-        "addToThread": { "type": "boolean", "description": "A new project only: put it on the thread as well as making it (the dialog's Add it to this thread). Defaults to the request's addToThread." }
+        "addToThread": { "type": "boolean", "description": "A new project only: put it on the thread as well as making it (the dialog's Add it to this thread). Defaults to the request's addToThread." },
+        "name": { "type": "string", "description": "A new project only: the name the operator gave it, in place of the one the agent proposed. Checked as the agent's would be." }
       },
       "required": ["workspaceDir", "threadId", "requestId", "accept"]
     },
@@ -5797,9 +5798,14 @@
     },
     {
       "type": "workspace",
-      "description": "The answer to createWorkspace, updateWorkspace, setWorkspaceIcon and findWorkspaceIcon: the workspace as it now stands.",
+      "description": "The answer to createWorkspace, updateWorkspace, setWorkspaceIcon, findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now stands.",
       "properties": {
-        "workspace": { "$ref": "#/$defs/Workspace" }
+        "workspace": { "$ref": "#/$defs/Workspace" },
+        "notFollowed": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "renameWorkspaceFolder only, when not empty: what did not follow the folder to its new name, one sentence each. The folder has moved all the same."
+        }
       },
       "required": ["workspace"]
     },

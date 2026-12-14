@@ -2829,8 +2829,9 @@ pub mod reply {
     /// watchThread take.
     pub const WORKSPACES: &str = "workspaces";
 
-    /// The answer to createWorkspace, updateWorkspace, setWorkspaceIcon and
-    /// findWorkspaceIcon: the workspace as it now stands.
+    /// The answer to createWorkspace, updateWorkspace, setWorkspaceIcon,
+    /// findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now
+    /// stands.
     pub const WORKSPACE: &str = "workspace";
 
     /// The answer to permissions and settlePermissions.

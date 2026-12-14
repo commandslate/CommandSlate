@@ -1057,7 +1057,10 @@ export const l10n = {
   projectRequestWhereMod: "A mod: made in the Mod Space as a git repo, and linked to this project too so the thread can build it.",
   projectRequestExists: (name: string) => `A folder named ${name} is already there: it is used with its files, and made a git repo if it is not one. With no commits yet, the agent works in it directly.`,
   projectRequestAddToThread: "Add it to this thread",
-  projectRequestCreate: "Create",
+  /** Opens the Create project dialog again from the card, once closed. */
+  projectRequestReview: "Review…",
+  projectRequestDecline: "Don't create",
+  projectRequestBecomes: (path: string) => `Made at ${path}`,
   // What came of an answer, as repoRequestAddedNotice and its neighbours have it.
   repoRequestAddedNotice: (repo: string, branch: string) => `Added ${repo} to this thread on ${branch}.`,
   repoRequestCouldNotAdd: (repo: string, detail: string) => `Could not add ${repo} to this thread: ${detail}`,
@@ -2365,6 +2368,7 @@ export const l10n = {
   wsRenameFolderProject: (name: string) => `Name the project ${name} too`,
   wsRenameFolderAbout: "Chats, runs and terminals working in it stop first. A link at the old name keeps old paths working.",
   wsRenameFolderConfirm: "Rename",
+  wsRenameFolderPartly: (path: string) => `The folder is now ${path}, but these still point at the old name:`,
   wsRepos: "Repos",
   wsAgents: "Agents",
   wsDefaultAgent: "Default agent",

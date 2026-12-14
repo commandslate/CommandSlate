@@ -5137,6 +5137,11 @@ export type AnswerRepoRequestRequest = {
    * Add it to this thread). Defaults to the request's addToThread.
    */
   addToThread?: boolean;
+  /**
+   * A new project only: the name the operator gave it, in place of the one the
+   * agent proposed. Checked as the agent's would be.
+   */
+  name?: string;
 };
 
 /**
@@ -9454,8 +9459,8 @@ export type WorkspacesReply = {
 };
 
 /**
- * The answer to createWorkspace, updateWorkspace, setWorkspaceIcon and
- * findWorkspaceIcon: the workspace as it now stands.
+ * The answer to createWorkspace, updateWorkspace, setWorkspaceIcon,
+ * findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now stands.
  */
 export type WorkspaceReply = {
   type: "workspace";
@@ -9464,6 +9469,11 @@ export type WorkspaceReply = {
    */
   id?: number;
   workspace: Workspace;
+  /**
+   * renameWorkspaceFolder only, when not empty: what did not follow the folder
+   * to its new name, one sentence each. The folder has moved all the same.
+   */
+  notFollowed?: string[];
 };
 
 /**
