@@ -302,7 +302,7 @@ test("spaces stills", async () => {
   /** A space's whole section in the sidebar, its head, bots and threads (`has` reads inside the section, so no `aside`). */
   const sectionOf = (label: string) => page.locator("aside section").filter({ has: headIn(label) });
   /**
-   * New space, in its dialog: its name, then its repos, whose Choose folder answers with the space's folder.
+   * New space, in its dialog: Choose a folder of repos answers with the space's folder, then its name, then its repos.
    * The harness answers every folder pick with CS_DESKTOP_PICK (the scratch folder), ahead of the dialog, so that is what changes.
    */
   const newSpace = async (space: SpacePlan) => {
@@ -335,10 +335,9 @@ test("spaces stills", async () => {
     await page.reload();
     await expect(page.getByText("No folders yet", { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    // Each space through New space (a name, then its folder), the hub's last so it is the one shown; the dialog is pictured on the hub's.
+    // Each space through New space (its folder, then a name), the hub's last so it is the one shown; the dialog is pictured on the hub's.
     for (const space of [...SPACES.slice(1), SPACES[0]!]) {
       await newSpace(space);
-      await page.locator("[role=dialog] [data-action=space-choose-folder]").click();
       await shows(page.locator("[role=dialog] [data-space-repos] [data-repo]").first(), 30_000);
       if (space === SPACES[0]) await still("picker");
       await page.locator("[role=dialog] [data-action=space-open]").click();

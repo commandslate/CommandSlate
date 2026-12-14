@@ -67,8 +67,9 @@ const cancelSetup = async () => {
 /** Straight in: the board with no space, New space open over it. */
 export const SetUpOpen: Story = {};
 
-/** From code already here, named Acme, whose folder is there already, so the repos step finds its repos. */
+/** From code already here: a folder of repos picked, then named Acme, so the repos step lists its repos. */
 export const AddingRepos: Story = {
+  parameters: mocked({ bridge: { methods: { pickFolders: async () => [`${WORKSPACES_ROOT}/acme`] } } }),
   play: async () => {
     await userEvent.click(await button("space-from-folders"));
     const field = await waitFor(() => document.querySelector<HTMLInputElement>("[role=dialog] [data-field='project-name']") ?? Promise.reject(new Error("no field")));

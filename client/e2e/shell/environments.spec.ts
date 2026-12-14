@@ -599,7 +599,6 @@ test("from another space, its thread stays listed under its own, with what the o
   await page.locator("[data-action=new-space]").first().click();
   await page.locator("[role=dialog] [data-action=space-from-folders]").click();
   await nameNewSpace(page, "Second");
-  await page.locator("[role=dialog] [data-action=space-choose-folder]").click();
   await shows(page.locator("[role=dialog] [data-repo=notes]"), 30_000);
   await page.locator("[role=dialog] [data-action=space-open]").click();
   await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });

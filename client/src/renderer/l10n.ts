@@ -2420,7 +2420,9 @@ export const l10n = {
     linkNotCloned: (link: string) => `${link} could not be cloned into the new project, so it was left out.`,
     /** The other way in: folders already on this computer. */
     fromFolders: "Already have code?",
-    chooseFolders: "Choose folders…",
+    chooseFolders: "Choose a folder of repos…",
+    chooseFoldersMessage: "Choose a repo, or a folder of repos, for the new project",
+    chooseFoldersHint: "A repo, or a folder holding several. A folder of repos stays where it is and becomes the project's folder; you name the project next.",
     dropFolders: "Or drop folders or a repo link here.",
     livesIn: (path: string) => `In ${path}`,
     takesFolder: (path: string) => `In ${path}, the folder that is already there`,

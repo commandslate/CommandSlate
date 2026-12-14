@@ -37,10 +37,30 @@ export const Naming: Story = {
   },
 };
 
-/** From code already here: named Acme, whose folder is there already, so its repos are found. */
-export const Repos: Story = {
+const PICKS_ACME = mocked({ bridge: { methods: { pickFolders: async () => [`${WORKSPACES_ROOT}/acme`] } } });
+
+/** A folder of repos picked: the name step, offered the folder's name. */
+export const NamingFolders: Story = {
+  parameters: PICKS_ACME,
   play: async () => {
     await userEvent.click(await found("[data-action='space-from-folders']"));
+    await found("[data-field='project-name']");
+  },
+};
+
+/** A folder of repos picked and named: it stays where it is, its repos found and ticked. */
+export const Repos: Story = {
+  parameters: PICKS_ACME,
+  play: async () => {
+    await userEvent.click(await found("[data-action='space-from-folders']"));
+    await userEvent.type(await found<HTMLInputElement>("[data-field='project-name']"), "{Enter}");
+  },
+};
+
+/** Clone from link, named: the clone dialog over the repos step. */
+export const Clone: Story = {
+  play: async () => {
+    await userEvent.click(await found("[data-action='space-from-link']"));
     await userEvent.type(await found<HTMLInputElement>("[data-field='project-name']"), "Acme{Enter}");
   },
 };

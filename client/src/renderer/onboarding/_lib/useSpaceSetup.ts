@@ -139,12 +139,14 @@ export function useSpaceSetup(options: { onOpened?: () => void } = {}) {
       return latest.current;
     });
   };
-  const chooseFolders = () => {
-    void pickFolders({ message: l10n.spaceSetup.chooseFolders, prompt: l10n.moveIn.prompt }).then(startFromFolders, (e: Error) => setRefused(e.message));
+  /** Folders picked from anywhere, a repo or a folder of repos each, for the caller to name the space after; none when cancelled. */
+  const chooseFolders = (): Promise<string[]> => {
+    setRefused(null);
+    return pickFolders({ message: l10n.spaceSetup.chooseFoldersMessage, prompt: l10n.moveIn.prompt, many: true }).catch((e: Error) => (setRefused(e.message), []));
   };
-  /** A repo link on the first step: the space is named as typed, else after the repo, and the clone dialog opens for it. */
-  const startFromLink = (url: string) => {
-    const derived = named || projectNameFromFolder(url.trim().replace(/\.git$/, "").replace(/[\/]+$/, ""));
+  /** A repo link on the first step, or none to paste one: the space is named as typed, else after the repo, and the clone dialog opens for it. */
+  const startFromLink = (url = "") => {
+    const derived = named || projectNameFromFolder(url.trim().replace(/\.git$/, "").replace(/[\/]+$/, "")) || l10n.spaceSetup.untitled;
     setName(derived);
     setStep(2);
     startedFor.current = spaceFolderName(derived);
@@ -232,6 +234,8 @@ export function useSpaceSetup(options: { onOpened?: () => void } = {}) {
     toRepos,
     chooseFolder,
     chooseFolders,
+    startFromFolders,
+    startFromLink,
     clone,
     cloning,
     cloned,

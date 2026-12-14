@@ -1,10 +1,12 @@
 // New project, from the sidebar, the palette or the menu, as a wizard whose
 // every way in asks its name just before it is made, so its folder takes it:
 // what to build in a composer, then the name (suggested, or typed), which
-// starts it on a coordinator thread (`startNewProject`); code already on this
-// computer, then the name, then its repos; or nothing yet, then the name.
+// starts it on a coordinator thread (`startNewProject`); folders already on
+// this computer (a repo, or a folder of repos) picked first, then the name,
+// offered from the first folder, then its repos; a repo cloned from a link,
+// after the name; or nothing yet, then the name.
 // Opening it lands on its board.
-import { FolderOpen } from "lucide-react";
+import { Download, FolderOpen } from "lucide-react";
 import { useState } from "react";
 
 import { l10n } from "../l10n.ts";
@@ -12,7 +14,7 @@ import { ReposStep } from "../onboarding/_components/ReposStep.tsx";
 import { useSpaceSetup } from "../onboarding/_lib/useSpaceSetup.ts";
 import { IdeaBox } from "../projects/_components/IdeaBox.tsx";
 import type { Tuning } from "../providers/providers.ts";
-import { type RepoLayout, startNewProject } from "../store.ts";
+import { projectNameFromFolder, type RepoLayout, startNewProject } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Refusal } from "../ui/Text.tsx";
@@ -22,8 +24,8 @@ import styles from "./NewSpaceDialog.module.scss";
 
 const t = l10n.spaceSetup;
 
-/** What the name step goes on to: start what the composer asked, pick its repos, or open it empty. */
-type Naming = ({ kind: "compose"; brief: string } & { tuning: Tuning | null; layout: RepoLayout }) | { kind: "folders" } | { kind: "empty" };
+/** What the name step goes on to: start what the composer asked, gather the folders picked, clone a repo, or open it empty. */
+type Naming = ({ kind: "compose"; brief: string } & { tuning: Tuning | null; layout: RepoLayout }) | { kind: "folders"; paths: string[] } | { kind: "clone" } | { kind: "empty" };
 
 export function NewSpaceDialog(props: { onClose: () => void; /** Once the space is open; closing by default. */ onOpened?: () => void }) {
   const opened = props.onOpened ?? props.onClose;
@@ -34,10 +36,14 @@ export function NewSpaceDialog(props: { onClose: () => void; /** Once the space 
   const [naming, setNaming] = useState<Naming | null>(null);
   const [creating, setCreating] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  const nameFor = (next: Naming) => (setup.setName(""), setRefused(null), setNaming(next));
+  const nameFor = (next: Naming, name = "") => (setup.setName(name), setRefused(null), setNaming(next));
+  // Folders first, so the name step can offer the first one's name.
+  const chooseFolders = () =>
+    void setup.chooseFolders().then((paths) => paths[0] && nameFor({ kind: "folders", paths }, projectNameFromFolder(paths[0])));
   const create = () => {
     if (!naming || creating || !setup.name.trim()) return;
-    if (naming.kind === "folders") return void (setNaming(null), setup.toRepos());
+    if (naming.kind === "folders") return void (setNaming(null), setup.startFromFolders(naming.paths));
+    if (naming.kind === "clone") return void (setNaming(null), setup.startFromLink());
     if (naming.kind === "empty") return void setup.open(true);
     setCreating(true);
     setRefused(null);
@@ -80,9 +86,13 @@ export function NewSpaceDialog(props: { onClose: () => void; /** Once the space 
             </div>
             <div className={styles.folders}>
               <span className={styles.foldersAsk}>{t.fromFolders}</span>
-              <Button variant="subtle" data-action="space-from-folders" disabled={setup.busy !== null} onClick={() => nameFor({ kind: "folders" })}>
+              <Button variant="subtle" title={t.chooseFoldersHint} data-action="space-from-folders" disabled={setup.busy !== null} onClick={chooseFolders}>
                 <FolderOpen size={14} />
                 {t.chooseFolders}
+              </Button>
+              <Button variant="subtle" data-action="space-from-link" disabled={setup.busy !== null} onClick={() => nameFor({ kind: "clone" })}>
+                <Download size={14} />
+                {t.cloneLink}
               </Button>
               <span className={styles.drop}>{t.dropFolders}</span>
               <Button variant="quiet" className={styles.empty} data-action="space-empty" onClick={() => nameFor({ kind: "empty" })}>
@@ -100,7 +110,7 @@ export function NewSpaceDialog(props: { onClose: () => void; /** Once the space 
             {t.back}
           </Button>
           <Button variant="primary" data-action="space-create" disabled={busy || !setup.name.trim()} onClick={create}>
-            {naming.kind === "folders" ? t.next : busy ? t.creating : t.create}
+            {naming.kind === "folders" || naming.kind === "clone" ? t.next : busy ? t.creating : t.create}
           </Button>
         </div>
       )}
