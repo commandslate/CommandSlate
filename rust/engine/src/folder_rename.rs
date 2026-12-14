@@ -16,16 +16,23 @@ use crate::workspaces::{self, WsError};
 use crate::worktrees::{self, normalize_folder};
 
 /// [text] moved from under [old] to under [new], or None when it is not
-/// [old] or in it. A path spelt as [old] is keeps the new spelling; one
-/// that matched only in another case (a lowercased key) is lowercased.
+/// [old] or in it. It matches in any case only on a disk that ignores case:
+/// on Linux `/home/u/Proj` is not in `/home/u/proj`.
 pub(crate) fn rebase(text: &str, old: &str, new: &str) -> Option<String> {
+    rebase_as(text, old, new, threads::case_insensitive())
+}
+
+/// [rebase], matching in any case when [any_case]. A path spelt as [old]
+/// keeps the new spelling; one that matched only in another case (a
+/// lowercased key) is lowercased.
+fn rebase_as(text: &str, old: &str, new: &str, any_case: bool) -> Option<String> {
     let spelt = text.replace('\\', "/");
     let (old_spelt, new) = (old.replace('\\', "/"), new.replace('\\', "/"));
     let (old_spelt, new) = (old_spelt.trim_end_matches('/'), new.trim_end_matches('/'));
-    let (t, o) = (normalize_folder(&spelt), normalize_folder(old_spelt));
+    let (t, o) = (folded(&spelt, any_case), folded(old_spelt, any_case));
     let rest = if t == o {
         String::new()
-    } else if t.starts_with(&format!("{o}/")) {
+    } else if t.starts_with(&format!("{}/", o.trim_end_matches('/'))) {
         spelt.trim_end_matches('/').chars().skip(old_spelt.chars().count()).collect()
     } else {
         return None;
@@ -34,9 +41,33 @@ pub(crate) fn rebase(text: &str, old: &str, new: &str) -> Option<String> {
     Some(if spelt.starts_with(old_spelt) { moved } else { normalize_folder(&moved) })
 }
 
+/// [path] with `/` for separators and no trailing one, lowercased when [any_case].
+fn folded(path: &str, any_case: bool) -> String {
+    let mut s = path.replace('\\', "/");
+    while s.len() > 1 && s.ends_with('/') {
+        s.pop();
+    }
+    if any_case {
+        s.to_lowercase()
+    } else {
+        s
+    }
+}
+
 /// Every path in [value] under [old] moved under [new], strings and keys
 /// alike (a key kept normalized stays so). Answers whether any moved.
 pub(crate) fn rebase_value(value: &mut Value, old: &str, new: &str) -> bool {
+    rebase_in(value, old, new, true)
+}
+
+/// Whether [value] names a path under [old] as it is spelt: a string, not
+/// only a lowercased key. Keys are lowercased on every platform, so on a
+/// case-sensitive disk one key may stand for `Proj` and `proj` alike.
+fn names_path_in(value: &Value, old: &str) -> bool {
+    rebase_in(&mut value.clone(), old, "/", false)
+}
+
+fn rebase_in(value: &mut Value, old: &str, new: &str, keys: bool) -> bool {
     match value {
         Value::String(text) if text.starts_with('/') || text.contains(":\\") || text.contains(":/") => match rebase(text, old, new) {
             Some(moved) => {
@@ -45,17 +76,22 @@ pub(crate) fn rebase_value(value: &mut Value, old: &str, new: &str) -> bool {
             }
             None => false,
         },
-        Value::Array(items) => items.iter_mut().fold(false, |any, item| rebase_value(item, old, new) || any),
+        Value::Array(items) => items.iter_mut().fold(false, |any, item| rebase_in(item, old, new, keys) || any),
         Value::Object(fields) => {
             let mut any = false;
             let mut moved = Map::new();
             for (key, mut item) in std::mem::take(fields) {
-                any |= rebase_value(&mut item, old, new);
-                let key = match rebase(&key, old, new) {
-                    Some(k) if key == normalize_folder(&key) => {
-                        any = true;
-                        normalize_folder(&k)
-                    }
+                any |= rebase_in(&mut item, old, new, keys);
+                // A normalized key is lowercased even where case counts, so it matches in any case.
+                let normalized = key == normalize_folder(&key);
+                let rebased = if !keys {
+                    None
+                } else if normalized {
+                    rebase_as(&key, old, new, true).map(|k| normalize_folder(&k))
+                } else {
+                    rebase(&key, old, new)
+                };
+                let key = match rebased {
                     Some(k) => {
                         any = true;
                         k
@@ -155,8 +191,7 @@ pub fn threads_within(data_root: &Path, dir: &str) -> Vec<(PathBuf, String)> {
     for ws in threads::workspaces(data_root).unwrap_or_default() {
         let Some(ws) = ws.get("workspaceDir").and_then(Value::as_str).map(PathBuf::from) else { continue };
         for record in threads::read_threads(&ws).unwrap_or_default() {
-            let mut copy = record.clone();
-            if rebase_value(&mut copy, dir, "/") {
+            if names_path_in(&record, dir) {
                 if let Some(id) = record.get("id").and_then(Value::as_str) {
                     found.push((ws.clone(), id.to_string()));
                 }
