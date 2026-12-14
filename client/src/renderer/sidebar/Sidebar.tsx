@@ -71,6 +71,8 @@ import { DropZone } from "./_components/DropZone.tsx";
 import { GroupFold, type GroupReorder } from "./_components/GroupFold.tsx";
 import { GroupNameField } from "./_components/GroupNameField.tsx";
 import { MoveDrop, type MoveDrag } from "./_components/MoveDrop.tsx";
+import { CreateProjectDialog } from "./_components/CreateProjectDialog.tsx";
+import { MoveFilesDialog } from "./_components/MoveFilesDialog.tsx";
 import { ThreadsSection } from "./_components/ThreadsSection.tsx";
 import { groupDropIndex, groupedRows, groupOf, groupStep, movesInto, type GroupedRows, type GroupSection } from "./listGroups.ts";
 import { ArchiveFold } from "./_components/ArchiveFold.tsx";
@@ -498,14 +500,14 @@ export function Sidebar() {
     return thread ? whyNotMovable(thread, siblings) : null;
   }, [moving, data]);
   const moveTo = (to: string) => (drag: MoveDrag) => (setMoving(null), void moveThreadToProject(drag.threadId, drag.workspaceDir, to));
-  // A project's head takes a thread from anywhere else; the space's own rows still pin on it.
-  const moveDrop = (space: Workspace, head: ReactNode) =>
+  // A whole project, head and rows, takes a thread from anywhere else; the space's own rows still pin on its head.
+  const moveDrop = (space: Workspace, whole: ReactNode) =>
     canMove ? (
       <MoveDrop to={space.workspaceDir} name={space.label} moving={moving} refusal={refusal} onMove={moveTo(space.workspaceDir)}>
-        {head}
+        {whole}
       </MoveDrop>
     ) : (
-      head
+      whole
     );
   const [threadsSectionFolded, setThreadsSectionFolded] = useState(() => localStorage.getItem(THREADS_SECTION_FOLDED) === "1");
   const foldThreadsSection = () =>
@@ -948,15 +950,20 @@ export function Sidebar() {
   );
   const currentSpace = (section: (typeof sections)[number]) => (
     <section key={section.space.workspaceDir} className={styles.space} data-space-top={section.space.name} aria-current="true" {...spaceDragProps(section.space.workspaceDir)}>
-      <DropZone zone="pin-on-head" active={pinnable} onDrop={dropOnHead} tint className={styles.stickyHead}>
-        {moveDrop(section.space, <div {...spaceHeadDrag(section.space.workspaceDir)}>{headOf(section, folded ? waitCount(waitingIn(section)) : 0)}</div>)}
-      </DropZone>
-      {!folded && (
-        <div className={styles.spaceInner}>
-          {pagesOf(section)}
-          {team}
-          {threadsFold(section, body)}
-        </div>
+      {moveDrop(
+        section.space,
+        <>
+          <DropZone zone="pin-on-head" active={pinnable} onDrop={dropOnHead} tint className={styles.stickyHead}>
+            <div {...spaceHeadDrag(section.space.workspaceDir)}>{headOf(section, folded ? waitCount(waitingIn(section)) : 0)}</div>
+          </DropZone>
+          {!folded && (
+            <div className={styles.spaceInner}>
+              {pagesOf(section)}
+              {team}
+              {threadsFold(section, body)}
+            </div>
+          )}
+        </>,
       )}
     </section>
   );
@@ -970,10 +977,10 @@ export function Sidebar() {
     const laid = groupedRows(own, groupsOf(dir));
     const loose = laid ? laid.rest : own;
     const { shown: ownShown, more } = spaceShown(loose, capOf(dir));
-    return (
-      <section key={dir} className={styles.space} data-space-section={section.space.name} {...spaceDragProps(dir)}>
+    const whole = (
+      <>
         <div className={styles.stickyHead} {...spaceHeadDrag(dir)}>
-          {moveDrop(section.space, headOf(section, waitCount(waitingRows)))}
+          {headOf(section, waitCount(waitingRows))}
         </div>
         {spaceFolded ? (
           waitingRows.length > 0 && (
@@ -1010,6 +1017,11 @@ export function Sidebar() {
             )}
           </div>
         )}
+      </>
+    );
+    return (
+      <section key={dir} className={styles.space} data-space-section={section.space.name} {...spaceDragProps(dir)}>
+        {moveDrop(section.space, whole)}
       </section>
     );
   };
@@ -1029,12 +1041,7 @@ export function Sidebar() {
       <SidebarTop />
       <div className={styles.card}>
 
-      {/* Plugin pages sit under each space; with no space to sit under, they are left up here. */}
-      {spaces.length === 0 && (
-        <div className={styles.pages}>
-          <PluginNavRows />
-        </div>
-      )}
+      {/* Plugin pages sit under each space; with no space yet (threads with no project only) they are not shown. */}
 
       {/* Every space in one scroll, in name order, each head held at the top while its rows pass under it; then the plugins.
           Let go on the list, a pinned thread is unpinned and an archived one comes back. A right-click where no row
@@ -1097,6 +1104,8 @@ export function Sidebar() {
       <ArchiveFold threads={archived} dragging={archivable} onDrop={dropOnArchive} onCloseAll={() => setClosing(archived)} subThreads={subThreads} onDrag={setDragging} />
 
       {closing && closing.length > 0 && <CloseThreadsDialog threads={closing} onClose={() => (setClosing(null), clearMarks())} />}
+      <MoveFilesDialog />
+      <CreateProjectDialog />
       {archivingGroup && (
         <ArchiveThreadsDialog threads={archivingGroup.threads} groupName={archivingGroup.name} workspaceDir={archivingGroup.dir} onClose={() => setArchivingGroup(null)} />
       )}

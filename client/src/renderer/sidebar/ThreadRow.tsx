@@ -14,7 +14,7 @@ import { CloseThreadDialog } from "./_components/CloseThreadDialog.tsx";
 import { MergeBackDialog } from "./_components/MergeBackDialog.tsx";
 import { MergeBranchDialog } from "./_components/MergeBranchDialog.tsx";
 import { THREAD_DRAG } from "./_components/DropZone.tsx";
-import { THREAD_MOVE, type MoveDrag } from "./_components/MoveDrop.tsx";
+import { dragTag, THREAD_MOVE, type MoveDrag } from "./_components/MoveDrop.tsx";
 import { indented, RowLines, type RowFacts } from "./_components/RowLines.tsx";
 import { ThreadCard } from "./_components/ThreadCard.tsx";
 import { ThreadMenu } from "./_components/ThreadMenu.tsx";
@@ -193,6 +193,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
           const from = workspaceDir ?? getState().workspaceDir;
           if (props.onMoveDrag && from) {
             e.dataTransfer.setData(THREAD_MOVE, thread.id);
+            dragTag(e, thread.title || l10n.untitled);
             props.onMoveDrag({ threadId: thread.id, workspaceDir: from });
           }
         }}

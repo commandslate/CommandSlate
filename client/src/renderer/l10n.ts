@@ -2098,8 +2098,14 @@ export const l10n = {
   /** A thread made empty from the thread list, which asks what to work on and is named from the answer. */
   emptyThread: {
     title: "New thread",
-    /** Over an empty thread's composer. */
-    ask: "What do you want to work on?",
+    /** An empty thread's welcome: the time of day, then what to make (in its project, if it has one). */
+    greeting: {
+      morning: "Good morning",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+      ask: "What do you want to make?",
+      askIn: (project: string) => `What do you want to make in ${project}?`,
+    },
     failed: (why: string) => `Could not make a new thread: ${why}`,
   },
   /** Threads with no project (home1): the Threads section at the top of the sidebar, and moving one into a project. */
@@ -2115,8 +2121,18 @@ export const l10n = {
     unfold: "Show threads",
     moveTo: "Move to project",
     newProject: "New project from this thread",
-    /** Makes a project at once, named from the thread, and moves the thread into it; no dialog. */
+    /** Asks the new project's name, suggested from the thread, then makes it and moves the thread into it. */
     createProject: "Create project from thread",
+    createTitle: "Create a project from this thread",
+    createLead: (thread: string) => `${thread ? `“${thread}”` : "This thread"} moves into it. Name it, or pick a suggestion.`,
+    createNameLabel: "Project name",
+    createSuggestions: "Suggested names",
+    createSuggesting: "Thinking of names…",
+    createFiles: "Move its files into the project as a git repo",
+    createFilesAbout: "Unticked, they stay where they are and the thread is pointed at them.",
+    createConfirm: "Create project",
+    /** A project made from a thread with no title and no message yet. */
+    untitledProject: "Untitled project",
     notCreated: (project: string, why: string) => `Could not create ${project}: ${why}`,
     noProjects: "No projects yet",
     /** On a project's head while a thread is dragged over it. */
@@ -2128,6 +2144,16 @@ export const l10n = {
     notMovableSub: "A sub-thread stays with its coordinator.",
     notMovableSubs: "It has sub-threads; close them first.",
     notMovableTeammate: "A teammate's thread stays with its teammate.",
+    notMovableEmpty: "It has not made anything yet. A thread moves into a project once it has files or a repo.",
+    /** After a move, where the thread's own files are. */
+    filesMoved: (at: string) => `Its files are in ${at}, a git repo of the project.`,
+    filesKept: (at: string) => `Its files stayed in ${at}.`,
+    /** Asked as a thread with files of its own leaves the Threads section. */
+    filesTitle: (project: string) => `Move its files into ${project}?`,
+    filesLead: (thread: string, project: string) =>
+      `${thread ? `“${thread}”` : "This thread"} made files of its own. Move them into ${project} as a git repo, or leave them where they are and point the thread at them.`,
+    filesMove: "Move files",
+    filesReference: "Leave them",
   },
   /** The operator's own groups of threads in a space's list (tgrp1), such as "Upcoming" or "Current". */
   threadGroup: {

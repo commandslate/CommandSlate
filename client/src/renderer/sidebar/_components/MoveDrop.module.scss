@@ -1,29 +1,73 @@
+@use "../../styles/mixins" as *;
+
 .zone {
   position: relative;
   border-radius: var(--cs-radius-md);
 }
 
-.lit {
-  background: var(--cs-accent-subtle);
-  box-shadow: inset 0 0 0 1px var(--cs-accent-solid);
+/* The outline is drawn over the zone, above its held head's own background, and never takes a click. */
+.lit::after,
+.refused::after {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  z-index: 3;
+  border-radius: var(--cs-radius-md);
+  pointer-events: none;
 }
 
-.refused {
+.lit::after {
+  background: color-mix(in srgb, var(--cs-accent) 8%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--cs-accent-solid);
+}
+
+.refused::after {
   box-shadow: inset 0 0 0 1px var(--cs-border-strong);
 }
 
-// Under the head it lights, so the row it names stays readable.
+/* Holds the tag on the head's line, there while any of the zone is in view, as the head is held. No height, so the rows do not move. */
+.pin {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Over the head's tools, at its right: they are of no use mid-drag, and the dragged tag sits below the pointer. */
 .label {
-  margin: 2px 8px 6px;
-  padding: 3px 8px;
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  max-width: calc(100% - 24px);
+  @include truncate;
+  padding: 2px 8px;
   border-radius: var(--cs-radius-sm);
   font-size: var(--cs-text-tiny);
-  line-height: 1.35;
+  font-weight: 500;
+  line-height: 16px;
   color: var(--cs-text-secondary);
   background: var(--cs-surface-raised);
-  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--cs-border-strong);
 
-  .lit > & {
-    color: var(--cs-accent-text);
+  .lit > .pin > & {
+    color: var(--cs-surface-raised);
+    background: var(--cs-accent-solid);
+    box-shadow: none;
   }
+}
+
+/* The dragged thread: its title on a small raised tag, off screen but drawn, for the drag's image. */
+.ghost {
+  position: fixed;
+  top: -200px;
+  left: 0;
+  max-width: 220px;
+  @include truncate;
+  padding: 4px 10px;
+  border-radius: var(--cs-radius-md);
+  font: 500 var(--cs-text-small) / 16px var(--cs-font-sans, system-ui);
+  color: var(--cs-text-primary);
+  background: var(--cs-surface-raised);
+  box-shadow: 0 0 0 1px var(--cs-border-strong);
 }

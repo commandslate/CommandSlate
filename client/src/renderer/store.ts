@@ -360,6 +360,10 @@ export type OutsideLevel = "read" | "ask" | "full";
 
 export type State = {
   status: EngineStatus | null;
+  /** A thread with no project leaving for a project with files of its own: asked whether they move with it (home1). */
+  movingFiles: MovingFiles | null;
+  /** Create project from thread's dialog, while open (home1). */
+  creatingProject: CreatingProject | null;
   /** Paired remote environments and their live connection statuses (env1). */
   environments: EnvironmentStatus[];
   /** The code of a pairing link the OS just opened, until Settings > Environments has taken it (env1). */
@@ -703,6 +707,8 @@ export const THREAD_TABS: readonly Surface[] = ["files", "terminal", "git", "bro
 
 let state: State = {
   status: null,
+  movingFiles: null,
+  creatingProject: null,
   environments: [],
   pairLinkCode: null,
   requestsChanged: 0,
@@ -6030,20 +6036,43 @@ export async function startProjectlessThread(): Promise<void> {
  * Why [thread] cannot move to another project, or null when it can: the
  * engine's rule (threads_home::why_not_movable), said before it is asked.
  * Checkouts belong to a project's repos, so only a thread with none moves.
+ * A thread with no project (it says ownFiles) is the exception: the repos it
+ * made in its own folder are its files, and it moves only once it has some.
  */
 export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
   if (thread.parentId) return l10n.projectless.notMovableSub;
-  if ((thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0) return l10n.projectless.notMovableRepos;
+  if (thread.ownFiles === false) return l10n.projectless.notMovableEmpty;
+  const repos = (thread.ownFiles === undefined && (thread.folders?.length ?? 0) > 0) || (thread.worktrees?.length ?? 0) > 0;
+  if (repos) return l10n.projectless.notMovableRepos;
   if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
   if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
   return null;
 }
 
 /**
- * A new project made from [threadId] at once, with no dialog: named from the
- * thread's title (renamed later if the operator wants), its folder made where
- * New project makes one, and the thread moved into it. A thread that cannot
- * move (whyNotMovable) is refused before anything is made.
+ * What a thread is about, to name a project from: its title once it has a
+ * real one; else its first message, so an untitled thread's project is not
+ * named "New thread"; else nothing.
+ */
+async function briefOfThread(record: ThreadRecord | undefined, workspaceDir: string, threadId: string): Promise<string> {
+  const title = record?.title?.trim();
+  if (title && !record?.provisionalTitle) return title;
+  const shown = state.chat?.threadId === threadId ? state.chat.messages : null;
+  const messages =
+    shown ??
+    (await ask({ type: "readThreadChat", workspaceDir, threadId, limit: 2000 }, "threadChat").then(
+      (r) => r.messages ?? [],
+      () => [],
+    ));
+  return messages.find((m) => m.kind === "user" && m.text.trim())?.text ?? "";
+}
+
+/**
+ * Create project from thread: asks the name, filled in from the thread at
+ * once (projectNameOf its title or first message, else Untitled project) and
+ * then from the quick model's best name unless the operator has typed one,
+ * and, for a thread with files of its own, whether they go with it. A thread
+ * that cannot move (whyNotMovable) is refused before anything is asked.
  */
 export async function createProjectFromThread(threadId: string, from: string): Promise<void> {
   const threads = state.spaceThreads[from] ?? (state.workspaceDir === from ? state.threads : []);
@@ -6054,7 +6083,36 @@ export async function createProjectFromThread(threadId: string, from: string): P
     notify("error", [l10n.projectless.notMoved(title, why)]);
     return;
   }
-  const name = projectNameOf(title);
+  const brief = await briefOfThread(record, from, threadId);
+  const name = brief ? projectNameOf(brief) : l10n.projectless.untitledProject;
+  set({ creatingProject: { threadId, from, title, name, edited: false, names: null, files: record?.ownFiles ? true : null } });
+  const names = await suggestProjectNames(brief, record?.provider);
+  const open = state.creatingProject;
+  if (!open || open.threadId !== threadId) return;
+  set({ creatingProject: { ...open, names, name: open.edited || !names[0] ? open.name : names[0] } });
+}
+
+/** Create project from thread's dialog: the name as it stands, the quick model's names (null while it thinks), and whether the thread's files go too (null: it has none). */
+export type CreatingProject = { threadId: string; from: string; title: string; name: string; edited: boolean; names: string[] | null; files: boolean | null };
+
+/** The operator's edit of the open Create project from thread dialog. */
+export function editCreatingProject(change: { name?: string; files?: boolean }): void {
+  const open = state.creatingProject;
+  if (!open) return;
+  set({ creatingProject: { ...open, ...change, edited: open.edited || change.name !== undefined } });
+}
+
+/**
+ * The operator's yes, or with [create] false their no, to Create project from
+ * thread: the project made by the name they settled on, its folder made where
+ * New project makes one, and the thread moved into it, its files with it as
+ * they chose.
+ */
+export async function answerCreatingProject(create: boolean): Promise<void> {
+  const open = state.creatingProject;
+  set({ creatingProject: null });
+  if (!open || !create) return;
+  const name = open.name.trim() || l10n.projectless.untitledProject;
   let workspaceDir: string;
   try {
     workspaceDir = await createWorkspace([], name, await newSpaceFolder(name));
@@ -6062,7 +6120,22 @@ export async function createProjectFromThread(threadId: string, from: string): P
     notify("error", [l10n.projectless.notCreated(name, failureReason(e))]);
     return;
   }
-  await moveThreadToProject(threadId, from, workspaceDir);
+  const files: FilesChoice | undefined = open.files === null ? undefined : open.files ? "move" : "reference";
+  await moveThreadToProject(open.threadId, open.from, workspaceDir, files);
+}
+
+/** What becomes of a thread's own files as it leaves the Threads section (home1). */
+export type FilesChoice = "move" | "reference";
+
+/** The files question open for a thread leaving the Threads section for the project [to]. */
+export type MovingFiles = { threadId: string; from: string; to: string; title: string; project: string };
+
+/** The operator's answer to the files question: the move goes on as asked, or with no answer, nothing moves. */
+export async function answerMovingFiles(files: FilesChoice | null): Promise<void> {
+  const asked = state.movingFiles;
+  set({ movingFiles: null });
+  if (!asked || !files) return;
+  await moveThreadToProject(asked.threadId, asked.from, asked.to, files);
 }
 
 /** Takes [threadId] out of its project [from], into the Threads section (home1). */
@@ -6080,23 +6153,36 @@ export async function moveThreadToThreads(threadId: string, from: string): Promi
 /**
  * Moves [threadId] from workspace [from] into the project [to] (home1) and
  * opens it there. Refused with why when it cannot move; its next turn starts
- * a fresh session briefed with the conversation.
+ * a fresh session briefed with the conversation. A thread with no project
+ * and files of its own is asked first whether they go with it ([files]).
  */
-export async function moveThreadToProject(threadId: string, from: string, to: string): Promise<void> {
-  const record = threadById(state.threads, threadId) ?? state.spaceThreads[from]?.find((t) => t.id === threadId);
+export async function moveThreadToProject(threadId: string, from: string, to: string, files?: FilesChoice): Promise<void> {
+  const record = state.spaceThreads[from]?.find((t) => t.id === threadId) ?? threadById(state.threads, threadId);
   const space = state.workspaces.find((w) => w.workspaceDir === to);
   const project = space?.threadsHome ? l10n.projectless.heading : (space?.label ?? "");
+  const title = record?.title ?? "";
+  const leavesHome = !space?.threadsHome;
+  if (leavesHome && record?.ownFiles && !files) {
+    set({ movingFiles: { threadId, from, to, title, project } });
+    return;
+  }
+  let filesAt: string | undefined;
   try {
-    await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to }, "threadMovedToSpace");
+    const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
+    filesAt = moved.filesAt;
   } catch (e) {
-    notify("error", [l10n.projectless.notMoved(record?.title ?? "", failureReason(e))]);
+    // The thread made files since the list was read: asked now.
+    if (e instanceof Refused && e.code === "filesChoice") set({ movingFiles: { threadId, from, to, title, project } });
+    else notify("error", [l10n.projectless.notMoved(title, failureReason(e))]);
     return;
   }
   selectWorkspace(to);
   await loadThreads();
   void loadWorkingWorkspaces();
+  if (filesAt) void loadWorkspaces();
   selectThread(threadId);
-  notify("success", [l10n.projectless.moved(record?.title ?? "", project)]);
+  const where = filesAt ? (files === "move" ? l10n.projectless.filesMoved(filesAt) : l10n.projectless.filesKept(filesAt)) : null;
+  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : [])]);
 }
 
 /**
