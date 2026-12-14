@@ -627,6 +627,30 @@ export const ThreadsSectionDragOverProject: Story = {
   },
 };
 
+/** Over a project's rows, not only its head: the whole project is outlined and its head's line names the move. */
+export const ThreadsSectionDragOverProjectRows: Story = {
+  parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
+  play: async ({ canvasElement }) => {
+    // The project's body, under its head: its pages, team and threads.
+    await dragOver(canvasElement, "t-chat-sketch", () => canvasElement.querySelector(`[data-move-to="${PERSONAL.workspaceDir}"] > :last-child`));
+    const lit = await waitFor(() => canvasElement.querySelector('[data-move-over="move"]') ?? Promise.reject(new Error("not lit")));
+    await expect(lit.getAttribute("data-move-to")).toBe(PERSONAL.workspaceDir);
+    await expect(lit.textContent).toContain(l10n.projectless.dropHere(PERSONAL.label));
+  },
+};
+
+/** A chat that has made nothing yet, dragged over a project: it says why it stays in Threads. */
+export const ThreadsSectionRefusesNothingMade: Story = {
+  parameters: mocked({
+    store: () => homeStore(HOME_THREADS.map((t) => (t.id === "t-chat-sketch" ? { ...t, ownFiles: false } : t)), true, { settings: ALL_ROWS }),
+  }),
+  play: async ({ canvasElement }) => {
+    await dragOver(canvasElement, "t-chat-sketch", () => headOf(canvasElement, PERSONAL.name)?.closest("[data-move-to]") ?? null);
+    const refused = await waitFor(() => canvasElement.querySelector('[data-move-over="refused"]') ?? Promise.reject(new Error("not refused")));
+    await expect(refused.textContent).toContain(l10n.projectless.notMovableEmpty);
+  },
+};
+
 /** Let go on the project's head, the thread is asked to move there. */
 export const ThreadsSectionDropMoves: Story = {
   parameters: mocked({
@@ -702,24 +726,27 @@ export const ThreadsSectionCreateProject: Story = {
   },
 };
 
-/** Clicked: the project is made named from the thread, and the thread asked to move into it; no dialog opens. */
+/** Clicked: the name is asked, filled in from the thread; Create project makes it and moves the thread in. */
 export const ThreadsSectionCreateProjectClicked: Story = {
   parameters: ThreadsSectionCreateProject.parameters,
   play: async ({ canvasElement }) => {
     const menu = await threadMenu(canvasElement, "t-chat-sketch");
     await userEvent.click(menu.querySelector<HTMLButtonElement>('[data-action="create-project-from-thread"]')!);
+    const dialog = await waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]') ?? Promise.reject(new Error("no dialog")));
+    await expect(dialog.querySelector<HTMLInputElement>('[data-field="project-name"]')?.value).toBe("Sketch A CLI");
+    await expect((window as { created?: unknown }).created).toBeUndefined();
+    await userEvent.click(dialog.querySelector<HTMLButtonElement>('[data-action="create-project"]')!);
     await waitFor(() => expect((window as { moved?: { toWorkspaceDir: string } }).moved?.toWorkspaceDir).toBe(workspaceDir("sketch-a-cli")));
     await expect((window as { created?: { name?: string } }).created?.name).toBe("Sketch A CLI");
-    await expect(document.querySelector('[data-panel="new-space"], [role="dialog"]')).toBeNull();
   },
 };
 
-/** A project's thread with repos: both items are there, disabled, saying why. */
+/** A project's thread with repos: neither item is offered. */
 export const ThreadMenuCreateProjectRefused: Story = {
   parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
   play: async ({ canvasElement }) => {
     const menu = await threadMenu(canvasElement, THREAD_WORKING.id);
-    await expect(menu.querySelector('[data-action="create-project-from-thread"]')).toBeDisabled();
-    await expect(menu.textContent).toContain(l10n.projectless.notMovableRepos);
+    await expect(menu.querySelector('[data-action="create-project-from-thread"]')).toBeNull();
+    await expect(menu.querySelector('[data-action="move-to-project"]')).toBeNull();
   },
 };
