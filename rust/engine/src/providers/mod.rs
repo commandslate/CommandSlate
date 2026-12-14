@@ -359,6 +359,19 @@ pub fn set_tuning(
     Ok(tuning(workspace_dir, pane, provider))
 }
 
+/// [pane]'s stored pick, as it is, from [from]'s file into [to]'s: a thread
+/// moved to another workspace runs on what it ran on.
+pub fn carry_tuning(from: &Path, to: &Path, pane: &str) {
+    let Some(entry) = read_tuning(from).get(pane).cloned() else { return };
+    let mut all = read_tuning(to);
+    all.insert(pane.into(), entry);
+    let file = tuning_file(to);
+    let tmp = file.with_extension(format!("json.tmp-{}", std::process::id()));
+    if fs::write(&tmp, dart_json_indented(&Value::Object(all))).is_ok() {
+        let _ = fs::rename(&tmp, &file);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

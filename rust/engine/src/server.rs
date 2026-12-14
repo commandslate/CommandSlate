@@ -66,6 +66,7 @@ mod teammate_bar;
 mod teammate_cli;
 mod thread_chat_read;
 mod thread_move;
+mod threads_home;
 mod tunnels;
 mod turn_queue;
 mod upgrade;
@@ -1816,6 +1817,8 @@ impl Engine {
             | "nameThread"
             | "nameProject"
             | "ensureModSpace"
+            | "ensureThreadsHome"
+            | "moveThreadToSpace"
             | "askHook"
             | "routeRequest"
             | "stopRoute"
@@ -2315,6 +2318,7 @@ impl Engine {
             "nameThread" => self.name_thread(cid, m, rid).await,
             "nameProject" => self.name_project(cid, m, rid).await,
             "ensureModSpace" => self.ensure_mod_space(cid, rid).await,
+            "ensureThreadsHome" | "moveThreadToSpace" => self.threads_home(cid, kind, m, rid).await,
             "askHook" => self.ask_hook(cid, m, rid).await,
             "routeRequest" => self.route_request(cid, m, rid).await,
             "stopRoute" => {

@@ -741,6 +741,23 @@ pub fn insert_record(workspace_dir: &Path, record: Value) -> Result<Value, Write
     })
 }
 
+/// Writes the record of a thread moved here from another workspace of this
+/// engine (home1), whose folder is in place already: refused when a record
+/// here has its id.
+pub fn insert_record_moved(workspace_dir: &Path, record: Value) -> Result<Value, WriteError> {
+    let id = record.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+    if !valid_thread_id(&id) {
+        return Err((crate::wire::ERROR_BAD_REQUEST, format!("bad thread id {id}")));
+    }
+    change_threads(workspace_dir, |records| {
+        if records.iter().any(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str())) {
+            return Err((crate::wire::ERROR_THREADS_UNREADABLE, format!("thread {id} exists")));
+        }
+        let record = edited(record, |_| {});
+        push_record(workspace_dir, records, record)
+    })
+}
+
 fn valid_thread_id(id: &str) -> bool {
     !id.is_empty() && id != "." && id != ".." && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }

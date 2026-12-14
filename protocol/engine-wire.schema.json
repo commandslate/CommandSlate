@@ -645,6 +645,11 @@
       "description": "ensureModSpace: the Mod Space, made on the first ask for a mod, so every mod thread starts there."
     },
     {
+      "value": "home1",
+      "x-rust": "CAP_THREADS_HOME",
+      "description": "ensureThreadsHome and moveThreadToSpace: threads with no project, in a workspace the engine makes on the first ask and lists as threadsHome, and a thread with no repos moved from one workspace to another."
+    },
+    {
       "value": "hook1",
       "x-rust": "CAP_PLUGIN_HOOKS",
       "description": "askHook: the installed plugins asked at one of the engine's hooks."
@@ -1045,7 +1050,8 @@
         "mirroredFrom": { "type": "string", "description": "Computer name that mirrors this space here; when set, its definition is read-only on this host (env1)." },
         "hidden": { "type": "boolean", "description": "A mirror its source keeps off this computer's space list (mirrorWorkspace's hidden) and that has no threads here; the app leaves it out." },
         "orphanedRepos": { "type": "array", "items": { "type": "string" }, "description": "Local paths of clones removed from the source space; kept on disk for the host user to clean up (env1)." },
-        "modSpace": { "type": "boolean", "description": "The Mod Space, where every mod is built; the app draws its icon itself when it has none of its own." }
+        "modSpace": { "type": "boolean", "description": "The Mod Space, where every mod is built; the app draws its icon itself when it has none of its own." },
+        "threadsHome": { "type": "boolean", "description": "home1: where threads with no project live. The app never draws it as a project: its threads are the Threads section." }
       },
       "required": ["name", "label", "workspaceDir", "folders"]
     },
@@ -2117,7 +2123,8 @@
             "from": { "type": "string", "description": "The provider it was moved from." },
             "to": { "type": "string", "description": "The provider it was moved to." },
             "computer": { "type": "string", "description": "tmove1: the thread was moved here from this computer (importThread); from and to are then the same provider." },
-            "toComputer": { "type": "string", "description": "tmove1: this computer, as the one it was moved from calls it; absent when that one did not say." }
+            "toComputer": { "type": "string", "description": "tmove1: this computer, as the one it was moved from calls it; absent when that one did not say." },
+            "project": { "type": "string", "description": "home1: the thread was moved into this project (moveThreadToSpace); from and to are then the same provider." }
           },
           "required": ["from", "to"]
         },
@@ -3821,6 +3828,21 @@
       "type": "ensureModSpace",
       "description": "The Mod Space (modsp1), the one space every mod is built in, made when there is none yet: as \"Mod Space\", rooted at Mod Space/ in the folder new workspaces go in. A thread that makes a mod starts there. Replies modSpace.",
       "properties": {}
+    },
+    {
+      "type": "ensureThreadsHome",
+      "description": "The Threads home (home1), the workspace threads with no project live in, made when there is none yet, rooted under the engine's data and never shared. Replies threadsHome.",
+      "properties": {}
+    },
+    {
+      "type": "moveThreadToSpace",
+      "description": "Move a thread to another workspace of this engine (home1): its record, its folder, its side chats and its model pick; its next turn goes out in a fresh session briefed with the conversation. Only a top-level thread with no repos, worktrees or sub-threads, not a teammate's, moves (badRequest says why); one on a turn is refused as chatUnavailable. Replies threadMovedToSpace.",
+      "properties": {
+        "workspaceDir": { "type": "string", "description": "The workspace the thread is in." },
+        "threadId": { "type": "string" },
+        "toWorkspaceDir": { "type": "string", "description": "The workspace it goes to." }
+      },
+      "required": ["workspaceDir", "threadId", "toWorkspaceDir"]
     },
     {
       "type": "askHook",
@@ -6801,6 +6823,25 @@
         "names": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["names"]
+    },
+    {
+      "type": "threadsHome",
+      "description": "The answer to ensureThreadsHome: the home's workspace dir, and whether this ask made it.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "created": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "created"]
+    },
+    {
+      "type": "threadMovedToSpace",
+      "description": "The answer to moveThreadToSpace: the thread's record as the workspace it went to keeps it.",
+      "properties": {
+        "workspaceDir": { "type": "string", "description": "The workspace it left." },
+        "toWorkspaceDir": { "type": "string" },
+        "thread": { "$ref": "#/$defs/ThreadRecord" }
+      },
+      "required": ["workspaceDir", "toWorkspaceDir", "thread"]
     },
     {
       "type": "modSpace",

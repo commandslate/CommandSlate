@@ -142,6 +142,7 @@ pub mod thread_removal;
 pub mod thread_setup;
 pub mod thread_state;
 pub mod threads;
+pub mod threads_home;
 pub mod tls;
 pub mod tool_approvals;
 pub mod transcript;

@@ -192,6 +192,7 @@ export const CAPABILITIES = [
   "name1",
   "pname1",
   "modsp1",
+  "home1",
   "hook1",
   "route1",
   "prtext1",
@@ -415,6 +416,11 @@ export type Workspace = {
    * it has none of its own.
    */
   modSpace?: boolean;
+  /**
+   * home1: where threads with no project live. The app never draws it as a
+   * project: its threads are the Threads section.
+   */
+  threadsHome?: boolean;
 };
 
 /**
@@ -2110,6 +2116,11 @@ export type ChatMessage = {
      * that one did not say.
      */
     toComputer?: string;
+    /**
+     * home1: the thread was moved into this project (moveThreadToSpace); from
+     * and to are then the same provider.
+     */
+    project?: string;
   };
   /**
    * readThreadChat only, on a relay message. The operator made the thread a
@@ -5200,6 +5211,43 @@ export type EnsureModSpaceRequest = {
    * Echoes the request it answers; absent on a notice.
    */
   id?: number;
+};
+
+/**
+ * The Threads home (home1), the workspace threads with no project live in, made
+ * when there is none yet, rooted under the engine's data and never shared.
+ * Replies threadsHome.
+ */
+export type EnsureThreadsHomeRequest = {
+  type: "ensureThreadsHome";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+};
+
+/**
+ * Move a thread to another workspace of this engine (home1): its record, its
+ * folder, its side chats and its model pick; its next turn goes out in a fresh
+ * session briefed with the conversation. Only a top-level thread with no repos,
+ * worktrees or sub-threads, not a teammate's, moves (badRequest says why); one
+ * on a turn is refused as chatUnavailable. Replies threadMovedToSpace.
+ */
+export type MoveThreadToSpaceRequest = {
+  type: "moveThreadToSpace";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  /**
+   * The workspace the thread is in.
+   */
+  workspaceDir: string;
+  threadId: string;
+  /**
+   * The workspace it goes to.
+   */
+  toWorkspaceDir: string;
 };
 
 /**
@@ -8960,6 +9008,8 @@ export type Request =
   | NameThreadRequest
   | NameProjectRequest
   | EnsureModSpaceRequest
+  | EnsureThreadsHomeRequest
+  | MoveThreadToSpaceRequest
   | AskHookRequest
   | RouteRequestRequest
   | StopRouteRequest
@@ -11111,6 +11161,38 @@ export type ProjectNamesReply = {
 };
 
 /**
+ * The answer to ensureThreadsHome: the home's workspace dir, and whether this
+ * ask made it.
+ */
+export type ThreadsHomeReply = {
+  type: "threadsHome";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  created: boolean;
+};
+
+/**
+ * The answer to moveThreadToSpace: the thread's record as the workspace it went
+ * to keeps it.
+ */
+export type ThreadMovedToSpaceReply = {
+  type: "threadMovedToSpace";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  /**
+   * The workspace it left.
+   */
+  workspaceDir: string;
+  toWorkspaceDir: string;
+  thread: ThreadRecord;
+};
+
+/**
  * The answer to ensureModSpace: the Mod Space's workspace dir, and whether this
  * ask made it.
  */
@@ -12830,6 +12912,8 @@ export type Reply =
   | DataRowsReply
   | ThreadNameReply
   | ProjectNamesReply
+  | ThreadsHomeReply
+  | ThreadMovedToSpaceReply
   | ModSpaceReply
   | HookAnswersReply
   | ProjectRouteReply
