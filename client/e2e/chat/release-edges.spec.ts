@@ -935,9 +935,32 @@ for (const harness of HARNESSES) {
           const tag = page.locator("[data-move-over] [role=status]").first();
           const said = (await tag.isVisible({ timeout: 3_000 }).catch(() => false)) ? (await tag.innerText()).trim() : null;
           await shot(`m dragging ${id}`);
+          // A resting pointer keeps firing dragover in a real drag; this one fires only on a move. Without a fresh one
+          // just before the release, the page reads the drag as last seen outside and pops the thread into a window.
+          await page.mouse.move(box.x + box.width / 2, box.y + 18, { steps: 3 });
+          // Main judges a drag out of the window by the OS pointer (main.ts dragOut), which Playwright's mouse never
+          // moves: it sits wherever the operator's own mouse is. Point main at the drop, as a real drag would leave it.
+          await slate.app.evaluate(({ screen, BrowserWindow }, at) => {
+            const win = BrowserWindow.getAllWindows().find((w) => w.isVisible()) ?? BrowserWindow.getAllWindows()[0]!;
+            const c = win.getContentBounds();
+            const point = { x: Math.round(c.x + at.x), y: Math.round(c.y + at.y) };
+            const real = screen.getCursorScreenPoint.bind(screen);
+            screen.getCursorScreenPoint = () => point;
+            setTimeout(() => void (screen.getCursorScreenPoint = real), 3_000);
+          }, { x: box.x + box.width / 2, y: box.y + 18 });
           await page.mouse.up();
+          // A drop on a project, refused or not, must not read as a drag out of the window and pop the thread into its
+          // own window. Should it, record it and put the thread back, so the checks after this one still have its chat.
+          const popped = page.getByText("This thread is in its own window").filter({ visible: true }).first();
+          if (await popped.isVisible({ timeout: 2_500 }).catch(() => false)) {
+            await shot(`m popped out ${id}`);
+            popOuts.push(`${id} popped into its own window after a drop that said: ${said ?? "(nothing)"}`);
+            await page.getByRole("button", { name: "Put back", exact: true }).filter({ visible: true }).first().click();
+            await expect(popped).toBeHidden({ timeout: 10_000 });
+          }
           return said;
         };
+        const popOuts: string[] = [];
         const notices = () => page.locator("[data-notice]").filter({ visible: true }).allInnerTexts();
         /** The workspace [ws]'s own file (data/workspaces/<ws>/workspace.json), where a project lists its folders. */
         const workspaceFile = (ws: string | undefined) => {
@@ -952,6 +975,7 @@ for (const harness of HARNESSES) {
             const wsBefore = homeOf();
             const said = await drag(mThread!);
             await page.waitForTimeout(3_000);
+            ev.push(...popOuts.slice(-1).filter((p) => p.startsWith(mThread!)));
             const shown = await notices();
             ev.push(`drop zone said: ${JSON.stringify(said)}; notices: ${JSON.stringify(shown)}; files question: ${await page.locator("[data-action=files-move]").count()}`);
             if (await page.locator("[data-action=files-move]").count()) await page.locator("[data-action=files-move]").click();
@@ -969,6 +993,7 @@ for (const harness of HARNESSES) {
             const wsBefore = homeOf();
             const said = await drag(mThread!);
             ev.push(`drop zone said: ${JSON.stringify(said)}`);
+            ev.push(...popOuts.slice(-1).filter((p) => p.startsWith(mThread!)));
             const files = page.locator("[data-action=files-move]");
             if (await files.isVisible({ timeout: 5_000 }).catch(() => false)) {
               ev.push(`files question: ${(await page.locator("[role=dialog]").last().innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
@@ -993,6 +1018,10 @@ for (const harness of HARNESSES) {
               expect(onThread(folderM, mThread), "its folder still on it").toBe(true);
               expect(wsJson.toLowerCase(), "the project lists the folder where it is").toContain(realpathSync(folderM).toLowerCase());
             }
+          });
+          await check("m. a drop onto a project never pops the thread into its own window", async (ev) => {
+            ev.push(popOuts.length ? popOuts.join("; ") : "no drop popped the thread out");
+            expect(popOuts, "a refused or accepted drop is not a drag out of the window").toEqual([]);
           });
           await check("m. after the drag, the thread takes a real turn in its folder", async (ev) => {
             const row = page.locator(`[data-thread="${mThread}"]`).filter({ visible: true }).first();
@@ -1019,7 +1048,15 @@ for (const harness of HARNESSES) {
             const control = threadRows(scratch.data).find((r) => r.record.id !== mThread && r.record.id !== threadId && existsSync(join(scratchHome, String(r.record.id), "scratch-note.txt")));
             ev.push(`control thread: ${control?.record.id} in ${control?.workspace}`);
             expect(control, "the note is in a thread's own scratch folder").toBeTruthy();
-            const said = await drag(String(control!.record.id));
+            // ownFiles is worked out when the engine lists the threads, so a note written just now can read as nothing
+            // made until the next listing: drag again a few times, and record how long the flag lagged the file.
+            const madeAt = Date.now();
+            let said = await drag(String(control!.record.id));
+            for (let i = 0; i < 4 && /not made anything/i.test(said ?? ""); i++) {
+              ev.push(`drop zone said ${JSON.stringify(said)} ${Math.round((Date.now() - madeAt) / 1000)} s after the note was made; dragging again`);
+              await page.waitForTimeout(8_000);
+              said = await drag(String(control!.record.id));
+            }
             ev.push(`drop zone said: ${JSON.stringify(said)}`);
             const files = page.locator("[data-action=files-move]");
             await expect(files, "the files question").toBeVisible({ timeout: 15_000 });
