@@ -31,7 +31,7 @@ import type { State, ThreadWork } from "../../src/renderer/store.ts";
 import { emitBridgeEvent, SAMPLE_MACHINE, updateStore, type BridgeMock } from "../mocks/index.ts";
 import { READY, RESOURCES } from "../mocks/sampleBoard.ts";
 import { PROVIDERS } from "./sidebar.tsx";
-import { NORTHWIND, ROOT } from "./stage.ts";
+import { NORTHWIND, ROOT, STILLS_SETTINGS } from "./stage.ts";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -976,7 +976,7 @@ export function shipStore(name: MomentName): Partial<State> {
     deckHidden: false,
     deckMax: false,
     sidebarOpen: true,
-    settings: { themeMode: "dark" },
+    settings: STILLS_SETTINGS,
     providers: PROVIDERS,
     tuning: {
       type: "tuning",

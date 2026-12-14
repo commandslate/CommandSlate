@@ -187,7 +187,7 @@ The website's three product pictures, taken the same way as the thread suite
 demo repo and three threads working at once, with real tokens on Sonnet
 (`CS_STILLS_MODEL` names another; `CS_STILLS_TURN_S` bounds a turn, 900 by
 default), on the Default theme in dark (`STILLS_LOOK` in e2e/harness.ts) with no backdrop and the
-Standard thread rows, the app's default (`STILLS_ROWS`), and the sidebar's Team row (`STILLS_SIDEBAR`),
+One line thread rows (`STILLS_ROWS`; the staged stills' samples pin the same, `STILLS_SETTINGS` in .storybook/samples/stage.ts), and the sidebar's Team row (`STILLS_SIDEBAR`),
 as every stills spec has them; the space's Scoper scopes one idea on Haiku, so
 it sits under Team with its proposal. The demo repo is
 `orrery` (`e2e/stills/demo.ts`, shared by all three specs): a launch-window
