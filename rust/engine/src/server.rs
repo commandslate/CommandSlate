@@ -6367,23 +6367,43 @@ impl Engine {
     }
 
     /// Relaunches chat [sid] once its asking turn ends, so its launch carries
-    /// the repo just put on the thread, and tells it [line].
+    /// the repo just put on the thread, and tells it [line]. The relaunch is
+    /// a wake (wake1) with [line] its first send: a send made while the chat
+    /// is ended and started again waits behind it and goes to the new chat,
+    /// where it went to the one being ended and was lost. An idle chat's
+    /// relaunch is begun before this returns, so before the add is answered.
     fn relaunch_with_repo(self: &Arc<Self>, given: &str, workspace: &Path, target: &ChatTarget, sid: String, line: String) {
         let (eng, given, workspace, target) = (self.clone(), given.to_string(), workspace.to_path_buf(), target.clone());
+        let record = threads::relay_turn_line(&target.provider, &line, &threads::dart_utc_now());
+        let relay = WakeSend { client_id: None, accepted: Instant::now(), turn: WakeTurn::Thread { record, text: line, now: false } };
+        // Begins the relaunch when [sid] is idle: None once begun, else the
+        // relay back to try again.
+        let begin = |eng: &Arc<Self>, target: &ChatTarget, sid: &str, relay: WakeSend| -> Option<WakeSend> {
+            if eng.turn_open(sid) {
+                return Some(relay);
+            }
+            eng.wakes.begin_with(&target.session_key(), relay).err()
+        };
+        if self.live_chat(&target).as_deref() != Some(sid.as_str()) {
+            return;
+        }
+        let mut waiting = begin(self, &target, &sid, relay);
         tokio::spawn(async move {
-            // The asking turn ends first: the tool's answer tells the agent to.
+            // The asking turn ends first (the tool's answer tells the agent
+            // to), and a send's launch in flight hands its turns over.
+            while let Some(relay) = waiting {
+                tokio::time::sleep(PANE_POLL).await;
+                if eng.live_chat(&target).as_deref() != Some(sid.as_str()) {
+                    return;
+                }
+                waiting = begin(&eng, &target, &sid, relay);
+            }
+            // A turn begun just before the relaunch was: it ends first, its sends held.
             while eng.turn_open(&sid) {
                 tokio::time::sleep(PANE_POLL).await;
             }
-            if eng.live_chat(&target).as_deref() != Some(sid.as_str()) {
-                return;
-            }
             eng.terminate(&sid).await;
-            let Ok(sid) = eng.start_chat(&workspace, &target).await else {
-                return;
-            };
-            eng.serve_pane(&given, &workspace, &target, &sid);
-            let _ = eng.relay_turn(&workspace, &target, &sid, &line).await;
+            eng.clone().wake(given, workspace, target.clone(), None, false).await;
             let st = eng.state.locked();
             eng.announce_chat(&st, &target.thread_id);
         });
