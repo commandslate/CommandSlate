@@ -19,21 +19,27 @@ export function Dialog(props: {
   full?: boolean;
   /** What sits at the far right of the title's row. */
   actions?: ReactNode;
+  /** A row of its own in place of the title's (the title still names the dialog to assistive tech). */
+  head?: ReactNode;
+  /** Its own look on top of the dialog's: a width, a padding. */
+  className?: string;
 }) {
   return createPortal(
     <div className={cx(styles.scrim, (props.wide || props.full) && styles.high)} onMouseDown={props.onClose}>
       <div
-        className={cx(styles.dialog, props.wide && styles.wide, props.full && styles.full)}
+        className={cx(styles.dialog, props.wide && styles.wide, props.full && styles.full, props.className)}
         role="dialog"
         aria-label={props.title}
         onMouseDown={(e) => e.stopPropagation()}
         // Escape closes only the topmost of dialogs opened from one another.
         onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), props.onClose())}
       >
-        <div className={styles.head}>
-          <h2 className={styles.title}>{props.title}</h2>
-          {props.actions}
-        </div>
+        {props.head ?? (
+          <div className={styles.head}>
+            <h2 className={styles.title}>{props.title}</h2>
+            {props.actions}
+          </div>
+        )}
         {props.children}
       </div>
     </div>,
