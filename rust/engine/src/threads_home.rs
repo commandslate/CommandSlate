@@ -184,6 +184,70 @@ fn has_files(dir: &Path) -> bool {
     fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
 }
 
+/// The folders [record] lists that sit loose in the home's root rather than
+/// in its own folder (made before each thread had one), no other thread
+/// listing them: its own files all the same.
+fn strays(home: &Path, records: &[Value], record: &Value) -> Vec<PathBuf> {
+    let id = record.get("id").and_then(Value::as_str).unwrap_or_default();
+    let Some(root) = scratch_of(home, id).and_then(|own| own.parent().map(Path::to_path_buf)) else { return Vec::new() };
+    let root_s = root.to_string_lossy();
+    let ids: Vec<&str> = records.iter().filter_map(|r| r.get("id").and_then(Value::as_str)).collect();
+    let listed_elsewhere = |folder: &str| {
+        records
+            .iter()
+            .filter(|r| r.get("id").and_then(Value::as_str) != Some(id))
+            .any(|r| folders_of(r).iter().any(|f| threads::same_path(f, folder)))
+    };
+    folders_of(record)
+        .into_iter()
+        .filter(|f| {
+            let path = Path::new(f);
+            let loose = path.parent().is_some_and(|p| threads::same_path(&p.to_string_lossy(), &root_s));
+            let named_for_a_thread = path.file_name().is_some_and(|n| ids.contains(&n.to_string_lossy().as_ref()));
+            loose && !named_for_a_thread && path.is_dir() && !listed_elsewhere(f)
+        })
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// Puts home thread [thread_id]'s loose folders ([strays]) into its own
+/// folder, its record and the home's folders following, so it moves as a
+/// thread that made them there would. Answers how many moved.
+pub fn adopt_strays(home: &Path, thread_id: &str) -> Result<usize, String> {
+    let records = threads::read_threads(home)?;
+    let Some(record) = records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id)) else { return Ok(0) };
+    let loose = strays(home, &records, record);
+    let Some(own) = scratch_of(home, thread_id).filter(|_| !loose.is_empty()) else { return Ok(0) };
+    fs::create_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for old in loose {
+        let dest = free(own.join(old.file_name().unwrap_or_default()));
+        fs::rename(&old, &dest).map_err(|e| format!("{} did not move to {}: {e}", old.display(), dest.display()))?;
+        moved.push((old, dest));
+    }
+    let rebase = |folder: &str| moved.iter().fold(folder.to_string(), |f, (old, dest)| rebased(&f, old, dest));
+    threads::update_thread(home, thread_id, |r| {
+        threads::edited(r, |m| {
+            let folders: Vec<Value> = folders_of(&Value::Object(m.clone())).iter().map(|f| Value::String(rebase(f))).collect();
+            m.insert("folders".into(), folders.into());
+            let mut roles = Map::new();
+            for (key, role) in m.get("repoRoles").and_then(Value::as_object).cloned().unwrap_or_default() {
+                roles.insert(crate::worktrees::normalize_folder(&rebase(&key)), role);
+            }
+            m.insert("repoRoles".into(), Value::Object(roles));
+        })
+    })
+    .map_err(|(_, why)| why)?;
+    let data_root = crate::plugin_hooks::data_root_of(home);
+    let home_folders = workspaces::folders(&data_root, home);
+    let rebased_home: Vec<Value> = home_folders.iter().map(|f| Value::String(rebase(f))).collect();
+    if rebased_home.iter().zip(&home_folders).any(|(new, old)| new.as_str() != Some(old.as_str())) {
+        let change = workspaces::Change { folders: Some(rebased_home), ..Default::default() };
+        let _ = workspaces::update(&data_root, &home.to_string_lossy(), change);
+    }
+    Ok(moved.len())
+}
+
 /// [records] as the threads reply serves them: in the home, each says
 /// whether it has made anything yet (`ownFiles`), so the app offers the move
 /// into a project only then. Other workspaces' records go as they are.
@@ -193,11 +257,12 @@ pub fn with_own_files(workspace: &Path, records: Vec<Value>) -> Vec<Value> {
     {
         return records;
     }
+    let all = records.clone();
     records
         .into_iter()
         .map(|mut record| {
             let id = record.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
-            let made = scratch_of(workspace, &id).is_some_and(|own| has_files(&own));
+            let made = scratch_of(workspace, &id).is_some_and(|own| has_files(&own)) || !strays(workspace, &all, &record).is_empty();
             if let Some(fields) = record.as_object_mut() {
                 fields.insert("ownFiles".into(), made.into());
             }
@@ -365,6 +430,12 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
     let (to_root, _) = crate::db::place_of(to);
     if from_root != to_root {
         return Err(refuse(ERROR_BAD_REQUEST, "both workspaces must be this computer's"));
+    }
+    // What it made loose in the home's root goes into its own folder first, so it moves as its own.
+    if !running && scratch_of(from, thread_id).is_some() {
+        if let Err(why) = adopt_strays(from, thread_id) {
+            return Err(refuse(ERROR_BAD_REQUEST, format!("its files could not be gathered into its folder: {why}")));
+        }
     }
     let records = threads::read_threads(from).map_err(|e| refuse(ERROR_THREADS_UNREADABLE, e))?;
     let record = records
@@ -663,6 +734,63 @@ mod tests {
         assert!(workspaces::folders(&data, &home).is_empty(), "the home lets it go");
         assert!(workspaces::folders(&data, &project).iter().any(|f| threads::same_path(f, &dest.to_string_lossy())));
         assert!(!own.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_repo_made_loose_in_the_home_s_root_is_the_thread_s_own_and_moves() {
+        let data = scratch("stray");
+        let (home, project, root, id) = home_project_thread(&data, "Arcade");
+        let own = scratch_of(&home, &id).unwrap();
+        // Made before each thread had a folder: straight in the home's root.
+        let repo = own.parent().unwrap().join("starlight-dodge");
+        fs::create_dir_all(&repo).unwrap();
+        crate::repo_requests::make_repo(&repo.to_string_lossy()).unwrap();
+        fs::write(repo.join("game.js"), "play").unwrap();
+        let repo_s = repo.to_string_lossy().into_owned();
+        crate::repo_requests::link(&data, &home.to_string_lossy(), &home, &repo).unwrap();
+        threads::update_thread(&home, &id, |r| {
+            threads::edited(r, |m| {
+                m.insert("folders".into(), json!([repo_s]));
+                m.insert("repoRoles".into(), json!({crate::worktrees::normalize_folder(&repo_s): "checkout"}));
+            })
+        })
+        .unwrap();
+        let served = with_own_files(&home, threads::read_threads(&home).unwrap());
+        assert_eq!(served[0]["ownFiles"], json!(true), "offered the move");
+
+        // Gathered into its own folder, record and home following, then moved as its own repo.
+        assert_eq!(adopt_strays(&home, &id).unwrap(), 1);
+        let gathered = own.join("starlight-dodge");
+        assert_eq!(fs::read_to_string(gathered.join("game.js")).unwrap(), "play");
+        let records = threads::read_threads(&home).unwrap();
+        assert_eq!(records[0]["folders"], json!([gathered.to_string_lossy()]));
+        assert!(workspaces::folders(&data, &home).iter().any(|f| threads::same_path(f, &gathered.to_string_lossy())));
+        assert_eq!(why_not_movable(&records, &records[0], Some(&own)), None);
+        assert_eq!(adopt_strays(&home, &id).unwrap(), 0, "once");
+
+        let moved = move_thread(&home, &project, &id, "Acme", false, Some(Files::Move)).unwrap();
+        let dest = root.join("starlight-dodge");
+        assert_eq!(fs::read_to_string(dest.join("game.js")).unwrap(), "play");
+        assert_eq!(moved.record["folders"], json!([dest.to_string_lossy()]));
+        assert!(!repo.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_loose_folder_another_thread_lists_is_not_taken() {
+        let data = scratch("stray-shared");
+        let (home, _, _, id) = home_project_thread(&data, "Arcade");
+        let other = threads::create_thread(&home, "Other", Some("claude"), &[], false, false, false, &Map::new()).unwrap();
+        let other = other["id"].as_str().unwrap().to_string();
+        let shared = scratch_of(&home, &id).unwrap().parent().unwrap().join("shared");
+        fs::create_dir_all(&shared).unwrap();
+        let shared_s = shared.to_string_lossy().into_owned();
+        for thread in [&id, &other] {
+            threads::update_thread(&home, thread, |r| threads::edited(r, |m| drop(m.insert("folders".into(), json!([shared_s]))))).unwrap();
+        }
+        assert_eq!(adopt_strays(&home, &id).unwrap(), 0);
+        assert!(shared.exists());
         let _ = fs::remove_dir_all(&data);
     }
 

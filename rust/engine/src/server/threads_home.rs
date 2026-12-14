@@ -41,6 +41,12 @@ impl Engine {
         {
             let (from, to, id) = (from.clone(), to.clone(), id.clone());
             let refused = tokio::task::spawn_blocking(move || {
+                // Loose folders it made in the home's root become its own before the rule is read (adopt_strays).
+                if !running && crate::threads_home::scratch_of(&from, &id).is_some() {
+                    if let Err(why) = crate::threads_home::adopt_strays(&from, &id) {
+                        return Some((ERROR_BAD_REQUEST, format!("its files could not be gathered into its folder: {why}")));
+                    }
+                }
                 let records = threads::read_threads(&from).unwrap_or_default();
                 let record = records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()))?;
                 let own = crate::threads_home::scratch_of(&from, &id);
