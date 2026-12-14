@@ -4792,6 +4792,9 @@ export function queueOfThread(s: State, threadId: string | null): QueuedTurn[] |
 }
 
 async function takeTurn(threadId: string, turn: QueuedTurn, now = false, retried?: PendingSend): Promise<boolean> {
+  // A folder being chosen is asked of the engine first, which then holds this send for the chat it starts again.
+  const picking = pickingFolders;
+  if (picking) await picking.catch(() => undefined);
   const { workspaceDir } = state;
   if (!workspaceDir) return false;
   const { text } = turn;
@@ -5629,6 +5632,9 @@ export const canChooseAnyFolder = (s: State, threadId: string | null | undefined
  * git-inits it; a no leaves it off. The first refusal stops the rest, and is said under the
  * composer as a failed add is.
  */
+/** The folder dialog's answer while it is open: a send made meanwhile goes to the engine after the add it brings. */
+let pickingFolders: Promise<string[]> | null = null;
+
 export async function chooseFoldersForThread(initialise: (folder: string) => Promise<boolean>): Promise<void> {
   const { workspaceDir, threadId } = state;
   if (!workspaceDir || !threadId) return;
@@ -5637,7 +5643,15 @@ export async function chooseFoldersForThread(initialise: (folder: string) => Pro
   const add = (folder: string, yes = false) => ask({ type: "addRepoToThread", workspaceDir, threadId, folder, anywhere: true, initialise: yes || undefined }, "repoAdded");
   let added = 0;
   try {
-    const picked = await bridge.pickFolders({ message: t.chooseFolderMessage, prompt: t.chooseFolderPrompt, many: true });
+    const picking = bridge.pickFolders({ message: t.chooseFolderMessage, prompt: t.chooseFolderPrompt, many: true });
+    pickingFolders = picking;
+    let picked: string[];
+    try {
+      picked = await picking;
+    } finally {
+      // Cleared as the first add is asked, with nothing awaited between: a send waiting on the pick goes after it.
+      if (pickingFolders === picking) pickingFolders = null;
+    }
     for (const folder of picked) {
       try {
         await add(folder);

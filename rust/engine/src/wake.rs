@@ -35,7 +35,15 @@ pub struct Wakes<T> {
     /// A relaunch asked for (a repo changed) that cannot begin yet, as a
     /// launch or a turn is in flight: its relay first, then every send made
     /// since, all for the chat it starts. Locked before `launching`.
-    held: Mutex<HashMap<SessionKey, Vec<T>>>,
+    held: Mutex<HashMap<SessionKey, Held<T>>>,
+}
+
+/// The sends held for a relaunch.
+struct Held<T> {
+    sends: Vec<T>,
+    /// Reserved by a repo change still under way, whose relay is not in
+    /// yet: it goes ahead of these sends, or they are let go if none comes.
+    reserved: bool,
 }
 
 impl<T> Default for Wakes<T> {
@@ -69,8 +77,8 @@ impl<T> Wakes<T> {
     /// and the caller starts it.
     pub fn queue(&self, key: &SessionKey, send: T) -> Queued {
         let mut held = self.held.locked();
-        if let Some(sends) = held.get_mut(key) {
-            sends.push(send);
+        if let Some(waiting) = held.get_mut(key) {
+            waiting.sends.push(send);
             return Queued::Behind;
         }
         let mut all = self.launching.locked();
@@ -93,13 +101,18 @@ impl<T> Wakes<T> {
     /// it is to end.
     pub fn relaunch(&self, key: &SessionKey, relay: T, busy: bool) -> Relaunch {
         let mut held = self.held.locked();
-        if let Some(sends) = held.get_mut(key) {
-            sends.push(relay);
+        if let Some(waiting) = held.get_mut(key) {
+            // The sends reserved for this repo change were made after it: its relay goes first.
+            if std::mem::take(&mut waiting.reserved) {
+                waiting.sends.insert(0, relay);
+                return Relaunch::Held;
+            }
+            waiting.sends.push(relay);
             return Relaunch::Joined;
         }
         let mut all = self.launching.locked();
         if busy || all.contains_key(key) {
-            held.insert(key.clone(), vec![relay]);
+            held.insert(key.clone(), Held { sends: vec![relay], reserved: false });
             return Relaunch::Held;
         }
         all.insert(key.clone(), Launching { sends: vec![relay], prewarm: false });
@@ -114,9 +127,41 @@ impl<T> Wakes<T> {
         if busy || all.contains_key(key) {
             return false;
         }
-        let sends = held.remove(key).unwrap_or_default();
+        let sends = held.remove(key).map(|h| h.sends).unwrap_or_default();
         all.insert(key.clone(), Launching { sends, prewarm: false });
         true
+    }
+
+    /// Holds every send for [key]'s chat from now, while a repo change that
+    /// may relaunch it is under way: `relaunch` puts its relay ahead of
+    /// them, or `release` lets them go. A relaunch held already keeps them.
+    pub fn reserve(&self, key: &SessionKey) {
+        self.held.locked().entry(key.clone()).or_insert(Held { sends: Vec::new(), reserved: true });
+    }
+
+    /// The repo change that reserved [key] relaunched nothing: the sends it
+    /// held go on as any send to the chat, behind a launch in flight or as
+    /// one. True when the caller starts that launch.
+    pub fn release(&self, key: &SessionKey) -> bool {
+        let mut held = self.held.locked();
+        if !held.get(key).is_some_and(|h| h.reserved) {
+            return false;
+        }
+        let sends = held.remove(key).map(|h| h.sends).unwrap_or_default();
+        if sends.is_empty() {
+            return false;
+        }
+        let mut all = self.launching.locked();
+        match all.get_mut(key) {
+            Some(launching) => {
+                launching.sends.extend(sends);
+                false
+            }
+            None => {
+                all.insert(key.clone(), Launching { sends, prewarm: false });
+                true
+            }
+        }
     }
 
     /// Begins a pre-warm's launch for [key]: false when one is in flight
@@ -168,7 +213,7 @@ impl<T> Wakes<T> {
         let held = self.held.locked();
         let all = self.launching.locked();
         let launching = all.get(key).map(|l| l.sends.iter()).into_iter().flatten();
-        launching.chain(held.get(key).into_iter().flatten()).map(read).collect()
+        launching.chain(held.get(key).map(|h| h.sends.iter()).into_iter().flatten()).map(read).collect()
     }
 
     /// Whether any chat is being woken.
