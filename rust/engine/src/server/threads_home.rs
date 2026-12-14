@@ -1,0 +1,107 @@
+// Threads with no project (home1): the engine's end of
+// `crate::threads_home`. `ensureThreadsHome` makes the home on the first
+// ask; `moveThreadToSpace` moves a thread with no repos between workspaces.
+
+use super::*;
+
+impl Engine {
+    pub(super) async fn threads_home(self: &Arc<Self>, cid: u64, kind: &str, m: &Map<String, Value>, rid: Option<Value>) {
+        let answered = if kind == "ensureThreadsHome" { self.ensure_threads_home().await } else { self.move_thread_to_space(m).await };
+        let st = self.state.locked();
+        let reply = match answered {
+            Ok(body) => with_id(msg(body), &rid),
+            Err((code, why)) => coded_error(&rid, code, &why),
+        };
+        self.reply(&st, cid, reply);
+    }
+
+    async fn ensure_threads_home(self: &Arc<Self>) -> Result<Value, (&'static str, String)> {
+        let root = PathBuf::from(&self.config.data_root);
+        let (dir, created) =
+            tokio::task::spawn_blocking(move || crate::threads_home::ensure(&root)).await.map_err(|e| (ERROR_BAD_REQUEST, e.to_string()))??;
+        let dir = dir.to_string_lossy().into_owned();
+        if created {
+            self.tell_workspaces_changed(&dir);
+        }
+        Ok(json!({"type": reply::THREADS_HOME, "workspaceDir": dir, "created": created}))
+    }
+
+    /// `moveThreadToSpace`: its chat, runs and terminals in its folder end
+    /// first (a quiet chat only: one on a turn is refused), then the move.
+    async fn move_thread_to_space(self: &Arc<Self>, m: &Map<String, Value>) -> Result<Value, (&'static str, String)> {
+        let root = PathBuf::from(&self.config.data_root);
+        let text = |key: &str| m.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+        let (dir, to_dir, id) = (text("workspaceDir"), text("toWorkspaceDir"), text("threadId"));
+        let files = crate::threads_home::Files::parse(&text("files"));
+        let from = threads::known_workspace(&root, &dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
+        let to = threads::known_workspace(&root, &to_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
+        let project = crate::workspaces::facts(&root, &to).map(|f| f.label).filter(|l| !l.is_empty()).unwrap_or_else(|| "another project".into());
+        let running = threads::resolve_chat(&from, &id).is_ok_and(|target| self.on_a_turn(&from, &target));
+        // Refused before anything stops, when it cannot move at all.
+        {
+            let (from, to, id) = (from.clone(), to.clone(), id.clone());
+            let refused = tokio::task::spawn_blocking(move || {
+                // A mirrored space is another computer's to move threads into.
+                if let Some(refused) = crate::threads_home::mirrored_refusal(&to) {
+                    return Some(refused);
+                }
+                // Loose folders it made in the home's root become its own before the rule is read (adopt_strays).
+                if !running && crate::threads_home::scratch_of(&from, &id).is_some() {
+                    if let Err(why) = crate::threads_home::adopt_strays(&from, &id) {
+                        return Some((ERROR_BAD_REQUEST, format!("its files could not be gathered into its folder: {why}")));
+                    }
+                }
+                let records = threads::read_threads(&from).unwrap_or_default();
+                let record = records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()))?;
+                let own = crate::threads_home::scratch_of(&from, &id);
+                if let Some(why) = crate::threads_home::why_not_movable(&records, record, own.as_deref()) {
+                    return Some((ERROR_BAD_REQUEST, why.to_string()));
+                }
+                crate::threads_home::files_refusal(&from, &to, &id, files)
+            })
+            .await
+            .unwrap_or(None);
+            if let Some(refused) = refused {
+                return Err(refused);
+            }
+        }
+        if running {
+            return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
+        }
+        // Its quiet chat, and anything else still open in its folders (a home thread's scratch too), end here: they start again from the new one.
+        let dirs: Vec<String> = crate::threads_home::work_dirs(&from, &id).iter().map(|d| d.to_string_lossy().into_owned()).collect();
+        let sids: Vec<String> = {
+            let st = self.state.locked();
+            let chat = format!("chat:{id}:");
+            let open_in = |cwd: &str| !cwd.is_empty() && dirs.iter().any(|d| worktrees::within(cwd, d));
+            st.by_key
+                .iter()
+                .filter(|(key, _)| key.pane_id.starts_with(&chat))
+                .map(|(_, sid)| sid.clone())
+                .chain(st.sessions.values().filter(|s| s.running() && open_in(&s.cwd)).map(|s| s.id.clone()))
+                .collect()
+        };
+        self.end_thread_runs(&from, std::slice::from_ref(&id)).await;
+        for sid in &sids {
+            self.terminate(sid).await;
+        }
+        let moved = {
+            let (from, to, id) = (from.clone(), to.clone(), id.clone());
+            tokio::task::spawn_blocking(move || crate::threads_home::move_thread(&from, &to, &id, &project, false, files))
+                .await
+                .map_err(|e| (ERROR_THREADS_UNREADABLE, e.to_string()))??
+        };
+        let st = self.state.locked();
+        self.announce_thread(&st, &dir, &id);
+        self.announce_thread(&st, &to_dir, &id);
+        drop(st);
+        let mut body = json!({"type": reply::THREAD_MOVED_TO_SPACE, "workspaceDir": dir, "toWorkspaceDir": to_dir, "thread": moved.record});
+        if let Some(at) = moved.files_at {
+            // Its files may have been linked to the project and unlinked from the home.
+            self.tell_workspaces_changed(&to_dir);
+            self.tell_workspaces_changed(&dir);
+            body["filesAt"] = at.into();
+        }
+        Ok(body)
+    }
+}

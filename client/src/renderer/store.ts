@@ -69,7 +69,7 @@ import type {
 } from "../engine/wire.ts";
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
-import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
@@ -360,6 +360,10 @@ export type OutsideLevel = "read" | "ask" | "full";
 
 export type State = {
   status: EngineStatus | null;
+  /** A thread with no project leaving for a project with files of its own: asked whether they move with it (home1). */
+  movingFiles: MovingFiles | null;
+  /** Create project from thread's dialog, while open (home1). */
+  creatingProject: CreatingProject | null;
   /** Paired remote environments and their live connection statuses (env1). */
   environments: EnvironmentStatus[];
   /** The code of a pairing link the OS just opened, until Settings > Environments has taken it (env1). */
@@ -703,6 +707,8 @@ export const THREAD_TABS: readonly Surface[] = ["files", "terminal", "git", "bro
 
 let state: State = {
   status: null,
+  movingFiles: null,
+  creatingProject: null,
   environments: [],
   pairLinkCode: null,
   requestsChanged: 0,
@@ -2292,7 +2298,8 @@ export async function loadWorkspaces(): Promise<void> {
   try {
     const listed = (await ask({ type: "workspaces" }, "workspaces")).workspaces;
     // A space mirrored here that its source keeps off this computer, and has no threads here, is not listed.
-    const workspaces = listed.filter((w) => !w.hidden);
+    // The Threads home (home1) is never named as a space: wherever it shows, it reads as the Threads section.
+    const workspaces = listed.filter((w) => !w.hidden).map((w) => (w.threadsHome ? { ...w, label: l10n.projectless.heading } : w));
     const known = workspaces.some((w) => w.workspaceDir === state.workspaceDir);
     const workspaceDir = known ? state.workspaceDir : (workspaces[0]?.workspaceDir ?? null);
     set({ workspaces, workspacesLoaded: true, workspaceDir, openWorkspaces: keptOpen(state.openWorkspaces, workspaces, workspaceDir) });
@@ -4099,6 +4106,23 @@ export const projectNameFromFolder = (path: string): string =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ") || leaf(path);
 
+/** Repo names that say what part a repo is, not what product it is part of: such a repo's project is named after its owner. */
+const GENERIC_REPO_NAMES = new Set(["app", "web", "api", "frontend", "backend", "client", "server", "site", "mobile"]);
+
+/**
+ * A project's name from a repo link: the repo's ("acme/rate-limiter" is
+ * "Rate Limiter"), or its owner's when the repo's name is generic
+ * ("acme/web" is "Acme"). An scp-style `git@host:owner/repo` reads the same.
+ */
+export function projectNameFromLink(url: string): string {
+  const parts = url.trim().replace(/\/+$/, "").replace(/\.git$/, "").split(/[/:]/).filter(Boolean);
+  const repo = parts.at(-1) ?? "";
+  // The segment before the repo is its owner, unless it is the host itself (a dot or an @ in it).
+  const owner = parts.length > 2 ? parts.at(-2) : undefined;
+  const named = GENERIC_REPO_NAMES.has(repo.toLowerCase()) && owner && !/[.@]/.test(owner) ? owner : repo;
+  return named ? projectNameFromFolder(named) : l10n.spaceSetup.untitled;
+}
+
 /**
  * Names for a new project from what the operator wants built, best first,
  * from the quick model (pname1); none when the engine cannot suggest them.
@@ -4198,6 +4222,24 @@ export async function saveWorkspace(workspaceDir: string, change: { displayName?
   await ask({ type: "updateWorkspace", workspaceDir, ...change }, "workspace");
   await loadWorkspaces();
   if ((change.folders || change.root) && workspaceDir === state.workspaceDir) void refreshWorkspace();
+}
+
+/**
+ * Renames a workspace's folder on disk (wsren1): its root or one of its
+ * folders, every path the app keeps to it following, and the project named
+ * [displayName] too when given. The space in front is read again, as its
+ * threads may name paths in it even when another space's folder moved.
+ * Answers what did not follow the folder, one sentence each: the folder has
+ * moved even when that is not empty.
+ */
+export async function renameWorkspaceFolder(workspaceDir: string, path: string, name: string, displayName?: string): Promise<string[]> {
+  const answer = await ask(
+    { type: "renameWorkspaceFolder", workspaceDir, path, name: name.trim(), ...(displayName !== undefined && { displayName }) },
+    "workspace",
+  );
+  await loadWorkspaces();
+  if (state.workspaceDir) void refreshWorkspace();
+  return answer.notFollowed ?? [];
 }
 
 /** Makes the picture at [path] a workspace's icon; an empty path takes the icon off. */
@@ -5675,11 +5717,15 @@ export async function answerQuestion(requestId: string, answer: { dismissed?: bo
  * Answers the repo the open thread's agent asked to have on the thread, or
  * the project it asked to have made ([addToThread] puts that on it too).
  */
-export async function answerRepoRequest(requestId: string, answer: { accept: boolean; repo?: string; alwaysAllow?: boolean; addToThread?: boolean }): Promise<void> {
+export async function answerRepoRequest(
+  requestId: string,
+  answer: { accept: boolean; repo?: string; alwaysAllow?: boolean; addToThread?: boolean; name?: string },
+): Promise<void> {
   const { workspaceDir, threadId } = state;
   if (!workspaceDir || !threadId) return;
   const asked = state.chat?.repoRequest;
-  const name = asked?.requestId === requestId ? asked.repo.trim() : "";
+  // A project the operator renamed is told by its new name.
+  const name = answer.name?.trim() || (asked?.requestId === requestId ? asked.repo.trim() : "");
   try {
     const answered = await ask({ type: "answerRepoRequest", workspaceDir, threadId, requestId, ...answer }, "repoRequestAnswered");
     set({ sendError: null });
@@ -5987,6 +6033,230 @@ export async function startEmptyThread(workspaceDir: string, groupId?: string): 
   if (state.workspaceDir !== workspaceDir) return;
   await loadThreads();
   selectThread(thread.id);
+}
+
+/** The workspace threads with no project live in (home1), once the first has been started. */
+export const threadsHomeOf = (s: { workspaces: Workspace[] }): Workspace | undefined => s.workspaces.find((w) => w.threadsHome === true);
+
+/** Whether [workspaceDir] is the Threads home rather than a project. */
+export const isThreadsHome = (workspaceDir: string | null | undefined): boolean =>
+  workspaceDir != null && state.workspaces.some((w) => w.threadsHome === true && w.workspaceDir === workspaceDir);
+
+/** Whether the engine keeps threads with no project (home1). */
+export const hasThreadsHome = (s: State): boolean => s.status?.capabilities?.includes("home1") ?? false;
+
+/** The Threads home's dir, made on the first ask. */
+async function ensureThreadsHome(): Promise<string> {
+  const home = threadsHomeOf(state);
+  if (home) return home.workspaceDir;
+  const { workspaceDir } = await ask({ type: "ensureThreadsHome" }, "threadsHome");
+  await loadWorkspaces();
+  return workspaceDir;
+}
+
+/**
+ * A new thread with no project, as a chat app starts one: a plain chat in
+ * the Threads home, with its own folder as scratch, opened at once on what
+ * to work on. It runs on the app-wide defaults, with no team.
+ */
+export async function startProjectlessThread(): Promise<void> {
+  let dir: string;
+  try {
+    dir = await ensureThreadsHome();
+  } catch (e) {
+    notify("error", [l10n.projectless.notStarted(failureReason(e))]);
+    return;
+  }
+  selectWorkspace(dir);
+  await startEmptyThread(dir);
+}
+
+/**
+ * Why [thread] cannot move to another project, or null when it can: the
+ * engine's rule (threads_home::why_not_movable), said before it is asked.
+ * Checkouts belong to a project's repos, so only a thread with none moves.
+ * A thread with no project (it says ownFiles) is the exception: the repos it
+ * made in its own folder are its files, and it moves only once it has some.
+ */
+export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
+  if (thread.parentId) return l10n.projectless.notMovableSub;
+  if (thread.ownFiles === false) return l10n.projectless.notMovableEmpty;
+  const repos = (thread.ownFiles === undefined && (thread.folders?.length ?? 0) > 0) || (thread.worktrees?.length ?? 0) > 0;
+  if (repos) return l10n.projectless.notMovableRepos;
+  if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
+  if (thread.dir === ".") return l10n.projectless.notMovableOwn;
+  if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
+  return null;
+}
+
+/**
+ * What a thread is about, to name a project from: its title once it has a
+ * real one; else its first message, so an untitled thread's project is not
+ * named "New thread"; else nothing.
+ */
+async function briefOfThread(record: ThreadRecord | undefined, workspaceDir: string, threadId: string): Promise<string> {
+  const title = record?.title?.trim();
+  if (title && !record?.provisionalTitle) return title;
+  const shown = state.chat?.threadId === threadId ? state.chat.messages : null;
+  const messages =
+    shown ??
+    (await ask({ type: "readThreadChat", workspaceDir, threadId, limit: 2000 }, "threadChat").then(
+      (r) => r.messages ?? [],
+      () => [],
+    ));
+  return messages.find((m) => m.kind === "user" && m.text.trim())?.text ?? "";
+}
+
+/**
+ * Create project from thread: asks the name, filled in from the thread at
+ * once (projectNameOf its title or first message, else Untitled project) and
+ * then from the quick model's best name unless the operator has typed one,
+ * and, for a thread with files of its own, whether they go with it. A thread
+ * that cannot move (whyNotMovable) is refused before anything is asked.
+ */
+export async function createProjectFromThread(threadId: string, from: string): Promise<void> {
+  const threads = state.spaceThreads[from] ?? (state.workspaceDir === from ? state.threads : []);
+  const record = threads.find((t) => t.id === threadId) ?? threadById(state.threads, threadId);
+  const title = record?.title ?? "";
+  const why = record ? whyNotMovable(record, threads) : null;
+  if (why) {
+    notify("error", [l10n.projectless.notMoved(title, why)]);
+    return;
+  }
+  const brief = await briefOfThread(record, from, threadId);
+  const name = brief ? projectNameOf(brief) : l10n.projectless.untitledProject;
+  set({ creatingProject: { threadId, from, title, name, edited: false, names: null, files: record?.ownFiles ? true : null } });
+  const names = await suggestProjectNames(brief, record?.provider);
+  const open = state.creatingProject;
+  if (!open || open.threadId !== threadId) return;
+  set({ creatingProject: { ...open, names, name: open.edited || !names[0] ? open.name : names[0] } });
+}
+
+/** Create project from thread's dialog: the name as it stands, the quick model's names (null while it thinks), and whether the thread's files go too (null: it has none). */
+export type CreatingProject = { threadId: string; from: string; title: string; name: string; edited: boolean; names: string[] | null; files: boolean | null };
+
+/** The operator's edit of the open Create project from thread dialog. */
+export function editCreatingProject(change: { name?: string; files?: boolean }): void {
+  const open = state.creatingProject;
+  if (!open) return;
+  set({ creatingProject: { ...open, ...change, edited: open.edited || change.name !== undefined } });
+}
+
+/**
+ * The operator's yes, or with [create] false their no, to Create project from
+ * thread: the project made by the name they settled on, its folder made where
+ * New project makes one, and the thread moved into it, its files with it as
+ * they chose.
+ */
+export async function answerCreatingProject(create: boolean): Promise<void> {
+  const open = state.creatingProject;
+  set({ creatingProject: null });
+  if (!open || !create) return;
+  const name = open.name.trim() || l10n.projectless.untitledProject;
+  let workspaceDir: string;
+  try {
+    workspaceDir = await createWorkspace([], name, await newSpaceFolder(name));
+  } catch (e) {
+    notify("error", [l10n.projectless.notCreated(name, failureReason(e))]);
+    return;
+  }
+  const files: FilesChoice | undefined = open.files === null ? undefined : open.files ? "move" : "reference";
+  const moved = await moveThreadToProject(open.threadId, open.from, workspaceDir, files, true);
+  if (moved === "refused") await dropMadeProject(workspaceDir, open.from);
+}
+
+/**
+ * Takes back the project Create project from thread made for a move the
+ * engine refused, so no empty project is left; the thread's own project opens
+ * again. Its folder stays where it is: it may have been there before.
+ */
+async function dropMadeProject(workspaceDir: string, from: string): Promise<void> {
+  if (state.workspaceDir === workspaceDir) selectWorkspace(from);
+  try {
+    await removeWorkspace(workspaceDir);
+  } catch (e) {
+    recordQuiet("threads", "Could not remove the project made for a refused move", e);
+  }
+}
+
+/** What becomes of a thread's own files as it leaves the Threads section (home1). */
+export type FilesChoice = "move" | "reference";
+
+/**
+ * The files question open for a thread leaving the Threads section for the
+ * project [to]; [made] when Create project from thread made [to] for this move.
+ */
+export type MovingFiles = { threadId: string; from: string; to: string; title: string; project: string; made?: true };
+
+/**
+ * The operator's answer to the files question: the move goes on as asked, or
+ * with no answer, nothing moves. A project made for the move goes again when
+ * nothing moves.
+ */
+export async function answerMovingFiles(files: FilesChoice | null): Promise<void> {
+  const asked = state.movingFiles;
+  set({ movingFiles: null });
+  if (!asked) return;
+  const moved = files ? await moveThreadToProject(asked.threadId, asked.from, asked.to, files, asked.made) : "refused";
+  if (moved === "refused" && asked.made) await dropMadeProject(asked.to, asked.from);
+}
+
+/** How a move ended: the thread moved, the files question is open, or it did not move. */
+export type MoveOutcome = "moved" | "asked" | "refused";
+
+/** Takes [threadId] out of its project [from], into the Threads section (home1). */
+export async function moveThreadToThreads(threadId: string, from: string): Promise<void> {
+  let home: string;
+  try {
+    home = await ensureThreadsHome();
+  } catch (e) {
+    notify("error", [l10n.projectless.notMoved(state.spaceThreads[from]?.find((t) => t.id === threadId)?.title ?? "", failureReason(e))]);
+    return;
+  }
+  await moveThreadToProject(threadId, from, home);
+}
+
+/**
+ * Moves [threadId] from workspace [from] into the project [to] (home1) and
+ * opens it there. Refused with why when it cannot move; its next turn starts
+ * a fresh session briefed with the conversation. A thread with no project
+ * and files of its own is asked first whether they go with it ([files]).
+ * [made] marks [to] as made for this move, so the files question can take it
+ * back. Says how the move ended.
+ */
+export async function moveThreadToProject(threadId: string, from: string, to: string, files?: FilesChoice, made?: true): Promise<MoveOutcome> {
+  const record = state.spaceThreads[from]?.find((t) => t.id === threadId) ?? threadById(state.threads, threadId);
+  const space = state.workspaces.find((w) => w.workspaceDir === to);
+  const project = space?.threadsHome ? l10n.projectless.heading : (space?.label ?? "");
+  const title = record?.title ?? "";
+  const asking: MovingFiles = { threadId, from, to, title, project, ...(made ? { made } : {}) };
+  // Only a thread leaving the Threads home for a project has files to ask about; project to project, it has none.
+  const leavesHome = isThreadsHome(from) && !space?.threadsHome;
+  if (leavesHome && record?.ownFiles && !files) {
+    set({ movingFiles: asking });
+    return "asked";
+  }
+  let filesAt: string | undefined;
+  try {
+    const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
+    filesAt = moved.filesAt;
+  } catch (e) {
+    // The thread made files since the list was read: asked now.
+    if (e instanceof Refused && e.code === "filesChoice") {
+      set({ movingFiles: asking });
+      return "asked";
+    }
+    notify("error", [l10n.projectless.notMoved(title, failureReason(e))]);
+    return "refused";
+  }
+  selectWorkspace(to);
+  await loadThreads();
+  void loadWorkingWorkspaces();
+  if (filesAt) void loadWorkspaces();
+  selectThread(threadId);
+  const where = filesAt ? (files === "move" ? l10n.projectless.filesMoved(filesAt) : l10n.projectless.filesKept(filesAt)) : null;
+  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : [])]);
+  return "moved";
 }
 
 /**
@@ -6702,6 +6972,20 @@ export function noteStarAsked(): void {
 }
 export const starAskedThisRun = () => askedThisRun;
 export const stopStarAsking = () => void saveStar({ ...starState(), outcome: "never" });
+
+let ghStar: Promise<GhStar> | null = null;
+/** Whether `gh` is signed in here and has starred the repo; asked of the main process once a run, on first need. */
+export function ghStarStatus(): Promise<GhStar> {
+  ghStar ??= bridge.ghStarStatus().catch((): GhStar => "none");
+  return ghStar;
+}
+
+/** `gh` says the operator starred the repo already: never asked again. */
+export function noteAlreadyStarred(): void {
+  askedThisRun = true;
+  set({ starredThisRun: true });
+  if (starState().outcome !== "starred") void saveStar({ ...starState(), outcome: "starred" });
+}
 
 /**
  * Stars through the signed-in `gh` on the operator's click; with no `gh`, or
@@ -8891,7 +9175,7 @@ function askBrowser(url: string, owner: string): void {
  * screen with room for the chat; otherwise the Browser waits in its deck,
  * counted, for when the thread is back.
  */
-export function openInBrowser(url: string, threadId: string | null = state.threadId): void {
+export function openInBrowser(url: string, threadId: string | null = state.threadId, byAgent = false): void {
   // A browser tab has no Browser panel; the app window opens the page as it always does.
   if (!threadId || !CAPABILITIES.browserPanel) return;
   // A remote thread's dev server listens on its own computer: its port is opened here first.
@@ -8899,18 +9183,32 @@ export function openInBrowser(url: string, threadId: string | null = state.threa
   const port = host ? loopbackPort(url) : null;
   if (host && port && state.environments.find((e) => e.id === host.environmentId)?.capabilities?.includes("tun1")) {
     void bridge.forwardHostPort(host.environmentId, port).then(
-      (forwarded) => showInBrowser(forwarded.ok ? onLocalPort(url, forwarded.port) : url, threadId),
-      () => showInBrowser(url, threadId),
+      (forwarded) => showInBrowser(forwarded.ok ? onLocalPort(url, forwarded.port) : url, threadId, byAgent),
+      () => showInBrowser(url, threadId, byAgent),
     );
     return;
   }
-  showInBrowser(url, threadId);
+  showInBrowser(url, threadId, byAgent);
 }
 
-function showInBrowser(url: string, threadId: string): void {
+/** Opens [url] in [threadId]'s deck Browser; one an agent opened leads its strip (`leadAgentBrowser`). */
+function showInBrowser(url: string, threadId: string, byAgent = false): void {
   askBrowser(url, `thread:${threadId}`);
-  if (state.view === "thread" && state.threadId === threadId && (deckShown(state) || roomForDeck(state))) return showSurface("browser");
-  holdOnThread(threadId, { surface: "browser", url });
+  if (state.view === "thread" && state.threadId === threadId && (deckShown(state) || roomForDeck(state))) showSurface("browser");
+  else holdOnThread(threadId, { surface: "browser", url });
+  if (byAgent) leadAgentBrowser(threadId);
+}
+
+/**
+ * An agent opened [threadId]'s Browser: its page's tab moves to the start of
+ * the strip it is in (a Browser not open before lands in the corner group, as
+ * `show` and `hold` place it), so the operator sees it without hunting. The
+ * strip's other tabs keep their order, and the deck saves it as it saves any change.
+ */
+function leadAgentBrowser(threadId: string): void {
+  const front = frontBrowserSurface(`thread:${threadId}`);
+  // A deck kept off screen may still hold its Browser as a bare `browser`, renamed to its page when shown.
+  changeThreadDeck(threadId, (deck) => deckLayout.lead(deck, deckLayout.isOpen(deck, front) ? front : "browser"));
 }
 
 /** Opens [url] in the Browser of the deck on screen, its own owner's: a page linked in a teammate's chat opens beside it. */
@@ -9100,8 +9398,11 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   const onFront = () => state.browserPageTab === front;
   if (typeof state.browserPage !== "number" || !onFront()) {
     // A host's page is already on the port forwarded here.
-    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId);
-    else showSurface("browser");
+    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId, true);
+    else {
+      showSurface("browser");
+      leadAgentBrowser(notice.threadId);
+    }
   }
   const until = Date.now() + BROWSER_MOUNT_MS;
   // A page being opened is waited for; an empty tab is an answer of its own once it has drawn.
@@ -9268,7 +9569,7 @@ bridge.onEvent((event) => {
       }
       // The asking thread's deck only, in the window that holds it.
       else if (reply.type === "previewRequest" && reply.workspaceDir === state.workspaceDir && holdsThread({ popped: state.popped, poppedThread: POPPED_THREAD, teammateWindow: POPPED_TEAMMATE !== null }, reply.threadId)) {
-        if (reply.url) openInBrowser(reply.url, reply.threadId);
+        if (reply.url) openInBrowser(reply.url, reply.threadId, true);
         else closeThreadBrowser(reply.threadId);
       }
       else if (reply.type === "sideQuestionChanged") {

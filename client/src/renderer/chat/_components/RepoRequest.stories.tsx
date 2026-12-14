@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn } from "storybook/test";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
 
 import type { RepoRequest as Asked } from "../../../engine/wire.ts";
 import { SAMPLE_FOLDERS, SAMPLE_ROOT } from "../../../../.storybook/samples/hub.tsx";
@@ -63,6 +63,40 @@ export const NewProject: Story = {
       reason: "the limiter is shared by three services and should live on its own",
       path: `${SAMPLE_ROOT}/acme-limits`,
     }),
+  },
+};
+
+const projectField = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+
+/** `create_project` opens Create project on the agent's name; Create makes it under that name. */
+export const NewProjectConfirmed: Story = {
+  args: NewProject.args,
+  play: async ({ args }) => {
+    await expect(projectField("[data-field=project-name]")).toHaveValue("acme-limits");
+    await expect(document.body).toHaveTextContent(`Made at ${SAMPLE_ROOT}/acme-limits`);
+    await userEvent.click(projectField("[data-action=project-create]"));
+    await waitFor(() => expect(args.onAnswer).toHaveBeenCalledWith("rr-new", { accept: true, addToThread: true }));
+  },
+};
+
+/** The operator names it otherwise: the new name goes with the yes. */
+export const NewProjectRenamed: Story = {
+  args: NewProject.args,
+  play: async ({ args }) => {
+    await userEvent.clear(projectField("[data-field=project-name]"));
+    await userEvent.type(projectField("[data-field=project-name]"), "rate-limits");
+    await expect(document.body).toHaveTextContent(`Made at ${SAMPLE_ROOT}/rate-limits`);
+    await userEvent.click(projectField("[data-action=project-create]"));
+    await waitFor(() => expect(args.onAnswer).toHaveBeenCalledWith("rr-new", { accept: true, addToThread: true, name: "rate-limits" }));
+  },
+};
+
+/** Don't create: the agent hears no. */
+export const NewProjectDeclined: Story = {
+  args: NewProject.args,
+  play: async ({ args }) => {
+    await userEvent.click(projectField("[data-action=project-decline]"));
+    await waitFor(() => expect(args.onAnswer).toHaveBeenCalledWith("rr-new", { accept: false }));
   },
 };
 

@@ -90,7 +90,7 @@ pub fn move_all(data_root: &Path, workspace_dir: &str, chats: &[String], live: &
                 if let Err((_, why)) = rewritten {
                     out.insert("recordError".into(), json!(why));
                 }
-                carry_claude_project(&from_canonical, &crate::folder_trust::canonical(&to), &homes);
+                let _ = carry_claude_project(&from_canonical, &crate::folder_trust::canonical(&to), &homes);
             }
             lines.push(Value::Object(out));
         }
@@ -248,23 +248,28 @@ pub(crate) fn claude_homes(data_root: &Path) -> Vec<PathBuf> {
 }
 
 /// Every character but a letter or digit as a dash.
-fn claude_project_key(path: &str) -> String {
+pub(crate) fn claude_project_key(path: &str) -> String {
     path.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
 }
 
 /// The old path's conversations copied under
-/// the new path's key in each home, nothing already there replaced.
-fn carry_claude_project(from: &str, to: &str, homes: &[PathBuf]) {
+/// the new path's key in each home, nothing already there replaced. Every
+/// home is tried; the first copy that failed is answered.
+pub(crate) fn carry_claude_project(from: &str, to: &str, homes: &[PathBuf]) -> std::io::Result<()> {
     let (from_key, to_key) = (claude_project_key(from), claude_project_key(to));
     if from_key == to_key {
-        return;
+        return Ok(());
     }
+    let mut failed = Ok(());
     for home in homes {
         let source = home.join("projects").join(&from_key);
         if source.is_dir() {
-            let _ = copy_tree(&source, &home.join("projects").join(&to_key), false);
+            if let Err(e) = copy_tree(&source, &home.join("projects").join(&to_key), false) {
+                failed = failed.and(Err(e));
+            }
         }
     }
+    failed
 }
 
 #[cfg(test)]

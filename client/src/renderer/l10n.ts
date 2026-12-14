@@ -490,6 +490,8 @@ export const l10n = {
   starPrompt: {
     title: "Enjoying CommandSlate?",
     body: "A GitHub star helps other developers find it.",
+    /** The popup shown when `gh` is signed in, whose button stars in one click. */
+    popupBody: "A GitHub star helps other developers find it. One click stars it with your signed-in GitHub CLI.",
     star: "Star on GitHub",
     later: "Maybe later",
     never: "Don't ask again",
@@ -1057,7 +1059,10 @@ export const l10n = {
   projectRequestWhereMod: "A mod: made in the Mod Space as a git repo, and linked to this project too so the thread can build it.",
   projectRequestExists: (name: string) => `A folder named ${name} is already there: it is used with its files, and made a git repo if it is not one. With no commits yet, the agent works in it directly.`,
   projectRequestAddToThread: "Add it to this thread",
-  projectRequestCreate: "Create",
+  /** Opens the Create project dialog again from the card, once closed. */
+  projectRequestReview: "Review…",
+  projectRequestDecline: "Don't create",
+  projectRequestBecomes: (path: string) => `Made at ${path}`,
   // What came of an answer, as repoRequestAddedNotice and its neighbours have it.
   repoRequestAddedNotice: (repo: string, branch: string) => `Added ${repo} to this thread on ${branch}.`,
   repoRequestCouldNotAdd: (repo: string, detail: string) => `Could not add ${repo} to this thread: ${detail}`,
@@ -1390,7 +1395,6 @@ export const l10n = {
   worktree: "worktree",
   mainCheckout: "main checkout",
   detached: "detached HEAD",
-  scReviewAll: "Review all changes",
   turnFilesChanged: (files: number, repos: number) =>
     repos === 1 ? (files === 1 ? "1 file changed" : `${files} files changed`) : files === 1 ? `1 file changed in ${repos} repos` : `${files} files changed in ${repos} repos`,
   turnUnreadableIn: (repos: string[]) => (repos.length === 1 ? `Could not read ${repos[0]}` : `Could not read ${repos.length} repos`),
@@ -2099,9 +2103,61 @@ export const l10n = {
   /** A thread made empty from the thread list, which asks what to work on and is named from the answer. */
   emptyThread: {
     title: "New thread",
-    /** Over an empty thread's composer. */
-    ask: "What do you want to work on?",
+    /** An empty thread's welcome: the time of day, then what to make (in its project, if it has one). */
+    greeting: {
+      morning: "Good morning",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+      ask: "What do you want to make?",
+      askIn: (project: string) => `What do you want to make in ${project}?`,
+    },
     failed: (why: string) => `Could not make a new thread: ${why}`,
+  },
+  /** Threads with no project (home1): the Threads section at the top of the sidebar, and moving one into a project. */
+  projectless: {
+    /** The section's heading. Never "space" or "project": these threads have none. */
+    heading: "Threads",
+    newThread: "New thread",
+    newThreadHint: "A plain chat with no project. Move it into a project later.",
+    /** The palette's entry. */
+    paletteNewThread: "New thread without a project",
+    empty: "Chats with no project land here. Drag one onto a project to move it there.",
+    fold: "Fold threads",
+    unfold: "Show threads",
+    moveTo: "Move to project",
+    newProject: "New project from this thread",
+    /** Asks the new project's name, suggested from the thread, then makes it and moves the thread into it. */
+    createProject: "Create project from thread",
+    createTitle: "What do you want to name it?",
+    createLead: (thread: string) => `${thread ? `“${thread}”` : "This thread"} moves into the new project.`,
+    createNameLabel: "Project name",
+    createFiles: "Move its files into the project as a git repo",
+    createFilesAbout: "Unticked, they stay where they are and the thread is pointed at them.",
+    createConfirm: "Create project",
+    /** A project made from a thread with no title and no message yet. */
+    untitledProject: "Untitled project",
+    notCreated: (project: string, why: string) => `Could not create ${project}: ${why}`,
+    noProjects: "No projects yet",
+    /** On a project's head while a thread is dragged over it. */
+    dropHere: (project: string) => `Move to ${project}`,
+    moved: (thread: string, project: string) => (thread ? `Moved “${thread}” to ${project}.` : `Moved the thread to ${project}.`),
+    notMoved: (thread: string, why: string) => (thread ? `Could not move “${thread}”: ${why}` : `Could not move the thread: ${why}`),
+    notStarted: (why: string) => `Could not start a thread: ${why}`,
+    notMovableRepos: "It has repos checked out, which belong to its project. Only a thread with no repos moves.",
+    notMovableSub: "A sub-thread stays with its coordinator.",
+    notMovableSubs: "It has sub-threads; close them first.",
+    notMovableTeammate: "A teammate's thread stays with its teammate.",
+    notMovableOwn: "It is the workspace's own thread and stays with it.",
+    notMovableEmpty: "It has not made anything yet. A thread moves into a project once it has files or a repo.",
+    /** After a move, where the thread's own files are. */
+    filesMoved: (at: string) => `Its files are in ${at}, a git repo of the project.`,
+    filesKept: (at: string) => `Its files stayed in ${at}.`,
+    /** Asked as a thread with files of its own leaves the Threads section. */
+    filesTitle: (project: string) => `Move its files into ${project}?`,
+    filesLead: (thread: string, project: string) =>
+      `${thread ? `“${thread}”` : "This thread"} made files of its own. Move them into ${project} as a git repo, or leave them where they are and point the thread at them.`,
+    filesMove: "Move files",
+    filesReference: "Leave them",
   },
   /** The operator's own groups of threads in a space's list (tgrp1), such as "Upcoming" or "Current". */
   threadGroup: {
@@ -2306,6 +2362,15 @@ export const l10n = {
   wsFoldersHeading: (n: number) => `Folders · ${n}`,
   wsRoot: "Root folder",
   wsRootAbout: "Where this project's folders live.",
+  wsRenameFolder: "Rename folder…",
+  wsRenameFolderTitle: "Rename folder",
+  wsRenameFolderLead: (path: string) => `Renames ${path} on disk. Threads, worktrees and other projects that use it switch to the new name.`,
+  wsRenameFolderName: "Folder name",
+  wsRenameFolderTo: (path: string) => `Becomes ${path}`,
+  wsRenameFolderProject: (name: string) => `Name the project ${name} too`,
+  wsRenameFolderAbout: "Chats, runs and terminals working in it stop first. A link at the old name keeps old paths working.",
+  wsRenameFolderConfirm: "Rename",
+  wsRenameFolderPartly: (path: string) => `The folder is now ${path}, but these still point at the old name:`,
   wsRepos: "Repos",
   wsAgents: "Agents",
   wsDefaultAgent: "Default agent",
@@ -2381,16 +2446,60 @@ export const l10n = {
   welcomeEyebrow: "Welcome to CommandSlate",
   /** The first run, and New space's dialog: a space is one product and all its repos. */
   spaceSetup: {
-    stepOf: (step: number, total: number) => `${step} of ${total}`,
     back: "Back",
-    next: "Continue",
+    close: "Close",
     dialogTitle: "New project",
     nameTitle: "What are you building?",
     nameSubtitle: "Each product gets its own project: its folders, its threads and its team, all in one place.",
-    nameLabel: "Your product's name",
-    /** New project's composer: what it asks, what happens on Enter, and the requests it types out in turn while empty. */
+    /** New project's first screen: the question, the composer, and the three other ways in. */
+    startTitle: "What are we building?",
+    startAbout: "Describe it, bring code you already have, or start blank. You don't need a name yet.",
+    or: "or",
+    openFolder: "Open folder",
+    openFolderAbout: "A repo or a folder of repos",
+    chooseFoldersMessage: "Choose a repo, or a folder of repos, for the new project",
+    cloneRepo: "Clone repo",
+    cloneRepoAbout: "From GitHub, GitLab or a URL",
+    startBlank: "Start blank",
+    startBlankAbout: "Add code whenever",
+    /** Clone repo's inline field, and the operator's own repos (from gh and glab) under it. */
+    linkPlaceholder: "Paste a repo link",
+    linkCancel: "Cancel",
+    linkClone: "Clone",
+    yours: "Yours:",
+    dropAnywhere: "Drop a folder anywhere here, or paste a link with",
+    /** While the first screen works out where it goes next. */
+    naming: "Naming it…",
+    looking: (folder: string) => `Looking in ${folder}…`,
+    /** The breadcrumb: New project / how it was started. */
+    route: { folder: "Open folder", link: "Clone repo", idea: "From an idea", blank: "Start blank" },
+    /** The confirm screen every way in lands on: the name filled in, where it lives, and its code. */
+    nameLabel: "Project name",
+    renameAnytime: "Rename anytime",
+    staysWhere: "stays where it is",
+    untitledProject: "Untitled project",
+    foundRepos: (count: number) => (count === 1 ? "Found 1 repo" : `Found ${count} repos`),
+    reposHeading: "Repos",
+    turnAllOn: "Turn all on",
+    turnAllOff: "Turn all off",
+    repoSwitch: (name: string) => `Include ${name}`,
+    gitRepo: "git repo",
+    cloningRow: "Cloning",
+    cloned: "Cloned",
+    cloneFailed: "Could not clone",
+    dismiss: "Remove",
+    addFolder: "Add folder",
+    addFolderHint: (name: string) => `Pick a folder anywhere on this computer. It moves into ${name}'s folder, and git is set up if it needs it.`,
+    cloneAnother: "Clone another",
+    noCode: "No code yet. Add some now, or later from the project.",
+    ideaHeading: "What it builds",
+    footCount: (chosen: number, total: number, name: string) => `${chosen} of ${total} in ${name}`,
+    footCloning: "Cloning in the background…",
+    footBlank: "Opens with its idea box ready",
+    footIdea: "One agent builds the first version as it opens",
+    createNamed: (name: string) => `Create ${name}`,
+    /** New project's composer: what it asks, and the requests it types out in turn while empty. */
     composerLabel: "What do you want to build?",
-    composerAbout: "Describe it and press Enter. You name it next, its code is laid out the way you pick below, and one agent builds the first version.",
     composerHints: [
       "a recipe app where friends share weekly meal plans",
       "an iOS habit tracker with a home screen widget",
@@ -2402,53 +2511,16 @@ export const l10n = {
     composerStarting: "Setting up your project…",
     /** How a new project's repos are laid out: the composer's chip and its menu. */
     layoutPick: "How its code is laid out",
-    layout: { monorepo: "All in one folder", repos: "Multiple repos" },
+    layout: { monorepo: "One folder", repos: "Multiple repos" },
     layoutWhy: {
       monorepo: "One repo, with a folder for each part: apps/web, apps/api",
       repos: "A repo for each part: name-website, name-api, name-mobile-app",
     },
-    /** New project's name step, after the composer: suggestions to pick, or a name typed. */
-    nameStepTitle: "What should we call it?",
-    nameStepAbout: "Pick a suggestion or type your own. Its folder, and the folders made in it, are named after it.",
-    namePlaceholder: "Type a name",
-    nameSuggesting: "Thinking of names…",
-    nameSuggestions: "Suggestions",
-    create: "Create project",
-    startEmpty: "Start an empty project",
     creating: "Creating…",
     /** A project named before anything could name it. */
     untitled: "New project",
     linkNotCloned: (link: string) => `${link} could not be cloned into the new project, so it was left out.`,
-    /** The other way in: folders already on this computer. */
-    fromFolders: "Already have code?",
-    chooseFolders: "Choose folders…",
-    dropFolders: "Or drop folders or a repo link here.",
-    livesIn: (path: string) => `In ${path}`,
-    takesFolder: (path: string) => `In ${path}, the folder that is already there`,
-    noFolderYet: (path: string) => `In ${path}, which is made for you`,
-    changeFolder: "Change",
-    changeFolderHint: "Choose another folder for your projects",
-    chooseRoot: "Choose the folder your projects live in",
-    useAsRoot: "Use as projects folder",
-    icon: "Icon",
-    iconHint: "Optional. A square picture shown beside the name. Without one, you see its first letter.",
-    iconChoose: "Choose picture…",
-    iconRemove: "Remove picture",
-    reposTitle: (name: string) => `Add ${name}'s folders`,
-    reposSubtitle: (name: string) => `Everything that makes up ${name}: app, API, website, design. Threads can work across all of them.`,
-    reposHeading: "Folders",
-    reposNone: "No folders yet. Choose one, clone one from a link, or drop a folder here.",
-    reading: "Looking in its folder…",
-    chooseFolder: "Choose folder…",
-    chooseFolderHint: (name: string) => `Pick a folder anywhere on this computer. It moves into ${name}'s folder, and git is set up if it needs it.`,
-    cloneLink: "Clone from link…",
-    dropHint: (shortcut: string) => `You can also drop a folder here, or paste a repo link (${shortcut}) to clone it.`,
-    dropToAdd: "Drop to add it",
     notGit: "git is set up when you open the project",
-    repoCount: (count: number) => (count === 1 ? "1 folder" : `${count} folders`),
-    addLater: "Add later",
-    open: (name: string) => `Open ${name}`,
-    opening: "Opening…",
   },
   /** The board on the first run, before there is a space: two ways in, and what skipping setup does. */
   firstRun: {

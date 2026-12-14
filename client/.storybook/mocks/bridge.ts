@@ -92,6 +92,7 @@ export const fakeBridge: Bridge = {
   setMinWidth: method("setMinWidth", () => {}),
   postNotice: method("postNotice", async () => false),
   starRepo: method("starRepo", async () => false),
+  ghStarStatus: method("ghStarStatus", async () => "none" as const),
   clearNotices: method("clearNotices", () => {}),
   setBadge: method("setBadge", () => {}),
   requestAttention: method("requestAttention", () => {}),

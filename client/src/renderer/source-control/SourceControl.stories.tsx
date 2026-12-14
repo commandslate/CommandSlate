@@ -77,12 +77,3 @@ export const RepoMenuOpen: Story = {
     if (menu) await userEvent.click(menu);
   },
 };
-
-/** Review all: the Diff dialog over the panel. */
-export const ReviewAll: Story = {
-  parameters: { layout: "fullscreen" },
-  play: async ({ canvasElement }) => {
-    const review = canvasElement.querySelector<HTMLElement>('[data-action="review-all"]');
-    if (review) await userEvent.click(review);
-  },
-};

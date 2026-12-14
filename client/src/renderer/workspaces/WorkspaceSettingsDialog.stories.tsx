@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn, userEvent, waitFor } from "storybook/test";
+import { expect, fn, userEvent, waitFor } from "storybook/test";
 
 import { ALL, CLAUDE, CODEX, view } from "../../../.storybook/fixtures/accounts.ts";
-import { mocked } from "../../../.storybook/mocks/index.ts";
+import { mocked, type AskHandler } from "../../../.storybook/mocks/index.ts";
 import { ACME, CLIENT, PERSONAL, PROVIDERS, SAMPLE_ICON, SIDEBAR_STATUS, sidebarStore } from "../../../.storybook/samples/sidebar.tsx";
 import type { Provider } from "../../engine/wire.ts";
 import type { AccountsView } from "../accounts/accounts.ts";
@@ -124,6 +124,91 @@ export const PickingDefaultAgent: Story = {
 
 /** Another space: its default agent can be set; its accounts are picked once it is in front. */
 export const DefaultAgentOtherSpace: Story = { args: { workspace: CLIENT }, parameters: withSettings({}) };
+
+/** The engine renames folders on disk (wsren1), answering a rename with [answer]. */
+const withRename = (answer?: AskHandler<"renameWorkspaceFolder">) =>
+  mocked({
+    store: sidebarStore({ status: { ...SIDEBAR_STATUS, capabilities: [...SIDEBAR_STATUS.capabilities, "wsren1"] } }),
+    ...(answer && {
+      bridge: { ask: { renameWorkspaceFolder: answer, workspaces: () => ({ type: "workspaces" as const, workspaces: [{ ...ACME, label: "Acme platform" }, PERSONAL, CLIENT] }) } },
+    }),
+  });
+
+/** Types [name] into Rename folder, opened from the root's row. */
+const renameTo = async (name: string) => {
+  await userEvent.click(field("[data-action=rename-root]"));
+  await userEvent.clear(field("[data-field=folder-name]"));
+  await userEvent.type(field("[data-field=folder-name]"), name);
+};
+
+/** Rename folder, from the root's row: the folder's own name to start from, Rename waiting for a new one. */
+export const RenameFolder: Story = {
+  parameters: withRename(),
+  play: async () => {
+    await userEvent.click(field("[data-action=rename-root]"));
+    await expect(field("[data-field=folder-name]")).toHaveValue(ACME.root!.split("/").pop());
+    await expect(field("[data-action=rename-folder]")).toBeDisabled();
+  },
+};
+
+/** A new name typed: where the folder ends up, and the project named the same unless unticked. */
+export const RenameFolderTyped: Story = {
+  parameters: withRename(),
+  play: async () => {
+    await renameTo("Acme platform");
+    await expect(document.body).toHaveTextContent(/Becomes .*\/Acme platform/);
+    await expect(document.body).toHaveTextContent("Name the project Acme platform too");
+    await expect(field("[data-action=rename-project-too]")).toHaveAttribute("aria-checked", "true");
+    await expect(field("[data-action=rename-folder]")).toBeEnabled();
+  },
+};
+
+/** Renamed: the settings close, as the space now has a new root. */
+export const RenameFolderDone: Story = {
+  parameters: withRename(() => ({ type: "workspace", workspace: { ...ACME, root: "/Users/sam/Developer/Acme platform", label: "Acme platform" } })),
+  play: async ({ args }) => {
+    await renameTo("Acme platform");
+    await userEvent.click(field("[data-action=rename-folder]"));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+  },
+};
+
+/** Renamed, but not everything followed: what still names the old path, until closed. */
+export const RenameFolderPartly: Story = {
+  parameters: withRename(() => ({
+    type: "workspace",
+    workspace: { ...ACME, root: "/Users/sam/Developer/Acme platform", label: "Acme platform" },
+    notFollowed: ["Thread t-1 still names the old path: the threads file is read-only."],
+  })),
+  play: async ({ args }) => {
+    await renameTo("Acme platform");
+    await userEvent.click(field("[data-action=rename-folder]"));
+    await waitFor(() => expect(document.body).toHaveTextContent("still point at the old name"));
+    await expect(document.body).toHaveTextContent("Thread t-1 still names the old path");
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await userEvent.click(field("[data-action=rename-folder-close]"));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+  },
+};
+
+/** The engine refused: a folder of that name is there already. */
+export const RenameFolderRefused: Story = {
+  parameters: withRename(() => ({ ok: false, reason: "/Users/sam/Developer/acme-web already exists" })),
+  play: async () => {
+    await renameTo("acme-web");
+    await userEvent.click(field("[data-action=rename-folder]"));
+    await waitFor(() => expect(document.body).toHaveTextContent("already exists"));
+  },
+};
+
+/** An engine without the rename, or a mirrored space: no Rename folder. */
+export const RenameFolderNotOffered: Story = {
+  args: { workspace: { ...ACME, mirroredFrom: "Studio Mac" } },
+  parameters: withRename(),
+  play: async () => {
+    await expect(document.querySelector("[data-action=rename-root]")).toBeNull();
+  },
+};
 
 /** Remove workspace turns the dialog into its question. */
 export const Removing: Story = {

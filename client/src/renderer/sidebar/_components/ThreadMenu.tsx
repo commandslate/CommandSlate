@@ -27,6 +27,7 @@ import {
   viewThreadChanges,
 } from "../../store.ts";
 import { MoveItems } from "../../thread/_components/MoveItems.tsx";
+import { MoveToProject } from "./MoveToProject.tsx";
 import { ContextMenu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import { threadTarget, usePluginMenuItems } from "../../plugins/_components/PluginMenuItems.tsx";
 
@@ -141,6 +142,8 @@ export function ThreadMenu(props: {
           {l10n.fork.mergeBack}
         </MenuItem>
       )}
+      {/* To another project, or out of one into Threads (home1). */}
+      <MoveToProject thread={thread} workspaceDir={workspaceDir} />
       {/* To another computer (tmove1): its own separator, and nothing for a thread that cannot move. */}
       {onScreen && <MoveItems thread={thread} />}
       <MenuSeparator />

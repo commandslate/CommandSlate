@@ -3,9 +3,10 @@
 // space is shown by and the agent, model and reasoning level new work here
 // starts on, both written on Save; its icon, which changes as soon as one is
 // picked, found or removed; its root and repos, summed up here and managed in
-// the repo picker, the one place for them; and, for the space in front, the
+// the repo picker, the one place for them, the root renamed on disk from
+// here (wsren1); and, for the space in front, the
 // accounts its agents run on. The groups scroll between the title and the foot.
-import { FolderCog, FolderInput, ImageUp, Sparkles, Trash2, X } from "lucide-react";
+import { FolderCog, FolderInput, ImageUp, Pencil, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useAccounts } from "../accounts/accounts.ts";
@@ -28,6 +29,7 @@ import { WorkspaceTile } from "./_components/WorkspaceTile.tsx";
 import { useIconsKept, useWorkspaceIcon } from "./_lib/icon.ts";
 import { changeRootChoice, chooseReposChoice } from "./_lib/repoChoices.ts";
 import { RemoveWorkspaceDialog } from "./RemoveWorkspaceDialog.tsx";
+import { RenameFolderDialog } from "./RenameFolderDialog.tsx";
 import { RepoChoiceDialog, type RepoChoice } from "./RepoChoiceDialog.tsx";
 import styles from "./WorkspaceSettingsDialog.module.scss";
 
@@ -38,6 +40,9 @@ export function WorkspaceSettingsDialog(props: { workspace: Workspace; onClose: 
   const [removing, setRemoving] = useState(false);
   // The repo picker, opened over these settings; closing it comes back here.
   const [choice, setChoice] = useState<RepoChoice | null>(null);
+  // The folder being renamed on disk, opened over these settings as the picker is.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const renameServed = useStore((s) => s.status?.capabilities?.includes("wsren1") ?? false);
   const { refused, busy, attempt } = useAttempt(props.onClose);
   const home = useStore((s) => s.machine?.home ?? "");
   const iconsKept = useIconsKept();
@@ -66,6 +71,8 @@ export function WorkspaceSettingsDialog(props: { workspace: Workspace; onClose: 
     });
 
   if (choice) return <RepoChoiceDialog choice={choice} onClose={() => setChoice(null)} />;
+  // Renamed, the settings close: the space they were opened on has a new root.
+  if (renaming) return <RenameFolderDialog workspace={workspace} path={renaming} onClose={() => setRenaming(null)} onDone={props.onClose} />;
   if (removing) return <RemoveWorkspaceDialog workspace={workspace} onClose={props.onClose} />;
   const repos = workspace.folders.map((f) => leaf(f));
   return (
@@ -125,6 +132,12 @@ export function WorkspaceSettingsDialog(props: { workspace: Workspace; onClose: 
               )
             }
           >
+            {root && renameServed && !workspace.mirroredFrom && !workspace.threadsHome && (
+              <Button variant="subtle" data-action="rename-root" onClick={() => setRenaming(root)}>
+                <Pencil size={14} />
+                {l10n.wsRenameFolder}
+              </Button>
+            )}
             <Button variant="subtle" data-action="change-root" onClick={() => void changeRootChoice(workspace).then((c) => c && setChoice(c))}>
               <FolderInput size={14} />
               {l10n.spaceMenu.changeRoot}

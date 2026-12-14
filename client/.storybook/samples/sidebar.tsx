@@ -33,7 +33,7 @@ export const API = `${ROOT}/acme-api`;
 export const WEB = `${ROOT}/acme-web`;
 export const DOCS = `${ROOT}/acme-docs`;
 
-const workspaceDir = (name: string) => `/Users/sample/.commandslate/workspaces/${name}`;
+export const workspaceDir = (name: string) => `/Users/sample/.commandslate/workspaces/${name}`;
 
 export const ACME: Workspace = { name: "acme", label: "Acme", workspaceDir: workspaceDir("acme"), root: ROOT, folders: [API, WEB, DOCS], lastOpened: ago(0) };
 /** A workspace's own icon, as the engine sends one: a data URL. */
@@ -595,6 +595,36 @@ export function groupsEngine(start: ThreadGroup[] = []): NonNullable<BridgeMock[
     },
   };
 }
+
+/** The sidebar's engine with threads that have no project (home1). */
+export const HOME_STATUS = { ...SIDEBAR_STATUS, capabilities: [...SIDEBAR_STATUS.capabilities, "home1"] };
+
+/** The Threads home, as the engine lists it once the first thread with no project was started. */
+export const THREADS_HOME: Workspace = {
+  name: "Threads (no project)",
+  label: "Threads",
+  workspaceDir: workspaceDir("threads-no-project"),
+  root: "/Users/sample/.commandslate/threads-home",
+  folders: [],
+  threadsHome: true,
+};
+
+/** Plain chats with no project: one on a turn, one waiting on you, one quiet. */
+export const HOME_THREADS: ThreadRecord[] = [
+  { id: "t-chat-regex", title: "Explain this regex", dir: "t-chat-regex", provider: "claude", createdAt: ago(20 * MINUTE), lastActiveAt: ago(1 * MINUTE) },
+  { id: "t-chat-trip", title: "Plan the offsite agenda", dir: "t-chat-trip", provider: "codex", needsYou: "Two days or three?", createdAt: ago(3 * HOUR), lastActiveAt: ago(40 * MINUTE) },
+  { id: "t-chat-sketch", title: "Sketch a CLI for invoices", dir: "t-chat-sketch", provider: "claude", createdAt: ago(26 * HOUR), lastActiveAt: ago(25 * HOUR) },
+];
+
+/** The store with Acme open and the Threads home holding [threads]; with no home yet when [home] is false. */
+export const homeStore = (threads: ThreadRecord[] = HOME_THREADS, home = true, extra: Partial<State> = {}): Partial<State> =>
+  sidebarStore({
+    status: HOME_STATUS,
+    workspaces: home ? [ACME, PERSONAL, CLIENT, THREADS_HOME] : [ACME, PERSONAL, CLIENT],
+    spaceThreads: home ? { ...SPACE_THREADS, [THREADS_HOME.workspaceDir]: threads } : SPACE_THREADS,
+    spaceWorking: home ? { [THREADS_HOME.workspaceDir]: ["t-chat-regex"] } : {},
+    ...extra,
+  });
 
 export const inThreadList: Decorator = (Story) => (
   <div style={{ width: 296, padding: "var(--cs-space-sm)", background: "var(--cs-panel-list)", borderRadius: "var(--cs-radius-lg)" }}>

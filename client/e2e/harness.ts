@@ -294,22 +294,29 @@ export const shows = (locator: Locator, timeout = TURN_MS) => expect(locator).to
 export const FIRST_SPACE = "Default space";
 
 /**
- * The first run's space, after the permissions: the board is up with New
- * project open over it, started empty and named here, which opens it.
- * Nothing is made before this, so a run that skips it stays on the first
- * run's page.
+ * The first run's space, after the permissions. The board opens on a new
+ * thread with no project (home1), so New project is opened from the
+ * sidebar; an engine without home1 has it open already. Started empty and
+ * named here, which opens it.
  */
 export async function firstSpace(page: Page, name = FIRST_SPACE): Promise<void> {
-  await page.locator("[role=dialog] [data-action=space-empty]").click({ timeout: 30_000 });
+  const empty = page.locator("[role=dialog] [data-action=space-empty]");
+  const newSpace = page.locator("[data-action=new-space]").first();
+  await expect(empty.or(newSpace)).toBeVisible({ timeout: 30_000 });
+  if (!(await empty.isVisible())) await newSpace.click();
+  await empty.click({ timeout: 30_000 });
   await nameNewSpace(page, name);
+  await createNewSpace(page);
   await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
 }
 
-/** New project's name step: [name] typed over any suggestion, then on (Create project, or Continue to its repos). */
+/** New project's confirm screen, which every way in lands on with a name filled in: [name] typed over it. */
 export async function nameNewSpace(page: Page, name: string): Promise<void> {
   await page.locator("[role=dialog] [data-field=project-name]").fill(name, { timeout: 30_000 });
-  await page.locator("[role=dialog] [data-action=space-create]").click();
 }
+
+/** New project's confirm screen: Create <name>, once nothing is still being cloned or moved. */
+export const createNewSpace = (page: Page) => page.locator("[role=dialog] [data-action=space-create]").click({ timeout: 30_000 });
 
 /**
  * Names a project on the hub's New project, which opens the palette on its

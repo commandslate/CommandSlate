@@ -93,6 +93,30 @@ fn computer_mark(provider: &str, computer: &str, here: &str) -> String {
     }))
 }
 
+/// The mark a thread moved into the project [project] (home1) opens its own
+/// turns from: the same harness either side, on a fresh session, since its
+/// folder moved and the harness keys a resume by the folder. [files] says
+/// where the thread's own files are now, for its brief; None when they went
+/// with its folder.
+pub fn project_mark(provider: &str, project: &str, files: Option<&str>) -> String {
+    let mut from = json!({"from": provider, "to": provider, "project": project});
+    if let Some(files) = files {
+        from["files"] = files.into();
+    }
+    crate::protocol::dart_json(&json!({
+        "v": 1,
+        "ts": threads::dart_utc_now(),
+        "provider": provider,
+        "kind": "handoff",
+        "text": format!("Moved to {project}"),
+        "from": from,
+    }))
+}
+
+/// What a move's brief says of the thread's files when they went with its folder.
+pub const FOLDER_MOVED: &str =
+    "The thread's own folder moved with it, so paths in the conversation that point into its old folder now live under the new one.";
+
 /// The transcript a thread moved here from another computer (tmove1) opens
 /// on: [text], the transcript it had there, each line as [carried] keeps it,
 /// a turn the move cut short closed, then the mark naming [computer] and

@@ -20,7 +20,7 @@
   flex-direction: column;
 }
 
-/* The pages stay put above the threads, which scroll under the rule. */
+/* With no project yet, the plugin pages stay put above the threads, which scroll under the rule. */
 /* A column, so the nav rows' 2px margins add up to a 32px pitch rather than collapse. */
 .pages {
   flex: none;
@@ -168,14 +168,22 @@
 /* A space's head stays at the scroll's top while its own rows pass under it;
    the next space's head pushes it off. On the list's ground, so rows do not
    show through it. */
+/* No band of its own at rest, so it reads as part of the list; painted only
+   while stuck, to hide the rows scrolling under it. */
 .stickyHead {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--cs-panel-list);
+  container-type: scroll-state;
 
-  @include over-backdrop {
-    background: var(--cs-glass-list);
+  @container scroll-state(stuck: top) {
+    > * {
+      background: var(--cs-panel-list);
+
+      @include over-backdrop {
+        background: var(--cs-glass-list);
+      }
+    }
   }
 }
 

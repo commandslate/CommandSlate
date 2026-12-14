@@ -23,9 +23,12 @@ import {
   createThreadGroup,
   deleteThreadGroup,
   hasThreadGroups,
+  hasThreadsHome,
   hubDeckReadable,
   loadSpaceSharing,
   moveThreadGroup,
+  moveThreadToProject,
+  moveThreadToThreads,
   newTeammate,
   newThread,
   openFolder,
@@ -41,8 +44,10 @@ import {
   showView,
   showWorkspaceSettings,
   startEmptyThread,
+  startProjectlessThread,
   toggleTerminalPanel,
   useStore,
+  whyNotMovable,
   type Workspace,
 } from "../store.ts";
 import { IconButton } from "../ui/IconButton.tsx";
@@ -65,6 +70,10 @@ import { CloseThreadsDialog } from "./_components/CloseThreadsDialog.tsx";
 import { DropZone } from "./_components/DropZone.tsx";
 import { GroupFold, type GroupReorder } from "./_components/GroupFold.tsx";
 import { GroupNameField } from "./_components/GroupNameField.tsx";
+import { MoveDrop, type MoveDrag } from "./_components/MoveDrop.tsx";
+import { CreateProjectDialog } from "./_components/CreateProjectDialog.tsx";
+import { MoveFilesDialog } from "./_components/MoveFilesDialog.tsx";
+import { ThreadsSection } from "./_components/ThreadsSection.tsx";
 import { groupDropIndex, groupedRows, groupOf, groupStep, movesInto, type GroupedRows, type GroupSection } from "./listGroups.ts";
 import { ArchiveFold } from "./_components/ArchiveFold.tsx";
 import { SidebarPlugins } from "./_components/SidebarPlugins.tsx";
@@ -123,6 +132,8 @@ const SPACE_FOCUS_OPEN = "cs.spaceFocusFoldOpen";
 const GROUPS_FOLDED = "cs.threadGroupsFolded";
 /** A thread group's bar dragged to another place among its space's groups. */
 const GROUP_DRAG = "application/x-cs-thread-group";
+/** Whether the Threads section (threads with no project) is folded under its head. */
+const THREADS_SECTION_FOLDED = "cs.threadsSectionFolded";
 /** A space with no groups of its own, one list for all. */
 const NO_GROUPS: ThreadGroup[] = [];
 
@@ -211,10 +222,12 @@ export function Sidebar() {
   // By name, so opening one (which the engine lists first) does not move the list under the pointer.
   // Then in the order dragged into, a space added since after those.
   const [spaceOrder, setSpaceOrder] = useState<readonly string[]>(() => keptList(SPACE_ORDER));
+  // The Threads home (home1) is no project: its threads are the Threads section above the projects, never a space of the list.
+  const home = useMemo(() => workspaces.find((w) => w.threadsHome), [workspaces]);
   const spaces = useMemo(
     () =>
       spacesInOrder(
-        [...workspaces].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" })),
+        workspaces.filter((w) => !w.threadsHome).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" })),
         spaceOrder,
       ),
     [workspaces, spaceOrder],
@@ -336,7 +349,8 @@ export function Sidebar() {
     },
     onDragEnd: () => (setDraggingSpace(null), setSpaceDrop(null)),
   });
-  const data = useSpaceData(spaces, showsTeam);
+  const withHome = useMemo(() => (home ? [...spaces, home] : spaces), [spaces, home]);
+  const data = useSpaceData(withHome, showsTeam);
   // Each space folds on its own; a folded one keeps its head and what waits there.
   const [foldedSpaces, setFoldedSpaces] = useState<ReadonlySet<string>>(() => new Set(keptList(SPACES_FOLDED)));
   const setSpaceFolded = useCallback(
@@ -474,6 +488,34 @@ export function Sidebar() {
   const foldMate = (id: string) => setMateFolded(id, !foldedMates.has(id));
   // The thread row being dragged, which opens the places it can be let go.
   const [dragging, setDragging] = useState<string | null>(null);
+  // Any thread row being dragged, from whichever space, for the moves onto another space's head (home1).
+  const canMove = useStore(hasThreadsHome);
+  const [moving, setMoving] = useState<MoveDrag | null>(null);
+  const onMoveDrag = canMove ? setMoving : undefined;
+  // Why the dragged thread cannot move, or null: the same rule its menu's Move to project says.
+  const refusal = useMemo(() => {
+    if (!moving) return null;
+    const siblings = data.get(moving.workspaceDir)?.threads ?? [];
+    const thread = siblings.find((t) => t.id === moving.threadId);
+    return thread ? whyNotMovable(thread, siblings) : null;
+  }, [moving, data]);
+  const moveTo = (to: string) => (drag: MoveDrag) => (setMoving(null), void moveThreadToProject(drag.threadId, drag.workspaceDir, to));
+  // A whole project, head and rows, takes a thread from anywhere else; the space's own rows still pin on its head.
+  const moveDrop = (space: Workspace, whole: ReactNode) =>
+    canMove ? (
+      <MoveDrop to={space.workspaceDir} name={space.label} moving={moving} refusal={refusal} onMove={moveTo(space.workspaceDir)}>
+        {whole}
+      </MoveDrop>
+    ) : (
+      whole
+    );
+  const [threadsSectionFolded, setThreadsSectionFolded] = useState(() => localStorage.getItem(THREADS_SECTION_FOLDED) === "1");
+  const foldThreadsSection = () =>
+    setThreadsSectionFolded((was) => {
+      if (was) localStorage.removeItem(THREADS_SECTION_FOLDED);
+      else localStorage.setItem(THREADS_SECTION_FOLDED, "1");
+      return !was;
+    });
   // The teammate row being dragged, and the teammate it would land beside.
   const [draggingMate, setDraggingMate] = useState<string | null>(null);
   const [mateDrop, setMateDrop] = useState<{
@@ -506,6 +548,13 @@ export function Sidebar() {
       }),
     [spaces, data, onScreenDir],
   );
+  // The Threads section's rows: the home's threads, newest and busiest first as any space's are; no team.
+  const homeDir = home?.workspaceDir;
+  const homeOnScreen = homeDir !== undefined && homeDir === onScreenDir;
+  const homeRows = useMemo(() => {
+    const homeData = homeDir ? data.get(homeDir) : undefined;
+    return homeData ? spaceRows(homeData.threads, [], homeData.stateOf).filter((row): row is MateThread => row.kind === "thread") : [];
+  }, [homeDir, data]);
   const here = sections.find((s) => s.onScreen);
   const folded = onScreenDir !== undefined && foldedSpaces.has(onScreenDir);
   // Folded, only a space's Bots bar is left.
@@ -635,6 +684,7 @@ export function Sidebar() {
       current={!dir && isCurrentThread(row.thread.id)}
       live={threadRows[row.thread.id]?.working ?? false}
       onDrag={setDragging}
+      onMoveDrag={onMoveDrag}
       workspaceDir={dir}
       onScreen={!dir}
       groupSize={row.rollup.total}
@@ -900,15 +950,20 @@ export function Sidebar() {
   );
   const currentSpace = (section: (typeof sections)[number]) => (
     <section key={section.space.workspaceDir} className={styles.space} data-space-top={section.space.name} aria-current="true" {...spaceDragProps(section.space.workspaceDir)}>
-      <DropZone zone="pin-on-head" active={pinnable} onDrop={dropOnHead} tint className={styles.stickyHead}>
-        <div {...spaceHeadDrag(section.space.workspaceDir)}>{headOf(section, folded ? waitCount(waitingIn(section)) : 0)}</div>
-      </DropZone>
-      {!folded && (
-        <div className={styles.spaceInner}>
-          {pagesOf(section)}
-          {team}
-          {threadsFold(section, body)}
-        </div>
+      {moveDrop(
+        section.space,
+        <>
+          <DropZone zone="pin-on-head" active={pinnable} onDrop={dropOnHead} tint className={styles.stickyHead}>
+            <div {...spaceHeadDrag(section.space.workspaceDir)}>{headOf(section, folded ? waitCount(waitingIn(section)) : 0)}</div>
+          </DropZone>
+          {!folded && (
+            <div className={styles.spaceInner}>
+              {pagesOf(section)}
+              {team}
+              {threadsFold(section, body)}
+            </div>
+          )}
+        </>,
       )}
     </section>
   );
@@ -922,8 +977,8 @@ export function Sidebar() {
     const laid = groupedRows(own, groupsOf(dir));
     const loose = laid ? laid.rest : own;
     const { shown: ownShown, more } = spaceShown(loose, capOf(dir));
-    return (
-      <section key={dir} className={styles.space} data-space-section={section.space.name} {...spaceDragProps(dir)}>
+    const whole = (
+      <>
         <div className={styles.stickyHead} {...spaceHeadDrag(dir)}>
           {headOf(section, waitCount(waitingRows))}
         </div>
@@ -962,6 +1017,11 @@ export function Sidebar() {
             )}
           </div>
         )}
+      </>
+    );
+    return (
+      <section key={dir} className={styles.space} data-space-section={section.space.name} {...spaceDragProps(dir)}>
+        {moveDrop(section.space, whole)}
       </section>
     );
   };
@@ -981,9 +1041,9 @@ export function Sidebar() {
       <SidebarTop />
       <div className={styles.card}>
 
-      {/* Plugin pages sit under each space; with no space to sit under, they are left up here. */}
+      {/* Plugin pages sit under each space; with no space yet (threads with no project only), they are left up here. */}
       {spaces.length === 0 && (
-        <div className={styles.pages}>
+        <div className={styles.pages} data-pages="no-space">
           <PluginNavRows />
         </div>
       )}
@@ -993,6 +1053,25 @@ export function Sidebar() {
           takes it offers a new space, and folding or opening every space. */}
       <div className={styles.listArea} onContextMenu={(e) => !e.defaultPrevented && (e.preventDefault(), setListMenuAt({ x: e.clientX, y: e.clientY }))} {...spaceEndDrop}>
         <DropZone zone="list" active={dragged !== undefined && Boolean(dragged.pinned || dragged.archivedAt || draggedGroup)} onDrop={dropOnList} className={styles.scroll}>
+          {/* Threads with no project (home1), above every project, as a chat app lists its chats. */}
+          {canMove && (
+            <ThreadsSection
+              homeDir={homeDir}
+              count={homeRows.length}
+              waiting={spaceWaitCount(homeRows)}
+              open={!threadsSectionFolded}
+              onToggle={foldThreadsSection}
+              onNew={() => {
+                if (threadsSectionFolded) foldThreadsSection();
+                void startProjectlessThread();
+              }}
+              moving={moving}
+              refusal={refusal}
+              onMove={(drag) => (setMoving(null), void moveThreadToThreads(drag.threadId, drag.workspaceDir))}
+            >
+              {homeRows.map((row) => rowWithSubs(row, homeOnScreen ? undefined : homeDir))}
+            </ThreadsSection>
+          )}
           <div data-list="all-spaces" data-space-focus={focus === null ? undefined : focus}>
             {sections.filter((section) => listedSpaces.includes(section.space)).map((section) => (section.onScreen ? currentSpace(section) : otherSpace(section)))}
           </div>
@@ -1030,6 +1109,8 @@ export function Sidebar() {
       <ArchiveFold threads={archived} dragging={archivable} onDrop={dropOnArchive} onCloseAll={() => setClosing(archived)} subThreads={subThreads} onDrag={setDragging} />
 
       {closing && closing.length > 0 && <CloseThreadsDialog threads={closing} onClose={() => (setClosing(null), clearMarks())} />}
+      <MoveFilesDialog />
+      <CreateProjectDialog />
       {archivingGroup && (
         <ArchiveThreadsDialog threads={archivingGroup.threads} groupName={archivingGroup.name} workspaceDir={archivingGroup.dir} onClose={() => setArchivingGroup(null)} />
       )}

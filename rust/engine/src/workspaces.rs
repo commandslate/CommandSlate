@@ -354,6 +354,9 @@ pub fn describe(data_root: &Path, entry: &Map<String, Value>) -> Option<Value> {
     if crate::mod_space::is_mod_space(entry) {
         item.insert("modSpace".into(), true.into());
     }
+    if crate::threads_home::is_home(entry) {
+        item.insert(crate::threads_home::KEY.into(), true.into());
+    }
     Some(Value::Object(item))
 }
 

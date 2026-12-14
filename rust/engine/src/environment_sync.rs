@@ -192,6 +192,10 @@ pub fn ensure_shared_id(data_root: &Path, workspace_dir: &str) -> Result<Value, 
         if crate::mod_space::is_mod_space(entry) {
             return Err((ERROR_BAD_REQUEST, "the Mod Space stays on its own computer and is never shared".into()));
         }
+        // Threads with no project are this computer's own, as a chat app's are.
+        if crate::threads_home::is_home(entry) {
+            return Err((ERROR_BAD_REQUEST, "threads with no project stay on their own computer and are never shared".into()));
+        }
 
         let mut changed = false;
         let shared_id = match entry.get("sharedId").and_then(Value::as_str).filter(|s| !s.is_empty()) {

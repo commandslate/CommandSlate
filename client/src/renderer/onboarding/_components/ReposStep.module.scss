@@ -1,64 +1,152 @@
+@use "../../styles/mixins" as *;
+
+$ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
 .step {
   display: flex;
   flex-direction: column;
   gap: var(--cs-space-md);
 }
 
-.heading {
+.head {
   display: flex;
   align-items: center;
-  gap: var(--cs-space-sm);
-}
-
-.count {
-  font-size: var(--cs-text-tiny);
+  justify-content: space-between;
+  margin: 0 var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  font-weight: 500;
   color: var(--cs-text-tertiary);
 }
 
-/* A long list scrolls inside the card, so the foot stays in view. */
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 260px;
-  overflow-y: auto;
-}
+.all {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--cs-space-md);
-  padding: var(--cs-space-xs) var(--cs-space-md);
-  border: 1px solid var(--cs-border);
-  border-radius: var(--cs-radius-sm);
-
-  /* The checkbox and its label take the slack, so the tag sits at the far right. */
-  > :first-child {
-    flex: 1;
-    min-width: 0;
+  &:hover {
+    color: var(--cs-text-primary);
   }
 }
 
-.repo {
-  min-width: 0;
-  display: inline-flex;
+/* A long list scrolls inside the dialog, so the foot stays in view. */
+.list {
+  @include scroll-y;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+}
+
+.row {
+  flex: none;
+  display: flex;
   align-items: center;
-  gap: var(--cs-space-sm);
+  gap: var(--cs-space-lg);
+  height: 52px;
+  padding: 0 14px;
+  border-radius: var(--cs-radius-xxl);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-hover);
+  cursor: pointer;
+  transition:
+    background var(--cs-motion-normal),
+    border-color var(--cs-motion-normal),
+    opacity var(--cs-motion-slow);
+  animation: enter 300ms $ease both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+
+  &:hover {
+    background: var(--cs-hover-strong);
+    border-color: var(--cs-border-strong);
+  }
+
+  &[data-off] {
+    opacity: 0.5;
+  }
+
+  &[data-cloning] {
+    cursor: default;
+  }
+}
+
+.mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--cs-hover);
+  color: var(--cs-text-secondary);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include truncate;
+  font-weight: 600;
   color: var(--cs-text-primary);
 }
 
-.tag {
-  flex: none;
+.sub {
+  @include truncate;
+  @include mono;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: var(--cs-text-tiny);
+  gap: 4px;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cs-success-text);
+}
+
+.failed {
+  color: var(--cs-danger-text);
+}
+
+/* A clone has no measured progress to show: a bar that sweeps until it lands. */
+.progress {
+  position: relative;
+  width: 120px;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--cs-border);
+
+  i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: 4px;
+    background: var(--cs-accent);
+    animation: sweep 1.2s ease-in-out infinite;
+  }
+}
+
+.empty {
+  padding: 22px;
+  border-radius: var(--cs-radius-xxl);
+  border: 1px dashed var(--cs-border-strong);
+  text-align: center;
+  font-size: var(--cs-text-base);
   color: var(--cs-text-tertiary);
 }
 
@@ -66,31 +154,68 @@
   display: inline-flex;
   align-items: center;
   gap: var(--cs-space-sm);
-  padding: var(--cs-space-xs) 0;
+  padding: var(--cs-space-xs) var(--cs-space-sm);
   font-size: var(--cs-text-small);
   color: var(--cs-text-secondary);
 }
 
-.actions {
+.adds {
   display: flex;
-  gap: var(--cs-space-sm);
+  gap: var(--cs-space-md);
 }
 
-.drop {
-  display: flex;
+.add {
+  flex: 1;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--cs-space-sm);
-  padding: var(--cs-space-lg);
+  gap: 6px;
+  height: 40px;
+  border-radius: var(--cs-radius-xl);
   border: 1px dashed var(--cs-border-strong);
-  border-radius: var(--cs-radius-md);
-  text-align: center;
-  font-size: var(--cs-text-tiny);
+  font-size: var(--cs-text-small);
   color: var(--cs-text-tertiary);
+  transition:
+    background var(--cs-motion-fast),
+    color var(--cs-motion-fast),
+    border-color var(--cs-motion-fast);
+
+  &:hover:not(:disabled) {
+    border-style: solid;
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
 }
 
-.over {
-  border-color: var(--cs-accent);
-  color: var(--cs-accent-text);
-  background: var(--cs-hover);
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .progress i {
+    animation: none;
+  }
 }

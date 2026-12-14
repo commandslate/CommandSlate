@@ -263,6 +263,11 @@ fn same_dir(a: &str, b: &str) -> bool {
     crate::worktrees::normalize_folder(&canonical(a)) == crate::worktrees::normalize_folder(&canonical(b))
 }
 
+/// [folder] made a git repo unless it is one, as `create_project` makes one.
+pub(crate) fn make_repo(folder: &str) -> Result<(), String> {
+    prepare_repo(folder).map(|_| ())
+}
+
 /// Prepares one folder: `git init` where it is no repo, or
 /// sits inside another repo that tracks none of its files, then its plan.
 /// Nothing is committed. The error is the refusal's `sentence`.
@@ -311,7 +316,7 @@ fn prepare_repo(folder: &str) -> Result<Prepared, String> {
 
 /// [target] linked unless it already is, answered
 /// in the workspace's spelling. None when the workspace would not take it.
-fn link(data_root: &Path, workspace_dir: &str, workspace: &Path, target: &Path) -> Option<String> {
+pub(crate) fn link(data_root: &Path, workspace_dir: &str, workspace: &Path, target: &Path) -> Option<String> {
     let target = target.to_string_lossy().into_owned();
     let key = crate::worktrees::normalize_folder(&target);
     let spelled = |folders: Vec<String>| folders.into_iter().find(|f| crate::worktrees::normalize_folder(f) == key);
@@ -396,6 +401,9 @@ fn make_project(
             Ok(dir) => dir,
             Err(why) => return failed(name, format!("the Mod Space could not be made ready: {why}")),
         }
+    } else if let Some(scratch) = crate::threads_home::scratch_of(&ws, thread_id) {
+        // A thread with no project keeps what it makes in its own folder, so it all moves with it.
+        scratch.join(&folder_name)
     } else {
         match project_path(data_root, &ws, name) {
             Some(path) => path,

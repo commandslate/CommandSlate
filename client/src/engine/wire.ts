@@ -192,6 +192,8 @@ export const CAPABILITIES = [
   "name1",
   "pname1",
   "modsp1",
+  "home1",
+  "wsren1",
   "hook1",
   "route1",
   "prtext1",
@@ -262,6 +264,7 @@ export const ERROR_CODES = [
   "mirroredWorkspace",
   "preflightFailed",
   "pushDeclined",
+  "filesChoice",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -415,6 +418,11 @@ export type Workspace = {
    * it has none of its own.
    */
   modSpace?: boolean;
+  /**
+   * home1: where threads with no project live. The app never draws it as a
+   * project: its threads are the Threads section.
+   */
+  threadsHome?: boolean;
 };
 
 /**
@@ -596,6 +604,12 @@ export type ThreadRecord = {
   provider?: string;
   folders?: string[];
   worktrees?: ThreadWorktree[];
+  /**
+   * home1, in the threads reply only: a thread of the Threads home has made
+   * files or a repo in its own folder; only then does it move into a project.
+   * Never written to threads.json.
+   */
+  ownFiles?: boolean;
   archivedAt?: string;
   /**
    * merged or abandoned; absent means open.
@@ -2110,6 +2124,11 @@ export type ChatMessage = {
      * that one did not say.
      */
     toComputer?: string;
+    /**
+     * home1: the thread was moved into this project (moveThreadToSpace); from
+     * and to are then the same provider.
+     */
+    project?: string;
   };
   /**
    * readThreadChat only, on a relay message. The operator made the thread a
@@ -2733,7 +2752,8 @@ export type ChatBackgroundWork = {
   startedAt: number;
   endedAt?: number;
   /**
-   * stopBackgroundWork can stop it.
+   * stopBackgroundWork can stop it: any running work on an engine that notes
+   * the operator's stop (older engines only a live Claude Code task).
    */
   canStop?: boolean;
   /**
@@ -4816,8 +4836,10 @@ export type SignInMcpServerRequest = {
 };
 
 /**
- * Stop a background command or monitor where the harness allows it (bgw1; its
- * canStop). Refused as chatUnavailable otherwise. Replies ok.
+ * Stop a running background command or monitor (bgw1; its canStop). The stop is
+ * noted beside the chat, so it is no longer watched even when the harness
+ * cannot stop its task or never reports its end; a live Claude Code chat is
+ * also asked to stop the task. badRequest when it is not running. Replies ok.
  */
 export type StopBackgroundWorkRequest = {
   type: "stopBackgroundWork";
@@ -5115,6 +5137,11 @@ export type AnswerRepoRequestRequest = {
    * Add it to this thread). Defaults to the request's addToThread.
    */
   addToThread?: boolean;
+  /**
+   * A new project only: the name the operator gave it, in place of the one the
+   * agent proposed. Checked as the agent's would be.
+   */
+  name?: string;
 };
 
 /**
@@ -5200,6 +5227,53 @@ export type EnsureModSpaceRequest = {
    * Echoes the request it answers; absent on a notice.
    */
   id?: number;
+};
+
+/**
+ * The Threads home (home1), the workspace threads with no project live in, made
+ * when there is none yet, rooted in the scratch folder beside the worktrees
+ * root (~/.cs/scratch) and never shared. Replies threadsHome.
+ */
+export type EnsureThreadsHomeRequest = {
+  type: "ensureThreadsHome";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+};
+
+/**
+ * Move a thread to another workspace of this engine (home1): its record, its
+ * folder, its side chats and its model pick; its next turn goes out in a fresh
+ * session briefed with the conversation. Only a top-level thread with no repos,
+ * worktrees or sub-threads, not a teammate's, moves (badRequest says why); a
+ * thread with no project may hold repos it made in its own folder, in place.
+ * One on a turn is refused as chatUnavailable. A thread leaving the Threads
+ * home with files in its own folder is refused as filesChoice until files says
+ * what becomes of them. Replies threadMovedToSpace.
+ */
+export type MoveThreadToSpaceRequest = {
+  type: "moveThreadToSpace";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  /**
+   * The workspace the thread is in.
+   */
+  workspaceDir: string;
+  threadId: string;
+  /**
+   * The workspace it goes to.
+   */
+  toWorkspaceDir: string;
+  /**
+   * Out of the Threads home: move puts the thread's own files in a folder of
+   * the project's root (the repo it made, else one named for the thread, made a
+   * git repo), linked to the project and on the thread; reference leaves them
+   * where they are and tells the agent where.
+   */
+  files?: "move" | "reference";
 };
 
 /**
@@ -5780,6 +5854,38 @@ export type UpdateWorkspaceRequest = {
    * Stamp lastOpened with now.
    */
   opened?: boolean;
+};
+
+/**
+ * Rename a workspace's root, or one of its folders, on disk in its own parent
+ * folder (wsren1). Every workspace's root and folders, every thread record,
+ * worktree marker, git worktree link, trust answer and Claude conversation
+ * under it follow to the new path, and a link is left at the old name. Chats,
+ * runs and terminals working in it stop first; refused as chatUnavailable while
+ * a thread there is on a turn, as mirroredWorkspace for a mirrored space, and
+ * as badRequest for the Threads home, a bad or taken name, or a folder holding
+ * the app's own files or the home folder. Replies workspace.
+ */
+export type RenameWorkspaceFolderRequest = {
+  type: "renameWorkspaceFolder";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  /**
+   * The folder to rename: the workspace's root or one of its folders, as
+   * listed.
+   */
+  path: string;
+  /**
+   * Its new name, one path segment.
+   */
+  name: string;
+  /**
+   * When given, the workspace's label too.
+   */
+  displayName?: string;
 };
 
 /**
@@ -8960,6 +9066,8 @@ export type Request =
   | NameThreadRequest
   | NameProjectRequest
   | EnsureModSpaceRequest
+  | EnsureThreadsHomeRequest
+  | MoveThreadToSpaceRequest
   | AskHookRequest
   | RouteRequestRequest
   | StopRouteRequest
@@ -8985,6 +9093,7 @@ export type Request =
   | PreviewThreadRemovalRequest
   | CreateWorkspaceRequest
   | UpdateWorkspaceRequest
+  | RenameWorkspaceFolderRequest
   | SetWorkspaceIconRequest
   | FindWorkspaceIconRequest
   | RemoveWorkspaceRequest
@@ -9350,8 +9459,8 @@ export type WorkspacesReply = {
 };
 
 /**
- * The answer to createWorkspace, updateWorkspace, setWorkspaceIcon and
- * findWorkspaceIcon: the workspace as it now stands.
+ * The answer to createWorkspace, updateWorkspace, setWorkspaceIcon,
+ * findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now stands.
  */
 export type WorkspaceReply = {
   type: "workspace";
@@ -9360,6 +9469,11 @@ export type WorkspaceReply = {
    */
   id?: number;
   workspace: Workspace;
+  /**
+   * renameWorkspaceFolder only, when not empty: what did not follow the folder
+   * to its new name, one sentence each. The folder has moved all the same.
+   */
+  notFollowed?: string[];
 };
 
 /**
@@ -11111,6 +11225,43 @@ export type ProjectNamesReply = {
 };
 
 /**
+ * The answer to ensureThreadsHome: the home's workspace dir, and whether this
+ * ask made it.
+ */
+export type ThreadsHomeReply = {
+  type: "threadsHome";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  created: boolean;
+};
+
+/**
+ * The answer to moveThreadToSpace: the thread's record as the workspace it went
+ * to keeps it.
+ */
+export type ThreadMovedToSpaceReply = {
+  type: "threadMovedToSpace";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  /**
+   * The workspace it left.
+   */
+  workspaceDir: string;
+  toWorkspaceDir: string;
+  thread: ThreadRecord;
+  /**
+   * Where the thread's own files are now, when it had any: the project folder
+   * they moved to, or the folder they were left in.
+   */
+  filesAt?: string;
+};
+
+/**
  * The answer to ensureModSpace: the Mod Space's workspace dir, and whether this
  * ask made it.
  */
@@ -12830,6 +12981,8 @@ export type Reply =
   | DataRowsReply
   | ThreadNameReply
   | ProjectNamesReply
+  | ThreadsHomeReply
+  | ThreadMovedToSpaceReply
   | ModSpaceReply
   | HookAnswersReply
   | ProjectRouteReply

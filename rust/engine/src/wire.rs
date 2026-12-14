@@ -665,6 +665,15 @@ pub const CAP_PROJECT_NAMER: &str = "pname1";
 /// thread starts there.
 pub const CAP_MOD_SPACE: &str = "modsp1";
 
+/// ensureThreadsHome and moveThreadToSpace: threads with no project, in a
+/// workspace the engine makes on the first ask and lists as threadsHome, and a
+/// thread with no repos moved from one workspace to another.
+pub const CAP_THREADS_HOME: &str = "home1";
+
+/// renameWorkspaceFolder: a project's folder renamed on disk, with every path
+/// the app keeps to it following and a link left at the old name.
+pub const CAP_RENAME_WORKSPACE_FOLDER: &str = "wsren1";
+
 /// askHook: the installed plugins asked at one of the engine's hooks.
 pub const CAP_PLUGIN_HOOKS: &str = "hook1";
 
@@ -901,7 +910,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 142] = [
+pub const CAPABILITIES: [&str; 144] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1010,6 +1019,8 @@ pub const CAPABILITIES: [&str; 142] = [
     CAP_THREAD_NAMER,
     CAP_PROJECT_NAMER,
     CAP_MOD_SPACE,
+    CAP_THREADS_HOME,
+    CAP_RENAME_WORKSPACE_FOLDER,
     CAP_PLUGIN_HOOKS,
     CAP_PROJECT_ROUTER,
     CAP_PULL_REQUEST_TEXT,
@@ -1159,6 +1170,10 @@ pub const ERROR_PREFLIGHT_FAILED: &str = "preflightFailed";
 /// tmove1: the operator said no to a move's push, or nobody could or did answer
 /// its confirm card. Nothing was pushed.
 pub const ERROR_PUSH_DECLINED: &str = "pushDeclined";
+
+/// home1: the thread leaving the Threads home has files of its own; ask again
+/// with files move or reference. Nothing moved.
+pub const ERROR_FILES_CHOICE: &str = "filesChoice";
 
 /// Request types.
 pub mod request {
@@ -1506,8 +1521,11 @@ pub mod request {
     /// it has started.
     pub const SIGN_IN_MCP_SERVER: &str = "signInMcpServer";
 
-    /// Stop a background command or monitor where the harness allows it (bgw1;
-    /// its canStop). Refused as chatUnavailable otherwise. Replies ok.
+    /// Stop a running background command or monitor (bgw1; its canStop). The
+    /// stop is noted beside the chat, so it is no longer watched even when the
+    /// harness cannot stop its task or never reports its end; a live Claude
+    /// Code chat is also asked to stop the task. badRequest when it is not
+    /// running. Replies ok.
     pub const STOP_BACKGROUND_WORK: &str = "stopBackgroundWork";
 
     /// A background command's, monitor's or backgrounded build's output so far
@@ -1633,6 +1651,22 @@ pub mod request {
     /// new workspaces go in. A thread that makes a mod starts there. Replies
     /// modSpace.
     pub const ENSURE_MOD_SPACE: &str = "ensureModSpace";
+
+    /// The Threads home (home1), the workspace threads with no project live in,
+    /// made when there is none yet, rooted in the scratch folder beside the
+    /// worktrees root (~/.cs/scratch) and never shared. Replies threadsHome.
+    pub const ENSURE_THREADS_HOME: &str = "ensureThreadsHome";
+
+    /// Move a thread to another workspace of this engine (home1): its record,
+    /// its folder, its side chats and its model pick; its next turn goes out in
+    /// a fresh session briefed with the conversation. Only a top-level thread
+    /// with no repos, worktrees or sub-threads, not a teammate's, moves
+    /// (badRequest says why); a thread with no project may hold repos it made
+    /// in its own folder, in place. One on a turn is refused as
+    /// chatUnavailable. A thread leaving the Threads home with files in its own
+    /// folder is refused as filesChoice until files says what becomes of them.
+    /// Replies threadMovedToSpace.
+    pub const MOVE_THREAD_TO_SPACE: &str = "moveThreadToSpace";
 
     /// Ask the installed plugins that are on and list hook in their manifest's
     /// contributes.hooks (hook1), all at once through the plugin inbox, and
@@ -1793,6 +1827,17 @@ pub mod request {
     /// was opened just now (ws1). Folders are refused while an app window has
     /// it open. Replies workspace.
     pub const UPDATE_WORKSPACE: &str = "updateWorkspace";
+
+    /// Rename a workspace's root, or one of its folders, on disk in its own
+    /// parent folder (wsren1). Every workspace's root and folders, every thread
+    /// record, worktree marker, git worktree link, trust answer and Claude
+    /// conversation under it follow to the new path, and a link is left at the
+    /// old name. Chats, runs and terminals working in it stop first; refused as
+    /// chatUnavailable while a thread there is on a turn, as mirroredWorkspace
+    /// for a mirrored space, and as badRequest for the Threads home, a bad or
+    /// taken name, or a folder holding the app's own files or the home folder.
+    /// Replies workspace.
+    pub const RENAME_WORKSPACE_FOLDER: &str = "renameWorkspaceFolder";
 
     /// Give a workspace its own icon from a picture on disk, or take it off
     /// (wsicon1). An SVG is kept as it is; any other picture is scaled to fit
@@ -2784,8 +2829,9 @@ pub mod reply {
     /// watchThread take.
     pub const WORKSPACES: &str = "workspaces";
 
-    /// The answer to createWorkspace, updateWorkspace, setWorkspaceIcon and
-    /// findWorkspaceIcon: the workspace as it now stands.
+    /// The answer to createWorkspace, updateWorkspace, setWorkspaceIcon,
+    /// findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now
+    /// stands.
     pub const WORKSPACE: &str = "workspace";
 
     /// The answer to permissions and settlePermissions.
@@ -3173,6 +3219,14 @@ pub mod reply {
     /// The answer to nameProject: up to four names, each one or two words, best
     /// first.
     pub const PROJECT_NAMES: &str = "projectNames";
+
+    /// The answer to ensureThreadsHome: the home's workspace dir, and whether
+    /// this ask made it.
+    pub const THREADS_HOME: &str = "threadsHome";
+
+    /// The answer to moveThreadToSpace: the thread's record as the workspace it
+    /// went to keeps it.
+    pub const THREAD_MOVED_TO_SPACE: &str = "threadMovedToSpace";
 
     /// The answer to ensureModSpace: the Mod Space's workspace dir, and whether
     /// this ask made it.

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { CLAUDE, CODEX, engine, view, WORK } from "../../../.storybook/fixtures/accounts.ts";
 import { mocked } from "../../../.storybook/mocks/index.ts";
@@ -47,10 +48,39 @@ export const Working: Story = {
   }),
 };
 
+/** Watching after its turn, a run whose end never came: the Stop over the composer ends it, and the header says nothing of it. */
+export const WatchingStopped: Story = {
+  parameters: mocked({
+    store: {
+      chat: {
+        ...CHAT,
+        watching: { count: 1, label: "Play-check the game in headless Chrome", since: Date.now() - 12 * 60_000 },
+        backgroundWork: [{ id: "t1", kind: "command", label: "Play-check the game in headless Chrome", status: "running", startedAt: Date.now() - 12 * 60_000, canStop: true }],
+      },
+    },
+    bridge: {
+      ask: {
+        threadWork: sampleThreadWork,
+        stopBackgroundWork: (body) => {
+          (window as { stoppedWork?: unknown }).stoppedWork = body.workId;
+          return { type: "ok" as const };
+        },
+      },
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    const stop = await waitFor(() => canvasElement.querySelector<HTMLButtonElement>('[data-part="background-work-strip"] [data-action="background-work-stop"]') ?? Promise.reject(new Error("no stop")));
+    await expect(canvasElement.querySelector('[data-part="thread-watching"]')).toBeNull();
+    await userEvent.click(stop);
+    await waitFor(() => expect((window as { stoppedWork?: unknown }).stoppedWork).toBe("t1"));
+    await expect(canvasElement.textContent).not.toContain(l10n.watching.stopFailed);
+  },
+};
+
 /** A new thread with nothing said yet. */
 export const EmptyChat: Story = { parameters: mocked({ store: { chat: { ...CHAT, messages: [] } } }) };
 
-/** New thread from the thread list: made empty, it asks what to work on until its first message names it. */
+/** New thread from the thread list: made empty, it greets for the time of day and asks what to make in its project until its first message names it. */
 export const NewEmptyThread: Story = {
   parameters: mocked({
     store: { threads: [{ id: "t-rate", title: l10n.emptyThread.title, provider: "claude", provisionalTitle: true }], checkouts: [], chat: { ...CHAT, messages: [] } },

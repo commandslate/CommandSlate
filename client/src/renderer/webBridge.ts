@@ -217,6 +217,7 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     // A tab's size is the browser's.
     setMinWidth: () => undefined,
     starRepo: async () => false,
+    ghStarStatus: async () => "none",
     postNotice: async (notice) => {
       if (!host.notify) return false;
       shown.get(notice.id)?.close();

@@ -1,0 +1,32 @@
+@use "../styles/mixins" as *;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.lead,
+.about {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* What did not follow a folder that moved, one sentence a line. */
+.notFollowed {
+  @include selectable;
+  margin: 0;
+  padding-inline-start: var(--cs-space-lg);
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+/* Where the folder ends up, as a path. */
+.path {
+  @include mono;
+  @include selectable;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}

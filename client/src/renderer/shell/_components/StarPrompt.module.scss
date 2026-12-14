@@ -24,6 +24,14 @@
   margin-top: 2px;
 }
 
+/* The popup's star beside its words. */
+.popupBody {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  color: var(--cs-text-secondary);
+}
+
 /* Takes the slack, so the dismiss button sits at the far right. */
 .lines {
   @include selectable;
