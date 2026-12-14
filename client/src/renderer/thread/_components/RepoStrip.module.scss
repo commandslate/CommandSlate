@@ -19,6 +19,13 @@
   }
 }
 
+/* Add folder, with the chevron to the space's repos beside it. */
+.split {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .chip > svg {
   flex: none;
 }

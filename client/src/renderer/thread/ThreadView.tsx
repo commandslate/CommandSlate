@@ -210,6 +210,9 @@ export function ThreadView() {
   const anyFolder = useStore((s) => canChooseAnyFolder(s)) && canAddRepos && !modSpace && !thread?.parentId;
   const chooser = useChooseFolders();
   const chooseFolder = anyFolder ? chooser.choose : undefined;
+  // The record says whether the thread has repos; its checkouts are empty while they load.
+  const noRepos = !thread?.folders?.length;
+  const spaceHasRepos = (folders?.length ?? 0) > 0;
   const pick = useCallback(
     (change: TuningPick) => {
       if (!tuning || !changesAgent(tuning, change)) return void pickTuning(change);
@@ -256,7 +259,14 @@ export function ThreadView() {
       threadId === undefined ? null : (
         <>
           {/* Shown even with no repos (Add folder, or "0 repos" on an older engine): it is where a thread gets them. */}
-          <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} onChooseFolder={chooseFolder} />
+          <RepoStrip
+            threadId={threadId}
+            checkouts={checkouts}
+            noRepos={noRepos}
+            // An empty thread offers the space's repos only when it has some: Add folder covers the rest.
+            onEditRepos={canAddRepos && (!noRepos || !chooseFolder || spaceHasRepos) ? () => setEditingRepos(true) : undefined}
+            onChooseFolder={chooseFolder}
+          />
           {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
           <Spacer />
           {/* The account its chat runs on, beside the model it runs. */}
@@ -271,7 +281,7 @@ export function ThreadView() {
           <ModelPicker access tuning={tuning} onPick={pick} />
         </>
       ),
-    [threadId, checkouts, canAddRepos, chooseFolder, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
+    [threadId, checkouts, noRepos, spaceHasRepos, canAddRepos, chooseFolder, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
 
   // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.

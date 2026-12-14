@@ -337,7 +337,7 @@
     {
       "value": "anyf1",
       "x-rust": "CAP_ANY_FOLDER",
-      "description": "addRepoToThread with anywhere: a git repo the operator picked from anywhere on the engine's machine goes on a thread without being linked to its workspace; refused as notARepo when it is not one, and inside CommandSlate's own data folder."
+      "description": "addRepoToThread with anywhere: a git repo the operator picked from anywhere on the engine's machine goes on a thread without being linked to its workspace; refused as notARepo when it is not one (initialise makes it one), and inside CommandSlate's own data folder or worktrees root."
     },
     {
       "value": "wf1",
@@ -894,7 +894,7 @@
     {
       "value": "notARepo",
       "x-rust": "ERROR_NOT_A_REPO",
-      "description": "The folder addRepoToThread was given with anywhere is not inside a git repo; nothing was changed. The app offers to git init it (initRepos) and asks again (anyf1)."
+      "description": "The folder addRepoToThread was given with anywhere is not a git repo's top folder; nothing was changed. The app offers to git init it and asks again with initialise (anyf1)."
     },
     {
       "value": "unknownTeammate",
@@ -5183,7 +5183,8 @@
         "folder": { "type": "string", "description": "A folder workspaces.json lists for the workspace, in any case." },
         "branchPrefix": { "type": "string", "enum": ["feature", "hotfix", "chore", "docs", "refactor"], "description": "The kind nameThread gave, as the branch's prefix when this cuts the thread's first worktree; feature when absent. A thread that already has a branch keeps it." },
         "branch": { "type": "string", "description": "The branch to cut the thread's first worktree on, sanitized, as a teammate's proposed thread names it (tprop1); over branchPrefix. A thread that already has a branch keeps it." },
-        "anywhere": { "type": "boolean", "description": "folder is one the operator picked from anywhere on the engine's machine, not only the workspace's (anyf1). It must be a git repo's top folder (notARepo when it is in no repo) and not in CommandSlate's own data folder; it goes on the thread without being linked to the workspace." }
+        "anywhere": { "type": "boolean", "description": "folder is one the operator picked from anywhere on the engine's machine, not only the workspace's (anyf1). It goes on the thread without being linked to the workspace. Refused in CommandSlate's own data folder or worktrees root, and for a .git folder or bare repo; notARepo when it is not a git repo's top folder (in no repo, or inside another repo's folders)." },
+        "initialise": { "type": "boolean", "description": "With anywhere: the operator said yes to making the folder a repo, so a folder that would be notARepo is git-initialised (a repo of its own) and goes on (anyf1)." }
       },
       "required": ["workspaceDir", "threadId", "folder"]
     },

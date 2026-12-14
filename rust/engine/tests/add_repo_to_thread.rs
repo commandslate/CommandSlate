@@ -653,7 +653,13 @@ fn threads_cut_at_once_with_one_branch_name_each_get_their_own() {
 // ---- a folder the operator picked from anywhere (anyf1)
 
 fn pick(s: &Scratch, folder: &Path) -> Result<Value, (&'static str, String)> {
-    add_picked_folder_to_thread(&s.root.join("data"), &s.workspace.to_string_lossy(), "t-122d962f533e30e2", &folder.to_string_lossy(), None, None)
+    pick_as(s, folder, false)
+}
+
+/// [pick] with the operator's yes ([initialise]) to making it a repo.
+fn pick_as(s: &Scratch, folder: &Path, initialise: bool) -> Result<Value, (&'static str, String)> {
+    let (data, ws) = (s.root.join("data"), s.workspace.to_string_lossy().into_owned());
+    add_picked_folder_to_thread(&data, &ws, "t-122d962f533e30e2", &folder.to_string_lossy(), initialise, None, None)
 }
 
 /// A git repo with one commit at [dir], outside every workspace.
@@ -707,23 +713,72 @@ fn a_picked_folder_that_is_no_repo_is_refused_as_not_a_repo_and_nothing_changes(
     assert_eq!(code, "notARepo", "{why}");
     assert_eq!(stored(&s), before);
 
-    // Once git init has run in it (the app's yes), it goes on in place: it has no commit to branch from.
-    git(&plain, &["init", "-q"]);
-    let reply = pick(&s, &plain).expect("picked once a repo");
+    assert!(!plain.join(".git").exists(), "nothing is initialised without a yes");
+
+    // The operator's yes: git init runs there, and it goes on in place, as it has no commit to branch from.
+    let reply = pick_as(&s, &plain, true).expect("picked once a repo");
     assert_eq!(reply["status"], "added");
     assert!(reply.get("worktree").is_none());
+    assert!(plain.join(".git").is_dir());
 }
 
 #[test]
-fn a_picked_folder_inside_a_repo_or_missing_is_refused() {
+fn a_folder_inside_another_repo_is_offered_git_init_and_becomes_a_repo_of_its_own() {
+    // As ~ being a dotfiles repo: a folder in it that is no repo's top is not that repo.
     let s = scratch("pick-inner", &["app"], thread("Ship it"));
-    let repo = outside_repo(&s.root.join("elsewhere").join("tools"));
-    let inner = repo.join("src");
+    let repo = outside_repo(&s.root.join("elsewhere").join("dotfiles"));
+    let inner = repo.join("projects").join("notes");
     fs::create_dir_all(&inner).unwrap();
     let (code, why) = pick(&s, &inner).unwrap_err();
-    assert_eq!(code, "badRequest");
-    assert!(why.contains("inside the git repo"), "{why}");
+    assert_eq!(code, "notARepo", "{why}");
 
+    let reply = pick_as(&s, &inner, true).expect("made its own repo");
+    assert_eq!(reply["folder"], inner.to_string_lossy().as_ref());
+    assert_eq!(fs::canonicalize(git(&inner, &["rev-parse", "--show-toplevel"])).unwrap(), inner);
+}
+
+#[test]
+fn a_dot_git_folder_or_a_bare_repo_is_refused_and_never_initialised() {
+    let s = scratch("pick-gitdir", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("tools"));
+    for (folder, says) in [(repo.join(".git"), ".git folder"), (repo.join(".git").join("refs"), ".git folder")] {
+        let (code, why) = pick_as(&s, &folder, true).unwrap_err();
+        assert_eq!(code, "badRequest", "{why}");
+        assert!(why.contains(says), "{why}");
+    }
+    let bare = s.root.join("elsewhere").join("tools.git");
+    git(&s.root.join("elsewhere"), &["clone", "-q", "--bare", &repo.to_string_lossy(), &bare.to_string_lossy()]);
+    let (code, why) = pick_as(&s, &bare, true).unwrap_err();
+    assert_eq!(code, "badRequest", "{why}");
+    assert!(why.contains("bare git repo"), "{why}");
+    assert!(!bare.join(".git").exists(), "a bare repo is never initialised over");
+    assert_eq!(stored(&s)[0].get("folders"), None);
+}
+
+#[test]
+fn the_worktrees_root_and_any_threads_checkout_in_it_are_refused() {
+    let s = scratch("pick-wt", &["app"], thread("Ship it"));
+    // Another thread's checkout: a worktree of it would be tied to that thread's life.
+    let checkout = add(&s, "app").expect("cut")["worktree"]["path"].as_str().unwrap().to_string();
+    for folder in [s.root.join("wt"), PathBuf::from(&checkout)] {
+        let (code, why) = pick_as(&s, &folder, true).unwrap_err();
+        assert_eq!(code, "badRequest", "{why}");
+        assert!(why.contains("worktrees folder"), "{why}");
+    }
+}
+
+#[test]
+fn a_windows_verbatim_prefix_is_dropped() {
+    use cs_engine::worktrees::without_verbatim_prefix as plain;
+    assert_eq!(plain(r"\\?\C:\Users\k\code\api"), r"C:\Users\k\code\api");
+    assert_eq!(plain(r"\\?\UNC\server\share\api"), r"\\server\share\api");
+    assert_eq!(plain(r"C:\Users\k\code\api"), r"C:\Users\k\code\api");
+    assert_eq!(plain("/Users/k/code/api"), "/Users/k/code/api");
+}
+
+#[test]
+fn a_missing_or_relative_folder_is_refused() {
+    let s = scratch("pick-missing", &["app"], thread("Ship it"));
     let (code, _) = pick(&s, &s.root.join("not-there")).unwrap_err();
     assert_eq!(code, "badRequest");
     let (code, _) = pick(&s, Path::new("relative/path")).unwrap_err();
@@ -738,7 +793,7 @@ fn commandslates_own_data_folder_and_anything_in_it_is_refused() {
     let inside = outside_repo(&data.join("plugins").join("mine"));
     let before = stored(&s);
     for folder in [data.clone(), inside] {
-        let (code, why) = pick(&s, &folder).unwrap_err();
+        let (code, why) = pick_as(&s, &folder, true).unwrap_err();
         assert_eq!(code, "badRequest");
         assert!(why.contains("CommandSlate's own data folder"), "{why}");
     }
@@ -747,9 +802,9 @@ fn commandslates_own_data_folder_and_anything_in_it_is_refused() {
 
 #[test]
 fn a_repo_anywhere_but_the_data_folder_is_accepted_as_spelt_on_disk() {
-    // Only the data folder is refused: no home or root check, so a repo beside the data folder goes on.
+    // No home or root check, so a repo beside the data folder goes on.
     let s = scratch("pick-beside", &["app"], thread("Ship it"));
     let home = outside_repo(&s.root.join("beside-data"));
-    let reply = cs_engine::worktrees::picked_folder(&s.root.join("data"), &s.workspace.to_string_lossy(), &home.to_string_lossy());
+    let reply = cs_engine::worktrees::picked_folder(&s.root.join("data"), &s.workspace.to_string_lossy(), &home.to_string_lossy(), false);
     assert_eq!(reply.unwrap(), home.to_string_lossy());
 }

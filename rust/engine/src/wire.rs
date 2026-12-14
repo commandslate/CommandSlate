@@ -304,8 +304,8 @@ pub const CAP_MOVE_FOLDER_IN: &str = "mvf1";
 
 /// addRepoToThread with anywhere: a git repo the operator picked from anywhere
 /// on the engine's machine goes on a thread without being linked to its
-/// workspace; refused as notARepo when it is not one, and inside CommandSlate's
-/// own data folder.
+/// workspace; refused as notARepo when it is not one (initialise makes it one),
+/// and inside CommandSlate's own data folder or worktrees root.
 pub const CAP_ANY_FOLDER: &str = "anyf1";
 
 /// A Claude Code chat's Workflow runs: readThreadChat's workflowRuns,
@@ -1111,9 +1111,9 @@ pub const ERROR_NOT_A_GIT_READ: &str = "notAGitRead";
 /// says which, as the app's notice does.
 pub const ERROR_WORKTREE_REFUSED: &str = "worktreeRefused";
 
-/// The folder addRepoToThread was given with anywhere is not inside a git repo;
-/// nothing was changed. The app offers to git init it (initRepos) and asks
-/// again (anyf1).
+/// The folder addRepoToThread was given with anywhere is not a git repo's top
+/// folder; nothing was changed. The app offers to git init it and asks again
+/// with initialise (anyf1).
 pub const ERROR_NOT_A_REPO: &str = "notARepo";
 
 /// The workspace's team.json has no teammate with that id.
