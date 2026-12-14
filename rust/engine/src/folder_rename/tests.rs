@@ -23,9 +23,41 @@ fn a_path_in_the_folder_moves_with_it_and_keeps_its_spelling() {
     assert_eq!(rebase("/w/Games/", "/w/Games", "/w/Arcade").as_deref(), Some("/w/Arcade"));
     assert_eq!(rebase("/w/Games/Dodge/src", "/w/Games", "/w/Arcade").as_deref(), Some("/w/Arcade/Dodge/src"));
     // A lowercased key stays lowercased.
-    assert_eq!(rebase("/w/games/dodge", "/w/Games", "/w/Arcade").as_deref(), Some("/w/arcade/dodge"));
+    assert_eq!(rebase_as("/w/games/dodge", "/w/Games", "/w/Arcade", true).as_deref(), Some("/w/arcade/dodge"));
     assert_eq!(rebase("/w/GamesOld/x", "/w/Games", "/w/Arcade"), None, "a sibling with the same start is not in it");
     assert_eq!(rebase("/w", "/w/Games", "/w/Arcade"), None);
+}
+
+#[test]
+fn a_path_spelt_in_another_case_keeps_its_own_spelling() {
+    // macOS: the list has /Users/Me/Code/App and the root spelt /Users/me/Code is renamed.
+    let moved = rebase_as("/Users/Me/Code/App", "/Users/me/Code", "/Users/me/Code2", true);
+    assert_eq!(moved.as_deref(), Some("/Users/me/Code2/App"), "not lowercased");
+    assert_eq!(rebase_as("/USERS/ME/CODE", "/Users/me/Code", "/Users/me/Code2", true).as_deref(), Some("/Users/me/Code2"));
+    // Only a lowercased key comes back lowercased.
+    let key = rebase_as("/users/me/code/app", "/Users/me/Code", "/Users/me/Code2", true);
+    assert_eq!(key.as_deref(), Some("/users/me/code2/app"));
+}
+
+#[test]
+fn where_case_counts_a_folder_spelt_otherwise_is_another_folder() {
+    // Linux: renaming proj leaves Proj and what is in it alone.
+    assert_eq!(rebase_as("/home/u/Proj", "/home/u/proj", "/home/u/proj2", false), None);
+    assert_eq!(rebase_as("/home/u/Proj/src", "/home/u/proj", "/home/u/proj2", false), None);
+    assert_eq!(rebase_as("/home/u/proj/src", "/home/u/proj", "/home/u/proj2", false).as_deref(), Some("/home/u/proj2/src"));
+    assert_eq!(rebase("/home/u/Proj/src", "/home/u/proj", "/home/u/proj2").is_some(), threads::case_insensitive());
+    // Keys are lowercased everywhere, so a key still follows its folder.
+    let mut record = json!({"folders": ["/home/u/Proj/app"], "repoRoles": {"/home/u/proj/app": "checkout"}});
+    assert!(rebase_value(&mut record, "/home/u/Proj", "/home/u/Proj2"));
+    assert_eq!(record["folders"], json!(["/home/u/Proj2/app"]));
+    assert_eq!(record["repoRoles"], json!({"/home/u/proj2/app": "checkout"}));
+    // But a key alone does not say a thread is in the folder: only a path spelt so does.
+    let other = json!({"folders": ["/home/u/Proj/app"], "repoRoles": {"/home/u/proj/app": "checkout"}});
+    assert!(names_path_in(&other, "/home/u/Proj"));
+    let keys_only = json!({"repoRoles": {"/home/u/proj/app": "checkout"}});
+    assert!(!names_path_in(&keys_only, "/home/u/Proj"));
+    let lower = json!({"folders": ["/home/u/proj/app"]});
+    assert_eq!(names_path_in(&lower, "/home/u/Proj"), threads::case_insensitive());
 }
 
 #[test]
@@ -83,6 +115,13 @@ fn the_threads_home_and_a_folder_holding_the_app_s_data_are_not_renamed() {
     let ws = workspaces::create(&inner, Some("Outer"), &[], Some(&s(&outer))).unwrap();
     let why = plan(&inner, ws["workspaceDir"].as_str().unwrap(), &s(&outer), "elsewhere").err().unwrap().1;
     assert!(why.contains("app's own files"), "{why}");
+    // The same guard keeps a repo request from adding such a folder unasked.
+    assert!(holds_app_data_or_is_home(&inner, &s(&outer)));
+    assert!(holds_app_data_or_is_home(&inner, &s(&inner)));
+    assert!(!holds_app_data_or_is_home(&inner, &s(&inner.join("projects").join("app"))));
+    if let Some(home) = worktrees::home_dir() {
+        assert!(holds_app_data_or_is_home(&inner, &home));
+    }
     let _ = fs::remove_dir_all(&outer);
     let _ = fs::remove_dir_all(&data);
 }
