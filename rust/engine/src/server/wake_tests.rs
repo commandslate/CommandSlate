@@ -405,6 +405,38 @@ async fn sends_held_for_a_repo_change_that_relaunches_nothing_go_to_the_chat() {
     assert!(!board.engine.wakes.held(&key), "nothing is held once the change is over");
 }
 
+/// Sends a woken chat is handed go one turn each: the next is written only
+/// once the turn before it ends, so Claude Code never answers them as one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sends_handed_to_a_woken_chat_go_one_turn_each() {
+    let board = on_a_turn("woken-one-each", "claude");
+    board.end_turn().await;
+    let changing = board.engine.begin_repo_change("t-wake");
+    board.send("alpha", "c-each-1").await;
+    board.send("bravo", "c-each-2").await;
+    drop(changing);
+    let mut written = Vec::new();
+    for _ in 0..300 {
+        written.extend(board.written());
+        if !written.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    written.extend(board.written());
+    assert_eq!(written, ["alpha"], "bravo waits for alpha's turn");
+    board.end_turn().await;
+    for _ in 0..300 {
+        written.extend(board.written());
+        if written.len() > 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(written, ["alpha", "bravo"]);
+}
+
 /// A Grok chat starts each turn with the repos as they are: a change holds none of its sends.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_repo_change_holds_no_send_to_a_chat_that_is_a_process_per_turn() {

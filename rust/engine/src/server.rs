@@ -5407,7 +5407,16 @@ impl Engine {
         }
         while let Some(batch) = self.wakes.next(&key) {
             for send in batch {
-                self.deliver_woken(&given, &workspace, &target, mate.as_deref(), sid.as_ref().map(|(s, _)| s.as_str()), send).await;
+                let up = sid.as_ref().map(|(s, _)| s.as_str());
+                // One turn each, as sends to a chat on a turn go: written while
+                // one runs, Claude Code may answer them all as one turn.
+                let now = matches!(send.turn, WakeTurn::Thread { now: true, .. });
+                if let Some(up) = up.filter(|_| !now) {
+                    while self.busy_chat(up) && self.live_chat(&target).as_deref() == Some(up) {
+                        tokio::time::sleep(PANE_POLL).await;
+                    }
+                }
+                self.deliver_woken(&given, &workspace, &target, mate.as_deref(), up, send).await;
             }
         }
     }
