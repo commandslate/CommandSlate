@@ -20,21 +20,6 @@
   flex-direction: column;
 }
 
-/* The pages stay put above the threads, which scroll under the rule. */
-/* A column, so the nav rows' 2px margins add up to a 32px pitch rather than collapse. */
-.pages {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  padding: var(--cs-space-md) 0;
-  border-bottom: 1px solid var(--cs-border);
-}
-
-/* Plugin pages only; with none installed the block is not drawn at all. */
-.pages:empty {
-  display: none;
-}
-
 /* Scrolls with no bar, so the rows never shift sideways when the list grows past the column. */
 .scroll {
   @include scroll-y;

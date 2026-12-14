@@ -24,7 +24,6 @@ import { HostAwayNote, HostChip } from "./_components/HostChip.tsx";
 import { RepoStrip } from "./_components/RepoStrip.tsx";
 import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
 import { ThreadTitle } from "./_components/ThreadTitle.tsx";
-import { WatchingChip } from "./_components/WatchingChip.tsx";
 import { threadOptions } from "../lib/mention.ts";
 import { leaf } from "../lib/paths.ts";
 import { useRead } from "../lib/useRead.ts";
@@ -81,6 +80,7 @@ import { Confirm } from "../ui/Confirm.tsx";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { Refusal, Spacer } from "../ui/Text.tsx";
 import { Projects } from "../projects/Projects.tsx";
+import { Greeting } from "./_components/Greeting.tsx";
 import styles from "./ThreadView.module.scss";
 
 /** The chat's page before the oldest turn held, as it scrolls up. */
@@ -110,7 +110,6 @@ export function ThreadView() {
   const hasMessages = useStore((s) => Boolean(s.chat?.messages.length));
   const hasSync = useStore((s) => Boolean(s.chat?.sync));
   const usageLimit = useStore((s) => s.chat?.usageLimit);
-  const watching = useStore((s) => s.chat?.watching);
   const approvals = useStore((s) => s.chat?.approvals);
   const question = useStore((s) => s.chat?.question);
   const repoRequest = useStore((s) => s.chat?.repoRequest);
@@ -164,6 +163,11 @@ export function ThreadView() {
   // The hub's deck control stands once a project row has been clicked: the deck shows that project.
   const hubDeck = useStore(hubDeckHasProject);
   const workspaceLabel = useStore((s) => workspaceByDir(s.workspaces, s.workspaceDir)?.label);
+  // The greeting names the project, unless the thread has none (the Threads home, or the Mod Space).
+  const greetIn = useStore((s) => {
+    const ws = workspaceByDir(s.workspaces, s.workspaceDir);
+    return ws && !ws.threadsHome && !ws.modSpace ? ws.label : undefined;
+  });
   const chatProvider = chatProviderRaw || thread?.provider;
   const capabilities = useStore((s) => s.status?.capabilities);
   const prompts = useStore((s) => s.codexPrompts);
@@ -335,7 +339,6 @@ export function ThreadView() {
               <span className={styles.bootText}>{bootStatus}</span>
             </span>
           )}
-          {chatThreadId === thread.id && watching && !working && <WatchingChip watching={watching} />}
           {POPPED_THREAD && <PoppedActions onPutBack={() => putBackThread(thread.id)} />}
           <DeckShowButton />
         </>
@@ -353,7 +356,7 @@ export function ThreadView() {
           lastSent={lastSent}
           working={working}
           more={more}
-          empty={hasChat ? (thread.provisionalTitle ? l10n.emptyThread.ask : l10n.noMessages) : ""}
+          empty={hasChat ? (thread.provisionalTitle ? <Greeting project={greetIn} /> : l10n.noMessages) : ""}
           placeholder={hasMessages ? (referable ? l10n.composerReplyHintThreads : l10n.composerReplyHint) : referable ? l10n.composerHintThreads : l10n.composerHint}
           onSend={sendFromComposer}
           attach={canRun}

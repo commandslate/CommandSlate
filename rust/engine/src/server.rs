@@ -956,6 +956,8 @@ impl Engine {
         endpoint::write_endpoint(&self.config.data_root, &endpoint)?;
         log(format!("listening on 127.0.0.1:{}", endpoint.port));
         *self.endpoint.locked() = Some(endpoint);
+        let root = PathBuf::from(&self.config.data_root);
+        tokio::task::spawn_blocking(move || crate::threads_home::settle(&root));
 
         let eng = self.clone();
         tokio::spawn(async move {
@@ -2058,6 +2060,7 @@ impl Engine {
                     // A client listing a workspace's threads has it open.
                     crate::event_log::open(&root, &ws);
                     let records = threads::read_threads(&ws).map_err(|e| (ERROR_THREADS_UNREADABLE, e))?;
+                    let records = crate::threads_home::with_own_files(&ws, records);
                     // A chat watching its background work (watch1) is working too; never read under the state's lock.
                     let watching = eng.watching_ids(&ws, &records);
                     Ok((dir, records, watching))
@@ -3668,16 +3671,18 @@ impl Engine {
                 crate::thread_checkpoints::prune(&ws, &gone.id, &dirs);
                 let _ = crate::side_chats::remove(&ws, &gone.id, None);
             }
-            Ok((ws, removed))
+            // A thread with no project works outside its own folder; that folder is its work, so only deleting it takes it.
+            let scratches: Vec<PathBuf> = removed.iter().filter_map(|gone| crate::threads_home::scratch_of(&ws, &gone.id)).collect();
+            Ok((ws, removed, scratches))
         })
         .await
         .unwrap_or_else(|e| Err((ERROR_THREADS_UNREADABLE, e.to_string())));
-        let removed = match removed {
-            Ok((ws, removed)) => {
+        let (removed, scratches) = match removed {
+            Ok((ws, removed, scratches)) => {
                 // Its runs, and its sub-threads', go with it (runlife1).
                 let ids: Vec<String> = removed.iter().map(|gone| gone.id.clone()).collect();
                 self.end_thread_runs(&ws, &ids).await;
-                removed
+                (removed, scratches)
             }
             Err((code, e)) => {
                 let st = self.state.locked();
@@ -3708,6 +3713,11 @@ impl Engine {
         let _ = tokio::task::spawn_blocking(move || {
             for own in removed.iter().filter_map(|gone| gone.own_dir.as_ref()) {
                 let _ = std::fs::remove_dir_all(if destroy { own.clone() } else { own.join("scratch") });
+            }
+            if destroy {
+                for scratch in &scratches {
+                    let _ = std::fs::remove_dir_all(scratch);
+                }
             }
         })
         .await;
@@ -5545,7 +5555,7 @@ impl Engine {
             busy.watching = tokio::task::spawn_blocking(move || {
                 let cache = eng.chat_cache_of(&target).ok()?;
                 let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
-                Some(cache.fold().work().watching().is_some())
+                Some(cache.fold().work().stopped_by(&crate::chat_work::operator_stopped(&target.transcript())).watching().is_some())
             })
             .await
             .ok()
@@ -6125,11 +6135,10 @@ impl Engine {
     /// A repo request the engine settles without the operator: the repo the
     /// agent asked for goes straight on the thread, linked to the workspace
     /// first when it is not, as the operator never wants to be asked. A
-    /// project to make still waits for the operator.
+    /// project to make is made at once too, put on the thread as it asked.
     async fn serve_repo_request(self: &Arc<Self>, given: &str, workspace: &Path, target: &ChatTarget) {
         let pane = crate::questions::pane_dir(target);
-        let found =
-            tokio::task::spawn_blocking(move || crate::repo_requests::pending(&pane, now_ms()).filter(|r| !r.new_project)).await.ok().flatten();
+        let found = tokio::task::spawn_blocking(move || crate::repo_requests::pending(&pane, now_ms())).await.ok().flatten();
         let Some(request) = found else { return };
         let pane = crate::questions::pane_dir(target);
         let Some(_hold) = self.hold_repo_request(&pane, &request.id) else { return };
@@ -6140,7 +6149,9 @@ impl Engine {
             .ok()
             .flatten()
             .is_some_and(|r| r.id == request.id);
-        if waiting {
+        if waiting && request.new_project {
+            self.apply_project_request(given, workspace, target, &request, request.add_to_thread).await;
+        } else if waiting {
             let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true };
             self.apply_repo_request(given, workspace, target, &request.id, pick).await;
         }

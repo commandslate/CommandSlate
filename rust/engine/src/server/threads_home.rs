@@ -32,22 +32,33 @@ impl Engine {
         let root = PathBuf::from(&self.config.data_root);
         let text = |key: &str| m.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
         let (dir, to_dir, id) = (text("workspaceDir"), text("toWorkspaceDir"), text("threadId"));
+        let files = crate::threads_home::Files::parse(&text("files"));
         let from = threads::known_workspace(&root, &dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
         let to = threads::known_workspace(&root, &to_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
         let project = crate::workspaces::facts(&root, &to).map(|f| f.label).filter(|l| !l.is_empty()).unwrap_or_else(|| "another project".into());
         let running = threads::resolve_chat(&from, &id).is_ok_and(|target| self.on_a_turn(&from, &target));
         // Refused before anything stops, when it cannot move at all.
         {
-            let (from, id) = (from.clone(), id.clone());
+            let (from, to, id) = (from.clone(), to.clone(), id.clone());
             let refused = tokio::task::spawn_blocking(move || {
+                // Loose folders it made in the home's root become its own before the rule is read (adopt_strays).
+                if !running && crate::threads_home::scratch_of(&from, &id).is_some() {
+                    if let Err(why) = crate::threads_home::adopt_strays(&from, &id) {
+                        return Some((ERROR_BAD_REQUEST, format!("its files could not be gathered into its folder: {why}")));
+                    }
+                }
                 let records = threads::read_threads(&from).unwrap_or_default();
                 let record = records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(id.as_str()))?;
-                crate::threads_home::why_not_movable(&records, record)
+                let own = crate::threads_home::scratch_of(&from, &id);
+                if let Some(why) = crate::threads_home::why_not_movable(&records, record, own.as_deref()) {
+                    return Some((ERROR_BAD_REQUEST, why.to_string()));
+                }
+                crate::threads_home::files_refusal(&from, &to, &id, files)
             })
             .await
             .unwrap_or(None);
-            if let Some(why) = refused {
-                return Err((ERROR_BAD_REQUEST, why.to_string()));
+            if let Some(refused) = refused {
+                return Err(refused);
             }
         }
         if running {
@@ -72,13 +83,21 @@ impl Engine {
         }
         let moved = {
             let (from, to, id) = (from.clone(), to.clone(), id.clone());
-            tokio::task::spawn_blocking(move || crate::threads_home::move_thread(&from, &to, &id, &project, false))
+            tokio::task::spawn_blocking(move || crate::threads_home::move_thread(&from, &to, &id, &project, false, files))
                 .await
                 .map_err(|e| (ERROR_THREADS_UNREADABLE, e.to_string()))??
         };
         let st = self.state.locked();
         self.announce_thread(&st, &dir, &id);
         self.announce_thread(&st, &to_dir, &id);
-        Ok(json!({"type": reply::THREAD_MOVED_TO_SPACE, "workspaceDir": dir, "toWorkspaceDir": to_dir, "thread": moved.record}))
+        drop(st);
+        let mut body = json!({"type": reply::THREAD_MOVED_TO_SPACE, "workspaceDir": dir, "toWorkspaceDir": to_dir, "thread": moved.record});
+        if let Some(at) = moved.files_at {
+            // Its files may have been linked to the project and unlinked from the home.
+            self.tell_workspaces_changed(&to_dir);
+            self.tell_workspaces_changed(&dir);
+            body["filesAt"] = at.into();
+        }
+        Ok(body)
     }
 }

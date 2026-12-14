@@ -1,0 +1,36 @@
+/* Low in the empty chat, so it reads with the composer under it, not lost at the top. */
+.greeting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  padding-top: 22vh;
+  text-align: center;
+  animation: rise 360ms ease-out both;
+}
+
+.hello {
+  font-size: var(--cs-text-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--cs-text-primary);
+}
+
+.ask {
+  font-size: var(--cs-text-subhead);
+  color: var(--cs-text-secondary);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greeting {
+    animation: none;
+  }
+}

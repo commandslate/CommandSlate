@@ -428,8 +428,9 @@ impl Engine {
         }
         // The chat cards' keys (ulim1, note1, bgw1, build1, ctx1).
         self.chat_notices_reply(&mut reply, target, cache.fold(), live.is_some(), now);
-        self.chat_work_reply(&mut reply, target, cache.fold(), live.is_some(), now);
-        if let Some(watching) = super::chat_work::watching_of(cache.fold().work(), live.is_some(), working) {
+        let work = cache.fold().work().stopped_by(&crate::chat_work::operator_stopped(&target.transcript()));
+        self.chat_work_reply(&mut reply, &work, live.is_some(), now);
+        if let Some(watching) = super::chat_work::watching_of(&work, live.is_some(), working) {
             reply["watching"] = watching.to_json();
         }
         self.chat_cards_reply(&mut reply, target, threads_stamp);

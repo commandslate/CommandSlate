@@ -265,3 +265,28 @@ fn several_watches_count_and_the_longest_running_names_them() {
     let failed = one.work.background().find(|r| r.status == WorkStatus::Failed).unwrap();
     assert!(failed.visible(i64::MAX / 2));
 }
+
+#[test]
+fn a_watch_the_operator_stopped_ends_though_its_task_never_reports() {
+    let mut lines = monitor("t1", "m1", "play-check");
+    lines.extend(monitor("t2", "m2", "deploy log"));
+    lines.push(done());
+    let watched = chat("claude", &[("watch it", lines)]);
+    let dir = std::env::temp_dir().join(format!("cs-stopped-work-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let transcript = dir.join("chat.jsonl");
+    assert!(super::operator_stopped(&transcript).is_empty(), "nothing noted yet");
+    assert!(matches!(watched.work.stopped_by(&super::operator_stopped(&transcript)), std::borrow::Cow::Borrowed(_)));
+
+    super::note_operator_stopped(&transcript, "t1", 5_000).unwrap();
+    let stopped = super::operator_stopped(&transcript);
+    let work = watched.work.stopped_by(&stopped);
+    let run = work.background_run("t1").unwrap();
+    assert_eq!((run.status, run.ended_at), (WorkStatus::Stopped, Some(5_000)));
+    let watching = work.watching().unwrap();
+    assert_eq!((watching.count, watching.label.as_str()), (1, "deploy log"));
+
+    super::note_operator_stopped(&transcript, "t2", 6_000).unwrap();
+    assert_eq!(watched.work.stopped_by(&super::operator_stopped(&transcript)).watching(), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

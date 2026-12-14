@@ -1166,6 +1166,10 @@ pub const ERROR_PREFLIGHT_FAILED: &str = "preflightFailed";
 /// its confirm card. Nothing was pushed.
 pub const ERROR_PUSH_DECLINED: &str = "pushDeclined";
 
+/// home1: the thread leaving the Threads home has files of its own; ask again
+/// with files move or reference. Nothing moved.
+pub const ERROR_FILES_CHOICE: &str = "filesChoice";
+
 /// Request types.
 pub mod request {
     /// The first message on any socket: the loopback token from the 0600
@@ -1512,8 +1516,11 @@ pub mod request {
     /// it has started.
     pub const SIGN_IN_MCP_SERVER: &str = "signInMcpServer";
 
-    /// Stop a background command or monitor where the harness allows it (bgw1;
-    /// its canStop). Refused as chatUnavailable otherwise. Replies ok.
+    /// Stop a running background command or monitor (bgw1; its canStop). The
+    /// stop is noted beside the chat, so it is no longer watched even when the
+    /// harness cannot stop its task or never reports its end; a live Claude
+    /// Code chat is also asked to stop the task. badRequest when it is not
+    /// running. Replies ok.
     pub const STOP_BACKGROUND_WORK: &str = "stopBackgroundWork";
 
     /// A background command's, monitor's or backgrounded build's output so far
@@ -1641,15 +1648,18 @@ pub mod request {
     pub const ENSURE_MOD_SPACE: &str = "ensureModSpace";
 
     /// The Threads home (home1), the workspace threads with no project live in,
-    /// made when there is none yet, rooted under the engine's data and never
-    /// shared. Replies threadsHome.
+    /// made when there is none yet, rooted in the scratch folder beside the
+    /// worktrees root (~/.cs/scratch) and never shared. Replies threadsHome.
     pub const ENSURE_THREADS_HOME: &str = "ensureThreadsHome";
 
     /// Move a thread to another workspace of this engine (home1): its record,
     /// its folder, its side chats and its model pick; its next turn goes out in
     /// a fresh session briefed with the conversation. Only a top-level thread
     /// with no repos, worktrees or sub-threads, not a teammate's, moves
-    /// (badRequest says why); one on a turn is refused as chatUnavailable.
+    /// (badRequest says why); a thread with no project may hold repos it made
+    /// in its own folder, in place. One on a turn is refused as
+    /// chatUnavailable. A thread leaving the Threads home with files in its own
+    /// folder is refused as filesChoice until files says what becomes of them.
     /// Replies threadMovedToSpace.
     pub const MOVE_THREAD_TO_SPACE: &str = "moveThreadToSpace";
 

@@ -1,6 +1,7 @@
-// A project's head, or the Threads section, as a place a dragged thread is
-// let go to move it there (home1). It lights while a thread from another
-// space is over it, naming where it goes, or why that thread cannot move.
+// A whole project (its head and its rows), or the Threads section, as a place a
+// dragged thread is let go to move it there (home1). While a thread from another
+// space is over it, it is outlined, and a tag on its head's line names where the
+// thread goes, or why it cannot move. The tag floats, so nothing under it shifts.
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import { l10n } from "../../l10n.ts";
@@ -12,6 +13,21 @@ export const THREAD_MOVE = "application/x-cs-thread-move";
 
 /** The thread being dragged, from which space. */
 export type MoveDrag = { threadId: string; workspaceDir: string };
+
+/**
+ * Drags a small tag with the thread's title below and right of the pointer, as
+ * Finder drags a file, in place of the whole row, which would cover the head it
+ * is dragged onto and the tag that names the move.
+ */
+export function dragTag(event: DragEvent, title: string) {
+  const tag = document.createElement("div");
+  tag.className = styles.ghost!;
+  tag.textContent = title;
+  document.body.appendChild(tag);
+  event.dataTransfer.setDragImage(tag, -12, -18);
+  // The image is taken at once; the element only has to be there for this frame.
+  requestAnimationFrame(() => tag.remove());
+}
 
 export function MoveDrop(props: {
   /** The space it moves to, and what to call it. */
@@ -64,12 +80,14 @@ export function MoveDrop(props: {
         if (!props.refusal) props.onMove(moving);
       }}
     >
-      {props.children}
       {lit && (
-        <div className={styles.label} role="status">
-          {props.refusal ?? l10n.projectless.dropHere(props.name)}
+        <div className={styles.pin}>
+          <div className={styles.label} role="status" title={props.refusal ?? undefined}>
+            {props.refusal ?? l10n.projectless.dropHere(props.name)}
+          </div>
         </div>
       )}
+      {props.children}
     </div>
   );
 }

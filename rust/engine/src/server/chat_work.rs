@@ -12,8 +12,7 @@ use serde_json::{Map, Value};
 
 use super::*;
 use crate::build_run::BuildOutcome;
-use crate::chat_work::{BackgroundRun, Build, WorkStatus};
-use crate::team::DeskFold;
+use crate::chat_work::{operator_stopped, BackgroundRun, Build, Work, WorkStatus};
 
 /// The most of a file the card reads, from its end; the
 /// verdict is in the trailer, so a huge log is cut from the front.
@@ -250,7 +249,7 @@ fn build_json(build: &Build, live: bool, session: Option<&Session>) -> Value {
 }
 
 /// [run] as the strip over the composer shows it (`ChatBackgroundWork`).
-fn work_json(run: &BackgroundRun, can_stop: bool) -> Value {
+fn work_json(run: &BackgroundRun) -> Value {
     let mut out = Map::new();
     out.insert("id".into(), json!(run.tool_id));
     out.insert("messageId".into(), json!(run.message_id));
@@ -267,7 +266,8 @@ fn work_json(run: &BackgroundRun, can_stop: bool) -> Value {
     if let Some(ended) = run.ended_at {
         out.insert("endedAt".into(), json!(ended));
     }
-    if can_stop && run.status == WorkStatus::Running && run.task_id.is_some() {
+    // The operator can always stop a watch: the harness stops its task where it can, else it is noted stopped.
+    if run.status == WorkStatus::Running {
         out.insert("canStop".into(), json!(true));
     }
     if run.output_path.is_some() {
@@ -309,16 +309,10 @@ impl Engine {
     }
 
     /// `readThreadChat`'s backgroundWork and builds for [target] as of [now].
-    pub(super) fn chat_work_reply(&self, reply: &mut Value, target: &ChatTarget, fold: &DeskFold, live: bool, now: i64) {
-        let work = fold.work();
+    pub(super) fn chat_work_reply(&self, reply: &mut Value, work: &Work, live: bool, now: i64) {
         // A run's process is gone with its session: nothing is left to say it ended.
-        let can_stop = live && target.provider == "claude" && target.takes_stdin_turns();
-        let background: Vec<Value> = work
-            .background()
-            .filter(|r| live || r.status != WorkStatus::Running)
-            .filter(|r| r.visible(now))
-            .map(|r| work_json(r, can_stop))
-            .collect();
+        let background: Vec<Value> =
+            work.background().filter(|r| live || r.status != WorkStatus::Running).filter(|r| r.visible(now)).map(work_json).collect();
         if !background.is_empty() {
             reply["backgroundWork"] = json!(background);
         }
@@ -349,7 +343,7 @@ impl Engine {
                 // force full-transcript parses or evict active chat caches.
                 let cache = crate::chat_cache::peek_open(&t.transcript())?;
                 let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
-                cache.fold().work().watching().map(|w| (t.thread_id.clone(), w))
+                cache.fold().work().stopped_by(&operator_stopped(&t.transcript())).watching().map(|w| (t.thread_id.clone(), w))
             })
             .collect()
     }
@@ -373,7 +367,7 @@ impl Engine {
     pub(super) fn check_watches(&self, target: &ChatTarget, seen: &HashSet<String>) -> Option<WatchCheck> {
         let cache = self.chat_cache_of(target).ok()?;
         let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
-        let work = cache.fold().work();
+        let work = cache.fold().work().stopped_by(&operator_stopped(&target.transcript()));
         let running = work.background().filter(|r| r.status == WorkStatus::Running).map(|r| r.tool_id.clone()).collect();
         let ended = seen
             .iter()
@@ -414,7 +408,8 @@ impl Engine {
         };
         let text = std::fs::read_to_string(target.transcript()).ok()?;
         let chat = team::project_desk_chat(&target.provider, &text, live.as_ref().map(|(sid, lines)| team::LiveLines { sid, lines }), Vec::new())?;
-        Some((chat.work, live.is_some()))
+        let work = chat.work.stopped_by(&operator_stopped(&target.transcript())).into_owned();
+        Some((work, live.is_some()))
     }
 
     /// `stopBackgroundWork` and `backgroundWorkOutput`.
@@ -437,17 +432,27 @@ impl Engine {
             return;
         };
         if kind == "stopBackgroundWork" {
-            let task = work.background_run(&id).filter(|r| r.status == WorkStatus::Running).and_then(|r| r.task_id.clone());
-            let sid = self.live_chat(&target).filter(|_| live && target.provider == "claude" && target.takes_stdin_turns());
-            let mut st = self.state.locked();
-            let (Some(sid), Some(task)) = (sid, task) else {
-                let why = "it is not running in a live Claude Code chat that can stop it";
-                self.reply(&st, cid, coded_error(&rid, ERROR_CHAT_UNAVAILABLE, why));
+            let Some(run) = work.background_run(&id).filter(|r| r.status == WorkStatus::Running) else {
+                let st = self.state.locked();
+                self.reply(&st, cid, coded_error(&rid, ERROR_BAD_REQUEST, "no such background work running"));
                 return;
             };
-            let line = crate::workflow_runs::stop_task_line(SEQ.fetch_add(1, Ordering::SeqCst), &task);
-            self.input(&mut st, &sid, line.as_bytes());
+            // Noted first: a task the harness cannot stop, or whose end never comes, stops being watched all the same.
+            if let Err(e) = crate::chat_work::note_operator_stopped(&target.transcript(), &id, now_ms()) {
+                let st = self.state.locked();
+                self.reply(&st, cid, coded_error(&rid, ERROR_CHAT_UNAVAILABLE, &format!("could not note it stopped: {e}")));
+                return;
+            }
+            let task = run.task_id.clone();
+            let sid = self.live_chat(&target).filter(|_| live && target.provider == "claude" && target.takes_stdin_turns());
+            let mut st = self.state.locked();
+            if let (Some(sid), Some(task)) = (sid, task) {
+                let line = crate::workflow_runs::stop_task_line(SEQ.fetch_add(1, Ordering::SeqCst), &task);
+                self.input(&mut st, &sid, line.as_bytes());
+            }
             self.reply(&st, cid, ok(&rid));
+            drop(st);
+            crate::chat_cache::wake(&target.thread_id);
             return;
         }
         // A background run's file, else a build's: the work's id, else the step's.
