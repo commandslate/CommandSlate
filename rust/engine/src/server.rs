@@ -6248,6 +6248,10 @@ impl Engine {
             let mut outcome =
                 crate::repo_requests::Outcome { status: "failed", repo: pick.path.clone(), auto_approved: pick.auto, ..Default::default() };
             let cut = (|| {
+                // Added without asking, so never the home folder or one holding the app's data.
+                if pick.auto && crate::folder_rename::holds_app_data_or_is_home(&root, &pick.path) {
+                    return Err(format!("{} is the home folder or holds the app's own files, so it is not added to a thread", pick.path));
+                }
                 if !pick.linked {
                     let mut folders: Vec<Value> = crate::workspaces::folders(&root, &ws).into_iter().map(Value::String).collect();
                     folders.push(pick.path.clone().into());

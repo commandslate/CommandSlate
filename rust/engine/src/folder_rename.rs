@@ -166,8 +166,7 @@ pub fn plan(data_root: &Path, workspace_dir: &str, path: &str, name: &str) -> Re
         return refuse(format!("{old} has no folder above it to be renamed in"));
     };
     // Folders the app itself lives in, and the home folder, stay put.
-    let own = [data_root.to_string_lossy().into_owned(), worktrees::worktrees_root(data_root)];
-    if own.iter().any(|o| worktrees::within(o, &old)) || worktrees::home_dir().is_some_and(|h| threads::same_path(&h, &old)) {
+    if holds_app_data_or_is_home(data_root, &old) {
         return refuse(format!("{old} holds the app's own files or is the home folder, so it is not renamed"));
     }
     let new = parent.join(name).to_string_lossy().into_owned();
@@ -180,6 +179,13 @@ pub fn plan(data_root: &Path, workspace_dir: &str, path: &str, name: &str) -> Re
         return refuse(format!("{new} already exists"));
     }
     Ok(Plan { old, new })
+}
+
+/// Whether [folder] is the home folder or holds the app's own files (its
+/// data or its worktrees): one the app does not rename, nor add unasked.
+pub(crate) fn holds_app_data_or_is_home(data_root: &Path, folder: &str) -> bool {
+    let own = [data_root.to_string_lossy().into_owned(), worktrees::worktrees_root(data_root)];
+    own.iter().any(|o| worktrees::within(o, folder)) || worktrees::home_dir().is_some_and(|h| threads::same_path(&h, folder))
 }
 
 fn folders_of(entry: &Map<String, Value>) -> Vec<String> {

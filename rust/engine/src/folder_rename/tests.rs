@@ -115,6 +115,13 @@ fn the_threads_home_and_a_folder_holding_the_app_s_data_are_not_renamed() {
     let ws = workspaces::create(&inner, Some("Outer"), &[], Some(&s(&outer))).unwrap();
     let why = plan(&inner, ws["workspaceDir"].as_str().unwrap(), &s(&outer), "elsewhere").err().unwrap().1;
     assert!(why.contains("app's own files"), "{why}");
+    // The same guard keeps a repo request from adding such a folder unasked.
+    assert!(holds_app_data_or_is_home(&inner, &s(&outer)));
+    assert!(holds_app_data_or_is_home(&inner, &s(&inner)));
+    assert!(!holds_app_data_or_is_home(&inner, &s(&inner.join("projects").join("app"))));
+    if let Some(home) = worktrees::home_dir() {
+        assert!(holds_app_data_or_is_home(&inner, &home));
+    }
     let _ = fs::remove_dir_all(&outer);
     let _ = fs::remove_dir_all(&data);
 }
