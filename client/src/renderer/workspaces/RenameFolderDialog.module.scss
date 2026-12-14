@@ -1,0 +1,22 @@
+@use "../styles/mixins" as *;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.lead,
+.about {
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* Where the folder ends up, as a path. */
+.path {
+  @include mono;
+  @include selectable;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
