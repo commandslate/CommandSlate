@@ -41,6 +41,10 @@ impl Engine {
         {
             let (from, to, id) = (from.clone(), to.clone(), id.clone());
             let refused = tokio::task::spawn_blocking(move || {
+                // A mirrored space is another computer's to move threads into.
+                if let Some(refused) = crate::threads_home::mirrored_refusal(&to) {
+                    return Some(refused);
+                }
                 // Loose folders it made in the home's root become its own before the rule is read (adopt_strays).
                 if !running && crate::threads_home::scratch_of(&from, &id).is_some() {
                     if let Err(why) = crate::threads_home::adopt_strays(&from, &id) {

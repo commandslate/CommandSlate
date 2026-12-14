@@ -31,7 +31,8 @@ use serde_json::{Map, Value};
 
 use crate::threads::{self, WriteError};
 use crate::wire::{
-    ERROR_BAD_REQUEST, ERROR_CHAT_UNAVAILABLE, ERROR_FILES_CHOICE, ERROR_THREADS_UNREADABLE, ERROR_UNKNOWN_THREAD, ERROR_WORKSPACE_EXISTS,
+    ERROR_BAD_REQUEST, ERROR_CHAT_UNAVAILABLE, ERROR_FILES_CHOICE, ERROR_MIRRORED_WORKSPACE, ERROR_THREADS_UNREADABLE, ERROR_UNKNOWN_THREAD,
+    ERROR_WORKSPACE_EXISTS,
 };
 use crate::workspaces::{self, WsError};
 
@@ -433,6 +434,19 @@ struct Carried {
     trouble: Vec<String>,
 }
 
+/// The refusal when the workspace [to] is mirrored from another computer:
+/// its threads and folders are that computer's, so nothing moves into it.
+pub fn mirrored_refusal(to: &Path) -> Option<WriteError> {
+    let data_root = crate::plugin_hooks::data_root_of(to);
+    let entries = workspaces::read_entries(&data_root).ok()?;
+    let entry = entries
+        .iter()
+        .filter_map(Value::as_object)
+        .find(|e| workspaces::workspace_dir_of(&data_root, e).is_some_and(|d| threads::same_path(&d.to_string_lossy(), &to.to_string_lossy())))?;
+    let source = entry.get("mirroredFrom").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+    Some(refuse(ERROR_MIRRORED_WORKSPACE, format!("that space is mirrored from {source}, so threads move into it there")))
+}
+
 /// Why thread [thread_id] cannot leave the home [from] for the project [to]
 /// as [files] says, or None when it can (or is not leaving the home): one
 /// with nothing made yet stays, and one with files waits to be told what
@@ -462,6 +476,9 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
     let (to_root, _) = crate::db::place_of(to);
     if from_root != to_root {
         return Err(refuse(ERROR_BAD_REQUEST, "both workspaces must be this computer's"));
+    }
+    if let Some(refused) = mirrored_refusal(to) {
+        return Err(refused);
     }
     // What it made loose in the home's root goes into its own folder first, so it moves as its own.
     if !running && scratch_of(from, thread_id).is_some() {
@@ -773,6 +790,33 @@ mod tests {
         assert!(workspaces::folders(&data, &home).is_empty(), "the home lets it go");
         assert!(workspaces::folders(&data, &project).iter().any(|f| threads::same_path(f, &dest.to_string_lossy())));
         assert!(!own.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn nothing_moves_into_a_mirrored_space() {
+        let data = scratch("mirrored");
+        let (home, project, root, id) = home_project_thread(&data, "Notes");
+        let own = scratch_of(&home, &id).unwrap();
+        fs::create_dir_all(&own).unwrap();
+        fs::write(own.join("plan.md"), "the plan").unwrap();
+        assert!(mirrored_refusal(&project).is_none());
+        workspaces::mutate_entries(&data, |entries| {
+            for entry in entries.iter_mut().filter_map(Value::as_object_mut).filter(|e| !is_home(e)) {
+                entry.insert("mirroredFrom".into(), "Other Mac".into());
+            }
+            Ok(((), true))
+        })
+        .unwrap();
+        assert_eq!(mirrored_refusal(&project).map(|r| r.0), Some(ERROR_MIRRORED_WORKSPACE));
+        assert!(mirrored_refusal(&home).is_none(), "the home is this computer's");
+
+        let refused = move_thread(&home, &project, &id, "Acme", false, Some(Files::Move)).err().unwrap();
+        assert_eq!(refused.0, ERROR_MIRRORED_WORKSPACE, "{}", refused.1);
+        assert_eq!(threads::read_threads(&home).unwrap().len(), 1, "it stays");
+        assert!(threads::read_threads(&project).unwrap().is_empty());
+        assert_eq!(fs::read_to_string(own.join("plan.md")).unwrap(), "the plan");
+        assert!(fs::read_dir(&root).unwrap().next().is_none(), "nothing put in its root");
         let _ = fs::remove_dir_all(&data);
     }
 
