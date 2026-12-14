@@ -240,12 +240,18 @@ pub fn notice_text(why: &str) -> String {
 
 /// `<data>/diagnostics/diagnostics.log`, in the app's entry form.
 fn diagnose(data_root: &Path, text: &str) {
+    diagnose_as(data_root, "mcp", text);
+}
+
+/// An entry under [tag] in `<data>/diagnostics/diagnostics.log`, which
+/// outlives the engine's stdout (the daemon's goes nowhere).
+pub(crate) fn diagnose_as(data_root: &Path, tag: &str, text: &str) {
     use std::io::Write;
     let dir = data_root.join("diagnostics");
     let _ = fs::create_dir_all(&dir);
     let at = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.6f");
     if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(dir.join("diagnostics.log")) {
-        let _ = write!(file, "{at}  [mcp] {text}\n\n");
+        let _ = write!(file, "{at}  [{tag}] {text}\n\n");
     }
 }
 
