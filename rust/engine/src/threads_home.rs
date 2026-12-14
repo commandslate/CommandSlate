@@ -31,7 +31,8 @@ use serde_json::{Map, Value};
 
 use crate::threads::{self, WriteError};
 use crate::wire::{
-    ERROR_BAD_REQUEST, ERROR_CHAT_UNAVAILABLE, ERROR_FILES_CHOICE, ERROR_THREADS_UNREADABLE, ERROR_UNKNOWN_THREAD, ERROR_WORKSPACE_EXISTS,
+    ERROR_BAD_REQUEST, ERROR_CHAT_UNAVAILABLE, ERROR_FILES_CHOICE, ERROR_MIRRORED_WORKSPACE, ERROR_THREADS_UNREADABLE, ERROR_UNKNOWN_THREAD,
+    ERROR_WORKSPACE_EXISTS,
 };
 use crate::workspaces::{self, WsError};
 
@@ -71,6 +72,14 @@ pub fn scratch_of(workspace_dir: &Path, thread_id: &str) -> Option<PathBuf> {
     }
     let root = workspaces::root_of(&data_root, &home.to_string_lossy()).ok()?;
     Some(root.join(thread_id))
+}
+
+/// The folders thread [thread_id] of [workspace_dir] works in, where its
+/// terminals and runs are: its folder under `threads`, and in the home its
+/// [scratch_of] too. What is open in them ends before the thread moves.
+pub fn work_dirs(workspace_dir: &Path, thread_id: &str) -> Vec<PathBuf> {
+    let own = workspace_dir.join("threads").join(thread_id);
+    std::iter::once(own).chain(scratch_of(workspace_dir, thread_id)).collect()
 }
 
 /// Moves what is in [from] into [to] (made if missing), one entry at a time
@@ -335,14 +344,18 @@ fn free(base: PathBuf) -> PathBuf {
     (2..).map(|n| base.with_file_name(format!("{name}-{n}"))).find(|p| !p.exists()).unwrap_or(base)
 }
 
-/// [folder] with [old] at its start put as [new], or as it is when outside [old].
+/// [folder] with [old] at its start put as [new], or as it is when outside
+/// [old]. [old] is matched as the folders are compared (normalized), but the
+/// rest below it keeps [folder]'s own spelling, so `…/Game` stays `Game`.
 fn rebased(folder: &str, old: &Path, new: &Path) -> String {
     let old = old.to_string_lossy();
     if !crate::worktrees::within(folder, &old) {
         return folder.to_string();
     }
-    let rest = crate::worktrees::normalize_folder(folder);
-    let rest = rest.strip_prefix(crate::worktrees::normalize_folder(&old).trim_end_matches('/')).unwrap_or_default();
+    let spelt = folder.replace('\\', "/");
+    let old_spelt = old.replace('\\', "/");
+    let old_len = old_spelt.trim_end_matches('/').chars().count();
+    let rest: String = spelt.trim_end_matches('/').chars().skip(old_len).collect();
     format!("{}{rest}", new.to_string_lossy())
 }
 
@@ -350,8 +363,10 @@ fn rebased(folder: &str, old: &Path, new: &Path) -> String {
 /// that its record is there: the one repo it made, as it is, else all of
 /// them in a folder named for the thread, made a git repo. That folder is
 /// linked to the project, unlinked from [from], and on the thread in place
-/// of the old paths. Answers where they went.
-fn carry_into_project(from: &Path, to: &Path, thread_id: &str, own: &Path, record: &Value) -> Result<(PathBuf, Value), String> {
+/// of the old paths. Answers where they went. Fails only while they are
+/// still in [own]: once moved, what goes wrong after (a git repo not made, a
+/// link refused) is said in [Carried::trouble] and the rest still done.
+fn carry_into_project(from: &Path, to: &Path, thread_id: &str, own: &Path, record: &Value) -> Result<Carried, String> {
     let data_root = crate::plugin_hooks::data_root_of(to);
     let entries: Vec<PathBuf> = fs::read_dir(own).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
     let one_repo = match entries.as_slice() {
@@ -372,7 +387,11 @@ fn carry_into_project(from: &Path, to: &Path, thread_id: &str, own: &Path, recor
     fs::rename(&old, &dest).map_err(|e| format!("{} did not move to {}: {e}", old.display(), dest.display()))?;
     let _ = fs::remove_dir(own);
     let dest_s = dest.to_string_lossy().into_owned();
-    crate::repo_requests::make_repo(&dest_s)?;
+    // Moved now: from here on the files are at dest whatever else fails.
+    let mut trouble = Vec::new();
+    if let Err(why) = crate::repo_requests::make_repo(&dest_s) {
+        trouble.push(format!("it was not made a git repo: {why}"));
+    }
     // The project knows the folder; the home forgets what left it.
     let (to_s, from_s) = (to.to_string_lossy().into_owned(), from.to_string_lossy().into_owned());
     let mut folders: Vec<String> = folders_of(record).iter().map(|f| rebased(f, &old, &dest)).collect();
@@ -380,7 +399,9 @@ fn carry_into_project(from: &Path, to: &Path, thread_id: &str, own: &Path, recor
         folders.insert(0, dest_s.clone());
     }
     for folder in &folders {
-        crate::repo_requests::link(&data_root, &to_s, to, Path::new(folder)).ok_or_else(|| format!("{folder} could not be linked to the project"))?;
+        if crate::repo_requests::link(&data_root, &to_s, to, Path::new(folder)).is_none() {
+            trouble.push(format!("{folder} could not be linked to the project"));
+        }
     }
     let own_s = own.to_string_lossy().into_owned();
     let home_folders = workspaces::folders(&data_root, from);
@@ -399,8 +420,31 @@ fn carry_into_project(from: &Path, to: &Path, thread_id: &str, own: &Path, recor
             m.insert("repoRoles".into(), Value::Object(roles));
         })
     })
-    .map_err(|(_, why)| why)?;
-    Ok((dest, updated))
+    .map_err(|(_, why)| trouble.push(format!("the thread still lists its old paths: {why}")))
+    .ok();
+    Ok(Carried { dest, record: updated, trouble })
+}
+
+/// Where [carry_into_project] put a thread's files: [dest], the record as it
+/// is now (None when it could not be updated), and what went wrong after
+/// the files moved.
+struct Carried {
+    dest: PathBuf,
+    record: Option<Value>,
+    trouble: Vec<String>,
+}
+
+/// The refusal when the workspace [to] is mirrored from another computer:
+/// its threads and folders are that computer's, so nothing moves into it.
+pub fn mirrored_refusal(to: &Path) -> Option<WriteError> {
+    let data_root = crate::plugin_hooks::data_root_of(to);
+    let entries = workspaces::read_entries(&data_root).ok()?;
+    let entry = entries
+        .iter()
+        .filter_map(Value::as_object)
+        .find(|e| workspaces::workspace_dir_of(&data_root, e).is_some_and(|d| threads::same_path(&d.to_string_lossy(), &to.to_string_lossy())))?;
+    let source = entry.get("mirroredFrom").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+    Some(refuse(ERROR_MIRRORED_WORKSPACE, format!("that space is mirrored from {source}, so threads move into it there")))
 }
 
 /// Why thread [thread_id] cannot leave the home [from] for the project [to]
@@ -432,6 +476,9 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
     let (to_root, _) = crate::db::place_of(to);
     if from_root != to_root {
         return Err(refuse(ERROR_BAD_REQUEST, "both workspaces must be this computer's"));
+    }
+    if let Some(refused) = mirrored_refusal(to) {
+        return Err(refused);
     }
     // What it made loose in the home's root goes into its own folder first, so it moves as its own.
     if !running && scratch_of(from, thread_id).is_some() {
@@ -495,13 +542,20 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
     let mut note = None;
     match (leaving, choice) {
         (Some(own), Some(Files::Move)) => match carry_into_project(from, to, thread_id, &own, &record) {
-            Ok((dest, updated)) => {
-                record = updated;
-                note = Some(format!(
+            Ok(Carried { dest, record: updated, trouble }) => {
+                if let Some(updated) = updated {
+                    record = updated;
+                }
+                let mut said = format!(
                     "Its files moved to {}, a git repo of the project on this thread: paths in the conversation that point into its old folder ({}) now live there.",
                     dest.display(),
                     own.display()
-                ));
+                );
+                if !trouble.is_empty() {
+                    eprintln!("cs-engine: moved thread {thread_id}'s files to {}, but {}", dest.display(), trouble.join("; "));
+                    said.push_str(&format!(" Not all of it went through: {}.", trouble.join("; ")));
+                }
+                note = Some(said);
                 files_at = Some(dest.to_string_lossy().into_owned());
             }
             Err(why) => {
@@ -736,6 +790,111 @@ mod tests {
         assert!(workspaces::folders(&data, &home).is_empty(), "the home lets it go");
         assert!(workspaces::folders(&data, &project).iter().any(|f| threads::same_path(f, &dest.to_string_lossy())));
         assert!(!own.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn nothing_moves_into_a_mirrored_space() {
+        let data = scratch("mirrored");
+        let (home, project, root, id) = home_project_thread(&data, "Notes");
+        let own = scratch_of(&home, &id).unwrap();
+        fs::create_dir_all(&own).unwrap();
+        fs::write(own.join("plan.md"), "the plan").unwrap();
+        assert!(mirrored_refusal(&project).is_none());
+        workspaces::mutate_entries(&data, |entries| {
+            for entry in entries.iter_mut().filter_map(Value::as_object_mut).filter(|e| !is_home(e)) {
+                entry.insert("mirroredFrom".into(), "Other Mac".into());
+            }
+            Ok(((), true))
+        })
+        .unwrap();
+        assert_eq!(mirrored_refusal(&project).map(|r| r.0), Some(ERROR_MIRRORED_WORKSPACE));
+        assert!(mirrored_refusal(&home).is_none(), "the home is this computer's");
+
+        let refused = move_thread(&home, &project, &id, "Acme", false, Some(Files::Move)).err().unwrap();
+        assert_eq!(refused.0, ERROR_MIRRORED_WORKSPACE, "{}", refused.1);
+        assert_eq!(threads::read_threads(&home).unwrap().len(), 1, "it stays");
+        assert!(threads::read_threads(&project).unwrap().is_empty());
+        assert_eq!(fs::read_to_string(own.join("plan.md")).unwrap(), "the plan");
+        assert!(fs::read_dir(&root).unwrap().next().is_none(), "nothing put in its root");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_home_thread_works_in_its_scratch_as_well_as_its_folder() {
+        let data = scratch("work-dirs");
+        let (home, project, _, id) = home_project_thread(&data, "Arcade");
+        let dirs = work_dirs(&home, &id);
+        assert_eq!(dirs, vec![home.join("threads").join(&id), scratch_of(&home, &id).unwrap()], "its terminals there end before it moves");
+        assert_eq!(work_dirs(&project, "t-1"), vec![project.join("threads").join("t-1")], "a project's thread works in its folder");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_path_below_the_moved_folder_keeps_its_own_spelling() {
+        let (old, new) = (Path::new("/Users/K/.cs/scratch/t-1"), Path::new("/Work/Acme/Thread-Title"));
+        assert_eq!(rebased("/Users/K/.cs/scratch/t-1/Game", old, new), "/Work/Acme/Thread-Title/Game");
+        assert_eq!(rebased("/users/k/.cs/scratch/t-1/My Notes/", old, new), "/Work/Acme/Thread-Title/My Notes", "matched normalized");
+        assert_eq!(rebased("/Users/K/.cs/scratch/t-1", old, new), "/Work/Acme/Thread-Title");
+        assert_eq!(rebased("/Users/K/.cs/scratch/t-10/Game", old, new), "/Users/K/.cs/scratch/t-10/Game", "outside it");
+    }
+
+    #[test]
+    fn several_folders_a_thread_made_move_under_their_own_names() {
+        let data = scratch("several");
+        let (home, project, root, id) = home_project_thread(&data, "Arcade");
+        let own = scratch_of(&home, &id).unwrap();
+        let (game, notes) = (own.join("Game"), own.join("Notes"));
+        for dir in [&game, &notes] {
+            fs::create_dir_all(dir).unwrap();
+            fs::write(dir.join("readme.md"), "hi").unwrap();
+        }
+        let listed = json!([game.to_string_lossy(), notes.to_string_lossy()]);
+        threads::update_thread(&home, &id, |r| threads::edited(r, |m| drop(m.insert("folders".into(), listed.clone())))).unwrap();
+
+        let moved = move_thread(&home, &project, &id, "Acme", false, Some(Files::Move)).unwrap();
+        let dest = root.join("arcade");
+        let (game, notes) = (dest.join("Game"), dest.join("Notes"));
+        assert!(game.is_dir() && notes.is_dir());
+        let folders: Vec<String> = folders_of(&moved.record);
+        assert!(folders.contains(&game.to_string_lossy().into_owned()), "{folders:?}");
+        assert!(folders.contains(&notes.to_string_lossy().into_owned()), "{folders:?}");
+        assert!(folders.iter().all(|f| Path::new(f).is_dir()), "every folder on the thread is there: {folders:?}");
+        let linked = workspaces::folders(&data, &project);
+        assert!(linked.contains(&game.to_string_lossy().into_owned()), "{linked:?}");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn files_that_moved_are_reported_where_they_went_when_the_link_fails() {
+        let data = scratch("link-fails");
+        let (home, project, root, id) = home_project_thread(&data, "Notes");
+        let own = scratch_of(&home, &id).unwrap();
+        fs::create_dir_all(&own).unwrap();
+        fs::write(own.join("plan.md"), "the plan").unwrap();
+        let target = threads::ChatTarget { thread_id: id.clone(), thread_dir: home.join("threads").join(&id), provider: "claude".into() };
+        fs::create_dir_all(target.transcript().parent().unwrap()).unwrap();
+        fs::write(target.transcript(), "{\"v\":1,\"ts\":\"2026-01-01T00:00:00.000Z\",\"provider\":\"claude\",\"kind\":\"turn\",\"text\":\"hi\"}\n")
+            .unwrap();
+        // Another space has the one folder the project would have once linked: the link after the files moved is refused.
+        let taken = root.join("notes").to_string_lossy().into_owned();
+        workspaces::mutate_entries(&data, |entries| {
+            entries.push(json!({"name": "Taken", "folders": [taken]}));
+            Ok(((), true))
+        })
+        .unwrap();
+
+        let moved = move_thread(&home, &project, &id, "Acme", false, Some(Files::Move)).unwrap();
+        let dest = root.join("notes");
+        assert_eq!(fs::read_to_string(dest.join("plan.md")).unwrap(), "the plan");
+        assert!(!own.exists());
+        assert_eq!(moved.files_at.as_deref(), Some(dest.to_string_lossy().as_ref()), "where the files are, not the old folder");
+        assert_eq!(moved.record["folders"], json!([dest.to_string_lossy()]), "the thread follows them");
+        let transcript = fs::read_to_string(project.join("threads").join(&id).join("chat").join(format!("{id}-claude.ndjson"))).unwrap();
+        let replay = crate::thread_fork::replay_brief("claude", &transcript).unwrap_or_default();
+        assert!(replay.contains(&format!("Its files moved to {}", dest.display())), "{replay}");
+        assert!(replay.contains("could not be linked"), "{replay}");
+        assert!(!replay.contains("stayed in"), "{replay}");
         let _ = fs::remove_dir_all(&data);
     }
 
