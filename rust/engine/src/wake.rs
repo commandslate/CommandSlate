@@ -201,6 +201,13 @@ impl<T> Wakes<T> {
         held.contains_key(key) || self.launching.locked().contains_key(key)
     }
 
+    /// Whether a send to [key]'s chat waits on a launch or a relaunch, or
+    /// is being handed over: a pre-warm with none waits for nothing.
+    pub fn sends_waiting(&self, key: &SessionKey) -> bool {
+        let held = self.held.locked();
+        held.contains_key(key) || self.launching.locked().get(key).is_some_and(|l| !l.prewarm || !l.sends.is_empty())
+    }
+
     /// Whether a relaunch of [key]'s chat waits for what is in flight.
     #[cfg(test)]
     pub fn held(&self, key: &SessionKey) -> bool {
@@ -492,6 +499,36 @@ mod tests {
         // A pre-warm nobody sent behind ends with no sends.
         assert_eq!(wakes.next(&key("b")), None);
         assert!(!wakes.waking(&key("b")));
+    }
+
+    #[test]
+    fn a_send_waits_on_a_launch_a_relaunch_or_a_repo_change_but_not_on_a_bare_prewarm() {
+        let wakes = Wakes::default();
+        let k = key("chat:t:codex");
+        assert!(!wakes.sends_waiting(&k));
+        // A pre-warm alone: nothing the operator sent waits on it.
+        assert!(wakes.begin_prewarm(&k, 2));
+        assert!(!wakes.sends_waiting(&k));
+        assert_eq!(wakes.queue(&k, "behind the pre-warm"), Queued::Behind);
+        assert!(wakes.sends_waiting(&k));
+        assert_eq!(wakes.next(&k), Some(vec!["behind the pre-warm"]));
+        assert_eq!(wakes.next(&k), None);
+        // A send's own launch, until its chat has it.
+        assert_eq!(wakes.queue(&k, "a"), Queued::Launch);
+        assert!(wakes.sends_waiting(&k));
+        assert_eq!(wakes.next(&k), Some(vec!["a"]));
+        assert!(wakes.sends_waiting(&k), "still being handed over");
+        assert_eq!(wakes.next(&k), None);
+        assert!(!wakes.sends_waiting(&k));
+        // Held for a repo change, with or without a send behind it yet.
+        wakes.reserve(&k);
+        assert!(wakes.sends_waiting(&k));
+        assert_eq!(wakes.relaunch(&k, "relay", true), Relaunch::Held);
+        assert!(wakes.sends_waiting(&k));
+        assert!(wakes.promote(&k, false));
+        assert_eq!(wakes.next(&k), Some(vec!["relay"]));
+        assert_eq!(wakes.next(&k), None);
+        assert!(!wakes.sends_waiting(&k));
     }
 
     #[test]

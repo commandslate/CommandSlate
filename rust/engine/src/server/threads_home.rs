@@ -26,6 +26,19 @@ impl Engine {
         Ok(json!({"type": reply::THREADS_HOME, "workspaceDir": dir, "created": created}))
     }
 
+    /// Why [target]'s thread may not move yet though no turn is open: a
+    /// message sent to it waits for its chat to wake, or is held while a
+    /// repo is put on or taken off it. A move then would end the chat that
+    /// message is waiting for.
+    pub(super) fn send_waiting(&self, target: &ChatTarget) -> Option<&'static str> {
+        if self.repo_changes.locked().contains_key(&target.thread_id) {
+            return Some("a repo is being put on or taken off the thread; it moves once that is done");
+        }
+        self.wakes
+            .sends_waiting(&target.session_key())
+            .then_some("a message to the thread's agent is waiting for its chat to start; it moves once that turn ends")
+    }
+
     /// `moveThreadToSpace`: its chat, runs and terminals in its folder end
     /// first (a quiet chat only: one on a turn is refused), then the move.
     async fn move_thread_to_space(self: &Arc<Self>, m: &Map<String, Value>) -> Result<Value, (&'static str, String)> {
@@ -69,6 +82,9 @@ impl Engine {
         if running {
             return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
         }
+        if let Some(why) = threads::resolve_chat(&from, &id).ok().and_then(|target| self.send_waiting(&target)) {
+            return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
+        }
         // Its quiet chat, and anything else still open in its folders (a home thread's scratch too), end here: they start again from the new one.
         let dirs: Vec<String> = crate::threads_home::work_dirs(&from, &id).iter().map(|d| d.to_string_lossy().into_owned()).collect();
         let sids: Vec<String> = {
@@ -83,8 +99,13 @@ impl Engine {
                 .collect()
         };
         // A turn begun while the move was checked is never cut short: it moves once that turn ends.
-        if threads::resolve_chat(&from, &id).is_ok_and(|target| self.on_a_turn(&from, &target)) {
-            return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
+        if let Ok(target) = threads::resolve_chat(&from, &id) {
+            if self.on_a_turn(&from, &target) {
+                return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
+            }
+            if let Some(why) = self.send_waiting(&target) {
+                return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
+            }
         }
         self.end_thread_runs(&from, std::slice::from_ref(&id)).await;
         for sid in &sids {

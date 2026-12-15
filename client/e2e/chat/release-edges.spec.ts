@@ -983,13 +983,30 @@ for (const harness of HARNESSES) {
         const drag = async (id: string): Promise<string | null> => {
           const row = page.locator(`[data-thread="${id}"]`).filter({ visible: true }).first();
           const zone = page.locator("[data-move-to]").filter({ hasText: project }).filter({ visible: true }).first();
-          await row.hover();
-          await page.mouse.down();
-          const box = (await zone.boundingBox())!;
-          await page.mouse.move(box.x + box.width / 2, box.y + 12, { steps: 12 });
-          await page.mouse.move(box.x + box.width / 2, box.y + 16, { steps: 4 });
           const tag = page.locator("[data-move-over] [role=status]").first();
-          const said = (await tag.isVisible({ timeout: 3_000 }).catch(() => false)) ? (await tag.innerText()).trim() : null;
+          let box = (await zone.boundingBox())!;
+          let said: string | null = null;
+          // Playwright picks a drag up only if the page answers its first move in time; on a page busy streaming a
+          // turn it can miss it, and the press then moves as a plain mouse (hover cards open, no zone lights). A zone
+          // lit for a move or a refusal says the drag is on; with none, let go back on the row (a click on it) and try again.
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const from = (await row.boundingBox())!;
+            await row.hover();
+            await page.mouse.down();
+            box = (await zone.boundingBox())!;
+            await page.mouse.move(box.x + box.width / 2, box.y + 12, { steps: 12 });
+            await page.mouse.move(box.x + box.width / 2, box.y + 16, { steps: 4 });
+            said = (await tag.isVisible({ timeout: 3_000 }).catch(() => false)) ? (await tag.innerText()).trim() : null;
+            if (said !== null) break;
+            await shot(`m drag not picked up ${id} ${attempt + 1}`);
+            missed.push(`${id}: try ${attempt + 1} was not picked up as a drag`);
+            // The last try drops where it is, as before, so the check says what it saw.
+            if (attempt === 2) break;
+            await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 4 });
+            await page.mouse.up();
+            await page.keyboard.press("Escape");
+            await page.waitForTimeout(1_000);
+          }
           await shot(`m dragging ${id}`);
           // A resting pointer keeps firing dragover in a real drag; this one fires only on a move. Without a fresh one
           // just before the release, the page reads the drag as last seen outside and pops the thread into a window.
@@ -1017,6 +1034,8 @@ for (const harness of HARNESSES) {
           return said;
         };
         const popOuts: string[] = [];
+        /** Drag tries Playwright did not pick up, retried; said in the evidence, as they are the test's, not the app's. */
+        const missed: string[] = [];
         const notices = () => page.locator("[data-notice]").filter({ visible: true }).allInnerTexts();
         /** The workspace [ws]'s own file (data/workspaces/<ws>/workspace.json), where a project lists its folders. */
         const workspaceFile = (ws: string | undefined) => {
@@ -1029,25 +1048,33 @@ for (const harness of HARNESSES) {
             await send(page, longTurn(marker, "MID-DONE"));
             await expect.poll(() => (existsSync(marker) ? readFileSync(marker, "utf8") : ""), { timeout: TURN_MS }).toBe("start");
             const wsBefore = homeOf();
-            const said = await drag(mThread!);
-            await page.waitForTimeout(3_000);
-            ev.push(...popOuts.slice(-1).filter((p) => p.startsWith(mThread!)));
-            const shown = await notices();
-            ev.push(`drop zone said: ${JSON.stringify(said)}; notices: ${JSON.stringify(shown)}; files question: ${await page.locator("[data-action=files-move]").count()}`);
-            if (await page.locator("[data-action=files-move]").count()) await page.locator("[data-action=files-move]").click();
-            await page.waitForTimeout(3_000);
-            ev.push(`workspace before ${wsBefore}, after ${homeOf()}; command ${readFileSync(marker, "utf8")} at the drop`);
-            expect(homeOf(), "the thread stays where it was").toBe(wsBefore);
-            expect(snapshot(folderM)).toEqual(beforeM);
-            expect(`${said ?? ""} ${shown.join(" ")}`.trim(), "the operator is told why it does not move").not.toBe("");
-            await awaitReply(page, "MID-DONE");
+            const missedBefore = missed.length;
+            try {
+              const said = await drag(mThread!);
+              ev.push(...missed.slice(missedBefore));
+              await page.waitForTimeout(3_000);
+              ev.push(...popOuts.slice(-1).filter((p) => p.startsWith(mThread!)));
+              const shown = await notices();
+              ev.push(`drop zone said: ${JSON.stringify(said)}; notices: ${JSON.stringify(shown)}; files question: ${await page.locator("[data-action=files-move]").count()}`);
+              if (await page.locator("[data-action=files-move]").count()) await page.locator("[data-action=files-move]").click();
+              await page.waitForTimeout(3_000);
+              ev.push(`workspace before ${wsBefore}, after ${homeOf()}; command ${readFileSync(marker, "utf8")} at the drop`);
+              expect(homeOf(), "the thread stays where it was").toBe(wsBefore);
+              expect(snapshot(folderM)).toEqual(beforeM);
+              expect(`${said ?? ""} ${shown.join(" ")}`.trim(), "the operator is told why it does not move").not.toBe("");
+            } finally {
+              // Whatever was seen, the long turn ends before the next check drags, or that drag meets this turn.
+              await awaitReply(page, "MID-DONE");
+              await awaitIdle(page);
+            }
             expect(readFileSync(marker, "utf8"), "the turn ran to its end").toBe("end");
-            await awaitIdle(page);
             expect(homeOf()).toBe(wsBefore);
           });
           await check(`m. drag onto a project with its Add-folder repo: ${MOVE_EXPECT}`, async (ev) => {
             const wsBefore = homeOf();
+            const missedBefore = missed.length;
             const said = await drag(mThread!);
+            ev.push(...missed.slice(missedBefore));
             ev.push(`drop zone said: ${JSON.stringify(said)}`);
             ev.push(...popOuts.slice(-1).filter((p) => p.startsWith(mThread!)));
             const files = page.locator("[data-action=files-move]");
