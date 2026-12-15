@@ -174,12 +174,16 @@ const sends: { at: number; text: string; afterRepo: boolean }[] = [];
 let repoChangedAt = 0;
 const repoChanged = () => void (repoChangedAt = Date.now());
 
-/** The opening words of the spec's last message, which a reply is looked for after. */
+/** A message's anchor: its opening letters and digits, as the chat's drawn markdown keeps them. */
+const anchorOf = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 60);
+
+/** The anchor of the spec's last message, which a reply is looked for after by default. */
 let lastSent = "";
 
-async function send(page: Page, text: string): Promise<void> {
+/** Sends [text] as the operator; its anchor, for reading the replies after this message once later ones are sent. */
+async function send(page: Page, text: string): Promise<string> {
   sends.push({ at: Date.now(), text, afterRepo: Date.now() - repoChangedAt < 120_000 });
-  lastSent = text.replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 60);
+  const anchor = (lastSent = anchorOf(text));
   const idea = page.locator("[data-action=idea]").filter({ visible: true });
   if ((await idea.count()) > 0) {
     await idea.first().fill(text);
@@ -189,6 +193,7 @@ async function send(page: Page, text: string): Promise<void> {
     await page.keyboard.insertText(text);
     await page.locator("[data-action=send]").filter({ visible: true }).first().click();
   }
+  return anchor;
 }
 
 /**
@@ -223,10 +228,11 @@ async function toFoot(page: Page, token: string): Promise<void> {
 }
 
 /**
- * The replies holding [token] since the spec's last send: those after the operator message that holds its opening
- * words, so an earlier turn's reply is never taken for this one's (every drawn reply when that message is not drawn).
+ * The replies holding [token] after a message the spec sent: [after] is its anchor (what `send` returned), the last
+ * send's by default, so an earlier turn's reply is never taken for this one's. A check that sends two messages and
+ * reads the first one's reply passes the first's anchor. Every drawn reply when that message is not drawn.
  */
-const replies = (page: Page, token: string): Promise<string[]> =>
+const replies = (page: Page, token: string, after: string = lastSent): Promise<string[]> =>
   page.evaluate(
     ({ token, sent }) => {
       const all = [...document.querySelectorAll<HTMLElement>("[data-message=user], [data-message=assistant]")];
@@ -239,7 +245,7 @@ const replies = (page: Page, token: string): Promise<string[]> =>
         .map((m) => m.innerText.trim())
         .filter((text) => text.includes(token));
     },
-    { token, sent: lastSent },
+    { token, sent: after },
   );
 
 const working = (page: Page) => page.locator("[data-part=turn-status][data-working]");
@@ -810,12 +816,13 @@ for (const harness of HARNESSES) {
           const folder = join(scratch.root, `two-${harness}`);
           repoWithCommit(folder);
           await choose(folder);
-          await send(page, "Release check, first of two messages. Reply with exactly TWO-ALPHA and nothing else.");
+          const first = await send(page, "Release check, first of two messages. Reply with exactly TWO-ALPHA and nothing else.");
           await send(page, "Release check, second of two messages. Reply with exactly TWO-BRAVO and nothing else.");
           ev.push(`sent both at ${new Date().toISOString()}`);
           await expect.poll(() => onThread(folder), { timeout: 30_000 }).toBe(true);
           const bravo = await awaitReply(page, "TWO-BRAVO");
-          const alpha = await replies(page, "TWO-ALPHA");
+          // TWO-ALPHA answers the first message, so it is read after that one, not after the second.
+          const alpha = await replies(page, "TWO-ALPHA", first);
           ev.push(`alpha replies: ${JSON.stringify(alpha)}; bravo: ${bravo.slice(0, 100)}`);
           const order = await page.evaluate(() =>
             [...document.querySelectorAll<HTMLElement>("[data-message=user], [data-message=assistant]")]
