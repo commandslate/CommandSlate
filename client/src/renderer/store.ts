@@ -6086,9 +6086,11 @@ export async function moveThreadTo(provider: string, model?: string, effort?: st
 export async function pickTuning(pick: { model?: string; effort?: string; boost?: boolean }): Promise<void> {
   const { workspaceDir, threadId, tuning } = state;
   if (!workspaceDir || !threadId || !tuning) return;
+  // Only a refusal up as the pick began is its to clear: one said meanwhile (a refused folder) stays.
+  const before = state.sendError;
   try {
     const next = await ask({ type: "setThreadTuning", workspaceDir, threadId, provider: tuning.provider, ...pick }, "tuning");
-    if (state.threadId === threadId) set({ tuning: next, sendError: null });
+    if (state.threadId === threadId) set(state.sendError === before ? { tuning: next, sendError: null } : { tuning: next });
   } catch (e) {
     set({ sendError: actionFailed("providers", "Could not change the thread's model", e) });
   }
