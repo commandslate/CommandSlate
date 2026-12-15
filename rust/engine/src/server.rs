@@ -78,6 +78,8 @@ mod automations_tests;
 #[cfg(test)]
 mod confirm_answers_tests;
 #[cfg(test)]
+mod provider_race_tests;
+#[cfg(test)]
 mod run_lifetime_tests;
 #[cfg(test)]
 mod teammate_refs_tests;
@@ -4469,22 +4471,28 @@ impl Engine {
     /// work on an agent the thread is not on.
     async fn start_chat(self: &Arc<Self>, workspace: &Path, target: &ChatTarget) -> Result<String, String> {
         let sid = self.launch_chat(workspace, target).await?;
+        self.stop_if_moved(workspace, target, sid).await
+    }
+
+    /// [sid], [target]'s chat just put under its key, kept only while the
+    /// thread's record is still on [target]'s provider. Otherwise it is
+    /// stopped and forgotten, so no send, wake or relaunch ever finds it.
+    async fn stop_if_moved(&self, workspace: &Path, target: &ChatTarget, sid: String) -> Result<String, String> {
         let (ws, id) = (workspace.to_path_buf(), target.thread_id.clone());
         let now_on = tokio::task::spawn_blocking(move || threads::resolve_chat(&ws, &id).ok().map(|t| t.provider)).await.ok().flatten();
-        match now_on {
-            Some(on) if on != target.provider => {
-                if let Some(recorder) = self.state.locked().sessions.get(&sid).and_then(|s| s.recorder.as_ref()) {
-                    recorder.stopped();
-                }
-                self.terminate(&sid).await;
-                let said =
-                    format!("thread {}: its {} chat was stopped as it started, the thread being on {on} now", target.thread_id, target.provider);
-                crate::chat_mcp::diagnose_as(Path::new(&self.config.data_root), "chat", &said);
-                log(said);
-                Err(format!("the thread moved to {on} while its {} chat was starting", target.provider))
-            }
-            _ => Ok(sid),
+        let Some(on) = now_on.filter(|on| *on != target.provider) else { return Ok(sid) };
+        if let Some(recorder) = self.state.locked().sessions.get(&sid).and_then(|s| s.recorder.as_ref()) {
+            recorder.stopped();
         }
+        self.terminate(&sid).await;
+        {
+            let mut st = self.state.locked();
+            self.forget(&mut st, &sid);
+        }
+        let said = format!("thread {}: its {} chat was stopped as it started, the thread being on {on} now", target.thread_id, target.provider);
+        crate::chat_mcp::diagnose_as(Path::new(&self.config.data_root), "chat", &said);
+        log(said);
+        Err(format!("the thread moved to {on} while its {} chat was starting", target.provider))
     }
 
     async fn launch_chat(self: &Arc<Self>, workspace: &Path, target: &ChatTarget) -> Result<String, String> {
