@@ -1,3 +1,12 @@
+/* A refusal in the composer's foot: one line in what the row spares beside the repo chip, which never gives way. */
+.footRefusal {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* What the chat's relaunch is doing: a spinner and one quiet line. */
 .bootStatus {
   display: inline-flex;

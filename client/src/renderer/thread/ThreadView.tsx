@@ -138,6 +138,8 @@ export function ThreadView() {
   const bootStatus = useStore((s) => (s.threadId ? s.threadBootStatus[s.threadId] : undefined));
   const checkouts = useStore((s) => s.checkouts);
   const sendError = useStore((s) => s.sendError);
+  // A refused folder is named under the composer; its whole path is the tooltip.
+  const sendErrorTitle = useStore((s) => (s.sendErrorWhole && s.sendErrorWhole.shown === s.sendError ? s.sendErrorWhole.whole : undefined));
   const ready = useStore((s) => s.status?.state === "ready");
   const hasWorkspace = useStore((s) => s.workspaces.length > 0);
   const providers = useStore((s) => s.providers);
@@ -267,7 +269,15 @@ export function ThreadView() {
             onEditRepos={canAddRepos && (!noRepos || !chooseFolder || spaceHasRepos) ? () => setEditingRepos(true) : undefined}
             onChooseFolder={chooseFolder}
           />
-          {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
+          {sendError ? (
+            <span className={styles.footRefusal} title={sendErrorTitle ?? sendError}>
+              <Refusal>{sendError}</Refusal>
+            </span>
+          ) : canWake ? (
+            hasChat && <WakeWord wake={wake} />
+          ) : (
+            hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>
+          )}
           <Spacer />
           {/* The account its chat runs on, beside the model it runs. */}
           {chatProvider && (
@@ -281,7 +291,7 @@ export function ThreadView() {
           <ModelPicker access tuning={tuning} onPick={pick} />
         </>
       ),
-    [threadId, checkouts, noRepos, spaceHasRepos, canAddRepos, chooseFolder, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
+    [threadId, checkouts, noRepos, spaceHasRepos, canAddRepos, chooseFolder, sendError, sendErrorTitle, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
 
   // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.
