@@ -477,6 +477,8 @@ export type State = {
   refill: { chatKey: string; text: string; n: number; replace?: boolean; files?: string[] } | null;
   /** A refused send, shown under the composer until the next one. */
   sendError: string | null;
+  /** The whole of a refusal [shown] as sendError with its folder named only, for its tooltip. */
+  sendErrorWhole: { shown: string; whole: string } | null;
   /** What the last action outside a chat came to; `n` tells one from the next. */
   notice: Notice | null;
   /** What the slash commands this window carried out said back, by thread, oldest first. */
@@ -765,6 +767,7 @@ let state: State = {
   sideShown: {},
   refill: null,
   sendError: null,
+  sendErrorWhole: null,
   notice: null,
   cards: {},
   queued: {},
@@ -5606,6 +5609,8 @@ export async function stopThread(): Promise<void> {
 export async function addRepoToThread(folder: string): Promise<void> {
   const { workspaceDir, threadId } = state;
   if (!workspaceDir || !threadId) return;
+  // A refusal from the last add is over once another starts.
+  set({ sendError: null });
   try {
     // A remote thread is given its host's clone of the repo, never this computer's path.
     const [onHost] = await foldersOnHost(threadId, [folder]);
@@ -5613,8 +5618,21 @@ export async function addRepoToThread(folder: string): Promise<void> {
     await reposMoved(threadId);
   } catch (e) {
     const why = actionFailed("worktrees", "Could not add a repo to the thread", e);
-    if (state.threadId === threadId) set({ sendError: why });
+    if (state.threadId === threadId) folderRefused(why, folder);
   }
+}
+
+/**
+ * Says the engine's refusal of [folder] under the composer by the folder's
+ * name: the engine begins it with the whole path (as the disk spells it,
+ * /private/var for /var), which then stays in its tooltip.
+ */
+function folderRefused(why: string, folder: string): void {
+  const name = leaf(folder);
+  const at = name && /^([\\/]|[A-Za-z]:)/.test(why) ? Math.max(why.indexOf(`/${name} `), why.indexOf(`\\${name} `)) : -1;
+  if (at < 0) return set({ sendError: why, sendErrorWhole: null });
+  const shown = name + why.slice(at + 1 + name.length);
+  set({ sendError: shown, sendErrorWhole: { shown, whole: why } });
 }
 
 /**
@@ -5642,6 +5660,9 @@ export async function chooseFoldersForThread(initialise: (folder: string) => Pro
   // With [yes], the engine git-inits a folder that is no repo's top one, after its own checks on the folder.
   const add = (folder: string, yes = false) => ask({ type: "addRepoToThread", workspaceDir, threadId, folder, anywhere: true, initialise: yes || undefined }, "repoAdded");
   let added = 0;
+  // The last pick's refusal is over: it never stands beside the dialog or the question to make a folder a repo.
+  set({ sendError: null });
+  let trying = "";
   try {
     const picking = bridge.pickFolders({ message: t.chooseFolderMessage, prompt: t.chooseFolderPrompt, many: true });
     pickingFolders = picking;
@@ -5653,6 +5674,7 @@ export async function chooseFoldersForThread(initialise: (folder: string) => Pro
       if (pickingFolders === picking) pickingFolders = null;
     }
     for (const folder of picked) {
+      trying = folder;
       try {
         await add(folder);
       } catch (e) {
@@ -5665,7 +5687,7 @@ export async function chooseFoldersForThread(initialise: (folder: string) => Pro
   } catch (e) {
     if (added > 0) await reposMoved(threadId);
     const why = actionFailed("worktrees", "Could not put a chosen folder on the thread", e);
-    if (state.threadId === threadId) set({ sendError: why });
+    if (state.threadId === threadId) folderRefused(why, trying);
     return;
   }
   if (added > 0) await reposMoved(threadId);
