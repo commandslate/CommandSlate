@@ -352,14 +352,34 @@ export function Timeline(props: {
    * else with the anchor row as far up as it was. False when the anchor row
    * is not drawn, so it can only be placed from the offsets.
    */
+  /**
+   * Pins the view to the foot while following it; false, and following no
+   * more, when the operator has scrolled up since the view was last put
+   * there. Their scroll is only heard on the next frame, and a render that
+   * pinned the view before then would undo it unheard: the chat would go on
+   * following, carrying the line being read away with each new row.
+   */
+  const pin = useCallback(
+    (el: HTMLElement): boolean => {
+      if (el.scrollTop < lastTop.current - 1 && el.scrollHeight - slack.current - el.scrollTop - el.clientHeight >= AT_FOOT_WITHIN) {
+        following.current = false;
+        setAtFoot(false);
+        // The row to hold is taken where the operator stopped, once their scroll is heard; any older one is stale.
+        anchor.current = null;
+        return false;
+      }
+      setSlack(0);
+      el.scrollTop = el.scrollHeight;
+      lastTop.current = el.scrollTop;
+      return true;
+    },
+    [setSlack],
+  );
+
   const keepPlace = useCallback((): boolean => {
     const el = scroller.current;
     if (!el) return true;
-    if (following.current) {
-      setSlack(0);
-      if (!jumping.current) el.scrollTop = el.scrollHeight;
-      return true;
-    }
+    if (following.current && (jumping.current || pin(el))) return true;
     const a = anchor.current;
     const row = a && elements.current.get(a.key);
     if (!a || !row) return !a;
@@ -587,8 +607,7 @@ export function Timeline(props: {
     measureListTop();
     // Fast path while streaming at the foot: keep scroll pinned without forcing a second sync render.
     if (following.current && !jumping.current && sliceRef.current.end === keys.length && viewRef.current.height > 0 && el.clientHeight === viewRef.current.height) {
-      el.scrollTop = el.scrollHeight;
-      return;
+      if (pin(el)) return;
     }
     // A row not drawn (a page just came above it) is placed from the offsets; it is drawn next.
     if (!keepPlace() && anchor.current) {
