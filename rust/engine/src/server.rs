@@ -2236,7 +2236,6 @@ impl Engine {
             | "remoteBranches"
             | "teamRoles"
             | "teammate"
-            | "removeTeammate"
             | "orderTeam"
             | "teammateMemory"
             | "saveTeammateMemory"
@@ -2474,6 +2473,7 @@ impl Engine {
             "teammateTurn" => self.teammate_turn(cid, m, rid).await,
             "stopTeammate" => self.stop_teammate(cid, m, rid).await,
             "saveTeammate" => self.save_teammate(cid, m, rid).await,
+            "removeTeammate" => self.remove_teammate(cid, m, rid).await,
             "clearTeammateChat" => self.clear_teammate_chat(cid, m, rid).await,
             "teammateProposal" => self.proposal_request(cid, m, rid).await,
             "teammateHome" | "setTeammateAutomation" | "runTeammateAutomation" | "teammateTrigger" | "answerRefusedTrigger" => {
@@ -2579,13 +2579,11 @@ impl Engine {
                 "findWorkspaceIcon" => crate::workspaces::change_icon(&root, &dir, None).map(workspace),
                 "removeWorkspace" => crate::workspaces::remove(&root, &dir).map(|()| json!({"type": "ok"})),
                 "teamRoles" => Ok(crate::team_store::roles()),
-                "teammate" | "removeTeammate" => {
+                "teammate" => {
                     let workspace = threads::known_workspace(&root, &dir).map_err(|_| (ERROR_UNKNOWN_WORKSPACE, format!("no workspace at {dir}")))?;
-                    let id = text(&m, "teammateId");
-                    match (kind.as_str(), id.as_deref()) {
-                        ("teammate", Some(id)) => crate::team_store::read(&workspace, id),
-                        ("removeTeammate", Some(id)) => crate::team_store::remove(&workspace, id).map(|()| json!({"type": "ok"})),
-                        _ => Err((ERROR_BAD_REQUEST, "teammateId is missing".into())),
+                    match text(&m, "teammateId") {
+                        Some(id) => crate::team_store::read(&workspace, &id),
+                        None => Err((ERROR_BAD_REQUEST, "teammateId is missing".into())),
                     }
                 }
                 "orderTeam" => {
@@ -7529,6 +7527,8 @@ impl Engine {
         let _ = crate::team_store::seed_default(ws);
         // A teammate still on a role's retired job text takes the role's text now.
         let _ = crate::team_store::upgrade_stock_intents(ws);
+        // Folders left by teammates removed before removing deleted them.
+        crate::team_leftovers::sweep_once(ws);
         let mut roster = team::read_team(ws).map_err(|e| (ERROR_TEAM_UNREADABLE, e))?;
         let marks = team::read_presence(ws);
         let installed: Vec<&str> =

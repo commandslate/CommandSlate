@@ -844,7 +844,12 @@ over a protocol, never through FFI.
   the operator's own window. `teamRoles` is the role picker's list with
   each role's words from `prompts/teammates/roles/`;
   `teammate` reads one record's settings; `saveTeammate` adds a teammate
-  or changes one and `removeTeammate` takes one out. A record is written
+  or changes one and `removeTeammate` takes one out, ends its chats and
+  deletes what it kept (`src/team_leftovers.rs`: `team/<id>`, each outside
+  agent's `team/<id>~<agent>`, and `agent-homes/<provider>/team-<id>`). The
+  first `listTeam` of a workspace in an engine's run sweeps the same folders
+  of every `mate-` id no record names, and never when `team.json` is missing
+  or unreadable. A record is written
   in `Teammate.toJson`'s key order with every key it does not set kept,
   and every other record is kept as read; a wrong kind or an unknown key
   refuses the whole change. All of it is refused as `workspaceBusy` while
