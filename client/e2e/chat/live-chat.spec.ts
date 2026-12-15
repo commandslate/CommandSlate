@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { createProject, makeScratch, nameProject, out, shows, Slate, TURN_MS } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, nameProject, out, shows, Slate, TURN_MS } from "../harness.ts";
 
 const HARNESSES = (process.env.CS_E2E_HARNESSES ?? "claude,codex,grok,antigravity").split(",").filter(Boolean);
 const MODES = [
@@ -324,21 +324,19 @@ for (const harness of HARNESSES) {
       const { page } = slate;
 
       // First run, as threads.spec does it: a space, one project with a first commit.
-      await expect(page.getByText("Before you start")).toBeVisible({ timeout: 30_000 });
-      await page.locator("[data-action=not-now]").first().click();
-      await page.locator("[data-action=not-now]").first().click();
-      await page.getByRole("button", { name: "Choose…" }).click();
-      await page.locator("[data-action=continue]").click();
+      // Only macOS has permissions to ask about; elsewhere the first run opens on naming the space.
+      if (process.platform === "darwin") {
+        await expect(page.getByText("Before you start")).toBeVisible({ timeout: 30_000 });
+        await page.locator("[data-action=not-now]").first().click();
+        await page.locator("[data-action=not-now]").first().click();
+        await page.getByRole("button", { name: "Choose…" }).click();
+        await expect(page.getByText("3 of 3 done")).toBeVisible();
+        await page.locator("[data-action=continue]").click();
+      }
+      await firstSpace(page);
       const spaceDir = `${slate.scratch.spaces}/default-space`;
       const shown = spaceDir.startsWith(`${homedir()}/`) ? spaceDir.slice(homedir().length + 1) : spaceDir;
-      // When the Default space is already on disk by then, onboarding asks which space to open.
-      const picker = page.getByRole("option", { name: "default-space" });
-      await expect(page.getByText(shown).first().or(picker)).toBeVisible({ timeout: 20_000 });
-      if (await picker.isVisible()) {
-        await picker.click();
-        await page.getByRole("button", { name: "Open project" }).click();
-      }
-      await expect(page.getByText(shown).first()).toBeVisible();
+      await expect(page.getByText(shown).first()).toBeVisible({ timeout: 30_000 });
       await nameProject(page, PROJECT);
       await createProject(page);
       const repo = join(slate.scratch.spaces, "default-space", PROJECT);

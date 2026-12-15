@@ -174,7 +174,7 @@ pub fn desired(data_root: &Path) -> WatchSet {
             let worktrees = record.get("worktrees").and_then(Value::as_array).cloned().unwrap_or_default();
             let folders = record.get("folders").and_then(Value::as_array).cloned().unwrap_or_default();
             for folder in folders.iter().filter_map(Value::as_str) {
-                let (_, path) = crate::git::checkout_place(folder, &worktrees);
+                let (_, path) = crate::git::checkout_place(record, folder, &worktrees);
                 if let Some(places) = places(Path::new(&path)) {
                     set.add((ws.to_string(), id.to_string()), &places);
                 }

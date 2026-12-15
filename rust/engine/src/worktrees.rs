@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Map, Value};
 
 use crate::threads::{self, WriteError};
-use crate::wire::{ERROR_BAD_REQUEST, ERROR_UNKNOWN_THREAD, ERROR_UNKNOWN_WORKSPACE, ERROR_WORKTREE_REFUSED};
+use crate::wire::{ERROR_BAD_REQUEST, ERROR_NOT_A_REPO, ERROR_UNKNOWN_THREAD, ERROR_UNKNOWN_WORKSPACE, ERROR_WORKTREE_REFUSED};
 use crate::worktree_guard as guard;
 use crate::worktree_setup as setup;
 
@@ -92,42 +92,144 @@ pub fn normalize_folder(path: &str) -> String {
     s.to_lowercase()
 }
 
-/// [path] with each part as its folder spells it: the entry of that name,
-/// else the one entry matching it case-insensitively (a lowercased key, on a
+/// How long a spelling read from the disk is kept before it is read again.
+const SPELT_KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(300);
+/// The spellings kept at most; past it the cache starts again.
+const SPELT_KEPT: usize = 4096;
+
+thread_local! {
+    /// The spellings this thread read from the disk, and the folders it listed doing so; for tests.
+    static SPELT_READS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// How many spellings this thread read from the disk (not from the cache),
+/// and how many folders it listed doing so.
+pub fn spelt_reads() -> (usize, usize) {
+    SPELT_READS.with(std::cell::Cell::get)
+}
+
+fn spelt_read(listed: usize) {
+    SPELT_READS.with(|c| {
+        let (reads, lists) = c.get();
+        c.set((reads + 1, lists + listed));
+    });
+}
+
+/// [path] with each part as its folder spells it (a lowercased key, on a
 /// case-sensitive disk where it is missing and on a case-insensitive one
 /// where it resolves under the wrong spelling). [path] as given when a part
-/// is missing or ambiguous; a part in a folder that cannot be listed is kept.
+/// is missing or ambiguous.
+///
+/// Cheap, as git polls reach it: the system's own resolver on macOS and
+/// Windows (realpath, GetFinalPathNameByHandle), a stat per part elsewhere,
+/// and a folder is listed only for a part that is not there as given, never
+/// one under a big parent for a path that resolves. Kept for a few minutes.
 pub fn spelt_on_disk(path: &str) -> String {
-    let given = Path::new(path);
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
+    static KEPT: OnceLock<Mutex<std::collections::HashMap<String, (String, Instant)>>> = OnceLock::new();
     if path.is_empty() {
         return path.to_string();
     }
+    let kept = KEPT.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Some((spelt, at)) = kept.lock().unwrap_or_else(|e| e.into_inner()).get(path) {
+        if at.elapsed() < SPELT_KEPT_FOR {
+            return spelt.clone();
+        }
+    }
+    let spelt = read_spelling(path);
+    let mut all = kept.lock().unwrap_or_else(|e| e.into_inner());
+    if all.len() >= SPELT_KEPT {
+        all.clear();
+    }
+    all.insert(path.to_string(), (spelt.clone(), Instant::now()));
+    spelt
+}
+
+fn read_spelling(path: &str) -> String {
+    #[cfg(any(target_os = "macos", windows))]
+    if let Ok(real) = fs::canonicalize(path) {
+        spelt_read(0);
+        return spelt_tail(path, &verbatim_off(&real.to_string_lossy()));
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if Path::new(path).symlink_metadata().is_ok() {
+        // A case-sensitive disk: there as given is as spelt.
+        spelt_read(0);
+        return path.to_string();
+    }
+    // A part not there as given: only its own folder is listed.
+    let mut listed = 0;
     let mut at = std::path::PathBuf::new();
-    for part in given.components() {
+    let mut spelt = None;
+    for part in Path::new(path).components() {
         let std::path::Component::Normal(name) = part else {
             at.push(part);
             continue;
         };
-        let Ok(entries) = fs::read_dir(&at) else {
-            if at.join(name).symlink_metadata().is_err() {
-                return path.to_string();
-            }
-            at.push(name);
-            continue;
-        };
-        let names: Vec<_> = entries.filter_map(Result::ok).map(|e| e.file_name()).collect();
-        if names.iter().any(|n| n == name) {
+        if at.join(name).symlink_metadata().is_ok() {
             at.push(name);
             continue;
         }
+        listed += 1;
         let want = name.to_string_lossy().to_lowercase();
-        let hits: Vec<_> = names.iter().filter(|n| n.to_string_lossy().to_lowercase() == want).collect();
+        let hits: Vec<_> = fs::read_dir(&at)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .map(|e| e.file_name())
+            .filter(|n| n.to_string_lossy().to_lowercase() == want)
+            .collect();
         let [hit] = hits.as_slice() else {
-            return path.to_string();
+            spelt = Some(path.to_string());
+            break;
         };
         at.push(hit);
     }
-    at.to_str().map(str::to_string).unwrap_or_else(|| path.to_string())
+    spelt_read(listed);
+    spelt.unwrap_or_else(|| at.to_str().map(str::to_string).unwrap_or_else(|| path.to_string()))
+}
+
+/// Windows' resolver answers `\\?\C:\…` or `\\?\UNC\host\…`; the path as a person writes it.
+#[cfg(any(target_os = "macos", windows))]
+fn verbatim_off(real: &str) -> String {
+    if let Some(unc) = real.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc}");
+    }
+    real.strip_prefix(r"\\?\").unwrap_or(real).to_string()
+}
+
+/// [given] spelt as [real], the resolver's answer: whole when they are one
+/// path but for case; else, where a link on the way led elsewhere (macOS's
+/// /var is /private/var), only the parts they end in alike, the rest as given.
+#[cfg(any(target_os = "macos", windows))]
+fn spelt_tail(given: &str, real: &str) -> String {
+    if normalize_folder(given) == normalize_folder(real) {
+        return real.to_string();
+    }
+    let parts = |p: &str| p.split(['/', '\\']).filter(|s| !s.is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let (from, to) = (parts(given), parts(real));
+    let alike = from.iter().rev().zip(to.iter().rev()).take_while(|(a, b)| a.to_lowercase() == b.to_lowercase()).count();
+    if alike == 0 {
+        return given.to_string();
+    }
+    let mut out = given.trim_end_matches(['/', '\\']).to_string();
+    for _ in 0..alike {
+        let cut = out.rfind(['/', '\\']).unwrap_or(0);
+        out.truncate(cut);
+    }
+    let sep = if given.contains('\\') && !given.contains('/') { "\\" } else { "/" };
+    for part in &to[to.len() - alike..] {
+        out.push_str(sep);
+        out.push_str(part);
+    }
+    out
+}
+
+/// The spelling [record] keeps for [folder], taken from the disk when it went
+/// on the thread; None for one put on before it kept spellings.
+pub fn spelt_of(record: &Value, folder: &str) -> Option<String> {
+    record.get("spelt")?.get(normalize_folder(folder))?.as_str().filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 /// A worktree's [stored] folder, or the thread's
@@ -1117,6 +1219,16 @@ fn with_folder(record: &mut Map<String, Value>, folder: &str) {
         }
     }
     record.insert("folders".into(), folders.into());
+    keep_spelling(record, folder);
+}
+
+/// Keeps [folder]'s spelling on disk in [record]'s `spelt`, by its folder key,
+/// read once as it goes on the thread so no git poll reads it again.
+pub fn keep_spelling(record: &mut Map<String, Value>, folder: &str) {
+    let spelt = spelt_on_disk(folder);
+    let mut all = record.get("spelt").and_then(Value::as_object).cloned().unwrap_or_default();
+    all.insert(normalize_folder(folder), spelt.into());
+    record.insert("spelt".into(), Value::Object(all));
 }
 
 /// The workspace's spelling of [folder], when it is one of its folders.
@@ -1130,6 +1242,169 @@ pub fn workspace_folder(data_root: &Path, workspace_dir: &str, folder: &str) -> 
         .flat_map(|w| str_list(w, "folders"))
         .find(|f| normalize_folder(f) == want)
         .ok_or_else(|| (ERROR_BAD_REQUEST, format!("{folder} is not a folder of this workspace; link it in the app first")))
+}
+
+/// [path] without the verbatim prefix Windows' `canonicalize` puts on
+/// (`\\?\C:\x` is `C:\x`, `\\?\UNC\server\share` is `\\server\share`), so it
+/// is spelt as the app, git and the thread record spell it. Unchanged on
+/// macOS and Linux, which never have one.
+pub fn without_verbatim_prefix(path: &str) -> String {
+    if let Some(share) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{share}");
+    }
+    path.strip_prefix(r"\\?\").unwrap_or(path).to_string()
+}
+
+/// [path] as it is spelt on disk, symlinks resolved and with no verbatim
+/// prefix; as given when it cannot be read (a folder not made yet).
+fn on_disk(path: &Path) -> String {
+    std::fs::canonicalize(path)
+        .map(|p| without_verbatim_prefix(&p.to_string_lossy()))
+        .unwrap_or_else(|_| without_verbatim_prefix(&path.to_string_lossy()))
+}
+
+/// [folder], a folder the operator picked from anywhere on this machine
+/// (anyf1), as it is spelt on disk: a workspace's folder keeps the
+/// workspace's spelling. Refused when it is not there; is or is in
+/// CommandSlate's own data folder ([data_root], which the engine writes) or
+/// the worktrees root (every thread's checkouts, [worktrees_root]); is a
+/// repo's `.git` folder or a bare repo, which have no files to work in.
+/// One that is not a repo's top folder (in no repo, or a folder inside
+/// another repo) is `ERROR_NOT_A_REPO`, which the app answers by offering
+/// git init there ([initialise] says yes: it is made a repo of its own).
+pub fn picked_folder(data_root: &Path, workspace_dir: &str, folder: &str, initialise: bool) -> Result<String, WriteError> {
+    picked_folder_made(data_root, workspace_dir, folder, initialise).map(|(folder, _)| folder)
+}
+
+/// [picked_folder], and whether it ran git init there.
+fn picked_folder_made(data_root: &Path, workspace_dir: &str, folder: &str, initialise: bool) -> Result<(String, bool), WriteError> {
+    if let Ok(listed) = workspace_folder(data_root, workspace_dir, folder) {
+        return Ok((listed, false));
+    }
+    let path = Path::new(folder);
+    if !path.is_absolute() || !path.is_dir() {
+        return Err((ERROR_BAD_REQUEST, format!("{folder} is not a folder on this computer")));
+    }
+    let real = std::fs::canonicalize(path).map_err(|e| (ERROR_BAD_REQUEST, format!("{folder} cannot be read: {e}")))?;
+    let real = without_verbatim_prefix(&real.to_string_lossy());
+    let home = home_dir().map(|h| on_disk(Path::new(&h)));
+    let worktrees = on_disk(Path::new(&worktrees_root(data_root)));
+    if let Some(why) = off_limits(&real, home.as_deref(), &on_disk(data_root), &worktrees) {
+        return Err((ERROR_BAD_REQUEST, why));
+    }
+    let leaf = Path::new(&real).file_name().map(|n| n.to_string_lossy().to_lowercase());
+    let inside = git(&real, &["rev-parse", "--is-inside-git-dir", "--is-bare-repository"], None);
+    let says: Vec<&str> = inside.stdout.lines().map(str::trim).collect();
+    if leaf.as_deref() == Some(".git") || (inside.ok && says.first() == Some(&"true")) {
+        if says.get(1) == Some(&"true") {
+            return Err((ERROR_BAD_REQUEST, format!("{real} is a bare git repo, which has no files to work in; choose a checkout of it")));
+        }
+        return Err((ERROR_BAD_REQUEST, format!("{real} is a repo's .git folder; choose the folder that holds it")));
+    }
+    // Only git's own "not a git repository" is no repo: a repo git refuses to read (dubious ownership, a bad
+    // config or index) says why, and is never offered git init over it.
+    let unreadable = |run: &Run| {
+        let why = run.stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("git could not read it").trim().to_string();
+        (ERROR_BAD_REQUEST, format!("git cannot read {real}: {why}"))
+    };
+    let no_repo = |run: &Run| run.stderr.contains("not a git repository") && !Path::new(&real).join(".git").exists();
+    if !inside.ok {
+        if !no_repo(&inside) {
+            return Err(unreadable(&inside));
+        }
+    } else {
+        let top = git(&real, &["rev-parse", "--show-toplevel"], None);
+        if !top.ok {
+            return Err(unreadable(&top));
+        }
+        if normalize_folder(&on_disk(Path::new(top.stdout.trim()))) == normalize_folder(&real) {
+            return Ok((real, false));
+        }
+    }
+    if !initialise {
+        return Err((ERROR_NOT_A_REPO, format!("{real} is not a git repo")));
+    }
+    let init = git(&real, &["init", "-q"], None);
+    if !init.ok {
+        let why = init.stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("git init failed").trim().to_string();
+        return Err((ERROR_BAD_REQUEST, format!("git init in {real} failed: {why}")));
+    }
+    Ok((real, true))
+}
+
+/// Why [real], a folder as spelt on disk, can never go on a thread from the
+/// folder dialog, or None. Refused: a filesystem or drive root and the
+/// [home] folder itself, which git init would make one repo of everything
+/// under them; CommandSlate's own data folder [data] and worktrees root
+/// [worktrees] and anything in them, which the engine writes; and any folder
+/// that holds either, which a git init would swallow. Every path is
+/// compared as [within] does.
+pub fn off_limits(real: &str, home: Option<&str>, data: &str, worktrees: &str) -> Option<String> {
+    let trimmed = real.trim_end_matches(['/', '\\']);
+    if Path::new(real).parent().is_none() || trimmed.is_empty() || (trimmed.len() == 2 && trimmed.ends_with(':')) {
+        return Some(format!("{real} is the root of a disk; choose a project folder"));
+    }
+    if home.is_some_and(|h| normalize_folder(h) == normalize_folder(real)) {
+        return Some(format!("{real} is your home folder, which holds everything else; choose a project folder in it"));
+    }
+    if within(real, data) {
+        return Some(format!("{real} is CommandSlate's own data folder, which the app writes to; choose a folder of your own"));
+    }
+    if within(real, worktrees) {
+        return Some(format!("{real} is in CommandSlate's worktrees folder, where threads keep their checkouts; choose the repo itself"));
+    }
+    if within(data, real) || within(worktrees, real) {
+        return Some(format!("{real} holds CommandSlate's own folders, which the app writes to; choose a project folder"));
+    }
+    None
+}
+
+/// Puts [folder], picked from anywhere on this machine ([picked_folder]),
+/// on thread [thread_id] as a workspace's repo goes on: a worktree on the
+/// thread's branch, or in place while the repo has no commits. The
+/// workspace's folders are left as they are. [initialise] is the
+/// operator's yes to making a folder that is not a repo's top one a repo.
+/// The thread is checked first ([thread_taking_repos]), so a refused add
+/// never git-inits anything.
+pub fn add_picked_folder_to_thread(
+    data_root: &Path,
+    workspace_dir: &str,
+    thread_id: &str,
+    folder: &str,
+    initialise: bool,
+    branch_prefix: Option<&str>,
+    branch: Option<&str>,
+) -> Result<Value, WriteError> {
+    thread_taking_repos(data_root, workspace_dir, thread_id)?;
+    let (folder, made) = picked_folder_made(data_root, workspace_dir, folder, initialise)?;
+    let mut body = add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, false)?;
+    if made {
+        // Said back, so whoever asked (an agent, unasked) is told git init ran.
+        body["initialised"] = true.into();
+    }
+    Ok(body)
+}
+
+/// Workspace [workspace_dir] and the record of thread [thread_id], when a
+/// repo can go on it: the workspace is known and writable here, and the
+/// thread is there and no sub-thread, which works in its parent's repos.
+fn thread_taking_repos(data_root: &Path, workspace_dir: &str, thread_id: &str) -> Result<(PathBuf, Value), WriteError> {
+    let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
+    threads::writable(&ws)?;
+    let record = threads::read_threads(&ws)
+        .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?
+        .into_iter()
+        .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id))
+        .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
+    if record.get("parentId").is_some_and(|p| !p.is_null()) {
+        return Err((ERROR_BAD_REQUEST, "a sub-thread works in its parent's repos".into()));
+    }
+    // Moved to another computer (tmove1): it runs there, and a folder on this one is out of its reach.
+    if let Some(moved) = record.get("movedTo").filter(|m| !m.is_null()) {
+        let computer = moved.get("computer").and_then(Value::as_str).filter(|c| !c.is_empty()).unwrap_or("another computer");
+        return Err((ERROR_BAD_REQUEST, format!("this thread now runs on {computer}, so a folder on this computer cannot go on it; add it there")));
+    }
+    Ok((ws, record))
 }
 
 /// Adds [folder] to thread [thread_id] and cuts its worktree, once the folder is linked. Refused while an app
@@ -1168,19 +1443,25 @@ pub fn add_repo_to_thread_as(
     branch: Option<&str>,
     quick: bool,
 ) -> Result<Value, WriteError> {
+    let folder = workspace_folder(data_root, workspace_dir, folder)?;
+    add_folder_to_thread(data_root, workspace_dir, thread_id, &folder, branch_prefix, branch, quick)
+}
+
+/// [add_repo_to_thread_as] for [folder] as it is already spelt: a
+/// workspace's folder, or one the operator picked ([picked_folder]).
+fn add_folder_to_thread(
+    data_root: &Path,
+    workspace_dir: &str,
+    thread_id: &str,
+    folder: &str,
+    branch_prefix: Option<&str>,
+    branch: Option<&str>,
+    quick: bool,
+) -> Result<Value, WriteError> {
     let named = branch.map(sanitize_branch_name).filter(|b| !b.is_empty());
     let prefix = branch_prefix.filter(|p| crate::thread_namer::KINDS.contains(p)).unwrap_or(BRANCH_PREFIX);
-    let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
-    let folder = workspace_folder(data_root, workspace_dir, folder)?;
-    threads::writable(&ws)?;
-    let record = threads::read_threads(&ws)
-        .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?
-        .into_iter()
-        .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id))
-        .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
-    if record.get("parentId").is_some_and(|p| !p.is_null()) {
-        return Err((ERROR_BAD_REQUEST, "a sub-thread works in its parent's repos".into()));
-    }
+    let folder = folder.to_string();
+    let (ws, record) = thread_taking_repos(data_root, workspace_dir, thread_id)?;
     let reply = |record: Value, worktree: Option<Value>, status: &str, extra: Map<String, Value>| {
         let mut body = json!({
             "type": "repoAdded",
@@ -1209,7 +1490,7 @@ pub fn add_repo_to_thread_as(
     let head = git(&folder, &["rev-parse", "--verify", "--quiet", "HEAD"], None);
     if !head.ok {
         // An unborn repo has no commit to branch from, so the thread works in its checkout.
-        return add_repo_in_place(data_root, workspace_dir, thread_id, &folder);
+        return add_folder_in_place(&ws, thread_id, &folder);
     }
 
     let mut folders: Vec<String> = str_list(&record, "folders");
@@ -1642,6 +1923,13 @@ fn rename_in_marker(worktree: &str, branch: &str, title: &str) {
 pub fn add_repo_in_place(data_root: &Path, workspace_dir: &str, thread_id: &str, folder: &str) -> Result<Value, WriteError> {
     let ws = threads::known_workspace(data_root, workspace_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
     let folder = workspace_folder(data_root, workspace_dir, folder)?;
+    add_folder_in_place(&ws, thread_id, &folder)
+}
+
+/// [add_repo_in_place] for [folder] as it is already spelt, in known workspace [ws].
+fn add_folder_in_place(ws: &Path, thread_id: &str, folder: &str) -> Result<Value, WriteError> {
+    let ws = ws.to_path_buf();
+    let folder = folder.to_string();
     threads::writable(&ws)?;
     let record = threads::read_threads(&ws)
         .map_err(|e| (crate::wire::ERROR_THREADS_UNREADABLE, e))?

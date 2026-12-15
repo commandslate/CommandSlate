@@ -2,7 +2,7 @@ import { AArrowDown, AArrowUp, ArrowRight, ChevronDown, ChevronUp, ChevronsDownU
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import type { Checkout, ShipItem } from "../../../engine/wire.ts";
-import { leaf } from "../../lib/paths.ts";
+import { leaf, repoName } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
 import { ask, gitRead, sendToThread, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -195,7 +195,7 @@ export function DiffDialog(props: { checkout: Checkout; checkouts?: readonly Che
     <>
     <Dialog
       wide
-      title={l10n.diffTitle(leaf(checkout.folder))}
+      title={l10n.diffTitle(repoName(checkout))}
       onClose={props.onClose}
       actions={
         <>
@@ -220,7 +220,7 @@ export function DiffDialog(props: { checkout: Checkout; checkouts?: readonly Che
               const waiting = pending[each.folder]?.length ?? 0;
               return (
                 <button key={each.folder} className={styles.repo} role="tab" aria-selected={each.folder === checkout.folder} data-repo-tab={leaf(each.folder)} onClick={() => switchTo(each.folder)}>
-                  {leaf(each.folder)}
+                  {repoName(each)}
                   {waiting > 0 && (
                     <span className={styles.waiting} title={l10n.diffPending(waiting)}>
                       {waiting}

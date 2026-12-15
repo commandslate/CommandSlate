@@ -32,12 +32,35 @@ struct Launching<T> {
 /// order and the exactly-once hand-over are tested without a CLI.
 pub struct Wakes<T> {
     launching: Mutex<HashMap<SessionKey, Launching<T>>>,
+    /// A relaunch asked for (a repo changed) that cannot begin yet, as a
+    /// launch or a turn is in flight: its relay first, then every send made
+    /// since, all for the chat it starts. Locked before `launching`.
+    held: Mutex<HashMap<SessionKey, Held<T>>>,
+}
+
+/// The sends held for a relaunch.
+struct Held<T> {
+    sends: Vec<T>,
+    /// Reserved by a repo change still under way, whose relay is not in
+    /// yet: it goes ahead of these sends, or they are let go if none comes.
+    reserved: bool,
 }
 
 impl<T> Default for Wakes<T> {
     fn default() -> Self {
-        Self { launching: Mutex::new(HashMap::new()) }
+        Self { launching: Mutex::new(HashMap::new()), held: Mutex::new(HashMap::new()) }
     }
+}
+
+/// What `relaunch` did with a relay.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Relaunch {
+    /// The relaunch began: the caller ends the chat and starts it again.
+    Begun,
+    /// It waits for what is in flight: the caller calls `promote` until it begins.
+    Held,
+    /// A relaunch already waits; the relay goes in after the sends held by it.
+    Joined,
 }
 
 /// What `queue` asks of its caller.
@@ -53,6 +76,11 @@ impl<T> Wakes<T> {
     /// Holds [send] for [key]'s chat. With no launch in flight one is begun,
     /// and the caller starts it.
     pub fn queue(&self, key: &SessionKey, send: T) -> Queued {
+        let mut held = self.held.locked();
+        if let Some(waiting) = held.get_mut(key) {
+            waiting.sends.push(send);
+            return Queued::Behind;
+        }
         let mut all = self.launching.locked();
         match all.get_mut(key) {
             Some(launching) => {
@@ -62,6 +90,76 @@ impl<T> Wakes<T> {
             None => {
                 all.insert(key.clone(), Launching { sends: vec![send], prewarm: false });
                 Queued::Launch
+            }
+        }
+    }
+
+    /// A relaunch of [key]'s chat with [relay] first, as a repo change asks.
+    /// [busy] is whether its chat is on a turn or being handed one. It
+    /// begins at once when nothing is in flight; else it is held, and every
+    /// send from now waits behind its relay rather than going to the chat
+    /// it is to end.
+    pub fn relaunch(&self, key: &SessionKey, relay: T, busy: bool) -> Relaunch {
+        let mut held = self.held.locked();
+        if let Some(waiting) = held.get_mut(key) {
+            // The sends reserved for this repo change were made after it: its relay goes first.
+            if std::mem::take(&mut waiting.reserved) {
+                waiting.sends.insert(0, relay);
+                return Relaunch::Held;
+            }
+            waiting.sends.push(relay);
+            return Relaunch::Joined;
+        }
+        let mut all = self.launching.locked();
+        if busy || all.contains_key(key) {
+            held.insert(key.clone(), Held { sends: vec![relay], reserved: false });
+            return Relaunch::Held;
+        }
+        all.insert(key.clone(), Launching { sends: vec![relay], prewarm: false });
+        Relaunch::Begun
+    }
+
+    /// Begins the relaunch held for [key] once nothing is in flight: true
+    /// when it began, its relay and the sends behind it now the launch's.
+    pub fn promote(&self, key: &SessionKey, busy: bool) -> bool {
+        let mut held = self.held.locked();
+        let mut all = self.launching.locked();
+        if busy || all.contains_key(key) {
+            return false;
+        }
+        let sends = held.remove(key).map(|h| h.sends).unwrap_or_default();
+        all.insert(key.clone(), Launching { sends, prewarm: false });
+        true
+    }
+
+    /// Holds every send for [key]'s chat from now, while a repo change that
+    /// may relaunch it is under way: `relaunch` puts its relay ahead of
+    /// them, or `release` lets them go. A relaunch held already keeps them.
+    pub fn reserve(&self, key: &SessionKey) {
+        self.held.locked().entry(key.clone()).or_insert(Held { sends: Vec::new(), reserved: true });
+    }
+
+    /// The repo change that reserved [key] relaunched nothing: the sends it
+    /// held go on as any send to the chat, behind a launch in flight or as
+    /// one. True when the caller starts that launch.
+    pub fn release(&self, key: &SessionKey) -> bool {
+        let mut held = self.held.locked();
+        if !held.get(key).is_some_and(|h| h.reserved) {
+            return false;
+        }
+        let sends = held.remove(key).map(|h| h.sends).unwrap_or_default();
+        if sends.is_empty() {
+            return false;
+        }
+        let mut all = self.launching.locked();
+        match all.get_mut(key) {
+            Some(launching) => {
+                launching.sends.extend(sends);
+                false
+            }
+            None => {
+                all.insert(key.clone(), Launching { sends, prewarm: false });
+                true
             }
         }
     }
@@ -99,12 +197,36 @@ impl<T> Wakes<T> {
 
     /// Whether [key]'s chat is being woken.
     pub fn waking(&self, key: &SessionKey) -> bool {
-        self.launching.locked().contains_key(key)
+        let held = self.held.locked();
+        held.contains_key(key) || self.launching.locked().contains_key(key)
+    }
+
+    /// Whether a send to [key]'s chat waits on a launch or a relaunch, or
+    /// is being handed over: a pre-warm with none waits for nothing.
+    pub fn sends_waiting(&self, key: &SessionKey) -> bool {
+        let held = self.held.locked();
+        held.contains_key(key) || self.launching.locked().get(key).is_some_and(|l| !l.prewarm || !l.sends.is_empty())
+    }
+
+    /// Whether a relaunch of [key]'s chat waits for what is in flight.
+    #[cfg(test)]
+    pub fn held(&self, key: &SessionKey) -> bool {
+        self.held.locked().contains_key(key)
+    }
+
+    /// What waits for [key]'s chat, oldest first, each read by [read].
+    #[cfg(test)]
+    pub fn peek<R>(&self, key: &SessionKey, read: impl Fn(&T) -> R) -> Vec<R> {
+        let held = self.held.locked();
+        let all = self.launching.locked();
+        let launching = all.get(key).map(|l| l.sends.iter()).into_iter().flatten();
+        launching.chain(held.get(key).map(|h| h.sends.iter()).into_iter().flatten()).map(read).collect()
     }
 
     /// Whether any chat is being woken.
     pub fn any(&self) -> bool {
-        !self.launching.locked().is_empty()
+        let held = self.held.locked();
+        !held.is_empty() || !self.launching.locked().is_empty()
     }
 }
 
@@ -304,6 +426,57 @@ mod tests {
     }
 
     #[test]
+    fn a_relaunch_goes_first_and_sends_made_meanwhile_wait_behind_it() {
+        let wakes = Wakes::default();
+        let k = key("chat:t:claude");
+        assert_eq!(wakes.relaunch(&k, "relay", false), Relaunch::Begun);
+        // The operator's messages, sent while the chat is relaunched.
+        assert_eq!(wakes.queue(&k, "hello"), Queued::Behind);
+        assert_eq!(wakes.queue(&k, "again"), Queued::Behind);
+        assert_eq!(wakes.next(&k), Some(vec!["relay", "hello", "again"]));
+        assert_eq!(wakes.next(&k), None);
+    }
+
+    #[test]
+    fn a_relaunch_that_must_wait_holds_every_send_made_after_it_behind_its_relay() {
+        let wakes = Wakes::default();
+        let k = key("chat:t:claude");
+        // A launch in flight (a pre-warm, or a send's) with one send behind it, sent before the change.
+        assert!(wakes.begin_prewarm(&k, 2));
+        assert_eq!(wakes.queue(&k, "before"), Queued::Behind);
+        assert_eq!(wakes.relaunch(&k, "relay", false), Relaunch::Held);
+        assert!(wakes.waking(&k));
+        // Sent after the change: none joins the launch in flight, whose chat the relaunch ends.
+        for send in ["one", "two", "three"] {
+            assert_eq!(wakes.queue(&k, send), Queued::Behind);
+        }
+        assert!(!wakes.promote(&k, false), "the launch in flight hands its own sends over first");
+        assert_eq!(wakes.next(&k), Some(vec!["before"]));
+        assert_eq!(wakes.next(&k), None);
+        // Its chat on that turn: the relaunch still waits, and a send made meanwhile waits with it.
+        assert!(!wakes.promote(&k, true));
+        assert_eq!(wakes.queue(&k, "four"), Queued::Behind);
+        // A second change while held: its relay goes in where it came.
+        assert_eq!(wakes.relaunch(&k, "relay 2", false), Relaunch::Joined);
+        assert!(wakes.promote(&k, false));
+        assert_eq!(wakes.next(&k), Some(vec!["relay", "one", "two", "three", "four", "relay 2"]));
+        assert_eq!(wakes.next(&k), None);
+        assert!(!wakes.waking(&k));
+    }
+
+    #[test]
+    fn a_relaunch_waits_for_a_turn_on_the_chat_it_ends() {
+        let wakes = Wakes::default();
+        let k = key("chat:t:codex");
+        assert_eq!(wakes.relaunch(&k, "relay", true), Relaunch::Held);
+        assert_eq!(wakes.queue(&k, "a"), Queued::Behind);
+        assert_eq!(wakes.queue(&k, "b"), Queued::Behind);
+        assert!(!wakes.promote(&k, true));
+        assert!(wakes.promote(&k, false));
+        assert_eq!(wakes.next(&k), Some(vec!["relay", "a", "b"]));
+    }
+
+    #[test]
     fn chats_wake_apart() {
         let wakes = Wakes::default();
         assert_eq!(wakes.queue(&key("a"), 1), Queued::Launch);
@@ -326,6 +499,36 @@ mod tests {
         // A pre-warm nobody sent behind ends with no sends.
         assert_eq!(wakes.next(&key("b")), None);
         assert!(!wakes.waking(&key("b")));
+    }
+
+    #[test]
+    fn a_send_waits_on_a_launch_a_relaunch_or_a_repo_change_but_not_on_a_bare_prewarm() {
+        let wakes = Wakes::default();
+        let k = key("chat:t:codex");
+        assert!(!wakes.sends_waiting(&k));
+        // A pre-warm alone: nothing the operator sent waits on it.
+        assert!(wakes.begin_prewarm(&k, 2));
+        assert!(!wakes.sends_waiting(&k));
+        assert_eq!(wakes.queue(&k, "behind the pre-warm"), Queued::Behind);
+        assert!(wakes.sends_waiting(&k));
+        assert_eq!(wakes.next(&k), Some(vec!["behind the pre-warm"]));
+        assert_eq!(wakes.next(&k), None);
+        // A send's own launch, until its chat has it.
+        assert_eq!(wakes.queue(&k, "a"), Queued::Launch);
+        assert!(wakes.sends_waiting(&k));
+        assert_eq!(wakes.next(&k), Some(vec!["a"]));
+        assert!(wakes.sends_waiting(&k), "still being handed over");
+        assert_eq!(wakes.next(&k), None);
+        assert!(!wakes.sends_waiting(&k));
+        // Held for a repo change, with or without a send behind it yet.
+        wakes.reserve(&k);
+        assert!(wakes.sends_waiting(&k));
+        assert_eq!(wakes.relaunch(&k, "relay", true), Relaunch::Held);
+        assert!(wakes.sends_waiting(&k));
+        assert!(wakes.promote(&k, false));
+        assert_eq!(wakes.next(&k), Some(vec!["relay"]));
+        assert_eq!(wakes.next(&k), None);
+        assert!(!wakes.sends_waiting(&k));
     }
 
     #[test]

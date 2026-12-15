@@ -5,6 +5,7 @@ import type { Checkout } from "../../../engine/wire.ts";
 import { mocked } from "../../../../.storybook/mocks/index.ts";
 import { API, BOARD, CHAT, DOCS, WEB } from "../../../../.storybook/mocks/sampleBoard.ts";
 import { RepoStrip } from "./RepoStrip.tsx";
+import { useChooseFolders } from "./useChooseFolders.tsx";
 
 const worktree = (folder: string, change: Partial<Checkout> = {}): Checkout => ({
   folder,
@@ -117,5 +118,39 @@ export const ViewDiff: Story = {
 /** No repos on the thread: the chip still shows, as "0 repos". */
 export const NoRepos: Story = { args: { checkouts: [] } };
 
-/** Opened with no repos: only the way to add them. */
+/** Opened with no repos, on an engine with no folder dialog: only the way to add them. */
 export const NoReposOpen: Story = { args: { checkouts: [], onEditRepos: () => {} }, play: open };
+
+/** No repos, where any folder on this computer can go on (anyf1): the chip is Add folder, and opens the folder dialog itself. */
+export const AddFolder: Story = { args: { checkouts: [], noRepos: true, onEditRepos: () => {}, onChooseFolder: () => {} } };
+
+/** The chevron beside Add folder: the space's own repos, for a space that has some. */
+export const AddFolderOpen: Story = { ...AddFolder, play: open };
+
+/** A space with no repos of its own: Add folder alone. */
+export const AddFolderOnly: Story = { args: { checkouts: [], noRepos: true, onChooseFolder: () => {} } };
+
+/** A thread with repos whose checkouts are still loading keeps the count, not Add folder. */
+export const ReposLoading: Story = { args: { checkouts: [], noRepos: false, onEditRepos: () => {}, onChooseFolder: () => {} } };
+
+/** With repos, the menu offers Choose a folder beside the repos dialog. */
+export const ChooseFolderInMenu: Story = { args: { onEditRepos: () => {}, onChooseFolder: () => {} }, play: open };
+
+/** The chip beside the question a chosen folder that is not a git repo asks. */
+function ChipThatAsks(props: Parameters<typeof RepoStrip>[0]) {
+  // Stands in for the store's flow: the folder dialog picked a plain folder, which asks.
+  const { choose, dialog } = useChooseFolders(async (initialise) => void (await initialise("/Users/sample/notes")));
+  return (
+    <>
+      <RepoStrip {...props} onChooseFolder={choose} />
+      {dialog}
+    </>
+  );
+}
+
+/** A chosen folder that is not a git repo: initialise one there, or leave it off. */
+export const NotAGitRepo: Story = {
+  args: { checkouts: [] },
+  render: (args) => <ChipThatAsks {...args} />,
+  play: () => click('[data-action="repo-add-folder"]'),
+};

@@ -1,13 +1,14 @@
 @use "../../styles/mixins" as *;
 
-/* Keeps its one line, its count cut short only once the foot has nothing else to give (Composer.module.scss). */
+/* Keeps its one line and its width: a refusal or a word beside it gives way, never the chip (Composer.module.scss). */
 .chip {
+  flex-shrink: 0;
   max-width: 100%;
   min-width: 0;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: var(--cs-space-xs);
+  gap: var(--cs-space-sm);
   padding: var(--cs-space-xs) var(--cs-space-sm);
   border-radius: var(--cs-radius-sm);
   font-size: var(--cs-text-small);
@@ -19,13 +20,23 @@
   }
 }
 
+/* Add folder, with the chevron to the space's repos beside it. */
+.split {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .chip > svg {
   flex: none;
 }
 
+/* Unshrunk, a long repo name is cut at its own cap instead. */
 .chipLabel {
   @include truncate;
   min-width: 0;
+  max-width: 16em;
 }
 
 .behind {

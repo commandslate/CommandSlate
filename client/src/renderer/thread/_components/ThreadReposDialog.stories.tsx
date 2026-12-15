@@ -41,6 +41,20 @@ export const DropWorktreeRepo: Story = {
 /** The workspace has no linked repos. */
 export const NoLinkedRepos: Story = { args: { folders: [] } };
 
+/**
+ * A folder chosen from elsewhere on this computer (anyf1) is listed after the workspace's, so unticking it takes
+ * it off; drawn as its worktree spells it, not as the record's lowercase.
+ */
+export const FolderFromElsewhere: Story = {
+  args: {
+    thread: {
+      ...rate,
+      folders: [API.toLowerCase(), "/users/sample/tools/myscripts"],
+      worktrees: [{ folder: "/Users/sample/Tools/MyScripts", path: "/Users/sample/.cs/wt/my-1234567", branch: "feature/rate-limiting", provenance: "created" }],
+    },
+  },
+};
+
 /** A refusal stays on screen under the list. */
 export const Refused: Story = {
   args: { thread: { ...rate, folders: [], worktrees: [] }, onSave: fn(async () => Promise.reject(new Error("acme-web: the worktree directory already exists - nothing was created"))) },

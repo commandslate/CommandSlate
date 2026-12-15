@@ -26,6 +26,19 @@ impl Engine {
         Ok(json!({"type": reply::THREADS_HOME, "workspaceDir": dir, "created": created}))
     }
 
+    /// Why [target]'s thread may not move yet though no turn is open: a
+    /// message sent to it waits for its chat to wake, or is held while a
+    /// repo is put on or taken off it. A move then would end the chat that
+    /// message is waiting for.
+    pub(super) fn send_waiting(&self, target: &ChatTarget) -> Option<&'static str> {
+        if self.repo_changes.locked().contains_key(&target.thread_id) {
+            return Some("a repo is being put on or taken off the thread; it moves once that is done");
+        }
+        self.wakes
+            .sends_waiting(&target.session_key())
+            .then_some("a message to the thread's agent is waiting for its chat to start; it moves once that turn ends")
+    }
+
     /// `moveThreadToSpace`: its chat, runs and terminals in its folder end
     /// first (a quiet chat only: one on a turn is refused), then the move.
     async fn move_thread_to_space(self: &Arc<Self>, m: &Map<String, Value>) -> Result<Value, (&'static str, String)> {
@@ -57,7 +70,8 @@ impl Engine {
                 if let Some(why) = crate::threads_home::why_not_movable(&records, record, own.as_deref()) {
                     return Some((ERROR_BAD_REQUEST, why.to_string()));
                 }
-                crate::threads_home::files_refusal(&from, &to, &id, files)
+                crate::threads_home::files_refusal(&from, &to, &id, record, files)
+                    .or_else(|| crate::threads_home::link_refusal(&from, &to, &id, record))
             })
             .await
             .unwrap_or(None);
@@ -67,6 +81,9 @@ impl Engine {
         }
         if running {
             return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
+        }
+        if let Some(why) = threads::resolve_chat(&from, &id).ok().and_then(|target| self.send_waiting(&target)) {
+            return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
         }
         // Its quiet chat, and anything else still open in its folders (a home thread's scratch too), end here: they start again from the new one.
         let dirs: Vec<String> = crate::threads_home::work_dirs(&from, &id).iter().map(|d| d.to_string_lossy().into_owned()).collect();
@@ -81,6 +98,15 @@ impl Engine {
                 .chain(st.sessions.values().filter(|s| s.running() && open_in(&s.cwd)).map(|s| s.id.clone()))
                 .collect()
         };
+        // A turn begun while the move was checked is never cut short: it moves once that turn ends.
+        if let Ok(target) = threads::resolve_chat(&from, &id) {
+            if self.on_a_turn(&from, &target) {
+                return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
+            }
+            if let Some(why) = self.send_waiting(&target) {
+                return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
+            }
+        }
         self.end_thread_runs(&from, std::slice::from_ref(&id)).await;
         for sid in &sids {
             self.terminate(sid).await;
@@ -96,11 +122,16 @@ impl Engine {
         self.announce_thread(&st, &to_dir, &id);
         drop(st);
         let mut body = json!({"type": reply::THREAD_MOVED_TO_SPACE, "workspaceDir": dir, "toWorkspaceDir": to_dir, "thread": moved.record});
-        if let Some(at) = moved.files_at {
-            // Its files may have been linked to the project and unlinked from the home.
+        if moved.files_at.is_some() || !moved.linked.is_empty() {
+            // Its files or folders may have been linked to the project and unlinked from the home.
             self.tell_workspaces_changed(&to_dir);
             self.tell_workspaces_changed(&dir);
+        }
+        if let Some(at) = moved.files_at {
             body["filesAt"] = at.into();
+        }
+        if !moved.linked.is_empty() {
+            body["linked"] = moved.linked.into();
         }
         Ok(body)
     }

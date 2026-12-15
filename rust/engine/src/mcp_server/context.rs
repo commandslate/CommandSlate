@@ -26,6 +26,10 @@ pub const TEAMMATE_ROLE: &str = "teammate";
 /// The teammate a teammate's relay answers for.
 pub const TEAMMATE_ENV: &str = "COMMANDSLATE_TEAMMATE_ID";
 
+/// Set ("1") on the server the engine starts only to check that it answers
+/// (`chat_mcp::probe`): it serves no pane, so it never makes a workspace.
+pub const PROBE_ENV: &str = "COMMANDSLATE_MCP_PROBE";
+
 /// One pane's view of the world.
 pub struct Ctx {
     env: HashMap<String, String>,
@@ -72,6 +76,11 @@ impl Ctx {
         self.env(TEAMMATE_ENV).filter(|id| !id.is_empty())
     }
 
+    /// Started by the engine only to check that it answers (`PROBE_ENV`).
+    pub fn is_probe(&self) -> bool {
+        self.env(PROBE_ENV) == Some("1")
+    }
+
     pub fn harness(&self) -> Option<&str> {
         self.env("WORKSPACE_HARNESS")
     }
@@ -108,6 +117,10 @@ impl Ctx {
         let root = self.workspace_root();
         let folders = self.folders();
         let canonical = store.join(crate::workspaces::dir_name_for(&folders, Some(&root)));
+        if self.is_probe() {
+            // Where its launch would have it, made by nobody: a probe reads only.
+            return canonical.to_string_lossy().into_owned();
+        }
         let resolved = locate(&store, &canonical, &self.workspace_name(), &folders, &root);
         resolved.to_string_lossy().into_owned()
     }
@@ -326,6 +339,29 @@ mod tests {
         };
         assert_eq!(env(Some(&second)).workspace_root_dir(), second.to_string_lossy());
         assert_eq!(env(None).workspace_root_dir(), first.to_string_lossy());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_probe_makes_no_workspace_even_run_in_the_apps_data() {
+        let data = std::env::temp_dir().join(format!("cs-ctx-probe-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        fs::create_dir_all(data.join("workspaces")).unwrap();
+        let cwd = data.to_string_lossy().into_owned();
+        let ctx = |probe: bool| {
+            let mut env = HashMap::from([("COMMANDSLATE_DATA_DIR".to_string(), cwd.clone())]);
+            if probe {
+                env.insert(PROBE_ENV.into(), "1".into());
+            }
+            Ctx::new(env, cwd.clone())
+        };
+        let probe = ctx(true);
+        let _ = probe.workspace_root_dir();
+        let _ = probe.workspace_dir();
+        assert_eq!(fs::read_dir(data.join("workspaces")).unwrap().count(), 0, "a probe wrote a workspace");
+        // A pane's server run there would make one: the probe is what keeps it out.
+        let _ = ctx(false).workspace_root_dir();
+        assert_eq!(fs::read_dir(data.join("workspaces")).unwrap().count(), 1);
         let _ = fs::remove_dir_all(&data);
     }
 }

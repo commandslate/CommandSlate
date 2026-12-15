@@ -96,7 +96,14 @@ async function answerJob(job: BrowserControlJob, host: WebContents): Promise<Bro
   } catch (error) {
     return { requestId: request.requestId, status: "unavailable", message: `The Browser's page could not be driven: ${error instanceof Error ? error.message : String(error)}` };
   }
-  return new Driver(page, activity, job).run(request);
+  const result = await new Driver(page, activity, job).run(request);
+  return withFrame(result, job.frame);
+}
+
+/** [result], naming the Sizes frame it was run in ([frame]), when the canvas is up. */
+export function withFrame(result: BrowserControlResult, frame: BrowserControlJob["frame"]): BrowserControlResult {
+  if (!frame) return result;
+  return { ...result, data: { ...result.data, frame: frame.id, frameSize: frame.size } };
 }
 
 /**

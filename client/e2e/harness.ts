@@ -88,7 +88,17 @@ export function makeScratch(): Scratch {
   // ~/.cs/wt): seeded here so the run writes only inside scratch, whatever
   // the first run's space is named.
   // The agent CLIs are the operator's own, installed globally: a test never updates them.
-  writeFileSync(join(scratch.data, "settings.json"), JSON.stringify({ workspacesRoot: scratch.spaces, worktreesRoot: scratch.worktrees, agentCliAutoUpdate: false }));
+  // The GitHub star prompt answered never: with the operator's gh signed in it is due after one
+  // finished thread, and its dialog's scrim would block every click after a real turn.
+  writeFileSync(
+    join(scratch.data, "settings.json"),
+    JSON.stringify({
+      workspacesRoot: scratch.spaces,
+      worktreesRoot: scratch.worktrees,
+      agentCliAutoUpdate: false,
+      starPrompt: { threads: 0, days: [], askedAt: 0, outcome: "never" },
+    }),
+  );
   console.log(`scratch: ${root}`);
   return scratch;
 }

@@ -78,6 +78,8 @@ mod automations_tests;
 #[cfg(test)]
 mod confirm_answers_tests;
 #[cfg(test)]
+mod provider_race_tests;
+#[cfg(test)]
 mod run_lifetime_tests;
 #[cfg(test)]
 mod teammate_refs_tests;
@@ -112,6 +114,9 @@ struct RepoPick {
     always: bool,
     /// Added unasked, by an earlier `always`.
     auto: bool,
+    /// A folder outside the workspace, by its absolute path: put on as a
+    /// folder the operator picks is, git-initialised when it is no repo.
+    anywhere: bool,
 }
 
 /// A repo request held as being answered; dropped, it may be answered again.
@@ -239,6 +244,13 @@ pub struct Engine {
     turn_queues: Mutex<HashSet<PathBuf>>,
     /// Sleeping chats being woken (wake1) and the sends waiting on each.
     wakes: crate::wake::Wakes<WakeSend>,
+    /// The turns being handed to each chat, by session id: a turn's record
+    /// goes in before its chat is on it, and a relaunch ends no chat meanwhile.
+    delivering: Mutex<HashMap<String, usize>>,
+    /// The repo changes under way, by thread id, taken as each is asked for:
+    /// a send made meanwhile is held for the chat the change may relaunch.
+    /// Locked before `wakes`.
+    repo_changes: Mutex<HashMap<String, RepoChange>>,
     /// The sends taken under a client id, so one made again is not delivered twice.
     sent: crate::wake::Sent,
     /// The quiet-chat suspender has started.
@@ -312,6 +324,68 @@ enum WakeTurn {
     Thread { record: String, text: String, now: bool },
     /// A teammate's: kept as [record], the agent sent [sent].
     Teammate { record: String, sent: String },
+}
+
+/// A turn being handed to chat [sid], counted in `Engine::delivering` while it lives.
+struct Delivering {
+    engine: Arc<Engine>,
+    sid: String,
+}
+
+impl Delivering {
+    fn new(engine: &Arc<Engine>, sid: &str) -> Self {
+        *engine.delivering.locked().entry(sid.to_string()).or_default() += 1;
+        Self { engine: engine.clone(), sid: sid.to_string() }
+    }
+}
+
+impl Drop for Delivering {
+    fn drop(&mut self) {
+        let mut all = self.engine.delivering.locked();
+        if let Some(n) = all.get_mut(&self.sid) {
+            *n -= 1;
+            if *n == 0 {
+                all.remove(&self.sid);
+            }
+        }
+    }
+}
+
+/// A thread's repo changes under way, and the chats whose sends they hold.
+#[derive(Default)]
+struct RepoChange {
+    count: usize,
+    /// Each chat a send was held for: its workspace as given, its folder, and it.
+    chats: Vec<(String, PathBuf, ChatTarget)>,
+}
+
+/// A repo change to a thread under way, taken before anything of it is
+/// awaited, so no send made after it was asked for overtakes the relaunch
+/// it may bring. Dropped, the sends it held that no relaunch took go on.
+pub(crate) struct RepoChanging {
+    engine: Arc<Engine>,
+    thread_id: String,
+}
+
+impl Drop for RepoChanging {
+    fn drop(&mut self) {
+        let chats = {
+            let mut all = self.engine.repo_changes.locked();
+            let Some(change) = all.get_mut(&self.thread_id) else { return };
+            change.count -= 1;
+            if change.count > 0 {
+                return;
+            }
+            let chats = std::mem::take(&mut change.chats);
+            all.remove(&self.thread_id);
+            // Released under the lock, so no send reserves after its change is over.
+            chats.into_iter().filter(|(_, _, target)| self.engine.wakes.release(&target.session_key())).collect::<Vec<_>>()
+        };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        for (given, workspace, target) in chats {
+            runtime.spawn(self.engine.clone().wake(given, workspace, target, None, false));
+        }
+    }
 }
 
 /// What a teammate's chat is started from.
@@ -863,6 +937,8 @@ impl Engine {
             per_turn_chats: Mutex::new(HashSet::new()),
             turn_queues: Mutex::new(HashSet::new()),
             wakes: Default::default(),
+            delivering: Mutex::new(HashMap::new()),
+            repo_changes: Mutex::new(HashMap::new()),
             sent: Default::default(),
             suspender: AtomicBool::new(false),
             suspend_retry: Mutex::new(HashMap::new()),
@@ -1840,8 +1916,17 @@ impl Engine {
             | "teammateTrigger"
             | "answerRefusedTrigger"
             | "teammateProposal" => {
+                // Taken here, before the change is spawned: a send that comes
+                // in after it on this connection is held for its relaunch.
+                let changing = matches!(kind, "addRepoToThread" | "removeRepoFromThread" | "answerRepoRequest")
+                    .then(|| m.get("threadId").and_then(Value::as_str).filter(|t| !t.is_empty()))
+                    .flatten()
+                    .map(|thread| self.begin_repo_change(thread));
                 let (eng, kind, m) = (self.clone(), kind.to_string(), m.clone());
-                tokio::spawn(async move { eng.off_loop(cid, &kind, &m, rid).await });
+                tokio::spawn(async move {
+                    eng.off_loop(cid, &kind, &m, rid).await;
+                    drop(changing);
+                });
             }
             "browserControlResult" => {
                 let (eng, m) = (self.clone(), m.clone());
@@ -4183,19 +4268,27 @@ impl Engine {
         let (workspace, thread_id, folder) = (field("workspaceDir"), field("threadId"), field("folder"));
         let prefix = m.get("branchPrefix").and_then(Value::as_str).map(str::to_string);
         let branch = m.get("branch").and_then(Value::as_str).map(str::to_string);
+        // A folder the operator picked from anywhere on this machine (anyf1).
+        let anywhere = m.get("anywhere").and_then(Value::as_bool).unwrap_or(false);
+        let initialise = m.get("initialise").and_then(Value::as_bool).unwrap_or(false);
         // No chat of the thread launches while the repo goes on; one launched
         // before was briefed without it, and is relaunched once it is on.
         let hold = self.setups.hold(&thread_id);
         let (ws, data, id) = (workspace.clone(), root.clone(), thread_id.clone());
-        let answer =
-            tokio::task::spawn_blocking(move || worktrees::add_repo_to_thread_under(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref()))
-                .await
-                .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
+        let answer = tokio::task::spawn_blocking(move || {
+            if anywhere {
+                worktrees::add_picked_folder_to_thread(&root, &ws, &id, &folder, initialise, prefix.as_deref(), branch.as_deref())
+            } else {
+                worktrees::add_repo_to_thread_under(&root, &ws, &id, &folder, prefix.as_deref(), branch.as_deref())
+            }
+        })
+        .await
+        .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
         self.setups.launches_done(&thread_id, Self::SETUP_WAIT).await;
         let target = self.chat_target(m).await.ok();
-        let live = target.as_ref().and_then(|t| self.live_chat(t).filter(|_| t.takes_stdin_turns()));
-        drop(hold);
         let known = threads::known_workspace(&data, &workspace).ok();
+        let live = target.as_ref().zip(known.as_ref()).and_then(|(t, k)| self.chat_to_tell(k, t));
+        drop(hold);
         if let (Ok(body), Some(target), Some(sid), Some(known)) = (&answer, target, live, known) {
             if body["status"].as_str() != Some("existing") {
                 let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
@@ -4206,7 +4299,7 @@ impl Engine {
                     (path, branch) => format!("{path} on branch {branch}"),
                 };
                 let line = format!("The operator put {leaf} on this thread at {place}; your briefing now lists it.");
-                self.relaunch_with_repo(&workspace, &known, &target, sid, line);
+                self.tell_of_repo_change(&workspace, &known, &target, sid, line);
             }
         }
         self.repo_reply(cid, rid, answer);
@@ -4236,9 +4329,23 @@ impl Engine {
             let st = self.state.locked();
             st.sessions.values().filter(|s| s.running() && !s.cwd.is_empty()).map(|s| s.cwd.clone()).collect()
         };
-        let answer = tokio::task::spawn_blocking(move || worktrees::remove_repo_from_thread(&root, &workspace, &thread_id, &folder, delete, &live))
+        // As an add: a chat briefed with the repo is relaunched without it,
+        // once its turn ends; a turn running is never cut short.
+        let hold = self.setups.hold(&thread_id);
+        let (data, ws, id, off) = (root.clone(), workspace.clone(), thread_id.clone(), folder.clone());
+        let answer = tokio::task::spawn_blocking(move || worktrees::remove_repo_from_thread(&root, &ws, &id, &off, delete, &live))
             .await
             .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
+        self.setups.launches_done(&thread_id, Self::SETUP_WAIT).await;
+        let target = self.chat_target(m).await.ok();
+        let known = threads::known_workspace(&data, &workspace).ok();
+        let chat = target.as_ref().zip(known.as_ref()).and_then(|(t, k)| self.chat_to_tell(k, t));
+        drop(hold);
+        if let (Ok(_), Some(target), Some(sid), Some(known)) = (&answer, target, chat, known) {
+            let leaf = Path::new(&folder).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(folder.clone());
+            let line = format!("The operator took {leaf} off this thread; your briefing no longer lists it.");
+            self.tell_of_repo_change(&workspace, &known, &target, sid, line);
+        }
         self.repo_reply(cid, rid, answer);
     }
 
@@ -4287,6 +4394,54 @@ impl Engine {
 
     // A thread's chat run by the engine (run1).
 
+    /// The live chat a repo change relaunches once its turn ends, so its
+    /// launch carries the thread's repos as they are now: a long-lived one,
+    /// Claude's on stdin or Codex's app-server. A chat that is a process per
+    /// turn (Grok, Antigravity) launches each turn with them already.
+    fn chat_briefed_at_launch(&self, target: &ChatTarget) -> Option<String> {
+        self.live_chat(target).filter(|_| !crate::providers::per_turn(&target.provider))
+    }
+
+    /// The chat an operator's repo change is told to: Some(Some(sid)) for a
+    /// live one started again with it (`chat_briefed_at_launch`), Some(None)
+    /// for a process-per-turn one with a conversation to resume, which is
+    /// briefed only as that conversation began; None when no chat has heard
+    /// of the thread's repos yet, whose first launch is briefed with them.
+    fn chat_to_tell(&self, workspace: &Path, target: &ChatTarget) -> Option<Option<String>> {
+        if crate::providers::per_turn(&target.provider) {
+            return thread_chat::stored_session(workspace, target).map(|_| None);
+        }
+        self.chat_briefed_at_launch(target).map(Some)
+    }
+
+    /// Tells [target]'s chat of a repo change with [line]: a live chat is
+    /// started again behind it (`relaunch_with_repo`); a process-per-turn
+    /// chat takes it as a turn of its own, which nothing ends, ahead of
+    /// every send held for the change.
+    fn tell_of_repo_change(self: &Arc<Self>, given: &str, workspace: &Path, target: &ChatTarget, sid: Option<String>, line: String) {
+        if let Some(sid) = sid {
+            return self.relaunch_with_repo(given, workspace, target, sid, line);
+        }
+        let record = threads::relay_turn_line(&target.provider, &line, &threads::dart_utc_now());
+        let relay = WakeSend { client_id: None, accepted: Instant::now(), turn: WakeTurn::Thread { record, text: line, now: false } };
+        // Not busy: a turn running has the relay queued behind it, as any send to it is.
+        let began = self.wakes.relaunch(&target.session_key(), relay, false);
+        if began == crate::wake::Relaunch::Joined {
+            return;
+        }
+        let (eng, given, workspace, target) = (self.clone(), given.to_string(), workspace.to_path_buf(), target.clone());
+        tokio::spawn(async move {
+            let key = target.session_key();
+            // Held ahead of the sends reserved for this change, or behind a wake in flight.
+            while began == crate::wake::Relaunch::Held && !eng.wakes.promote(&key, false) {
+                tokio::time::sleep(PANE_POLL).await;
+            }
+            eng.clone().wake(given, workspace, target.clone(), None, false).await;
+            let st = eng.state.locked();
+            eng.announce_chat(&st, &target.thread_id);
+        });
+    }
+
     /// The running pipe session of [target]'s chat.
     fn live_chat(&self, target: &ChatTarget) -> Option<String> {
         let st = self.state.locked();
@@ -4307,7 +4462,40 @@ impl Engine {
     /// Starts [target]'s chat as a pipe session under the chat's own key, so
     /// the app, the phone link and `readThreadChat` all find it where they
     /// look, with its output recorded into the transcript.
+    ///
+    /// A start takes a while (repos set up, the chat wired) after its target
+    /// was read, and the thread can move to another provider meanwhile. The
+    /// move ends the chats it finds under the thread's keys; one registered
+    /// after that is caught here, as the record is read again only once the
+    /// session is under its key, and is ended rather than run the operator's
+    /// work on an agent the thread is not on.
     async fn start_chat(self: &Arc<Self>, workspace: &Path, target: &ChatTarget) -> Result<String, String> {
+        let sid = self.launch_chat(workspace, target).await?;
+        self.stop_if_moved(workspace, target, sid).await
+    }
+
+    /// [sid], [target]'s chat just put under its key, kept only while the
+    /// thread's record is still on [target]'s provider. Otherwise it is
+    /// stopped and forgotten, so no send, wake or relaunch ever finds it.
+    async fn stop_if_moved(&self, workspace: &Path, target: &ChatTarget, sid: String) -> Result<String, String> {
+        let (ws, id) = (workspace.to_path_buf(), target.thread_id.clone());
+        let now_on = tokio::task::spawn_blocking(move || threads::resolve_chat(&ws, &id).ok().map(|t| t.provider)).await.ok().flatten();
+        let Some(on) = now_on.filter(|on| *on != target.provider) else { return Ok(sid) };
+        if let Some(recorder) = self.state.locked().sessions.get(&sid).and_then(|s| s.recorder.as_ref()) {
+            recorder.stopped();
+        }
+        self.terminate(&sid).await;
+        {
+            let mut st = self.state.locked();
+            self.forget(&mut st, &sid);
+        }
+        let said = format!("thread {}: its {} chat was stopped as it started, the thread being on {on} now", target.thread_id, target.provider);
+        crate::chat_mcp::diagnose_as(Path::new(&self.config.data_root), "chat", &said);
+        log(said);
+        Err(format!("the thread moved to {on} while its {} chat was starting", target.provider))
+    }
+
+    async fn launch_chat(self: &Arc<Self>, workspace: &Path, target: &ChatTarget) -> Result<String, String> {
         // A thread still having its repos put on it is briefed once they are on;
         // the launch is marked till it ends, so a repo added meanwhile waits to see it up.
         let (_launch, settled) = self.setups.launch(&target.thread_id, Self::SETUP_WAIT).await;
@@ -4789,11 +4977,14 @@ impl Engine {
             return Ok(false);
         }
         let key = target.session_key();
+        // A send made while a repo change is under way waits for the chat it may start again.
+        let held = client_id.is_some() && !compact && self.held_for_repo_change(dir, &workspace, &target);
         // wake1: a send to a chat that is asleep or waking is taken at once,
         // and the launch and the delivery go on behind the reply.
-        let accept = client_id.is_some()
-            && !compact
-            && (self.wakes.waking(&key) || self.live_chat(&target).is_none() || crate::providers::per_turn(&target.provider));
+        let accept = held
+            || client_id.is_some()
+                && !compact
+                && (self.wakes.waking(&key) || self.live_chat(&target).is_none() || crate::providers::per_turn(&target.provider));
         if crate::providers::per_turn(&target.provider) && !accept && self.live_chat(&target).is_some() {
             if now && self.join_live_turn(&target, &record, &text) {
                 taking.delivered();
@@ -5264,7 +5455,16 @@ impl Engine {
         }
         while let Some(batch) = self.wakes.next(&key) {
             for send in batch {
-                self.deliver_woken(&given, &workspace, &target, mate.as_deref(), sid.as_ref().map(|(s, _)| s.as_str()), send).await;
+                let up = sid.as_ref().map(|(s, _)| s.as_str());
+                // One turn each, as sends to a chat on a turn go: written while
+                // one runs, Claude Code may answer them all as one turn.
+                let now = matches!(send.turn, WakeTurn::Thread { now: true, .. });
+                if let Some(up) = up.filter(|_| !now) {
+                    while self.busy_chat(up) && self.live_chat(&target).as_deref() == Some(up) {
+                        tokio::time::sleep(PANE_POLL).await;
+                    }
+                }
+                self.deliver_woken(&given, &workspace, &target, mate.as_deref(), up, send).await;
             }
         }
     }
@@ -5654,6 +5854,8 @@ impl Engine {
         if self.holds_turn(target, now) {
             return self.hold_turn(target, record, text);
         }
+        // From its record to the chat's turn opening, a relaunch waits.
+        let _delivering = Delivering::new(self, sid);
         // The thread's pick as it stands now: a Codex turn carries it, and a
         // Claude Code chat between turns is moved to it ahead of this one.
         let (ws, t) = (workspace.to_path_buf(), target.clone());
@@ -6147,6 +6349,8 @@ impl Engine {
         let found =
             tokio::task::spawn_blocking(move || crate::repo_requests::pending(&pane, now_ms()).filter(|r| !r.new_project)).await.ok().flatten();
         let Some(request) = found else { return };
+        // A send from here waits for the relaunch the request may bring.
+        let _changing = self.begin_repo_change(&target.thread_id);
         let pane = crate::questions::pane_dir(target);
         let Some(_hold) = self.hold_repo_request(&pane, &request.id) else { return };
         // An answer may have settled it between the read and the hold.
@@ -6157,7 +6361,7 @@ impl Engine {
             .flatten()
             .is_some_and(|r| r.id == request.id);
         if waiting {
-            let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true };
+            let pick = RepoPick { path: request.repo.clone(), linked: request.linked, always: false, auto: true, anywhere: request.anywhere };
             self.apply_repo_request(given, workspace, target, &request.id, pick).await;
         }
     }
@@ -6224,7 +6428,9 @@ impl Engine {
         // Only what the relay matched against the workspace may be picked.
         let path = Some(field("repo")).filter(|r| !r.is_empty()).unwrap_or_else(|| request.repo.clone());
         let linked = request.offers(&path).ok_or_else(|| (ERROR_BAD_REQUEST, format!("{path} is not a repo this request offers")))?;
-        let pick = RepoPick { path, linked, always: flag("alwaysAllow"), auto: false };
+        // A folder from outside the workspace is only ever the one the agent named.
+        let anywhere = request.anywhere && path == request.repo;
+        let pick = RepoPick { path, linked, always: flag("alwaysAllow"), auto: false, anywhere };
         let outcome = self.apply_repo_request(&given, &workspace, &target, &request.id, pick).await;
         Ok((target.thread_id, outcome, false))
     }
@@ -6242,7 +6448,7 @@ impl Engine {
         pick: RepoPick,
     ) -> crate::repo_requests::Outcome {
         let root = PathBuf::from(&self.config.data_root);
-        let sid = self.live_chat(target).filter(|_| target.takes_stdin_turns());
+        let sid = self.chat_briefed_at_launch(target);
         let relaunch = sid.is_some();
         let pane = crate::questions::pane_dir(target);
         let (dir, id, request) = (given.to_string(), target.thread_id.clone(), request_id.to_string());
@@ -6252,6 +6458,16 @@ impl Engine {
             let mut outcome =
                 crate::repo_requests::Outcome { status: "failed", repo: pick.path.clone(), auto_approved: pick.auto, ..Default::default() };
             let cut = (|| {
+                // The picker's own route and guards (anyf1): off-limits folders, .git and bare
+                // repos refused, an unreadable repo never initialised, the thread checked before
+                // anything on disk changes. The agent named the folder on purpose, so one that
+                // is no git repo is made one without asking (initialise).
+                if pick.anywhere {
+                    let body = worktrees::add_picked_folder_to_thread(&root, &dir, &id, &pick.path, true, None, None).map_err(|(_, why)| why)?;
+                    outcome.initialised = body["initialised"] == Value::Bool(true);
+                    outcome.repo = body["folder"].as_str().map_or_else(|| pick.path.clone(), str::to_string);
+                    return Ok(body);
+                }
                 // Added without asking, so never the home folder or one holding the app's data.
                 if pick.auto && crate::folder_rename::holds_app_data_or_is_home(&root, &pick.path) {
                     return Err(format!("{} is the home folder or holds the app's own files, so it is not added to a thread", pick.path));
@@ -6326,7 +6542,7 @@ impl Engine {
         add: bool,
     ) -> crate::repo_requests::Outcome {
         let root = PathBuf::from(&self.config.data_root);
-        let sid = self.live_chat(target).filter(|_| target.takes_stdin_turns());
+        let sid = self.chat_briefed_at_launch(target);
         let relaunch = sid.is_some();
         let pane = crate::questions::pane_dir(target);
         let (dir, id) = (given.to_string(), target.thread_id.clone());
@@ -6359,23 +6575,44 @@ impl Engine {
     }
 
     /// Relaunches chat [sid] once its asking turn ends, so its launch carries
-    /// the repo just put on the thread, and tells it [line].
+    /// the repo just put on the thread, and tells it [line]. The relaunch is
+    /// a wake (wake1) with [line] its first send: a send made while the chat
+    /// is ended and started again waits behind it and goes to the new chat,
+    /// where it went to the one being ended and was lost. An idle chat's
+    /// relaunch is begun before this returns, so before the add is answered.
     fn relaunch_with_repo(self: &Arc<Self>, given: &str, workspace: &Path, target: &ChatTarget, sid: String, line: String) {
         let (eng, given, workspace, target) = (self.clone(), given.to_string(), workspace.to_path_buf(), target.clone());
+        let record = threads::relay_turn_line(&target.provider, &line, &threads::dart_utc_now());
+        let relay = WakeSend { client_id: None, accepted: Instant::now(), turn: WakeTurn::Thread { record, text: line, now: false } };
+        if self.live_chat(&target).as_deref() != Some(sid.as_str()) {
+            return;
+        }
+        let key = target.session_key();
+        // From here every send waits behind the relay for the chat started
+        // again, however many and however soon after: none goes to the chat
+        // about to be ended, where it would be lost with it.
+        let began = self.wakes.relaunch(&key, relay, self.busy_chat(&sid));
+        if began == crate::wake::Relaunch::Joined {
+            return;
+        }
         tokio::spawn(async move {
-            // The asking turn ends first: the tool's answer tells the agent to.
-            while eng.turn_open(&sid) {
+            // The asking turn ends first (the tool's answer tells the agent
+            // to), and a launch in flight hands its turns over, to the chat
+            // they were sent to before the change.
+            if began == crate::wake::Relaunch::Held {
+                while !eng.wakes.promote(&key, eng.busy_chat(&sid)) {
+                    tokio::time::sleep(PANE_POLL).await;
+                }
+            }
+            // A turn begun just before the relaunch was: it ends first.
+            while eng.busy_chat(&sid) {
                 tokio::time::sleep(PANE_POLL).await;
             }
-            if eng.live_chat(&target).as_deref() != Some(sid.as_str()) {
-                return;
+            // Gone meanwhile (stopped, or ended on its own): the sends held go to a chat started for them.
+            if eng.live_chat(&target).as_deref() == Some(sid.as_str()) {
+                eng.terminate(&sid).await;
             }
-            eng.terminate(&sid).await;
-            let Ok(sid) = eng.start_chat(&workspace, &target).await else {
-                return;
-            };
-            eng.serve_pane(&given, &workspace, &target, &sid);
-            let _ = eng.relay_turn(&workspace, &target, &sid, &line).await;
+            eng.clone().wake(given, workspace, target.clone(), None, false).await;
             let st = eng.state.locked();
             eng.announce_chat(&st, &target.thread_id);
         });
@@ -6988,6 +7225,34 @@ impl Engine {
     fn turn_open(&self, sid: &str) -> bool {
         let st = self.state.locked();
         st.sessions.get(sid).and_then(|s| s.recorder.as_ref()).is_some_and(|r| r.turns().open)
+    }
+
+    /// Whether chat [sid] is on a turn or being handed one, which a relaunch waits out.
+    fn busy_chat(&self, sid: &str) -> bool {
+        self.delivering.locked().contains_key(sid) || self.turn_open(sid)
+    }
+
+    /// A repo change to [thread_id] begins: taken where it is asked for,
+    /// before anything is awaited, and held until its relaunch is asked or
+    /// it is known none comes.
+    pub(crate) fn begin_repo_change(self: &Arc<Self>, thread_id: &str) -> RepoChanging {
+        self.repo_changes.locked().entry(thread_id.to_string()).or_default().count += 1;
+        RepoChanging { engine: self.clone(), thread_id: thread_id.to_string() }
+    }
+
+    /// Whether a send to [target]'s chat is held for a repo change to its
+    /// thread under way, so it goes after the change's relay: a chat started
+    /// again on a change (Claude's, Codex's) would otherwise take it into the
+    /// chat about to end, and a process-per-turn one ahead of being told.
+    fn held_for_repo_change(&self, given: &str, workspace: &Path, target: &ChatTarget) -> bool {
+        let mut all = self.repo_changes.locked();
+        let Some(change) = all.get_mut(&target.thread_id) else { return false };
+        let key = target.session_key();
+        self.wakes.reserve(&key);
+        if !change.chats.iter().any(|(_, _, t)| t.session_key() == key) {
+            change.chats.push((given.to_string(), workspace.to_path_buf(), target.clone()));
+        }
+        true
     }
 
     /// Sends [text] to chat [sid] as a turn that is not the operator's own words.

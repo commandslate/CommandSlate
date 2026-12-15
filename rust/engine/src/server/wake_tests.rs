@@ -60,7 +60,7 @@ fn on_a_turn(name: &str, provider: &str) -> Board {
         exited: watch::channel(false).0,
         reaped: watch::channel(false).0,
         cwd: String::new(),
-        recorder: matches!(provider, "claude" | "antigravity").then(|| {
+        recorder: matches!(provider, "claude" | "antigravity" | "codex").then(|| {
             let recorder = thread_chat::Recorder::start(workspace.clone(), target.clone(), "s-turn".into(), thread_chat::Conversation::Thread);
             recorder.turn_started(None);
             recorder
@@ -140,17 +140,23 @@ impl Board {
         self.engine.queue_turn_request(0, m.as_object().unwrap(), None).await;
     }
 
-    /// The Claude chat's running turn ends, as its result line ends it.
+    /// The chat's running turn ends, as its result line ends it: Claude's
+    /// `result`, Codex's `turn/completed`.
     async fn end_turn(&self) {
         static SEQ: AtomicI64 = AtomicI64::new(1);
         {
             let st = self.engine.state.locked();
             let recorder = st.sessions["s-turn"].recorder.as_ref().unwrap();
-            let line = json!({"type": "result", "subtype": "success", "is_error": false, "result": "done", "session_id": "conv-1"});
+            let line = match self.target.provider.as_str() {
+                "codex" => json!({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}}),
+                _ => json!({"type": "result", "subtype": "success", "is_error": false, "result": "done", "session_id": "conv-1"}),
+            };
             recorder.line(SEQ.fetch_add(1, Ordering::SeqCst), line.to_string().as_bytes());
         }
+        // A chat being relaunched reads as on a turn until it is up again; its own turn is what ends here.
+        let relaunching = || self.engine.wakes.waking(&self.target.session_key()) && !self.engine.turn_open("s-turn");
         for _ in 0..300 {
-            if !self.engine.on_turn(&self.target) {
+            if !self.engine.on_turn(&self.target) || relaunching() {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -203,6 +209,255 @@ async fn queued_turns_are_kept_on_disk_and_go_one_turn_each_in_order_as_turns_en
         assert!(!board.drain().await);
     }
     assert!(!pane.join("queued_turns.json").exists());
+}
+
+/// A repo taken off (or put on) a thread mid-turn ends no turn: the chat is
+/// relaunched with the change only once its turn is over, the relay held
+/// behind the turn. The 0.1.4 run's Codex turn was killed
+/// (exit -9) by a kill the app sent right after a folder went on; with the
+/// kill gone, Codex's app-server, long-lived as Claude's chat is, kept the
+/// folders it was launched with until the engine relaunched it too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_mid_turn_kills_no_claude_turn_and_relaunches_the_chat_once_it_ends() {
+    repo_change_mid_turn("claude").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_mid_turn_kills_no_codex_turn_and_relaunches_its_app_server_once_it_ends() {
+    repo_change_mid_turn("codex").await;
+}
+
+/// A chat that is a process per turn launches each turn with the repos as
+/// they are: a repo change relaunches nothing, and its turn runs on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_relaunches_no_chat_that_is_a_process_per_turn() {
+    let board = on_a_turn("repo-grok", "grok");
+    let ws = board.root.join("workspaces").join("board");
+    let repo = board.root.join("repo").to_string_lossy().into_owned();
+    crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
+    let m = json!({"workspaceDir": board.given, "threadId": "t-wake", "folder": repo});
+    board.engine.remove_repo(0, m.as_object().unwrap(), None).await;
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    assert!(board.engine.state.locked().sessions["s-turn"].running(), "its turn's process is not ended");
+    assert!(!board.engine.wakes.waking(&board.target.session_key()), "nothing is relaunched");
+}
+
+async fn repo_change_mid_turn(provider: &str) {
+    let board = on_a_turn(&format!("repo-mid-turn-{provider}"), provider);
+    let ws = board.root.join("workspaces").join("board");
+    let repo = board.root.join("repo").to_string_lossy().into_owned();
+    crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
+    let key = board.target.session_key();
+
+    let m = json!({"workspaceDir": board.given, "threadId": "t-wake", "folder": repo});
+    board.engine.remove_repo(0, m.as_object().unwrap(), None).await;
+    let off = crate::threads::read_threads(&ws).unwrap();
+    assert!(off[0]["folders"].as_array().is_none_or(|f| f.is_empty()), "the repo came off: {off:?}");
+
+    // Longer than terminate's SIGTERM grace, after which it sends SIGKILL.
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    {
+        let st = board.engine.state.locked();
+        assert!(st.sessions["s-turn"].running(), "the turn's process is not ended");
+    }
+    assert!(board.engine.on_turn(&board.target), "the turn is still running");
+    assert!(board.engine.wakes.held(&key), "the relaunch waits for the turn");
+    assert!(board.written().is_empty(), "the relay is not written into the running turn");
+
+    // Messages sent quickly after the change, however many: each waits for
+    // the chat started again, behind the relay, none in the chat to be ended.
+    for (i, text) in ["first", "second", "third"].into_iter().enumerate() {
+        board.send(text, &format!("c-mid-{provider}-{i}")).await;
+    }
+    let waiting = |board: &Board| {
+        board.engine.wakes.peek(&key, |s| match &s.turn {
+            WakeTurn::Thread { text, .. } => text.clone(),
+            WakeTurn::Teammate { sent, .. } => sent.clone(),
+        })
+    };
+    let held = waiting(&board);
+    assert_eq!(held.len(), 4, "{held:?}");
+    assert!(held[0].contains("took") && held[0].contains("off this thread"), "the relay first: {held:?}");
+    assert_eq!(held[1..], ["first", "second", "third"]);
+    assert!(board.written().is_empty(), "no send is written into the running turn");
+    let transcript = std::fs::read_to_string(board.target.transcript()).unwrap_or_default();
+    assert!(!transcript.contains("\"first\""), "no send is kept ahead of the relay");
+
+    // Once it ends, the relaunch begins, carrying the change and the sends, in order.
+    board.end_turn().await;
+    for _ in 0..300 {
+        if !board.engine.wakes.held(&key) {
+            assert!(board.engine.wakes.waking(&key), "the relaunch is in flight");
+            assert!(board.written().is_empty(), "nothing went to the chat it ends");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the chat was not relaunched once its turn ended");
+}
+
+/// A repo change while a launch is in flight (a pre-warm, or a send's) and
+/// two quick sends after it: the launch hands over only what was sent to it
+/// before, and both sends wait behind the relay for the chat started again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sends_made_while_a_launch_is_in_flight_after_a_repo_change_wait_for_the_chat_started_again() {
+    let board = on_a_turn("repo-in-flight", "claude");
+    board.end_turn().await;
+    let key = board.target.session_key();
+    assert!(board.engine.wakes.begin_prewarm(&key, 2), "a launch in flight");
+    board.engine.relaunch_with_repo(
+        &board.given,
+        &board.root.join("workspaces").join("board"),
+        &board.target,
+        "s-turn".into(),
+        "The operator put repo on this thread.".into(),
+    );
+    assert!(board.engine.wakes.held(&key), "the relaunch waits for the launch");
+    board.send("one", "c-flight-1").await;
+    board.send("two", "c-flight-2").await;
+    let texts = board.engine.wakes.peek(&key, |s| match &s.turn {
+        WakeTurn::Thread { text, .. } => text.clone(),
+        WakeTurn::Teammate { sent, .. } => sent.clone(),
+    });
+    assert_eq!(texts, ["The operator put repo on this thread.", "one", "two"]);
+    // The launch in flight is done and hands over nothing of theirs.
+    assert_eq!(board.engine.wakes.next(&key).map(|b| b.len()), None);
+    for _ in 0..300 {
+        if !board.engine.wakes.held(&key) {
+            assert!(board.written().is_empty(), "nothing went to the chat it ends");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the relaunch did not begin once the launch was done");
+}
+
+/// Codex's timing: its app-server chat is idle, and the operator's sends
+/// reach the engine while Add folder is still putting the folder on, before
+/// the change asks for its relaunch. Each waits from the moment the change
+/// was asked for, and the relay goes ahead of them all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sends_made_before_a_repo_change_asks_for_its_relaunch_wait_behind_its_relay_on_codex() {
+    let board = on_a_turn("repo-early-codex", "codex");
+    board.end_turn().await;
+    let key = board.target.session_key();
+    assert!(!board.engine.on_turn(&board.target), "the chat is idle, as codex's is between turns");
+    // As the dispatcher takes it, before the add is spawned.
+    let changing = board.engine.begin_repo_change("t-wake");
+    board.send("one", "c-early-1").await;
+    board.send("two", "c-early-2").await;
+    let waiting = |board: &Board| {
+        board.engine.wakes.peek(&key, |s| match &s.turn {
+            WakeTurn::Thread { text, .. } => text.clone(),
+            WakeTurn::Teammate { sent, .. } => sent.clone(),
+        })
+    };
+    assert_eq!(waiting(&board), ["one", "two"]);
+    assert!(board.engine.wakes.held(&key), "both are held for the change");
+    assert!(board.written().is_empty(), "neither went to the chat the change may end");
+    // The folder is on: the change asks for the relaunch, then replies.
+    board.engine.relaunch_with_repo(
+        &board.given,
+        &board.root.join("workspaces").join("board"),
+        &board.target,
+        "s-turn".into(),
+        "The operator put repo on this thread.".into(),
+    );
+    assert_eq!(waiting(&board), ["The operator put repo on this thread.", "one", "two"]);
+    drop(changing);
+    // A send after the reply goes behind them.
+    board.send("three", "c-early-3").await;
+    for _ in 0..300 {
+        if !board.engine.wakes.held(&key) {
+            let texts = waiting(&board);
+            assert_eq!(texts.first().map(String::as_str), Some("The operator put repo on this thread."), "{texts:?}");
+            assert!(board.written().is_empty(), "nothing went to the chat it ends");
+            let transcript = std::fs::read_to_string(board.target.transcript()).unwrap_or_default();
+            assert!(!transcript.contains("\"one\""), "no send is kept ahead of the relay");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the relaunch did not begin");
+}
+
+/// A repo change that relaunches nothing (it failed, or the folder was on
+/// already) lets the sends it held go to the chat as any send.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sends_held_for_a_repo_change_that_relaunches_nothing_go_to_the_chat() {
+    let board = on_a_turn("repo-none", "claude");
+    board.end_turn().await;
+    let key = board.target.session_key();
+    let changing = board.engine.begin_repo_change("t-wake");
+    board.send("still here", "c-none-1").await;
+    assert!(board.engine.wakes.held(&key), "held while the change is under way");
+    assert!(board.written().is_empty());
+    drop(changing);
+    let mut written = Vec::new();
+    for _ in 0..300 {
+        written.extend(board.written());
+        if !written.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(written, ["still here"]);
+    assert!(!board.engine.wakes.held(&key), "nothing is held once the change is over");
+}
+
+/// Sends a woken chat is handed go one turn each: the next is written only
+/// once the turn before it ends, so Claude Code never answers them as one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sends_handed_to_a_woken_chat_go_one_turn_each() {
+    let board = on_a_turn("woken-one-each", "claude");
+    board.end_turn().await;
+    let changing = board.engine.begin_repo_change("t-wake");
+    board.send("alpha", "c-each-1").await;
+    board.send("bravo", "c-each-2").await;
+    drop(changing);
+    let mut written = Vec::new();
+    for _ in 0..300 {
+        written.extend(board.written());
+        if !written.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    written.extend(board.written());
+    assert_eq!(written, ["alpha"], "bravo waits for alpha's turn");
+    board.end_turn().await;
+    for _ in 0..300 {
+        written.extend(board.written());
+        if written.len() > 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(written, ["alpha", "bravo"]);
+}
+
+/// A process-per-turn chat with a conversation to resume was briefed only as
+/// it began: a repo change is told to it as a turn of its own, which ends no
+/// process, and a send made during the change goes after it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_repo_change_is_told_to_a_process_per_turn_chat_ahead_of_the_sends_made_meanwhile() {
+    let board = grok_on_a_turn("repo-grok-told");
+    let ws = board.root.join("workspaces").join("board");
+    let repo = board.root.join("repo").to_string_lossy().into_owned();
+    crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
+    thread_chat::store_session(&ws, &board.target, Some("conv-1"));
+    let changing = board.engine.begin_repo_change("t-wake");
+    board.send("and then this", "c-grok-told").await;
+    assert!(board.engine.wakes.held(&board.target.session_key()), "held for the change");
+    let m = json!({"workspaceDir": board.given, "threadId": "t-wake", "folder": repo});
+    board.engine.remove_repo(0, m.as_object().unwrap(), None).await;
+    drop(changing);
+    let queued = board.queued().await;
+    assert_eq!(queued.len(), 2, "{queued:?}");
+    assert!(queued[0].contains("took repo off this thread"), "the relay first: {queued:?}");
+    assert_eq!(queued[1], "and then this");
+    assert!(board.engine.state.locked().sessions["s-turn"].running(), "its turn's process is not ended");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

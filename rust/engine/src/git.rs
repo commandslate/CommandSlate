@@ -234,7 +234,10 @@ const MAX_PARALLEL_WORKTREES: usize = 6;
 
 /// Where a thread works in [folder]: its worktree there, with that worktree's
 /// path, else the folder itself as spelt on disk.
-pub fn checkout_place<'a>(folder: &str, worktrees: &'a [Value]) -> (Option<&'a Value>, String) {
+///
+/// Polled: the spelling is the one [record] kept when the folder went on the
+/// thread; one put on before it kept them is read once, cheaply, and cached.
+pub fn checkout_place<'a>(record: &Value, folder: &str, worktrees: &'a [Value]) -> (Option<&'a Value>, String) {
     // The record keeps its folders lowercased
     // and its worktrees' as spelt, so they pair by that key; on a
     // case-sensitive disk an exact match would find no worktree.
@@ -245,13 +248,13 @@ pub fn checkout_place<'a>(folder: &str, worktrees: &'a [Value]) -> (Option<&'a V
     });
     let path = match worktree.and_then(|w| w.get("path").and_then(Value::as_str)) {
         Some(path) => path.to_string(),
-        None => crate::worktrees::spelt_on_disk(folder),
+        None => crate::worktrees::spelt_of(record, folder).unwrap_or_else(|| crate::worktrees::spelt_on_disk(folder)),
     };
     (worktree, path)
 }
 
-fn one_checkout(folder: &str, worktrees: &[Value], reads: Reads) -> Value {
-    let (worktree, path) = checkout_place(folder, worktrees);
+fn one_checkout(record: &Value, folder: &str, worktrees: &[Value], reads: Reads) -> Value {
+    let (worktree, path) = checkout_place(record, folder, worktrees);
     let path = path.as_str();
     let mut summary = if Path::new(path).is_dir() {
         if reads.native {
@@ -291,6 +294,16 @@ fn one_checkout(folder: &str, worktrees: &[Value], reads: Reads) -> Value {
             }
         }
     }
+    // The record keeps its folders lowercased on a case-insensitive disk; the
+    // name shown is the repo's as spelt on disk, as the record kept it, else
+    // as the worktree's folder or the main checkout's path has it, read
+    // once and cached for a record that kept none. Nothing listed per poll.
+    let spelt = crate::worktrees::spelt_of(record, folder).unwrap_or_else(|| match worktree.and_then(|w| w.get("folder").and_then(Value::as_str)) {
+        Some(of) => crate::worktrees::spelt_on_disk(of),
+        None => path.to_string(),
+    });
+    let name = Path::new(&spelt).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| folder.to_string());
+    summary.insert("name".into(), name.into());
     summary.insert("folder".into(), folder.into());
     summary.insert("worktree".into(), worktree.is_some().into());
     json!(summary)
@@ -397,7 +410,7 @@ pub fn thread_checkouts(record: &Value, reads: Reads) -> Vec<Value> {
         record.get("folders").and_then(Value::as_array).map(|arr| arr.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
     let worktrees = record.get("worktrees").and_then(Value::as_array).cloned().unwrap_or_default();
     if folders.len() <= 1 {
-        return folders.into_iter().map(|f| one_checkout(f, &worktrees, reads)).collect();
+        return folders.into_iter().map(|f| one_checkout(record, f, &worktrees, reads)).collect();
     }
     let workers = folders.len().min(MAX_PARALLEL_WORKTREES);
     let next = AtomicUsize::new(0);
@@ -409,7 +422,7 @@ pub fn thread_checkouts(record: &Value, reads: Reads) -> Vec<Value> {
                 if i >= folders.len() {
                     break;
                 }
-                let val = one_checkout(folders[i], &worktrees, reads);
+                let val = one_checkout(record, folders[i], &worktrees, reads);
                 *results[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(val);
             });
         }
@@ -555,6 +568,87 @@ mod tests {
         let [checkout] = thread_checkouts(&without, reads).try_into().unwrap();
         assert_eq!(checkout["path"], json!(repo));
         assert_ne!(checkout["error"], json!("missing"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The git poll reads every thread's checkouts every few seconds: it lists
+    /// no folder, however big the repo's parent, and reads a spelling from the
+    /// disk at most once for a record that kept none.
+    #[test]
+    fn the_checkouts_poll_lists_no_folder_and_reads_a_spelling_at_most_once() {
+        let root = std::env::temp_dir().join(format!("cs-git-poll-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let big = root.join("Big");
+        let repo = big.join("MyProject");
+        std::fs::create_dir_all(&repo).unwrap();
+        // A parent like ~/Downloads, or a $TMPDIR the edge run filled.
+        for i in 0..5000 {
+            std::fs::write(big.join(format!("f{i}")), "").unwrap();
+        }
+        let repo = repo.to_string_lossy().into_owned();
+        let key = crate::worktrees::normalize_folder(&repo);
+        let reads = Reads { native: false, local_base: false };
+
+        // Kept as it went on the thread: the record's spelling, nothing read again.
+        let mut kept = Map::new();
+        kept.insert("folders".into(), json!([key]));
+        crate::worktrees::keep_spelling(&mut kept, &key);
+        assert_eq!(kept["spelt"][&key], json!(repo), "the spelling read once as the folder goes on");
+        let kept = Value::Object(kept);
+        let before = crate::worktrees::spelt_reads();
+        let started = std::time::Instant::now();
+        for _ in 0..50 {
+            let [checkout] = thread_checkouts(&kept, reads).try_into().unwrap();
+            assert_eq!(checkout["name"], json!("MyProject"));
+            assert_eq!(checkout["path"], json!(repo));
+        }
+        assert_eq!(crate::worktrees::spelt_reads(), before, "no spelling read, no folder listed, per poll");
+
+        // Put on before records kept spellings: read once, then from the cache.
+        let other = big.join("OtherRepo");
+        std::fs::create_dir_all(&other).unwrap();
+        let old = json!({"folders": [crate::worktrees::normalize_folder(&other.to_string_lossy())]});
+        let before = crate::worktrees::spelt_reads();
+        for _ in 0..50 {
+            let [checkout] = thread_checkouts(&old, reads).try_into().unwrap();
+            assert_eq!(checkout["name"], json!("OtherRepo"));
+        }
+        let after = crate::worktrees::spelt_reads();
+        assert_eq!(after.0 - before.0, 1, "read once for fifty polls");
+        if cfg!(any(target_os = "macos", windows)) {
+            assert_eq!(after.1, before.1, "the system's resolver lists nothing");
+        } else {
+            assert!(after.1 - before.1 <= 2, "only the parts missing as given are listed: {after:?} {before:?}");
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(20), "a hundred polls took {:?}", started.elapsed());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_checkout_is_named_as_its_repo_is_spelt_on_disk_not_as_the_record_keeps_it() {
+        let root = std::env::temp_dir().join(format!("cs-git-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repo = root.join("Code/MyProject");
+        let wt = root.join("wt/myproject-x");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::create_dir_all(&wt).unwrap();
+        let (repo, wt) = (repo.to_string_lossy().into_owned(), wt.to_string_lossy().into_owned());
+        let key = crate::worktrees::normalize_folder(&repo);
+        let reads = Reads { native: false, local_base: false };
+        let named = |record: Value| {
+            let [checkout] = thread_checkouts(&record, reads).try_into().unwrap();
+            (checkout["name"].clone(), checkout["folder"].clone())
+        };
+
+        // In place, as a folder added through Add folder that has no commit yet.
+        assert_eq!(named(json!({"folders": [key]})), (json!("MyProject"), json!(key)), "the key stays the record's");
+        // In its worktree, whose leaf is not the repo's.
+        assert_eq!(named(json!({"folders": [key], "worktrees": [{"folder": repo, "path": wt}]})).0, json!("MyProject"));
+        // A worktree that kept the folder as the record spells it.
+        assert_eq!(named(json!({"folders": [key], "worktrees": [{"folder": key, "path": wt}]})).0, json!("MyProject"));
+        // Gone from the disk: named as the record has it.
+        let gone = format!("{}/Gone", root.to_string_lossy());
+        assert_eq!(named(json!({"folders": [gone]})).0, json!("Gone"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -2152,6 +2152,8 @@ export const l10n = {
     /** After a move, where the thread's own files are. */
     filesMoved: (at: string) => `Its files are in ${at}, a git repo of the project.`,
     filesKept: (at: string) => `Its files stayed in ${at}.`,
+    /** After a move, a folder from elsewhere on this computer that went with the thread. */
+    folderLinked: (folder: string, project: string) => `Linked ${folder} into ${project}, where it is on disk.`,
     /** Asked as a thread with files of its own leaves the Threads section. */
     filesTitle: (project: string) => `Move its files into ${project}?`,
     filesLead: (thread: string, project: string) =>
@@ -3026,6 +3028,24 @@ export const l10n = {
     reposBehind: (n: number) => (n === 1 ? "1 repo is behind its base." : `${n} repos are behind their base.`),
     unreadable: (name: string, error: string) => `${name}: git could not read it. ${error}`,
     editRepos: "Add or remove repos on this thread",
+    // A folder from anywhere on this computer (anyf1).
+    addFolder: "Add folder",
+    chooseFolder: "Choose a folder…",
+    chooseFolderHint: "Put any git repo on this computer on this thread.",
+    chooseFolderMessage: "Choose folders for this thread",
+    chooseFolderPrompt: "Add",
+    // A refused folder, one short line under the composer; the engine's whole reason is its tooltip.
+    refusedDataFolder: (name: string) => `${name}: CommandSlate's own data folder, choose another`,
+    refusedHoldsOwn: (name: string) => `${name}: holds CommandSlate's own folders, choose another`,
+    refusedWorktree: (name: string) => `${name}: in CommandSlate's worktrees folder, choose the repo`,
+    refusedDiskRoot: (name: string) => `${name}: a disk's root, choose a project folder`,
+    refusedHome: (name: string) => `${name}: your home folder, choose a project folder`,
+    refusedNotHere: (name: string) => `${name}: not a folder on this computer`,
+    refusedOther: (name: string) => `${name}: not added (hover for why)`,
+    initTitle: "Make it a git repo?",
+    initBody: (name: string) => `${name} isn't a git repo. Initialise one here? The thread then works in it directly, as a new repo with no commits has no branch to work on.`,
+    initAction: "Initialise",
+    initSkip: "Don't add it",
   },
   // The thread folders dialog.
   threadRepos: {

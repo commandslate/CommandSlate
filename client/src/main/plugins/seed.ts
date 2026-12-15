@@ -1,7 +1,8 @@
 // Seeds bundled plugins (shipped in `client/bundled-plugins/` in a checkout
 // and `<resourcesPath>/bundled-plugins/` in a packaged app) into `<data>/plugins/`
 // on startup. Tracks seeded plugins in `state.json`'s `seeded` map so:
-//   - a fresh profile gets bundled plugins installed and enabled by default;
+//   - a fresh profile gets bundled plugins installed and enabled, unless its manifest
+//     says `"enabledByDefault": false` (then it is installed switched off, once);
 //   - an existing install (zip or git) is never overwritten on first seed;
 //   - a plugin the operator removed stays removed across restarts;
 //   - an app update with a newer bundled version upgrades a non-git install
@@ -11,13 +12,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { mainScripts, MANIFEST_FILE, manifestProblem, type PluginManifest } from "../../shared/plugins.ts";
-import { findPlugin, installPlugin, seededPlugins, setPluginSeeded } from "./store.ts";
+import { findPlugin, installPlugin, seededPlugins, setPluginEnabled, setPluginSeeded } from "./store.ts";
 
 export type BundledPlugin = {
   id: string;
   name: string;
   version: string;
   dir: string;
+  /** False when the manifest asks to be seeded switched off. */
+  enabledByDefault: boolean;
 };
 
 type Semver = {
@@ -103,7 +106,7 @@ function readBundledPlugin(dir: string): { ok: true; plugin: BundledPlugin } | {
   for (const script of mainScripts(manifest, (path) => existsSync(join(dir, path)))) {
     if (!existsSync(join(dir, script))) return { ok: false, reason: `${script} is named in main but missing` };
   }
-  return { ok: true, plugin: { id: manifest.id, name: manifest.name, version: manifest.version, dir } };
+  return { ok: true, plugin: { id: manifest.id, name: manifest.name, version: manifest.version, dir, enabledByDefault: manifest.enabledByDefault !== false } };
 }
 
 /** Valid bundled plugins in [bundledDir]; invalid ones are skipped and logged once when [log] is given. */
@@ -155,7 +158,7 @@ export function removedBundledPlugins(dataDir: string, bundledDir: string | null
  * Seeds or upgrades bundled plugins into [dataDir]. Returns the ids that were
  * installed or upgraded so the caller can notify open windows.
  */
-export function seedBundledPlugins(dataDir: string, bundledDir: string | null, options: { log?: (message: string) => void } = {}): string[] {
+export function seedBundledPlugins(dataDir: string, bundledDir: string | null, options: { log?: (message: string) => void; restoring?: boolean } = {}): string[] {
   const log = options.log ?? ((msg: string) => console.warn(msg));
   const bundled = listBundledPlugins(bundledDir, log);
   if (bundled.length === 0) return [];
@@ -173,6 +176,10 @@ export function seedBundledPlugins(dataDir: string, bundledDir: string | null, o
         continue;
       }
       try {
+        // Only a first seed picks the switch (never a restore, never an upgrade). It goes
+        // down before the install so a failure leaves nothing installed and the next start
+        // seeds again, rather than an installed, unrecorded plugin that stays on.
+        if (!plugin.enabledByDefault && !options.restoring) setPluginEnabled(dataDir, plugin.id, false);
         installPlugin(dataDir, plugin.dir);
         setPluginSeeded(dataDir, plugin.id, plugin.version);
         changed.push(plugin.id);
@@ -207,5 +214,6 @@ export function seedBundledPlugins(dataDir: string, bundledDir: string | null, o
 export function restoreBundledPlugins(dataDir: string, bundledDir: string | null, options: { log?: (message: string) => void } = {}): string[] {
   const missing = removedBundledPlugins(dataDir, bundledDir);
   for (const { id } of missing) setPluginSeeded(dataDir, id, null);
-  return seedBundledPlugins(dataDir, bundledDir, options);
+  // The operator asked for these back, so they come back on whatever enabledByDefault says.
+  return seedBundledPlugins(dataDir, bundledDir, { ...options, restoring: true });
 }

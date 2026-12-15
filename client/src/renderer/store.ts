@@ -104,7 +104,7 @@ import { AUTO_SUSPEND_GRACE_DEFAULT, settingOf } from "./lib/settings.ts";
 import { gridIn } from "./terminal/_lib/grid.ts";
 import { NoticeCenter, noticeSettingsOf, routeNotice, TEAMMATE_PREFIX, type NoticeKind } from "./notices/agentNotices.ts";
 import { formatBytes } from "./lib/bytes.ts";
-import { isWithin, leaf, parent, samePath } from "./lib/paths.ts";
+import { folderName, isWithin, leaf, parent, samePath } from "./lib/paths.ts";
 import { hostFoldersOf, isUnder, localFolderOf, remoteRepoStates, remoteRouteOf, type RemoteRepoState, type RemoteRouteContext } from "./lib/remoteRoute.ts";
 import { HostSpaces, hostSessionsHere } from "./lib/remoteSessions.ts";
 import { coalesce } from "./lib/coalesce.ts";
@@ -477,6 +477,8 @@ export type State = {
   refill: { chatKey: string; text: string; n: number; replace?: boolean; files?: string[] } | null;
   /** A refused send, shown under the composer until the next one. */
   sendError: string | null;
+  /** The whole of a refusal [shown] as sendError with its folder named only, for its tooltip. */
+  sendErrorWhole: { shown: string; whole: string } | null;
   /** What the last action outside a chat came to; `n` tells one from the next. */
   notice: Notice | null;
   /** What the slash commands this window carried out said back, by thread, oldest first. */
@@ -765,6 +767,7 @@ let state: State = {
   sideShown: {},
   refill: null,
   sendError: null,
+  sendErrorWhole: null,
   notice: null,
   cards: {},
   queued: {},
@@ -2211,16 +2214,19 @@ async function describeElsewhere(ref: ThreadRef, from: string): Promise<ThreadRe
   const computer = from === "local" ? await thisComputerName() : (state.environments.find((e) => e.id === from)?.name ?? l10n.environments.remoteHost);
   const worktrees = record.worktrees ?? [];
   const named = (folder: string) => worktrees.find((w) => w.folder.toLowerCase() === folder.toLowerCase());
-  const folders = [...new Set([...(record.folders ?? []), ...worktrees.map((w) => w.folder)].map((f) => f))];
+  // The record keeps its folders lowercased and a worktree its own spelling: one repo either way.
+  const kept = record.folders ?? [];
+  const folders = [...kept, ...worktrees.map((w) => w.folder).filter((f) => !kept.some((k) => samePath(k, f)))];
   const repos = await Promise.all(
     folders.map(async (folder) => {
       const w = named(folder);
-      if (!w?.branch) return { name: leaf(folder) };
+      const name = folderName(record, folder);
+      if (!w?.branch) return { name };
       const pushed = await ask({ type: "gitWrite", dir: w.path, op: "push" }, "gitWritten", from).then(
         (r) => (r.ok ? { pushed: true } : { pushed: false, pushNote: r.message || "git said no" }),
         (e: Error) => ({ pushed: false, pushNote: e.message }),
       );
-      return { name: leaf(folder), branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}), ...pushed };
+      return { name, branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}), ...pushed };
     }),
   );
   return { ...ref, elsewhere: { computer, state: refState(record), repos } };
@@ -3165,7 +3171,8 @@ export const loadChatTo = (id: string): Promise<boolean> => loadUntil(id, () => 
 // The open thread's watch: the engine pushes its chat on it (tchat2), or
 // says when its transcript moves, with the live session's lines, so it rereads.
 // [environmentId]: the engine the watch was taken on, so it ends there even once the thread's host is gone from the list.
-let watched: { threadId: string; environmentId?: string; sessionId?: string; key?: SessionKey } | null = null;
+/** The open thread's watch: on [workspaceDir], so a thread moved to another space (home1) is watched where it went. */
+let watched: { threadId: string; workspaceDir: string; environmentId?: string; sessionId?: string; key?: SessionKey } | null = null;
 
 /** The remote environment [threadId] runs on, or undefined for this computer's engine. */
 const hostOfThread = (threadId: string): string | undefined => state.remoteThreadHosts[threadId]?.environmentId;
@@ -3189,14 +3196,15 @@ function rewatchOpenThread(): void {
 
 async function watchOpenThread(afresh = false): Promise<void> {
   const { workspaceDir, threadId } = state;
-  if (watched && watched.threadId !== threadId) {
+  // The same thread moved into a project is another watch: the one on the space it left pushes nothing more.
+  if (watched && (watched.threadId !== threadId || watched.workspaceDir !== workspaceDir)) {
     const old = watched;
     watched = null;
     dropWatch(old);
   }
   if (!workspaceDir || !threadId || watched) return;
   const environmentId = hostOfThread(threadId);
-  watched = { threadId, environmentId };
+  watched = { threadId, workspaceDir, environmentId };
   try {
     if (chatPushed()) {
       // The chat comes on the watch: what moved since the version held, or the newest turns.
@@ -4787,6 +4795,9 @@ export function queueOfThread(s: State, threadId: string | null): QueuedTurn[] |
 }
 
 async function takeTurn(threadId: string, turn: QueuedTurn, now = false, retried?: PendingSend): Promise<boolean> {
+  // A folder being chosen is asked of the engine first, which then holds this send for the chat it starts again.
+  const picking = pickingFolders;
+  if (picking) await picking.catch(() => undefined);
   const { workspaceDir } = state;
   if (!workspaceDir) return false;
   const { text } = turn;
@@ -5592,12 +5603,14 @@ export async function stopThread(): Promise<void> {
 
 /**
  * Puts one of the workspace's repos on the open thread, in a worktree on
- * the thread's branch. An idle chat is ended so its next turn starts with
- * the new folder in reach; one on a turn keeps going and gets it later.
+ * the thread's branch. The engine relaunches a live chat with the new folder
+ * in reach once its turn ends; a turn running is never cut short.
  */
 export async function addRepoToThread(folder: string): Promise<void> {
   const { workspaceDir, threadId } = state;
   if (!workspaceDir || !threadId) return;
+  // A refusal from the last add is over once another starts.
+  set({ sendError: null });
   try {
     // A remote thread is given its host's clone of the repo, never this computer's path.
     const [onHost] = await foldersOnHost(threadId, [folder]);
@@ -5605,8 +5618,96 @@ export async function addRepoToThread(folder: string): Promise<void> {
     await reposMoved(threadId);
   } catch (e) {
     const why = actionFailed("worktrees", "Could not add a repo to the thread", e);
-    if (state.threadId === threadId) set({ sendError: why });
+    if (state.threadId === threadId) folderRefused(why, folder);
   }
+}
+
+/**
+ * Says the engine's refusal of [folder] under the composer by the folder's
+ * name: the engine begins it with the whole path (as the disk spells it,
+ * /private/var for /var), which then stays in its tooltip.
+ */
+function folderRefused(why: string, folder: string): void {
+  if (!/^([\\/]|[A-Za-z]:)/.test(why)) return set({ sendError: why, sendErrorWhole: null });
+  const name = leaf(folder);
+  const at = name ? Math.max(why.indexOf(`/${name} `), why.indexOf(`\\${name} `)) : -1;
+  // A link picked is refused by where it leads: the path the engine gave ends before its reason.
+  const gave = at >= 0 ? null : /^(.+?) (?:is|holds) /.exec(why)?.[1];
+  const named = at >= 0 ? name : gave ? leaf(gave) : name || leaf(why);
+  // One short line by the engine's reason (worktrees.rs off_limits and the picked-folder checks).
+  const t = l10n.repoStrip;
+  const shown = /own data folder/.test(why)
+    ? t.refusedDataFolder(named)
+    : /holds CommandSlate's own folders/.test(why)
+      ? t.refusedHoldsOwn(named)
+      : /worktrees folder/.test(why)
+        ? t.refusedWorktree(named)
+        : /root of a disk/.test(why)
+          ? t.refusedDiskRoot(named)
+          : /your home folder/.test(why)
+            ? t.refusedHome(named)
+            : /not a folder on this computer/.test(why)
+              ? t.refusedNotHere(named)
+              : t.refusedOther(named);
+  set({ sendError: shown, sendErrorWhole: { shown, whole: why } });
+}
+
+/**
+ * Whether the open thread can take a folder from anywhere on this computer
+ * (anyf1): this computer's engine says so, and the thread runs here, as the
+ * folder dialog only sees this computer's folders.
+ */
+export const canChooseAnyFolder = (s: State, threadId: string | null | undefined = s.threadId): boolean =>
+  !!threadId && !s.remoteThreadHosts[threadId] && capsOf(s, threadId).includes("anyf1");
+
+/**
+ * The folders the operator picks in the folder dialog, each put on the open
+ * thread wherever it is on this computer (anyf1). One that is not a git
+ * repo's top folder goes on only if [initialise] says yes, when the engine
+ * git-inits it; a no leaves it off. The first refusal stops the rest, and is said under the
+ * composer as a failed add is.
+ */
+/** The folder dialog's answer while it is open: a send made meanwhile goes to the engine after the add it brings. */
+let pickingFolders: Promise<string[]> | null = null;
+
+export async function chooseFoldersForThread(initialise: (folder: string) => Promise<boolean>): Promise<void> {
+  const { workspaceDir, threadId } = state;
+  if (!workspaceDir || !threadId) return;
+  const t = l10n.repoStrip;
+  // With [yes], the engine git-inits a folder that is no repo's top one, after its own checks on the folder.
+  const add = (folder: string, yes = false) => ask({ type: "addRepoToThread", workspaceDir, threadId, folder, anywhere: true, initialise: yes || undefined }, "repoAdded");
+  let added = 0;
+  // The last pick's refusal is over: it never stands beside the dialog or the question to make a folder a repo.
+  set({ sendError: null });
+  let trying = "";
+  try {
+    const picking = bridge.pickFolders({ message: t.chooseFolderMessage, prompt: t.chooseFolderPrompt, many: true });
+    pickingFolders = picking;
+    let picked: string[];
+    try {
+      picked = await picking;
+    } finally {
+      // Cleared as the first add is asked, with nothing awaited between: a send waiting on the pick goes after it.
+      if (pickingFolders === picking) pickingFolders = null;
+    }
+    for (const folder of picked) {
+      trying = folder;
+      try {
+        await add(folder);
+      } catch (e) {
+        if (!(e instanceof Refused && e.code === "notARepo")) throw e;
+        if (!(await initialise(folder))) continue;
+        await add(folder, true);
+      }
+      added++;
+    }
+  } catch (e) {
+    if (added > 0) await reposMoved(threadId);
+    const why = actionFailed("worktrees", "Could not put a chosen folder on the thread", e);
+    if (state.threadId === threadId) folderRefused(why, trying);
+    return;
+  }
+  if (added > 0) await reposMoved(threadId);
 }
 
 /**
@@ -5638,19 +5739,16 @@ export async function setThreadRepos(folders: string[]): Promise<void> {
   await reposMoved(threadId);
 }
 
-/** The thread's repos changed: reread, and end an idle chat so its next turn starts in them. */
+/**
+ * The thread's repos changed: reread. The engine that made the change
+ * relaunches a live chat itself once its turn ends; nothing is killed from
+ * here, as a send made just before could have started a turn by now.
+ */
 async function reposMoved(threadId: string): Promise<void> {
   await loadThreads();
   if (state.threadId !== threadId) return;
   set({ sendError: null });
   void loadCheckouts();
-  const key = watched?.threadId === threadId ? watched.key : undefined;
-  if (!key || state.chat?.working || !canRunChats(threadId)) return;
-  // The idle chat runs on the thread's own engine: a remote thread's is listed and ended on its host.
-  const host = hostOfThread(threadId) ?? "local";
-  const { sessions } = await ask({ type: "list" }, "sessions", host);
-  const live = sessions.find((s) => s.running && s.kind === "pipe" && s.key.boardDir === key.boardDir && s.key.paneId === key.paneId);
-  if (live) await bridge.ask({ type: "kill", sessionId: live.sessionId }, host === "local" ? undefined : host);
   chatMoved();
 }
 
@@ -5988,9 +6086,11 @@ export async function moveThreadTo(provider: string, model?: string, effort?: st
 export async function pickTuning(pick: { model?: string; effort?: string; boost?: boolean }): Promise<void> {
   const { workspaceDir, threadId, tuning } = state;
   if (!workspaceDir || !threadId || !tuning) return;
+  // Only a refusal up as the pick began is its to clear: one said meanwhile (a refused folder) stays.
+  const before = state.sendError;
   try {
     const next = await ask({ type: "setThreadTuning", workspaceDir, threadId, provider: tuning.provider, ...pick }, "tuning");
-    if (state.threadId === threadId) set({ tuning: next, sendError: null });
+    if (state.threadId === threadId) set(state.sendError === before ? { tuning: next, sendError: null } : { tuning: next });
   } catch (e) {
     set({ sendError: actionFailed("providers", "Could not change the thread's model", e) });
   }
@@ -6071,17 +6171,26 @@ export async function startProjectlessThread(): Promise<void> {
   await startEmptyThread(dir);
 }
 
+/** A folder as threads' folders are compared: either slash, no trailing one, any case. */
+const folderKey = (folder: string | undefined): string => (folder ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
 /**
  * Why [thread] cannot move to another project, or null when it can: the
  * engine's rule (threads_home::why_not_movable), said before it is asked.
  * Checkouts belong to a project's repos, so only a thread with none moves.
  * A thread with no project (it says ownFiles) is the exception: the repos it
- * made in its own folder are its files, and it moves only once it has some.
+ * made in its own folder are its files, and it moves only once it has some
+ * or has folders from elsewhere (customFolders), which go with it linked
+ * where they are, its worktrees of them kept.
  */
 export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
   if (thread.parentId) return l10n.projectless.notMovableSub;
-  if (thread.ownFiles === false) return l10n.projectless.notMovableEmpty;
-  const repos = (thread.ownFiles === undefined && (thread.folders?.length ?? 0) > 0) || (thread.worktrees?.length ?? 0) > 0;
+  const custom = new Set((thread.customFolders ?? []).map(folderKey));
+  if (thread.ownFiles === false && custom.size === 0) return l10n.projectless.notMovableEmpty;
+  const repos =
+    thread.ownFiles === undefined
+      ? (thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0
+      : (thread.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder)));
   if (repos) return l10n.projectless.notMovableRepos;
   if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
   if (thread.dir === ".") return l10n.projectless.notMovableOwn;
@@ -6237,9 +6346,11 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
     return "asked";
   }
   let filesAt: string | undefined;
+  let linked: string[] = [];
   try {
     const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
     filesAt = moved.filesAt;
+    linked = moved.linked ?? [];
   } catch (e) {
     // The thread made files since the list was read: asked now.
     if (e instanceof Refused && e.code === "filesChoice") {
@@ -6252,10 +6363,12 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
   selectWorkspace(to);
   await loadThreads();
   void loadWorkingWorkspaces();
-  if (filesAt) void loadWorkspaces();
+  if (filesAt || linked.length > 0) void loadWorkspaces();
   selectThread(threadId);
   const where = filesAt ? (files === "move" ? l10n.projectless.filesMoved(filesAt) : l10n.projectless.filesKept(filesAt)) : null;
-  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : [])]);
+  // Folders from elsewhere were linked into the project where they are, never moved.
+  const links = linked.map((folder) => l10n.projectless.folderLinked(folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder, project));
+  notify("success", [l10n.projectless.moved(title, project), ...(where ? [where] : []), ...links]);
   return "moved";
 }
 
@@ -9360,10 +9473,44 @@ async function sizesControl(notice: BrowserControlNotice, run: (extra: Partial<O
       url,
       frames: frames.map((f) => {
         const held = state.browserSizesPages[f.id];
-        return { size: f.size, width: f.width, height: f.height, webContentsId: held?.page ?? null, ...(held?.failure && { failure: held.failure }) };
+        return { frame: f.id, size: f.size, width: f.width, height: f.height, webContentsId: held?.page ?? null, ...(held?.failure && { failure: held.failure }) };
       }),
     },
   });
+}
+
+/**
+ * While [owner]'s Sizes canvas is up, the frame an agent's other browser tool works on: the one
+ * its `frame` names (an id or a size), or the first. Null when there is no canvas and no frame
+ * asked for, so the request goes to the Browser's page as ever. A canvas kept in the store but
+ * not on screen (the Browser panel closed, the deck on something else) has no pages: [reveal]
+ * brings the Browser back first, without opening any page (a navigate is the driver's, in the
+ * frame, so it loads once), and the frame is waited for. When no frame was asked for and the
+ * first never comes up, null too: the request goes to the Browser's page as it did before.
+ */
+async function sizesFrameControl(owner: string, params: Record<string, unknown>, reveal: () => void): Promise<Partial<BrowserControlJob> | null> {
+  const canvas = browserSizesOf(state, owner);
+  const asked = typeof params.frame === "string" ? params.frame.trim() : params.frame;
+  if (!canvas) {
+    if (asked === undefined || asked === null || asked === "") return null;
+    return { refused: "frame picks one of the Sizes canvas's frames, and the canvas is not open. Leave frame out, or lay the page out with browser_sizes first." };
+  }
+  const picked = browserSizes.pickFrame(canvas.list.frames, asked);
+  if ("error" in picked) return { refused: picked.error };
+  const { frame } = picked;
+  // A frame just laid out (or added) gets a moment for its page to come up, as a Browser opened for an agent does.
+  const until = Date.now() + BROWSER_MOUNT_MS;
+  const up = () => typeof state.browserSizesPages[frame.id]?.page === "number" || !!state.browserSizesPages[frame.id]?.failure;
+  const chosen = asked !== undefined && asked !== null && asked !== "";
+  if (!up()) reveal();
+  while (!up() && Date.now() < until && state.browserSizes?.generation === canvas.generation) await new Promise((done) => setTimeout(done, 100));
+  const held = state.browserSizes?.generation === canvas.generation ? state.browserSizesPages[frame.id] : undefined;
+  if (typeof held?.page !== "number" && !chosen) return null;
+  if (state.browserSizes?.generation !== canvas.generation) return { refused: "The Sizes canvas was closed or replaced while waiting for its frame." };
+  if (typeof held?.page !== "number") {
+    return { refused: `Frame ${frame.id} (${frame.size}) has no page up yet${held?.failure ? `: ${held.failure}` : ""}. Try again in a moment.` };
+  }
+  return { webContentsId: held.page, frame: { id: frame.id, size: frame.size } };
 }
 
 /** How long a Browser opened for an agent gets to come up before the agent is told it has not. */
@@ -9389,6 +9536,21 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   if (route.kind === "unavailable") return run({ unavailable: route.message });
   if (notice.request.action === "sizes") return sizesControl(notice, run);
   const owner = `thread:${notice.threadId}`;
+  // Brings the thread's Browser on screen for the agent as it was, opening no page.
+  const reveal = () => {
+    showSurface("browser");
+    leadAgentBrowser(notice.threadId);
+  };
+  // Brings the thread's Browser on screen for the agent: on the page a navigate asks for, or as it was.
+  const openForAgent = () => {
+    // A host's page is already on the port forwarded here.
+    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId, true);
+    else reveal();
+  };
+  if (notice.request.action !== "tabs") {
+    const framed = await sizesFrameControl(owner, notice.request.params ?? {}, reveal);
+    if (framed) return run(framed);
+  }
   const isTabs = notice.request.action === "tabs";
   const change = isTabs ? changeAgentTabs(owner, notice.request.params ?? {}) : {};
   if (change.refused) return run({ refused: change.refused });
@@ -9396,14 +9558,7 @@ export async function browserControl(notice: BrowserControlNotice, host?: { envi
   // The tab every action works on, as it is now that any change is made.
   const front = browserTabs.activeTab(browserTabsOf(state, owner)).id;
   const onFront = () => state.browserPageTab === front;
-  if (typeof state.browserPage !== "number" || !onFront()) {
-    // A host's page is already on the port forwarded here.
-    if (route.opens) (host ? showInBrowser : openInBrowser)(route.opens, notice.threadId, true);
-    else {
-      showSurface("browser");
-      leadAgentBrowser(notice.threadId);
-    }
-  }
+  if (typeof state.browserPage !== "number" || !onFront()) openForAgent();
   const until = Date.now() + BROWSER_MOUNT_MS;
   // A page being opened is waited for; an empty tab is an answer of its own once it has drawn.
   const settled = () => onFront() && (typeof state.browserPage === "number" || (state.browserPage === "empty" && !opens));

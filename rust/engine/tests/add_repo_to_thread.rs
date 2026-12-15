@@ -6,7 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use cs_engine::worktrees::{add_repo_to_thread, add_repo_to_thread_as, catch_up, name_thread_branch, remove_repo_from_thread, MARKER_FILE};
+use cs_engine::worktrees::{
+    add_picked_folder_to_thread, add_repo_to_thread, add_repo_to_thread_as, catch_up, name_thread_branch, remove_repo_from_thread, MARKER_FILE,
+};
 use serde_json::{json, Value};
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -121,7 +123,9 @@ fn cuts_the_thread_branch_into_a_short_worktree_and_files_it() {
     assert_eq!(record["folders"], json!([folder]));
     assert_eq!(record["worktrees"][0], *w);
     let keys: Vec<&String> = record.as_object().unwrap().keys().collect();
-    assert_eq!(keys, ["id", "title", "dir", "origin", "folders", "worktrees", "mode"]);
+    assert_eq!(keys, ["id", "title", "dir", "origin", "folders", "worktrees", "mode", "spelt"]);
+    // The folder as it is spelt on disk, read once as it went on.
+    assert_eq!(record["spelt"][&folder], json!(repo.to_string_lossy()));
 
     let again = add(&s, "command-slate").expect("asked again");
     assert_eq!(again["status"], "existing");
@@ -646,4 +650,280 @@ fn threads_cut_at_once_with_one_branch_name_each_get_their_own() {
     let mut branches: Vec<&str> = statuses.iter().map(|s| s.rsplit(' ').next().unwrap()).collect();
     branches.sort();
     assert_eq!(branches, ["feature/same", "feature/same-2", "feature/same-3", "feature/same-4"], "{statuses:?}");
+}
+
+// ---- a folder the operator picked from anywhere (anyf1)
+
+fn pick(s: &Scratch, folder: &Path) -> Result<Value, (&'static str, String)> {
+    pick_as(s, folder, false)
+}
+
+/// [pick] with the operator's yes ([initialise]) to making it a repo.
+fn pick_as(s: &Scratch, folder: &Path, initialise: bool) -> Result<Value, (&'static str, String)> {
+    let (data, ws) = (s.root.join("data"), s.workspace.to_string_lossy().into_owned());
+    add_picked_folder_to_thread(&data, &ws, "t-122d962f533e30e2", &folder.to_string_lossy(), initialise, None, None)
+}
+
+/// A git repo with one commit at [dir], outside every workspace.
+fn outside_repo(dir: &Path) -> PathBuf {
+    fs::create_dir_all(dir).unwrap();
+    git(dir, &["init", "-q"]);
+    fs::write(dir.join("README"), "hi\n").unwrap();
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-q", "-m", "first"]);
+    fs::canonicalize(dir).unwrap()
+}
+
+#[test]
+fn a_picked_repo_outside_the_workspace_gets_a_worktree_and_the_workspace_is_left_alone() {
+    let s = scratch("pick-outside", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("tools"));
+    let before = cs_engine::threads::workspaces(&s.root.join("data")).unwrap();
+
+    let reply = pick(&s, &repo).expect("picked");
+    assert_eq!(reply["status"], "created");
+    assert_eq!(reply["folder"], repo.to_string_lossy().as_ref());
+    let path = reply["worktree"]["path"].as_str().unwrap();
+    assert_eq!(git(Path::new(path), &["rev-parse", "--abbrev-ref", "HEAD"]), "thread/t-122d962f533e30e2");
+    let rec = &stored(&s)[0];
+    assert_eq!(rec["folders"], json!([cs_engine::worktrees::normalize_folder(&repo.to_string_lossy())]));
+    // Not linked to the space: it is the thread's alone.
+    assert_eq!(cs_engine::threads::workspaces(&s.root.join("data")).unwrap(), before);
+
+    // It comes off as any repo does.
+    let off =
+        remove_repo_from_thread(&s.root.join("data"), &s.workspace.to_string_lossy(), "t-122d962f533e30e2", &repo.to_string_lossy(), false, &[]);
+    assert!(off.is_ok(), "{off:?}");
+    assert!(stored(&s)[0]["folders"].as_array().is_none_or(|f| f.is_empty()));
+}
+
+#[test]
+fn a_picked_workspace_folder_goes_on_as_the_workspace_spells_it() {
+    let s = scratch("pick-listed", &["app"], thread("Ship it"));
+    let reply = pick(&s, &s.root.join("src").join("app")).expect("picked");
+    assert_eq!(reply["folder"], s.root.join("src").join("app").to_string_lossy().as_ref());
+    assert_eq!(reply["status"], "created");
+}
+
+#[test]
+fn a_picked_folder_that_is_no_repo_is_refused_as_not_a_repo_and_nothing_changes() {
+    let s = scratch("pick-plain", &["app"], thread("Ship it"));
+    let plain = s.root.join("elsewhere").join("notes");
+    fs::create_dir_all(&plain).unwrap();
+    let before = stored(&s);
+    let (code, why) = pick(&s, &plain).unwrap_err();
+    assert_eq!(code, "notARepo", "{why}");
+    assert_eq!(stored(&s), before);
+
+    assert!(!plain.join(".git").exists(), "nothing is initialised without a yes");
+
+    // The operator's yes: git init runs there, and it goes on in place, as it has no commit to branch from.
+    let reply = pick_as(&s, &plain, true).expect("picked once a repo");
+    assert_eq!(reply["status"], "added");
+    assert!(reply.get("worktree").is_none());
+    assert!(plain.join(".git").is_dir());
+    // Said back, as an agent that asked for the folder is told git init ran.
+    assert_eq!(reply["initialised"], true);
+}
+
+#[test]
+fn a_folder_that_is_a_repo_already_is_not_said_to_be_initialised() {
+    let s = scratch("pick-said", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("api"));
+    let reply = pick_as(&s, &repo, true).expect("added");
+    assert!(reply["worktree"]["path"].is_string(), "a worktree of the repo: {reply}");
+    assert!(reply.get("initialised").is_none(), "{reply}");
+}
+
+#[test]
+fn a_thread_that_moved_to_another_computer_takes_no_folder_and_nothing_is_initialised() {
+    let mut moved = thread("Ship it");
+    moved["movedTo"] = json!({"computer": "Desk Linux", "threadId": "t-9999999999999999"});
+    let s = scratch("pick-moved", &["app"], moved);
+    let plain = s.root.join("elsewhere").join("notes");
+    fs::create_dir_all(&plain).unwrap();
+    let before = stored(&s);
+    let (code, why) = pick_as(&s, &plain, true).unwrap_err();
+    assert_eq!(code, "badRequest");
+    assert!(why.contains("runs on Desk Linux"), "{why}");
+    assert!(!plain.join(".git").exists(), "refused before anything on disk changed");
+    assert_eq!(stored(&s), before);
+}
+
+#[test]
+fn an_agents_request_for_a_folder_elsewhere_is_read_and_answered_as_one() {
+    use cs_engine::repo_requests::{pending, resolve, Outcome};
+    let pane = std::env::temp_dir().join(format!("cs-engine-anywhere-request-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&pane);
+    fs::create_dir_all(&pane).unwrap();
+    let asked = cs_engine::threads::dart_local_now();
+    let request = json!({"seq": 1, "requestId": "arq-1", "repo": "/elsewhere/notes", "linked": false, "anywhere": true,
+        "candidates": [], "reason": "notes", "timeoutSeconds": 60, "requestedAtIso": asked});
+    fs::write(pane.join("repo_request.json"), request.to_string()).unwrap();
+    let now = chrono::Local::now().timestamp_millis();
+    let got = pending(&pane, now).expect("waiting");
+    assert!(got.anywhere);
+    assert!(got.candidates.is_empty(), "only the folder named goes on");
+    let outcome = Outcome { status: "added", repo: "/elsewhere/notes".into(), auto_approved: true, initialised: true, ..Default::default() };
+    resolve(&pane, "arq-1", &outcome, now).unwrap();
+    // Its sequence line first, then the body.
+    let file = fs::read_to_string(pane.join("repo_request_result.json")).unwrap();
+    let written: Value = serde_json::from_str(file.split_once('\n').map_or(file.as_str(), |(_, body)| body)).unwrap();
+    assert_eq!(written["initialised"], true);
+    let _ = fs::remove_dir_all(&pane);
+}
+
+#[test]
+fn a_folder_inside_another_repo_is_offered_git_init_and_becomes_a_repo_of_its_own() {
+    // As ~ being a dotfiles repo: a folder in it that is no repo's top is not that repo.
+    let s = scratch("pick-inner", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("dotfiles"));
+    let inner = repo.join("projects").join("notes");
+    fs::create_dir_all(&inner).unwrap();
+    let (code, why) = pick(&s, &inner).unwrap_err();
+    assert_eq!(code, "notARepo", "{why}");
+
+    let reply = pick_as(&s, &inner, true).expect("made its own repo");
+    assert_eq!(reply["folder"], inner.to_string_lossy().as_ref());
+    assert_eq!(fs::canonicalize(git(&inner, &["rev-parse", "--show-toplevel"])).unwrap(), inner);
+}
+
+#[test]
+fn a_dot_git_folder_or_a_bare_repo_is_refused_and_never_initialised() {
+    let s = scratch("pick-gitdir", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("tools"));
+    for (folder, says) in [(repo.join(".git"), ".git folder"), (repo.join(".git").join("refs"), ".git folder")] {
+        let (code, why) = pick_as(&s, &folder, true).unwrap_err();
+        assert_eq!(code, "badRequest", "{why}");
+        assert!(why.contains(says), "{why}");
+    }
+    let bare = s.root.join("elsewhere").join("tools.git");
+    git(&s.root.join("elsewhere"), &["clone", "-q", "--bare", &repo.to_string_lossy(), &bare.to_string_lossy()]);
+    let (code, why) = pick_as(&s, &bare, true).unwrap_err();
+    assert_eq!(code, "badRequest", "{why}");
+    assert!(why.contains("bare git repo"), "{why}");
+    assert!(!bare.join(".git").exists(), "a bare repo is never initialised over");
+    assert_eq!(stored(&s)[0].get("folders"), None);
+}
+
+#[test]
+fn the_worktrees_root_and_any_threads_checkout_in_it_are_refused() {
+    let s = scratch("pick-wt", &["app"], thread("Ship it"));
+    // Another thread's checkout: a worktree of it would be tied to that thread's life.
+    let checkout = add(&s, "app").expect("cut")["worktree"]["path"].as_str().unwrap().to_string();
+    for folder in [s.root.join("wt"), PathBuf::from(&checkout)] {
+        let (code, why) = pick_as(&s, &folder, true).unwrap_err();
+        assert_eq!(code, "badRequest", "{why}");
+        assert!(why.contains("worktrees folder"), "{why}");
+    }
+}
+
+#[test]
+fn a_windows_verbatim_prefix_is_dropped() {
+    use cs_engine::worktrees::without_verbatim_prefix as plain;
+    assert_eq!(plain(r"\\?\C:\Users\k\code\api"), r"C:\Users\k\code\api");
+    assert_eq!(plain(r"\\?\UNC\server\share\api"), r"\\server\share\api");
+    assert_eq!(plain(r"C:\Users\k\code\api"), r"C:\Users\k\code\api");
+    assert_eq!(plain("/Users/k/code/api"), "/Users/k/code/api");
+}
+
+#[test]
+fn a_disk_root_the_home_folder_and_any_folder_holding_commandslates_own_are_off_limits() {
+    use cs_engine::worktrees::off_limits;
+    let (home, data, wt) = ("/Users/k", "/Users/k/Library/Application Support/commandslate", "/Users/k/.cs/wt");
+    for root in ["/", r"C:\", "C:"] {
+        assert!(off_limits(root, Some(home), data, wt).is_some_and(|w| w.contains("root of a disk")), "{root}");
+    }
+    assert!(off_limits(home, Some(home), data, wt).is_some_and(|w| w.contains("home folder")));
+    // Ancestors of the data folder or the worktrees root: a git init there would swallow them.
+    for holder in ["/Users/k/Library", "/Users/k/Library/Application Support", "/Users/k/.cs"] {
+        assert!(off_limits(holder, Some(home), data, wt).is_some_and(|w| w.contains("holds CommandSlate's own folders")), "{holder}");
+    }
+    assert!(off_limits(&format!("{data}/plugins"), Some(home), data, wt).is_some_and(|w| w.contains("own data folder")));
+    assert!(off_limits(&format!("{wt}/cs-1234567"), Some(home), data, wt).is_some_and(|w| w.contains("worktrees folder")));
+    // A project folder anywhere else, the home folder's own included, is fine.
+    for fine in ["/Users/k/Developer/app", "/Users/k/.config", "/opt/src/tools", "/Users/kate"] {
+        assert_eq!(off_limits(fine, Some(home), data, wt), None, "{fine}");
+    }
+    assert_eq!(off_limits("/Users/k/Developer/app", None, data, wt), None);
+}
+
+#[test]
+fn a_folder_holding_the_data_folder_and_worktrees_root_is_never_initialised() {
+    // The scratch root holds both, as ~ holds ~/Library/... and ~/.cs/wt.
+    let s = scratch("pick-ancestor", &["app"], thread("Ship it"));
+    let (code, why) = pick_as(&s, &s.root, true).unwrap_err();
+    assert_eq!(code, "badRequest", "{why}");
+    assert!(why.contains("holds CommandSlate's own folders"), "{why}");
+    assert!(!s.root.join(".git").exists());
+}
+
+#[test]
+fn a_refused_thread_leaves_the_folder_untouched_even_with_a_yes() {
+    let s = scratch(
+        "pick-order",
+        &["app"],
+        json!({"id": "t-122d962f533e30e2", "title": "Sub", "dir": "t-122d962f533e30e2", "parentId": "t-0000000000000000"}),
+    );
+    let plain = s.root.join("elsewhere").join("notes");
+    fs::create_dir_all(&plain).unwrap();
+    let (code, why) = pick_as(&s, &plain, true).unwrap_err();
+    assert_eq!(code, "badRequest");
+    assert!(why.contains("sub-thread"), "{why}");
+    assert!(!plain.join(".git").exists(), "nothing was initialised for a refused add");
+
+    // An unknown thread is refused before the folder is looked at too, notARepo included.
+    let (data, ws) = (s.root.join("data"), s.workspace.to_string_lossy().into_owned());
+    for yes in [false, true] {
+        let (code, _) = add_picked_folder_to_thread(&data, &ws, "t-ffffffffffffffff", &plain.to_string_lossy(), yes, None, None).unwrap_err();
+        assert_eq!(code, "unknownThread");
+    }
+    assert!(!plain.join(".git").exists());
+}
+
+#[test]
+fn a_repo_git_cannot_read_says_why_and_is_never_offered_git_init() {
+    // As dubious ownership or a broken index would: git refuses the repo, which is not "no repo".
+    let s = scratch("pick-unreadable", &["app"], thread("Ship it"));
+    let repo = outside_repo(&s.root.join("elsewhere").join("broken"));
+    fs::write(repo.join(".git").join("config"), "[core\nthis is not config\n").unwrap();
+    for yes in [false, true] {
+        let (code, why) = pick_as(&s, &repo, yes).unwrap_err();
+        assert_eq!(code, "badRequest", "{why}");
+        assert!(why.contains("git cannot read"), "{why}");
+    }
+    assert_eq!(stored(&s)[0].get("folders"), None);
+}
+
+#[test]
+fn a_missing_or_relative_folder_is_refused() {
+    let s = scratch("pick-missing", &["app"], thread("Ship it"));
+    let (code, _) = pick(&s, &s.root.join("not-there")).unwrap_err();
+    assert_eq!(code, "badRequest");
+    let (code, _) = pick(&s, Path::new("relative/path")).unwrap_err();
+    assert_eq!(code, "badRequest");
+}
+
+#[test]
+fn commandslates_own_data_folder_and_anything_in_it_is_refused() {
+    let s = scratch("pick-data", &["app"], thread("Ship it"));
+    let data = s.root.join("data");
+    // Even a repo there: the engine writes to that folder.
+    let inside = outside_repo(&data.join("plugins").join("mine"));
+    let before = stored(&s);
+    for folder in [data.clone(), inside] {
+        let (code, why) = pick_as(&s, &folder, true).unwrap_err();
+        assert_eq!(code, "badRequest");
+        assert!(why.contains("CommandSlate's own data folder"), "{why}");
+    }
+    assert_eq!(stored(&s), before);
+}
+
+#[test]
+fn a_repo_anywhere_but_the_data_folder_is_accepted_as_spelt_on_disk() {
+    // No home or root check, so a repo beside the data folder goes on.
+    let s = scratch("pick-beside", &["app"], thread("Ship it"));
+    let home = outside_repo(&s.root.join("beside-data"));
+    let reply = cs_engine::worktrees::picked_folder(&s.root.join("data"), &s.workspace.to_string_lossy(), &home.to_string_lossy(), false);
+    assert_eq!(reply.unwrap(), home.to_string_lossy());
 }

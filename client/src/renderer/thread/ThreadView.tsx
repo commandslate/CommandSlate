@@ -24,12 +24,14 @@ import { HostAwayNote, HostChip } from "./_components/HostChip.tsx";
 import { RepoStrip } from "./_components/RepoStrip.tsx";
 import { ThreadReposEditor } from "./_components/ThreadReposDialog.tsx";
 import { ThreadTitle } from "./_components/ThreadTitle.tsx";
+import { useChooseFolders } from "./_components/useChooseFolders.tsx";
 import { threadOptions } from "../lib/mention.ts";
-import { leaf } from "../lib/paths.ts";
+import { folderName } from "../lib/paths.ts";
 import { useRead } from "../lib/useRead.ts";
 import { lastTurns, listTurns } from "../turn-diffs/_lib/turns.ts";
 import {
   addRepoToThread,
+  canChooseAnyFolder,
   answerApproval,
   answerQuestion,
   answerRepoRequest,
@@ -136,6 +138,8 @@ export function ThreadView() {
   const bootStatus = useStore((s) => (s.threadId ? s.threadBootStatus[s.threadId] : undefined));
   const checkouts = useStore((s) => s.checkouts);
   const sendError = useStore((s) => s.sendError);
+  // A refused folder is named under the composer; its whole path is the tooltip.
+  const sendErrorTitle = useStore((s) => (s.sendErrorWhole && s.sendErrorWhole.shown === s.sendError ? s.sendErrorWhole.whole : undefined));
   const ready = useStore((s) => s.status?.state === "ready");
   const hasWorkspace = useStore((s) => s.workspaces.length > 0);
   const providers = useStore((s) => s.providers);
@@ -204,6 +208,13 @@ export function ThreadView() {
   /** A move to another agent the engine refused, held for the question that shows why and tries again. */
   const [moving, setMoving] = useState<TuningPick | null>(null);
   const [editingRepos, setEditingRepos] = useState(false);
+  // A folder from anywhere on this computer (anyf1); a sub-thread works in its parent's, and a Mod Space thread in its mod.
+  const anyFolder = useStore((s) => canChooseAnyFolder(s)) && canAddRepos && !modSpace && !thread?.parentId;
+  const chooser = useChooseFolders();
+  const chooseFolder = anyFolder ? chooser.choose : undefined;
+  // The record says whether the thread has repos; its checkouts are empty while they load.
+  const noRepos = !thread?.folders?.length;
+  const spaceHasRepos = (folders?.length ?? 0) > 0;
   const pick = useCallback(
     (change: TuningPick) => {
       if (!tuning || !changesAgent(tuning, change)) return void pickTuning(change);
@@ -249,9 +260,24 @@ export function ThreadView() {
     () =>
       threadId === undefined ? null : (
         <>
-          {/* Shown even with no repos ("0 repos"): its menu is where a thread gets them. */}
-          <RepoStrip threadId={threadId} checkouts={checkouts} onEditRepos={canAddRepos ? () => setEditingRepos(true) : undefined} />
-          {sendError ? <Refusal>{sendError}</Refusal> : canWake ? hasChat && <WakeWord wake={wake} /> : hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>}
+          {/* Shown even with no repos (Add folder, or "0 repos" on an older engine): it is where a thread gets them. */}
+          <RepoStrip
+            threadId={threadId}
+            checkouts={checkouts}
+            noRepos={noRepos}
+            // An empty thread offers the space's repos only when it has some: Add folder covers the rest.
+            onEditRepos={canAddRepos && (!noRepos || !chooseFolder || spaceHasRepos) ? () => setEditingRepos(true) : undefined}
+            onChooseFolder={chooseFolder}
+          />
+          {sendError ? (
+            <span className={styles.footRefusal} title={sendErrorTitle ?? sendError}>
+              <Refusal>{sendError}</Refusal>
+            </span>
+          ) : canWake ? (
+            hasChat && <WakeWord wake={wake} />
+          ) : (
+            hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>
+          )}
           <Spacer />
           {/* The account its chat runs on, beside the model it runs. */}
           {chatProvider && (
@@ -265,7 +291,7 @@ export function ThreadView() {
           <ModelPicker access tuning={tuning} onPick={pick} />
         </>
       ),
-    [threadId, checkouts, canAddRepos, sendError, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
+    [threadId, checkouts, noRepos, spaceHasRepos, canAddRepos, chooseFolder, sendError, sendErrorTitle, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
 
   // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.
@@ -323,7 +349,7 @@ export function ThreadView() {
   // otherwise the title stands alone, the agent and its account being by the composer.
   const sub = POPPED_THREAD
     ? thread.folders?.[0]
-      ? l10n.threadWindowSubtitle(workspaceLabel ?? "", leaf(thread.folders[0]))
+      ? l10n.threadWindowSubtitle(workspaceLabel ?? "", folderName(thread, thread.folders[0], checkouts, folders))
       : (workspaceLabel ?? "")
     : undefined;
   return (
@@ -410,6 +436,7 @@ export function ThreadView() {
         </FileLinks.Provider>
       )}
       {editingRepos && threadHere && <ThreadReposEditor thread={threadHere} folders={folders ?? []} onClose={() => setEditingRepos(false)} />}
+      {chooser.dialog}
       {moving?.provider && (
         <Confirm
           title={l10n.switchAgentTitle(providerName(providers, moving.provider))}

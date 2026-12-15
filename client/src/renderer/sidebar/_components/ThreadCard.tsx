@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { CiMergeRequest, ThreadListStatus, ThreadRecord } from "../../../engine/wire.ts";
 import { opensInBrowser, openPage, requestRef } from "../../ci/ci.ts";
 import { CheckList } from "../../ci/CheckList.tsx";
-import { leaf } from "../../lib/paths.ts";
+import { folderName, leaf } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
 import { modelName, providerName } from "../../providers/providers.ts";
 import { ask, openSpaceThread, selectThread, useStore, type ThreadWork } from "../../store.ts";
@@ -22,7 +22,7 @@ const normal = (folder: string) => folder.replaceAll("\\", "/").toLowerCase();
 
 function reposOf(thread: ThreadRecord): Repo[] {
   return (thread.folders ?? []).map((folder) => ({
-    name: leaf(folder),
+    name: folderName(thread, folder),
     branch: thread.worktrees?.find((w) => normal(w.folder) === normal(folder))?.branch || undefined,
   }));
 }

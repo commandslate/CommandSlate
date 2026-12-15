@@ -59,6 +59,24 @@ export function addFrame(list: FrameList, size: unknown): { list: FrameList } | 
   return { list: { frames: [...list.frames, frame], next: list.next + 1 } };
 }
 
+/**
+ * The frame an agent's browser tool works on while the canvas is up: the first (lead) frame when
+ * [asked] is empty, else the one whose id ("frame-2") or size ("phone", "1366x768", any case)
+ * it names; with two of a size, the first. Or why none, listing the frames there are.
+ */
+export function pickFrame(frames: readonly SizeFrame[], asked: unknown): { frame: SizeFrame } | { error: string } {
+  const listed = () => frames.map((f) => `${f.id} (${f.size}, ${f.width}x${f.height})`).join(", ");
+  if (frames.length === 0) return { error: "The Sizes canvas has no frames." };
+  if (asked === undefined || asked === null || (typeof asked === "string" && !asked.trim())) return { frame: frames[0] };
+  if (typeof asked !== "string") return { error: `frame is a frame id or a size name, as a string. The frames are ${listed()}.` };
+  const want = asked.trim().toLowerCase();
+  const frame =
+    frames.find((f) => f.id.toLowerCase() === want) ??
+    frames.find((f) => f.size.toLowerCase() === want) ??
+    frames.find((f) => `${f.width}x${f.height}` === want.replace(/\s+/g, "").replace("×", "x"));
+  return frame ? { frame } : { error: `There is no frame "${asked.trim()}" on the Sizes canvas. The frames are ${listed()}.` };
+}
+
 /** [list] without frame [id]; the last frame stays, so the canvas is never empty. */
 export function removeFrame(list: FrameList, id: string): FrameList {
   if (list.frames.length <= 1 || !list.frames.some((f) => f.id === id)) return list;

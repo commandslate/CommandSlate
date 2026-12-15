@@ -335,6 +335,11 @@
       "description": "moveFolderIn: a folder from anywhere on the engine's machine moved into a workspace's root (or a named root), so a project made elsewhere can join a space."
     },
     {
+      "value": "anyf1",
+      "x-rust": "CAP_ANY_FOLDER",
+      "description": "addRepoToThread with anywhere: a git repo the operator picked from anywhere on the engine's machine goes on a thread without being linked to its workspace; refused as notARepo when it is not one (initialise makes it one), and inside CommandSlate's own data folder or worktrees root."
+    },
+    {
       "value": "wf1",
       "x-rust": "CAP_WORKFLOW_RUNS",
       "description": "A Claude Code chat's Workflow runs: readThreadChat's workflowRuns, stopWorkflow and workflowAgent, for the chat's run card and the Workflows tab."
@@ -887,6 +892,11 @@
       "description": "No worktree was cut, and the thread was left as it was: the repo has no commits, its branch and the fallbacks are taken, or git refused. The message says which, as the app's notice does."
     },
     {
+      "value": "notARepo",
+      "x-rust": "ERROR_NOT_A_REPO",
+      "description": "The folder addRepoToThread was given with anywhere is not a git repo's top folder; nothing was changed. The app offers to git init it and asks again with initialise (anyf1)."
+    },
+    {
       "value": "unknownTeammate",
       "x-rust": "ERROR_UNKNOWN_TEAMMATE",
       "description": "The workspace's team.json has no teammate with that id."
@@ -1206,6 +1216,8 @@
         "folders": { "type": "array", "items": { "type": "string" } },
         "worktrees": { "type": "array", "items": { "$ref": "#/$defs/ThreadWorktree" } },
         "ownFiles": { "type": "boolean", "description": "home1, in the threads reply only: a thread of the Threads home has made files or a repo in its own folder; only then does it move into a project. Never written to threads.json." },
+        "spelt": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Each folder's path as spelt on disk, by its folder key (folders are lowercased on a case-insensitive disk), read once as the folder went on the thread. A folder put on before has none." },
+        "customFolders": { "type": "array", "items": { "type": "string" }, "description": "home1, in the threads reply only: the folders a thread of the Threads home has on it from elsewhere on this computer (Add folder, add_repo_to_thread by path), outside its own folder. It moves into a project with them: each is linked into the project where it is, its worktree kept. Never written to threads.json." },
         "archivedAt": { "type": "string" },
         "outcome": { "type": "string", "description": "merged or abandoned; absent means open." },
         "pinned": { "type": "boolean" },
@@ -1472,7 +1484,8 @@
       "type": "object",
       "description": "One repo on a thread and the checkout it works in. error is set, and the git fields absent, when the path is missing or not a work tree.",
       "properties": {
-        "folder": { "type": "string" },
+        "folder": { "type": "string", "description": "The repo as the thread's record keeps it: lowercased on a case-insensitive disk. A key, not for showing." },
+        "name": { "type": "string", "description": "The repo's name as spelt on disk, to show. Older engines send none; a client falls back to folder's leaf." },
         "path": { "type": "string" },
         "worktree": { "type": "boolean", "description": "The thread's own worktree rather than the main checkout." },
         "branch": { "type": ["string", "null"], "description": "null for a detached HEAD." },
@@ -5172,7 +5185,9 @@
         "threadId": { "type": "string" },
         "folder": { "type": "string", "description": "A folder workspaces.json lists for the workspace, in any case." },
         "branchPrefix": { "type": "string", "enum": ["feature", "hotfix", "chore", "docs", "refactor"], "description": "The kind nameThread gave, as the branch's prefix when this cuts the thread's first worktree; feature when absent. A thread that already has a branch keeps it." },
-        "branch": { "type": "string", "description": "The branch to cut the thread's first worktree on, sanitized, as a teammate's proposed thread names it (tprop1); over branchPrefix. A thread that already has a branch keeps it." }
+        "branch": { "type": "string", "description": "The branch to cut the thread's first worktree on, sanitized, as a teammate's proposed thread names it (tprop1); over branchPrefix. A thread that already has a branch keeps it." },
+        "anywhere": { "type": "boolean", "description": "folder is one the operator picked from anywhere on the engine's machine, not only the workspace's (anyf1). It goes on the thread without being linked to the workspace. Refused in CommandSlate's own data folder or worktrees root, and for a .git folder or bare repo; notARepo when it is not a git repo's top folder (in no repo, or inside another repo's folders)." },
+        "initialise": { "type": "boolean", "description": "With anywhere: the operator said yes to making the folder a repo, so a folder that would be notARepo is git-initialised (a repo of its own) and goes on (anyf1)." }
       },
       "required": ["workspaceDir", "threadId", "folder"]
     },
@@ -6873,7 +6888,8 @@
         "workspaceDir": { "type": "string", "description": "The workspace it left." },
         "toWorkspaceDir": { "type": "string" },
         "thread": { "$ref": "#/$defs/ThreadRecord" },
-        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." }
+        "filesAt": { "type": "string", "description": "Where the thread's own files are now, when it had any: the project folder they moved to, or the folder they were left in." },
+        "linked": { "type": "array", "items": { "type": "string" }, "description": "The thread's folders from elsewhere on this computer that were linked into the project where they are, as it left the Threads home: never moved, copied or made a repo again." }
       },
       "required": ["workspaceDir", "toWorkspaceDir", "thread"]
     },

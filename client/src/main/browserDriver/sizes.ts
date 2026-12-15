@@ -17,7 +17,7 @@ const SETTLE_MS = 400;
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, Math.max(0, ms)));
 
 /** One size's answer: its screenshot (base64 PNG), or why there is none. */
-type SizeShot = { size: string; width: number; height: number; status: "ok" | "failed"; url?: string; message?: string; image?: string };
+type SizeShot = { frame: string; size: string; width: number; height: number; status: "ok" | "failed"; url?: string; message?: string; image?: string };
 
 /** Waits for [page] to finish loading, by [deadline]; the load's failure, if it failed. */
 async function loaded(page: PageSession, deadline: number, known?: string): Promise<string | null> {
@@ -56,7 +56,7 @@ async function shoot(page: PageSession, cssWidth: number, cssHeight: number): Pr
 }
 
 async function shotOf(frame: SizesFrameJob, pageOf: (id: number) => PageSession | null, deadline: number): Promise<SizeShot> {
-  const base = { size: frame.size, width: frame.width, height: frame.height };
+  const base = { frame: frame.frame, size: frame.size, width: frame.width, height: frame.height };
   const page = frame.webContentsId === null ? null : pageOf(frame.webContentsId);
   if (!page) return { ...base, status: "failed", message: frame.failure ? `Did not load: ${frame.failure}` : "Its page never came up in the Browser." };
   try {
@@ -84,10 +84,10 @@ export async function answerSizes(job: BrowserControlJob, activity: AgentActivit
   for (const wait of waits) shots.push(await wait);
   if (activity.stopped) return { requestId: request.requestId, status: "stopped", message: STOPPED_MESSAGE };
   const failed = shots.filter((s) => s.status === "failed");
-  const names = shots.map((s) => `${s.size} (${s.width}x${s.height})`).join(", ");
+  const names = shots.map((s) => `${s.size} (${s.width}x${s.height}, ${s.frame})`).join(", ");
   const message =
     failed.length === 0
-      ? `${sizes.url} at ${shots.length} size${shots.length === 1 ? "" : "s"}: ${names}. One screenshot per size follows, each labelled; the Sizes canvas stays open on the operator's screen.`
+      ? `${sizes.url} at ${shots.length} size${shots.length === 1 ? "" : "s"}: ${names}. One screenshot per size follows, each labelled; the Sizes canvas stays open on the operator's screen. browser_read, browser_act and browser_eval work on ${shots[0].frame} (${shots[0].size}) unless given frame (a frame id or size).`
       : `${failed.length} of ${shots.length} size${shots.length === 1 ? "" : "s"} did not give a screenshot: ${failed.map((s) => `${s.size} - ${s.message}`).join("; ")}.${failed.length < shots.length ? " The others follow, each labelled." : ""}`;
   return {
     requestId: request.requestId,
