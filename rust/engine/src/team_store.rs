@@ -588,8 +588,8 @@ pub fn record_thread(workspace_dir: &Path, teammate_id: &str, thread_id: &str, t
     push_history(workspace_dir, teammate_id, "threads", "threadId", thread)
 }
 
-/// The record goes; the teammate's folder under
-/// `team/`, with its chat and scratch, stays on disk.
+/// The record goes. Its folders are `team_leftovers`' to delete, once the
+/// teammate's chats have ended.
 pub fn remove(workspace_dir: &Path, teammate_id: &str) -> Result<(), WsError> {
     let all = records(workspace_dir)?;
     let kept: Vec<Value> = all.iter().filter(|r| id_of(r) != Some(teammate_id)).cloned().collect();

@@ -2049,7 +2049,7 @@ fn is_linked_worktree_of(repo: &str, path: &str) -> bool {
 
 /// Deletes a directory tree, then again with its permissions opened up.
 /// True when it is gone.
-fn delete_dir(path: &Path) -> bool {
+pub(crate) fn delete_dir(path: &Path) -> bool {
     if fs::remove_dir_all(path).is_ok() || !path.exists() {
         return true;
     }

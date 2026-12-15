@@ -126,6 +126,47 @@ impl Engine {
         }
     }
 
+    /// removeTeammate: the record taken out, the teammate's chats ended,
+    /// then its folders deleted in the background. A folder that will not
+    /// go now is the next run's sweep's.
+    pub(super) async fn remove_teammate(self: &Arc<Self>, cid: u64, m: &Map<String, Value>, rid: Option<Value>) {
+        let text = |key: &str| m.get(key).and_then(Value::as_str).map(String::from);
+        let (root, dir, id) = (PathBuf::from(&self.config.data_root), text("workspaceDir").unwrap_or_default(), text("teammateId"));
+        let done = tokio::task::spawn_blocking(move || {
+            let workspace = threads::known_workspace(&root, &dir).map_err(|_| (ERROR_UNKNOWN_WORKSPACE, format!("no workspace at {dir}")))?;
+            let id = id.ok_or((ERROR_BAD_REQUEST, "teammateId is missing".to_string()))?;
+            crate::team_store::remove(&workspace, &id)?;
+            Ok((workspace, id))
+        })
+        .await
+        .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
+        if let Ok((workspace, id)) = &done {
+            // Off the team, so no new launch starts; one in flight is waited out.
+            while HARNESSES.iter().any(|p| self.wakes.waking(&chat_on(workspace, id, p).session_key())) {
+                tokio::time::sleep(PANE_POLL).await;
+            }
+            for (_, sid) in self.teammate_chats(workspace, id) {
+                {
+                    // Stopped by the operator: its ending is no failure to record.
+                    let st = self.state.locked();
+                    if let Some(recorder) = st.sessions.get(&sid).and_then(|s| s.recorder.as_ref()) {
+                        recorder.stopped();
+                    }
+                }
+                self.terminate(&sid).await;
+                self.retired.locked().remove(&sid);
+            }
+            let (workspace, id) = (workspace.clone(), id.clone());
+            std::thread::spawn(move || crate::team_leftovers::clear(&workspace, &id));
+        }
+        let st = self.state.locked();
+        let reply = match done {
+            Ok(_) => with_id(msg(json!({"type": "ok"})), &rid),
+            Err((code, e)) => coded_error(&rid, code, &e),
+        };
+        self.reply(&st, cid, reply);
+    }
+
     /// Ends the chats of teammate [id] that stay up between turns, each
     /// once the turn it is on has ended, so its next turn starts one on its
     /// record as it now reads, resuming the conversation on the same agent.
