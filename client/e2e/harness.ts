@@ -355,24 +355,31 @@ export async function openDeck(page: Page): Promise<void> {
  */
 export const STILLS_LOOK = { themeId: null, themeMode: "dark" } as const;
 
+/**
+ * What no still may have over it: the GitHub star card (src/renderer/starPrompt.ts),
+ * which a signed-in gh asks after the first thread, answered "never" ahead.
+ * A stills spec writes it into the scratch settings beside STILLS_LOOK.
+ */
+export const STILLS_QUIET = { starPrompt: { threads: 0, days: [], askedAt: 0, outcome: "never" } } as const;
+
 /** The deck Default's dark side wears, as the window reports it in `data-theme` (THEMES in src/renderer/lib/theme.ts). */
 export const STILLS_THEME = "carbon";
 
 /**
- * The thread rows every website still shows: the Standard preset, the app's
- * default (title, then provider, model and state, then repo and branch), so
- * the sidebar reads as busy work rather than a list of titles. A copy of
- * `ROW_PRESETS.standard` (src/renderer/sidebar/rowLayout.ts), which pulls in
- * the store and so is not imported here. A stills spec pins it as
- * `threadRows` beside `themeId`.
+ * The thread rows every website still shows: the One line preset (provider
+ * and title, then checks, diff and the agent's state at the end), so the
+ * sidebar fits more threads and reads cleanly (operator, 2026-12-14). A copy
+ * of `ROW_PRESETS.oneLine` (src/renderer/sidebar/rowLayout.ts), which pulls
+ * in the store and so is not imported here. A stills spec pins it as
+ * `threadRows` beside `themeId`; the staged stills' Storybook samples pin
+ * the same preset (.storybook/samples/stage.ts, review.ts, ship.ts). `v` is
+ * the stored layout's version (ROW_LAYOUT_VERSION): without it a layout with
+ * no ticket gets one put back on a line of its own.
  */
 export const STILLS_ROWS = {
-  lines: [
-    { start: ["title"], end: ["asleep"] },
-    { start: ["provider", "model", "state"], end: ["ci", "diff"] },
-    { start: ["repo", "branch"], end: ["request"] },
-  ],
+  lines: [{ start: ["provider", "title"], end: ["ci", "diff", "agentState"] }],
   density: "comfortable",
+  v: 2,
 };
 
 /**

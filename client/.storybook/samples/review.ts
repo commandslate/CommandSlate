@@ -13,6 +13,7 @@ import type { BridgeMock } from "../mocks/index.ts";
 import { SAMPLE_MACHINE } from "../mocks/index.ts";
 import { READY, RESOURCES } from "../mocks/sampleBoard.ts";
 import { PROVIDERS } from "./sidebar.tsx";
+import { STILLS_SETTINGS } from "./stage.ts";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -299,7 +300,7 @@ export function reviewStore(): Partial<State> {
     deckHidden: false,
     deckMax: false,
     sidebarOpen: true,
-    settings: { themeMode: "dark" },
+    settings: STILLS_SETTINGS,
     providers: PROVIDERS,
     tuning: { type: "tuning", provider: "claude", model: "sonnet", effort: "high", picked: true },
   };

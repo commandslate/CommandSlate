@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_THIRD_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK } from "../harness.ts";
+import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_THIRD_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -120,7 +120,7 @@ test("website stills", async () => {
   // Named accounts keep every email out of the pictures. The Default theme in dark, with no backdrop, the Detailed thread rows and the sidebar's Team row.
   nameStillsAccounts(scratch.data);
   const settings = join(scratch.data, "settings.json");
-  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), ...STILLS_LOOK, threadRows: STILLS_ROWS, sidebarRows: STILLS_SIDEBAR }));
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), ...STILLS_LOOK, ...STILLS_QUIET, threadRows: STILLS_ROWS, sidebarRows: STILLS_SIDEBAR }));
   const slate = new Slate(scratch);
   // At 2x whatever display the window lands on: the website shows the hero up to 1200 px wide, soft at 1x on Retina.
   await slate.launch({ CS_DESKTOP_HANDSFREE: "1" }, { scale: 2 });
@@ -146,7 +146,11 @@ test("website stills", async () => {
   /** What the screen showed when a wait gave up, for a run that never gets to its stills. */
   const stuck = () => page.screenshot({ path: join(STILLS, "stuck.png") }).catch(() => undefined);
   /** A deck tab as shown, not its unseen measuring copy. */
-  const tab = (surface: string) => page.locator(`[data-tab="${surface}"]:not([inert] *)`).filter({ visible: true }).first();
+  // A Browser page's tab is its own surface, browser:tab-<n> (layout.ts), so "browser" matches those too.
+  const tab = (surface: string) => {
+    const match = surface === "browser" ? `[data-tab="browser"], [data-tab^="browser:"]` : `[data-tab="${surface}"]`;
+    return page.locator(match).and(page.locator(":not([inert] *)")).filter({ visible: true }).first();
+  };
   try {
     // Onboarding, as the thread suite does it.
     await expect(page.getByText("Before you start")).toBeVisible({ timeout: 30_000 });
@@ -174,7 +178,17 @@ test("website stills", async () => {
       await expect(page.getByText(new RegExp(`· ${n + 1} folders?$`))).toBeVisible();
       const repo = join(scratch.spaces, "default-space", name);
       await expect.poll(() => existsSync(join(repo, ".git"))).toBe(true);
+      // .git is there before the engine has finished making the repo: seeding then finds no git directory.
+      await expect(page.getByText(`Creating ${name}…`)).toHaveCount(0, { timeout: 30_000 });
       seed(repo, files, message);
+    }
+    // A first run with no space opens on a new chat with no project (App.tsx). Never written in, it would sit
+    // atop the sidebar as "New thread" in every still: deleted through its row's menu, as a person would.
+    for (const empty of slate.threadsOnDisk().filter((t) => t.provisionalTitle === true && t.lastActiveAt === t.createdAt)) {
+      await page.locator(`[data-thread="${empty.id}"]`).filter({ visible: true }).first().click({ button: "right" });
+      await page.locator("[data-action=delete-thread]").click();
+      await page.locator("[role=dialog] [data-action=confirm]").click();
+      await expect.poll(() => slate.threadsOnDisk().some((t) => t.id === empty.id), { timeout: 15_000 }).toBe(false);
     }
 
     const working = page.locator("[data-part=turn-status][data-working]");
@@ -347,7 +361,6 @@ test("website stills", async () => {
     // One thread still at work through every still: the sidebar's Working row and the status bar's running count.
     await thread(MODEL, BUSY.brief, false, BUSY.project);
     console.log("groups:", await page.evaluate(() => [...document.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group"))));
-
     // hero: the finished turn, the agent's page in the Browser over its Turn diffs.
     await open(main);
     await openDeck(page);
