@@ -10,12 +10,12 @@ pub const CODEX: Provider = Provider {
     steer: Steer::Native,
     turns: Turns::PerTurn,
     models: &[
-        // Checked 2026-12-16 against the Codex models docs. GPT-6.3 Astra
+        // Checked 2026-12-15 against the Codex models docs. GPT-6.3 Astra
         // needs Codex CLI 0.177.1+, GPT-6.2 0.166.0+, GPT-6.1 Terra 0.159.0+.
         // GPT-5.6 Sol and Terra left the picker on 2026-12-02 (their threads
         // move to GPT-6.2 Sol and GPT-6.1 Terra from 2026-12-23), and
         // gpt-6-sol and gpt-5.6-luna are no longer listed. GPT-6.1 Terra and
-        // GPT-6 Luna left Recommended for Additional on 2026-12-16. GPT-6 Luna
+        // GPT-6 Luna are now listed under Additional. GPT-6 Luna
         // has no ultra effort, which this list cannot say per model.
         Model::main("gpt-6.3-astra", "GPT-6.3 Astra", "Most capable, for the hardest end-to-end work"),
         Model::main("gpt-6.2-sol", "GPT-6.2 Sol", "For everyday coding, writing and planning"),
