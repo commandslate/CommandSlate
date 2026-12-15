@@ -174,8 +174,12 @@ const sends: { at: number; text: string; afterRepo: boolean }[] = [];
 let repoChangedAt = 0;
 const repoChanged = () => void (repoChangedAt = Date.now());
 
+/** The opening words of the spec's last message, which a reply is looked for after. */
+let lastSent = "";
+
 async function send(page: Page, text: string): Promise<void> {
   sends.push({ at: Date.now(), text, afterRepo: Date.now() - repoChangedAt < 120_000 });
+  lastSent = text.replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 60);
   const idea = page.locator("[data-action=idea]").filter({ visible: true });
   if ((await idea.count()) > 0) {
     await idea.first().fill(text);
@@ -203,11 +207,39 @@ const longTurn = (marker: string, token: string) =>
     `Then reply with ${token} and nothing else.`,
   ].join("\n");
 
+/** Each time a reply was waited for with the chat scrolled off its foot (the jump-to-latest button showing), and when. */
+const offFoot: string[] = [];
+
+/**
+ * The chat draws only the rows near its view, so a chat left off its foot (a deck closing and opening under it)
+ * hides the newest replies from the page: it is brought back down first, and that it had to be is noted.
+ */
+async function toFoot(page: Page, token: string): Promise<void> {
+  const jump = page.locator("[data-action=jump-to-latest]").filter({ visible: true });
+  if ((await jump.count()) === 0) return;
+  offFoot.push(`${new Date().toISOString().slice(11, 19)} waiting for ${token}`);
+  await jump.first().click().catch(() => undefined);
+  await page.waitForTimeout(500);
+}
+
+/**
+ * The replies holding [token] since the spec's last send: those after the operator message that holds its opening
+ * words, so an earlier turn's reply is never taken for this one's (every drawn reply when that message is not drawn).
+ */
 const replies = (page: Page, token: string): Promise<string[]> =>
   page.evaluate(
-    (token) =>
-      [...document.querySelectorAll<HTMLElement>("[data-message=assistant]")].map((m) => m.innerText.trim()).filter((text) => text.includes(token)),
-    token,
+    ({ token, sent }) => {
+      const all = [...document.querySelectorAll<HTMLElement>("[data-message=user], [data-message=assistant]")];
+      // Letters and digits only: the chat draws the message as markdown, so quotes and backticks do not survive.
+      const squash = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "");
+      const mine = sent ? all.findLastIndex((m) => m.dataset.message === "user" && squash(m.innerText).includes(sent)) : -1;
+      return all
+        .slice(mine + 1)
+        .filter((m) => m.dataset.message === "assistant")
+        .map((m) => m.innerText.trim())
+        .filter((text) => text.includes(token));
+    },
+    { token, sent: lastSent },
   );
 
 const working = (page: Page) => page.locator("[data-part=turn-status][data-working]");
@@ -217,6 +249,7 @@ async function awaitReply(page: Page, token: string): Promise<string> {
   let quietSince = 0;
   let said = Date.now();
   while (Date.now() < deadline) {
+    await toFoot(page, token);
     const done = await replies(page, token);
     if (done.length > 0 && (await working(page).count()) === 0) return done.at(-1)!;
     quietSince = (await working(page).count()) === 0 ? quietSince || Date.now() : 0;
@@ -925,10 +958,15 @@ for (const harness of HARNESSES) {
             await expect(page.locator("[data-frame]")).toHaveCount(0, { timeout: 10_000 });
             ev.push("Browser closed: no tab, no frame on screen");
             await shot("k browser closed");
+            // j's turn fully over (no relay turn after it) before k's message goes, so k's is a turn of its own.
+            await awaitIdle(page, 3_000);
+            const offBefore = offFoot.length;
             const started = Date.now();
             await send(page, "Another short check: call your CommandSlate browser_read tool once, with no frame argument. Then reply with READ-DONE, the result's status, and the page's title, and nothing else.");
             const reply = await awaitReply(page, "READ-DONE");
             ev.push(`reply after ${Math.round((Date.now() - started) / 1000)}s: ${reply.slice(0, 300)}`);
+            // The Browser closing and the agent's read bringing it back resize the chat twice; note when that left it off its foot.
+            ev.push(`chat off its foot while waiting: ${offFoot.slice(offBefore).join("; ") || "never"}`);
             const reads = harness === "claude" ? claudeToolResults(scratch.root, /browser_read$/) : null;
             if (reads) ev.push(`claude browser_read result: ${reads.at(-1)?.slice(0, 300)}`);
             ev.push(`browser tabs after: ${await tabs.count()}, frames: ${await page.locator("[data-frame]").count()}`);
