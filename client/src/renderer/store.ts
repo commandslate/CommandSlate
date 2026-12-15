@@ -5633,8 +5633,23 @@ function folderRefused(why: string, folder: string): void {
   const at = name ? Math.max(why.indexOf(`/${name} `), why.indexOf(`\\${name} `)) : -1;
   // A link picked is refused by where it leads: the path the engine gave ends before its reason.
   const gave = at >= 0 ? null : /^(.+?) (?:is|holds) /.exec(why)?.[1];
-  const shown = at >= 0 ? name + why.slice(at + 1 + name.length) : gave ? leaf(gave) + why.slice(gave.length) : why;
-  set({ sendError: shown, sendErrorWhole: shown === why ? null : { shown, whole: why } });
+  const named = at >= 0 ? name : gave ? leaf(gave) : name || leaf(why);
+  // One short line by the engine's reason (worktrees.rs off_limits and the picked-folder checks).
+  const t = l10n.repoStrip;
+  const shown = /own data folder/.test(why)
+    ? t.refusedDataFolder(named)
+    : /holds CommandSlate's own folders/.test(why)
+      ? t.refusedHoldsOwn(named)
+      : /worktrees folder/.test(why)
+        ? t.refusedWorktree(named)
+        : /root of a disk/.test(why)
+          ? t.refusedDiskRoot(named)
+          : /your home folder/.test(why)
+            ? t.refusedHome(named)
+            : /not a folder on this computer/.test(why)
+              ? t.refusedNotHere(named)
+              : t.refusedOther(named);
+  set({ sendError: shown, sendErrorWhole: { shown, whole: why } });
 }
 
 /**

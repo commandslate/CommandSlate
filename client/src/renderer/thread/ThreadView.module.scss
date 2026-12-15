@@ -1,14 +1,10 @@
-/* A refusal in the composer's foot: what the row spares beside the repo chip, which never gives way, two lines at most. */
+/* A refusal in the composer's foot: one line in what the row spares beside the repo chip, which never gives way. */
 .footRefusal {
   flex: 0 1 auto;
   min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* What the chat's relaunch is doing: a spinner and one quiet line. */
