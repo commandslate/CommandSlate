@@ -437,14 +437,27 @@ async fn sends_handed_to_a_woken_chat_go_one_turn_each() {
     assert_eq!(written, ["alpha", "bravo"]);
 }
 
-/// A Grok chat starts each turn with the repos as they are: a change holds none of its sends.
+/// A process-per-turn chat with a conversation to resume was briefed only as
+/// it began: a repo change is told to it as a turn of its own, which ends no
+/// process, and a send made during the change goes after it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_repo_change_holds_no_send_to_a_chat_that_is_a_process_per_turn() {
-    let board = grok_on_a_turn("repo-grok-hold");
-    let _changing = board.engine.begin_repo_change("t-wake");
-    board.send("and then this", "c-grok-hold").await;
-    assert!(!board.engine.wakes.held(&board.target.session_key()));
-    assert_eq!(board.queued().await, vec!["and then this".to_string()]);
+async fn a_repo_change_is_told_to_a_process_per_turn_chat_ahead_of_the_sends_made_meanwhile() {
+    let board = grok_on_a_turn("repo-grok-told");
+    let ws = board.root.join("workspaces").join("board");
+    let repo = board.root.join("repo").to_string_lossy().into_owned();
+    crate::threads::seed_threads(&ws, &json!([{"id": "t-wake", "title": "Wake", "folders": [repo]}]).to_string());
+    thread_chat::store_session(&ws, &board.target, Some("conv-1"));
+    let changing = board.engine.begin_repo_change("t-wake");
+    board.send("and then this", "c-grok-told").await;
+    assert!(board.engine.wakes.held(&board.target.session_key()), "held for the change");
+    let m = json!({"workspaceDir": board.given, "threadId": "t-wake", "folder": repo});
+    board.engine.remove_repo(0, m.as_object().unwrap(), None).await;
+    drop(changing);
+    let queued = board.queued().await;
+    assert_eq!(queued.len(), 2, "{queued:?}");
+    assert!(queued[0].contains("took repo off this thread"), "the relay first: {queued:?}");
+    assert_eq!(queued[1], "and then this");
+    assert!(board.engine.state.locked().sessions["s-turn"].running(), "its turn's process is not ended");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
