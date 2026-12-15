@@ -2040,7 +2040,7 @@ export const l10n = {
   teamClearAction: "Clear",
   teamStartsThreads: "Start threads without asking",
   teamRemoveTitle: (name: string) => `Remove the bot "${name}"?`,
-  teamRemoveBody: "Threads it started stay where they are, and so does its scratch folder. It stops watching the threads.",
+  teamRemoveBody: "Threads it started stay where they are. Its memory and its scratch folder are deleted, and a turn it is on stops now. It stops watching the threads.",
   faceBody: "Body",
   faceBodies: {
     squircle: "Tile",

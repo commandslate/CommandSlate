@@ -125,6 +125,7 @@ pub mod sync;
 pub mod team;
 pub mod team_asks;
 pub mod team_automations;
+pub mod team_leftovers;
 pub mod team_memory;
 pub mod team_store;
 pub mod teammate_chat;
