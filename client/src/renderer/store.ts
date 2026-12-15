@@ -5628,11 +5628,13 @@ export async function addRepoToThread(folder: string): Promise<void> {
  * /private/var for /var), which then stays in its tooltip.
  */
 function folderRefused(why: string, folder: string): void {
+  if (!/^([\\/]|[A-Za-z]:)/.test(why)) return set({ sendError: why, sendErrorWhole: null });
   const name = leaf(folder);
-  const at = name && /^([\\/]|[A-Za-z]:)/.test(why) ? Math.max(why.indexOf(`/${name} `), why.indexOf(`\\${name} `)) : -1;
-  if (at < 0) return set({ sendError: why, sendErrorWhole: null });
-  const shown = name + why.slice(at + 1 + name.length);
-  set({ sendError: shown, sendErrorWhole: { shown, whole: why } });
+  const at = name ? Math.max(why.indexOf(`/${name} `), why.indexOf(`\\${name} `)) : -1;
+  // A link picked is refused by where it leads: the path the engine gave ends before its reason.
+  const gave = at >= 0 ? null : /^(.+?) (?:is|holds) /.exec(why)?.[1];
+  const shown = at >= 0 ? name + why.slice(at + 1 + name.length) : gave ? leaf(gave) + why.slice(gave.length) : why;
+  set({ sendError: shown, sendErrorWhole: shown === why ? null : { shown, whole: why } });
 }
 
 /**
