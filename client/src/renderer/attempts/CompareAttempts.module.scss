@@ -1,0 +1,225 @@
+@use "../styles/mixins" as *;
+
+/* Room for four columns side by side. */
+.dialog {
+  width: min(1120px, calc(100vw - 64px));
+  max-width: none;
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  margin-bottom: var(--cs-space-md);
+}
+
+.task {
+  @include truncate;
+  font-size: var(--cs-text-base);
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.columns {
+  display: grid;
+  gap: var(--cs-space-md);
+  align-items: stretch;
+}
+
+/* One attempt: the same rows in the same places in every column, so the eye reads across. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-width: 0;
+  padding: var(--cs-space-md);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-input-bg);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+}
+
+.model {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--cs-text-primary);
+}
+
+.standing {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-text-secondary);
+  background: var(--cs-hover);
+
+  &[data-standing="working"] {
+    color: var(--cs-state-working);
+    background: color-mix(in srgb, var(--cs-state-working) 14%, transparent);
+  }
+
+  &[data-standing="needsYou"] {
+    color: var(--cs-state-waiting);
+    background: color-mix(in srgb, var(--cs-state-waiting) 14%, transparent);
+  }
+
+  &[data-standing="finished"] {
+    color: var(--cs-success-text);
+    background: color-mix(in srgb, var(--cs-success-text) 12%, transparent);
+  }
+}
+
+/* What sets it apart; empty, it keeps its height so the rows below line up across columns. */
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 20px;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--cs-space-sm);
+  border-radius: var(--cs-radius-pill);
+  font-size: var(--cs-text-tiny);
+  font-weight: 600;
+  color: var(--cs-accent-text);
+  background: var(--cs-accent-subtle);
+
+  &[data-mark="noChanges"] {
+    color: var(--cs-text-secondary);
+    background: var(--cs-hover);
+  }
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--cs-space-md);
+  row-gap: var(--cs-space-sm);
+  margin: 0;
+  font-size: var(--cs-text-small);
+
+  dt {
+    color: var(--cs-text-tertiary);
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--cs-space-sm);
+    margin: 0;
+    min-width: 0;
+    color: var(--cs-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  dd[data-ci="failed"] {
+    color: var(--cs-danger-text);
+  }
+
+  dd[data-ci="passed"] {
+    color: var(--cs-success-text);
+  }
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-small);
+}
+
+.note {
+  margin: 0;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border-left: 2px solid var(--cs-border-strong);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  @include selectable;
+}
+
+.noteBy {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.files {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.filesHead {
+  margin-bottom: 2px;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-sm);
+  min-width: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+  @include mono;
+}
+
+/* A file no other attempt touched: where this agent went its own way. */
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.only {
+  color: var(--cs-text-primary);
+
+  .dot {
+    background: var(--cs-accent);
+  }
+}
+
+.path {
+  @include truncate;
+  flex: 1;
+  min-width: 0;
+}
+
+.dir {
+  color: var(--cs-text-tertiary);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--cs-space-sm);
+  padding-top: var(--cs-space-sm);
+  border-top: 1px solid var(--cs-border);
+}

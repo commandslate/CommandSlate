@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
 
 import { mocked, SAMPLE_MACHINE, SAMPLE_STATUS } from "../../../.storybook/mocks/index.ts";
+import { ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, attemptsStore } from "../../../.storybook/samples/attempts.tsx";
 import {
   ACME,
   ARCHIVED_COORDINATOR,
@@ -772,6 +773,29 @@ export const ThreadsSectionOnlyPluginPages: Story = {
     const pages = await waitFor(() => canvasElement.querySelector('[data-pages="no-space"]') ?? Promise.reject(new Error("no pages")));
     await waitFor(() => expect(pages.querySelector('[data-action="page-issues-issues"]')).not.toBeNull());
     await expect(canvasElement.querySelector("[data-space-pages]")).toBeNull();
+  },
+};
+
+/** One task tried on three models: a single row whose line says it is ready to compare. */
+export const AttemptsReady: Story = {
+  parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS, { settings: ALL_ROWS }) }),
+  play: async ({ canvasElement }) => {
+    const task = await waitFor(() => canvasElement.querySelector<HTMLElement>("[data-attempt-task]") ?? Promise.reject(new Error("no task row")));
+    await expect(canvasElement.querySelectorAll("[data-attempt-task]")).toHaveLength(1);
+    await expect(task.textContent).toContain("Ready to compare");
+    await expect(task.querySelector('[data-action="compare-attempts"]')).not.toBeNull();
+  },
+};
+
+/** Opened, the task shows each attempt under it, named by its model. */
+export const AttemptsOpen: Story = {
+  parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS }) }),
+  play: async ({ canvasElement }) => {
+    const toggle = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-action="attempts-fold"]') ?? Promise.reject(new Error("no fold")));
+    await expect(canvasElement.querySelector("[data-attempt-task]")!.textContent).toContain("2 of 3 working");
+    await userEvent.click(toggle);
+    await waitFor(() => expect(canvasElement.querySelector('[data-attempt-fold="open"]')).not.toBeNull());
+    await expect(canvasElement.querySelector('[data-attempt-fold="open"]')!.textContent).toContain("GPT-5.5");
   },
 };
 

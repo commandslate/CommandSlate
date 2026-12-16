@@ -91,6 +91,7 @@ import {
   passes,
   reordered,
   rowId,
+  rowThreadIds,
   SPACE_THREADS_SHOWN,
   spaceRows,
   spaceShown,
@@ -100,9 +101,11 @@ import {
   threadsByMate,
   waitingOnly,
   waits,
+  type AttemptRow,
   type MateThread,
   type ThreadState,
 } from "./spaceList.ts";
+import { AttemptFold } from "./_components/AttemptFold.tsx";
 import { MateThreads } from "./_components/MateThreads.tsx";
 import { useRowLayout } from "./rowLayout.ts";
 import { archivedThreads, nestThreads, subtreeOf } from "./threadGroups.ts";
@@ -574,7 +577,7 @@ export function Sidebar() {
   useEffect(() => {
     const order: string[] = [];
     const above = hereLaid ? [...hereLaid.pinned, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
-    if (!folded) for (const row of [...above, ...shown]) order.push(row.thread.id, ...flatSubs(row.subs).map((s) => s.id));
+    if (!folded) for (const row of [...above, ...shown]) order.push(...rowThreadIds(row));
     if (showArchived) archived.forEach((t) => order.push(t.id, ...subtreeOf(t.id, subThreads).map((s) => s.id)));
     setDrawnOrder(order);
   }, [shown, hereLaid, foldedGroups, folded, archived, subThreads, showArchived]);
@@ -678,7 +681,24 @@ export function Sidebar() {
 
   // A coordinator carries its group's roll-up as primitives, so its memoised row redraws only when they change.
   // Another space's row opens that space first ([dir], not on screen); its details come from that space's last read.
-  const threadRow = (row: MateThread, dir?: string) => (
+  // A task's attempts (try1) fold into one row, each drawn as its own thread row with its sub-threads once open.
+  // Only the space on screen's: another space's task opens that space first, as its rows do.
+  const threadRow = (row: MateThread, dir?: string) =>
+    row.attempts && !dir ? (
+      <AttemptFold
+        row={row}
+        current={view === "thread" ? (threadId ?? undefined) : undefined}
+        attempt={(a) => (
+          <>
+            {plainThreadRow(a, undefined, true)}
+            <SubThreads parent={a.thread.id} subs={a.subs} />
+          </>
+        )}
+      />
+    ) : (
+      plainThreadRow(row, dir)
+    );
+  const plainThreadRow = (row: AttemptRow, dir?: string, asAttempt = false) => (
     <ThreadRow
       thread={row.thread}
       current={!dir && isCurrentThread(row.thread.id)}
@@ -690,6 +710,7 @@ export function Sidebar() {
       groupSize={row.rollup.total}
       groupWorking={row.rollup.working}
       groupNeedsYou={row.rollup.needsYou}
+      asAttempt={asAttempt}
     />
   );
   // Each space's teammates, above its threads.

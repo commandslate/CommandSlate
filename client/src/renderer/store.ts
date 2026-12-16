@@ -114,6 +114,7 @@ import { watchAsWorking } from "./sidebar/rowStatus.ts";
 import { untilDone } from "./lib/untilDone.ts";
 import { steerMode, steersFor, type Steer, type SteerMode } from "./lib/steerMode.ts";
 import { titleOf } from "./lib/title.ts";
+import { attemptsOf, newAttemptGroup, newlyReady } from "./attempts/_lib/attempts.ts";
 import { bareName, closesRequestTurn } from "./chat/_lib/steps.ts";
 import { diagnostics, redact } from "./diagnostics/diagnostics.ts";
 import type { PageId as PalettePage } from "./palette/_lib/rank.ts";
@@ -481,6 +482,8 @@ export type State = {
   sendErrorWhole: { shown: string; whole: string } | null;
   /** What the last action outside a chat came to; `n` tells one from the next. */
   notice: Notice | null;
+  /** The task (try1 attemptGroup) whose attempts the compare view shows; none while it is shut. */
+  comparing: string | null;
   /** What the slash commands this window carried out said back, by thread, oldest first. */
   cards: Record<string, CommandCard[]>;
   /** Messages typed while a thread's agent was on a turn, by thread, oldest first. */
@@ -769,6 +772,7 @@ let state: State = {
   sendError: null,
   sendErrorWhole: null,
   notice: null,
+  comparing: null,
   cards: {},
   queued: {},
   pending: {},
@@ -2528,7 +2532,14 @@ async function loadThreadList(fresh = false): Promise<void> {
     const threadList = steady(state.threadList, rows.map(watchAsWorking));
     // A first read is no move: the deck reads for itself when it opens.
     const moved = state.threadList.length > 0 && requestsMark(state.threadList) !== requestsMark(threadList);
+    // try1: once, when the last of a task's attempts stops, and only from the workspace window.
+    const ready = HOST_WINDOW && hasAttempts(state) ? newlyReady(state.threads, state.threadList, threadList) : [];
     settle({ threadList, ...rowMaps(threadList, state.spaceThreadList) });
+    for (const group of ready) {
+      const attempts = attemptsOf(state.threads, group);
+      const title = attempts[0]?.title || l10n.untitled;
+      notify("success", [l10n.attempts.ready(title, attempts.length)], undefined, { label: l10n.attempts.compare, run: () => openCompare(group) }, true, 15_000);
+    }
     relayThreads();
     if (moved) requestsMoved();
     clearTimeout(regroup);
@@ -6452,6 +6463,8 @@ export async function startThread(start: {
   /** With coordinator: a new space's first thread, from New space's composer. */
   newSpace?: boolean;
   newSpaceLayout?: RepoLayout;
+  /** try1: the other models the task is tried on, each its own thread beside the tuning's. */
+  also?: Tuning[];
 }): Promise<void> {
   const started = state.idea;
   const { text: typed, repos, files } = started;
@@ -6461,6 +6474,12 @@ export async function startThread(start: {
   const made = async () => {
     if (state.idea === started) set({ idea: { text: "", repos: [], files: [], focus: state.idea.focus } });
   };
+  // Several models: a thread on each, on this computer, never a coordinator or a mod.
+  const local = !start.environmentId || start.environmentId === "local";
+  if (start.tuning && start.also?.length && local && !start.coordinator && !start.plugin && hasAttempts(state)) {
+    await startAttempts({ text, repos, files, tunings: [start.tuning, ...start.also], made });
+    return;
+  }
   // Every mod is built in the Mod Space, made by this first ask when there is none: on this computer, on no repo of the space it was asked in.
   if (start.plugin && !isModSpace(workspaceDir) && state.status?.capabilities?.includes("modsp1")) {
     const space = await ask({ type: "ensureModSpace" }, "modSpace");
@@ -6486,6 +6505,82 @@ export async function startThread(start: {
     return;
   }
   await openThread({ title: null, text, repos, files, ...start, made });
+}
+
+/** Whether the engine gives one task to several agents and keeps one (try1). */
+export const hasAttempts = (s: State): boolean => s.status?.capabilities?.includes("try1") ?? false;
+
+/**
+ * Starts one task on several models (try1): a thread for each of
+ * [tunings], in that order, made with one attemptGroup, one name and the
+ * same brief, repos and files, so they differ only in the agent. Each tagged
+ * repo gets a worktree per attempt, whatever the checkout chip says: two
+ * agents in one checkout would write over each other. The first attempt
+ * opens; the rest start behind it. A refusal of the first is the start's
+ * own; a later one is reported and the others go on.
+ */
+async function startAttempts(start: { text: string; repos: string[]; files: string[]; tunings: Tuning[]; made: () => Promise<void> }): Promise<void> {
+  const workspaceDir = state.workspaceDir;
+  if (!workspaceDir) throw new Error(l10n.noWorkspaces);
+  const { text, tunings } = start;
+  const attemptGroup = newAttemptGroup();
+  // One name for the task: the model tells its attempts apart.
+  const named = state.status?.capabilities?.includes("name1")
+    ? await ask({ type: "nameThread", brief: text, workspaceDir, provider: tunings[0]?.provider }, "threadName").then(
+        (name) => name.title?.trim() || null,
+        () => null,
+      )
+    : null;
+  const title = named ?? titleOf(text);
+  for (const [i, tuning] of tunings.entries()) {
+    const run = openThread({
+      title,
+      text,
+      repos: start.repos,
+      files: start.files,
+      checkout: "worktree",
+      tuning,
+      attemptGroup,
+      behind: i > 0,
+      made: i === 0 ? start.made : undefined,
+    });
+    if (i === 0) {
+      await run;
+      continue;
+    }
+    await run.catch((e: unknown) => {
+      const agent = providerById(state.providers, tuning.provider);
+      const model = agent?.models.find((m) => m.id === tuning.model)?.name ?? agent?.name ?? tuning.provider;
+      reportFailure("threads", l10n.attempts.startFailed(model), e);
+    });
+  }
+}
+
+/** Opens the compare view on task [group] (try1). */
+export function openCompare(group: string): void {
+  set({ comparing: group });
+}
+
+export function closeCompare(): void {
+  set({ comparing: null });
+}
+
+/**
+ * Keeps attempt [threadId] of its task (try1): it becomes an ordinary
+ * thread and opens; the other attempts go to the Archive, their branches
+ * kept. Says so at the window's foot, naming it [model]. Rejects with the
+ * engine's reason.
+ */
+export async function keepAttempt(threadId: string, model: string): Promise<void> {
+  const workspaceDir = state.workspaceDir;
+  const thread = threadById(state.threads, threadId);
+  if (!workspaceDir || !thread?.attemptGroup) return;
+  const others = state.threads.filter((t) => t.attemptGroup === thread.attemptGroup && t.id !== threadId && !t.archivedAt).length;
+  await ask({ type: "keepAttempt", workspaceDir, threadId }, "thread");
+  set({ comparing: null });
+  await loadThreads();
+  selectThread(threadId);
+  notify("success", [l10n.attempts.kept(model, others)]);
 }
 
 /**
@@ -6638,6 +6733,8 @@ async function openThread(start: {
   teammateId?: string;
   /** tmown1, with teammateId: the teammate's claimed proposal it starts, which lets any teammate own it. */
   proposalId?: string;
+  /** try1: makes it one attempt of a task given to several agents, all made with this id. */
+  attemptGroup?: string;
 }): Promise<string> {
   const workspaceDir = state.workspaceDir;
   if (!workspaceDir) throw new Error(l10n.noWorkspaces);
@@ -6687,6 +6784,7 @@ async function openThread(start: {
       plugin: start.plugin || undefined,
       teammateId: start.teammateId || undefined,
       proposalId: (start.teammateId && start.proposalId) || undefined,
+      attemptGroup: start.attemptGroup,
       // A title from the first line that no name is coming to replace: the agent names it.
       provisionalTitle: (!named && !state.status?.capabilities?.includes("name1")) || undefined,
     },

@@ -21,11 +21,52 @@ export type Rollup = { total: number; working: number; needsYou: number };
  * sub-threads under it and their roll-up. `by` names the teammate that
  * started the thread, under whose row it is drawn whatever the filter.
  */
-export type SpaceRow =
-  | { kind: "teammate"; mate: Teammate }
-  | { kind: "thread"; thread: ThreadRecord; state: ThreadState; subs: SubNode[]; rollup: Rollup; by?: string };
+export type SpaceRow = { kind: "teammate"; mate: Teammate } | (AttemptRow & { attempts?: AttemptRow[] });
+
+/**
+ * A top-level thread row. As a task's lead (try1), its `attempts` are every
+ * open attempt of the task, itself among them, each with its own state and
+ * sub-threads; the lead's state and roll-up are then the whole task's, and
+ * its own subs are empty, for each attempt draws its own.
+ */
+export type AttemptRow = { kind: "thread"; thread: ThreadRecord; state: ThreadState; subs: SubNode[]; rollup: Rollup; by?: string };
 
 export const rowId = (row: SpaceRow): string => (row.kind === "teammate" ? row.mate.id : row.thread.id);
+
+/** Every thread a thread row draws, in the order drawn: each attempt of a task, and every sub-thread under it. */
+export const rowThreadIds = (row: MateThread): string[] => (row.attempts ?? [row]).flatMap((unit) => [unit.thread.id, ...flatSubs(unit.subs).map((t) => t.id)]);
+
+/**
+ * [rows] (sorted) with each task's open attempts (try1) folded into one row
+ * where the first of them stood: the task's state is the loudest of its
+ * attempts' (needs you, then working), and its roll-up counts every attempt
+ * past the one its state stands for, with their sub-threads, so a task
+ * counts in the list, its waits and the "show more" cap as one row that
+ * holds every attempt's news. The attempts keep the order they were started
+ * in. A task with one attempt left open is drawn as an ordinary row.
+ */
+export function foldAttempts(rows: MateThread[]): MateThread[] {
+  const tasks = new Map<string, MateThread[]>();
+  for (const row of rows) {
+    const group = row.thread.attemptGroup;
+    if (group) tasks.set(group, [...(tasks.get(group) ?? []), row]);
+  }
+  return rows.flatMap((row): MateThread[] => {
+    const task = row.thread.attemptGroup ? (tasks.get(row.thread.attemptGroup) ?? []) : [];
+    if (task.length < 2) return [row];
+    if (task[0] !== row) return [];
+    const attempts = [...task].sort((a, b) => (a.thread.createdAt ?? "").localeCompare(b.thread.createdAt ?? "") || a.thread.id.localeCompare(b.thread.id));
+    const many = (state: ThreadState) => attempts.filter((a) => a.state === state).length;
+    const state: ThreadState = many("needsYou") > 0 ? "needsYou" : many("working") > 0 ? "working" : "recent";
+    const sum = (pick: (r: Rollup) => number) => attempts.reduce((n, a) => n + pick(a.rollup), 0);
+    const rollup: Rollup = {
+      total: sum((r) => r.total) + attempts.length - 1,
+      working: sum((r) => r.working) + many("working") - Number(state === "working"),
+      needsYou: sum((r) => r.needsYou) + many("needsYou") - Number(state === "needsYou"),
+    };
+    return [{ ...row, state, subs: [], rollup, attempts: attempts.map(({ attempts: _, ...a }) => a) }];
+  });
+}
 
 const RANK: Record<ThreadState, number> = { needsYou: 0, working: 1, recent: 2 };
 const when = (t: ThreadRecord) => t.lastActiveAt ?? t.createdAt ?? "";
@@ -87,7 +128,7 @@ export function spaceRows(threads: ThreadRecord[], team: Teammate[], stateOf: (t
   // A thread on a turn goes over even the pinned ones, so what is running is always at the top.
   const tier = (row: (typeof rows)[number]) => (row.state === "working" ? 0 : row.thread.pinned ? 1 : 2);
   rows.sort((a, b) => tier(a) - tier(b) || rank(a) - rank(b) || when(b.thread).localeCompare(when(a.thread)));
-  return [...team.map((mate) => ({ kind: "teammate" as const, mate })), ...rows];
+  return [...team.map((mate) => ({ kind: "teammate" as const, mate })), ...foldAttempts(rows)];
 }
 
 /**
@@ -103,8 +144,13 @@ export function spaceRows(threads: ThreadRecord[], team: Teammate[], stateOf: (t
 export function idleThreads(rows: SpaceRow[], scope: { current?: string; by?: string } = {}): ThreadRecord[] {
   const quiet = (thread: ThreadRecord, state: ThreadState) => state === "recent" && !thread.pinned && thread.id !== scope.current;
   const allQuiet = (subs: SubNode[]): boolean => subs.every((node) => quiet(node.thread, node.state) && allQuiet(node.subs));
+  // A task's attempts (try1) are weighed one by one, as the rows they are.
   return rows.flatMap((row) =>
-    row.kind === "thread" && (scope.by === undefined || row.by === scope.by) && quiet(row.thread, row.state) && allQuiet(row.subs) ? [row.thread] : [],
+    row.kind !== "thread"
+      ? []
+      : (row.attempts ?? [row]).flatMap((unit) =>
+          (scope.by === undefined || unit.by === scope.by) && quiet(unit.thread, unit.state) && allQuiet(unit.subs) ? [unit.thread] : [],
+        ),
   );
 }
 

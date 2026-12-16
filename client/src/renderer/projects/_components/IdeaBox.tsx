@@ -6,12 +6,12 @@ import { extensionOf } from "../../chat/_lib/attachments.ts";
 import { l10n } from "../../l10n.ts";
 import { AccessChip } from "../../providers/AccessPicker.tsx";
 import { ModelPicker } from "../../providers/ModelPicker.tsx";
-import { ask, attachToIdea, fileOnDisk, getState, makeProject, pickFiles, preflightRemoteThread, type RepoLayout, setIdea, setSpaceDefaultEnvironment, startThread, useStore, type CheckoutMode } from "../../store.ts";
+import { ask, attachToIdea, fileOnDisk, getState, hasAttempts, makeProject, pickFiles, preflightRemoteThread, type RepoLayout, setIdea, setSpaceDefaultEnvironment, startThread, useStore, type CheckoutMode } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { Note, Refusal, Spacer } from "../../ui/Text.tsx";
 import { HINT_FOCUS_IDLE, hintFocus } from "../_lib/hintFocus.ts";
-import type { Tuning } from "../../providers/providers.ts";
+import type { Tuning, TuningPick } from "../../providers/providers.ts";
 import { useHubTuning } from "../_lib/hubTuning.ts";
 import { candidates, completed, mentionAt, mentionEndingAt, mentionSpans, newFolderName, without, type Mention } from "../../lib/mention.ts";
 import { leaf } from "../../lib/paths.ts";
@@ -68,7 +68,15 @@ export function IdeaBox(props: {
   const [layout, setLayout] = useState<RepoLayout>("repos");
   const idea = useStore((s) => s.idea);
   const providers = useStore((s) => s.providers);
-  const [tuning, pickTuning] = useHubTuning(providers);
+  const [tuning, pickHubTuning] = useHubTuning(providers);
+  // try1: the other models the task is also tried on, each a thread of its own; the pick is the first.
+  const [also, setAlso] = useState<Tuning[]>([]);
+  const attemptsServed = useStore(hasAttempts);
+  // The pick moved onto a model also tried leaves it one attempt, not two.
+  const pickTuning = (pick: TuningPick) => {
+    pickHubTuning(pick);
+    if (pick.provider || pick.model) setAlso((was) => was.filter((t) => !(t.provider === (pick.provider ?? tuning?.provider) && t.model === (pick.model ?? tuning?.model))));
+  };
   // Every new box starts on a worktree; Main checkout is a choice made for the one thread.
   const [checkout, setCheckout] = useState<CheckoutMode>("worktree");
   const [mention, setMention] = useState<Mention | null>(null);
@@ -280,6 +288,9 @@ export function IdeaBox(props: {
     if (workspaceDir) void setSpaceDefaultEnvironment(workspaceDir, envId);
   };
 
+  // try1: several models start plain threads on this computer; a coordinator, a mod or another computer takes one.
+  const canTryMany = attemptsServed && !noRepos && !coordinate && !makesPlugin && selectedEnv === "local";
+  const triesMany = canTryMany && also.length > 0;
   // Not while a folder an `@` is making is still to be tagged.
   const canStart = idea.text.trim() !== "" && !starting && creating === null;
   const startOn = async (targetEnvId: string) => {
@@ -319,8 +330,8 @@ export function IdeaBox(props: {
         return;
       }
     }
-    startThread({ checkout, tuning, coordinator: coordinate, plugin: makesPlugin, environmentId: targetEnvId }).then(
-      () => (setStarting(false), setCoordinate(null), setPlugin(null)),
+    startThread({ checkout, tuning, coordinator: coordinate, plugin: makesPlugin, environmentId: targetEnvId, also: triesMany ? also : undefined }).then(
+      () => (setStarting(false), setCoordinate(null), setPlugin(null), setAlso([])),
       (e: Error) => (setRefused(e.message), setStarting(false)),
     );
   };
@@ -482,7 +493,7 @@ export function IdeaBox(props: {
           <Spacer />
           {/* The workspace's tool approval, the same one the model picker's foot holds; a new project has no workspace yet. */}
           {!newProject && <AccessChip />}
-          <ModelPicker access={!newProject} tuning={tuning} onPick={pickTuning} />
+          <ModelPicker access={!newProject} tuning={tuning} onPick={pickTuning} also={also} onAlso={canTryMany ? setAlso : undefined} />
         </div>
         {/* On its own line, so a long reason (git's own words from another computer) is read whole. */}
         {refused && (
@@ -515,7 +526,8 @@ export function IdeaBox(props: {
       {!noRepos && (
         <div className={styles.where}>
           {/* Untagged there is nothing to check out; the first tag brings it. */}
-          {idea.repos.length > 0 && <CheckoutPicker mode={checkout} onChange={setCheckout} />}
+          {/* Tried on several models, each attempt gets a worktree of its own: there is no checkout to choose. */}
+          {idea.repos.length > 0 && !triesMany && <CheckoutPicker mode={checkout} onChange={setCheckout} />}
           <EnvironmentPicker environments={environments} selected={selectedEnv} onChange={pickEnvironment} />
           {/* Shown in an empty space too: the coordinator asks for the projects' names and makes them. */}
           <CoordinateChip on={coordinate} onChange={setCoordinate} />

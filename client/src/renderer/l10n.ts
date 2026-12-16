@@ -2162,6 +2162,58 @@ export const l10n = {
     filesReference: "Leave them",
   },
   /** The operator's own groups of threads in a space's list (tgrp1), such as "Upcoming" or "Current". */
+  /** One task given to several agents at once, then compared and one kept (try1). */
+  attempts: {
+    /** A model's number among the ones a task is tried on, in the model picker. */
+    attemptNumber: (n: number) => `Attempt ${n}`,
+    /** The model picker's line, before a second model is added. */
+    pickerHint: "Shift-click another model to try this on both",
+    pickerMany: (n: number) => `Tried on ${n} models, a thread and worktree each, to compare after`,
+    /** Takes the other models off, back to one thread. */
+    pickerOne: "Just one",
+    /** The model chip once several are picked. */
+    chip: (n: number) => `${n} models`,
+    /** The sidebar row a task's attempts fold into. */
+    foldAttempts: (n: number) => `${n} attempts`,
+    foldWorking: (working: number, n: number) => `${working} of ${n} working`,
+    foldNeedsYou: "One needs you",
+    foldReady: "Ready to compare",
+    showAttempts: "Show the attempts",
+    hideAttempts: "Hide the attempts",
+    compare: "Compare",
+    dialogTitle: "Compare attempts",
+    dialogLead: (n: number) => `One brief, ${n} agents, each on its own branch. Keep the one you want: the others go to the Archive with their branches.`,
+    standing: { working: "Working", needsYou: "Needs you", finished: "Finished", stopped: "Stopped" },
+    marks: { smallest: "Smallest change", cheapest: "Cheapest", checksPass: "Checks pass", noChanges: "No changes" },
+    changes: "Changes",
+    commits: (n: number) => (n === 1 ? "1 commit" : `${n} commits`),
+    uncommitted: (n: number) => `${n} uncommitted`,
+    checks: "Checks",
+    noChecks: "None read",
+    ciState: { failed: "Failing", running: "Running", pending: "Pending", passed: "Passing", skipped: "Skipped" },
+    cost: "Cost",
+    costUnknown: "Not reported",
+    tokens: (n: string) => `${n} tokens`,
+    files: (n: number) => (n === 1 ? "1 file" : `${n} files`),
+    onlyThisOne: "Only this attempt changed it",
+    filesMore: (n: number) => `${n} more`,
+    filesReading: "Reading its files…",
+    noFiles: "No files changed yet",
+    note: "Its agent says",
+    open: "Open",
+    openTitle: "Open this attempt's thread: its chat, diff and review",
+    keep: "Keep this one",
+    stillWorkingTitle: "Keep this attempt now?",
+    stillWorking: (names: string[]) => `${listed.format(names)} ${names.length === 1 ? "is" : "are"} still working. Keeping this one sends the others to the Archive and stops their runs; their branches stay.`,
+    keepAnyway: "Keep it",
+    kept: (model: string, others: number) =>
+      `Kept the ${model} attempt. ${others === 1 ? "The other is" : `The other ${others} are`} in the Archive, branches kept.`,
+    keepFailed: "Could not keep that attempt",
+    /** Said once, when the last of a task's attempts stops working. */
+    ready: (title: string, n: number) => `All ${n} attempts at “${title}” have stopped.`,
+    startFailed: (model: string) => `Could not start the ${model} attempt`,
+    gone: "These attempts are no longer open.",
+  },
   threadGroup: {
     /** A group's right-click: an empty thread made in the group. */
     newThread: "New thread",

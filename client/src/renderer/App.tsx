@@ -27,6 +27,7 @@ import { Sized } from "./shell/Sized.tsx";
 import { ThreadPanel } from "./shell/ThreadPanel.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { MoveThreadQuestion } from "./thread/_components/MoveThreadDialog.tsx";
+import { CompareAttempts } from "./attempts/CompareAttempts.tsx";
 import { ThemeStack } from "./theme-stack/ThemeStack.tsx";
 import {
   closeFlyout,
@@ -173,6 +174,7 @@ function Screen(props: { firstRun: ReturnType<typeof pendingSteps>; welcome: boo
       <OutsideApprovalQuestion />
       <OperatorConfirmQuestion />
       <MoveThreadQuestion />
+      <CompareAttempts />
       <PluginRuntimes />
       </div>
     </>
