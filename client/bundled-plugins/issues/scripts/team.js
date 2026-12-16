@@ -71,7 +71,7 @@ const proposalOfPage = (page) => (typeof page === "string" && page.startsWith("c
 
 // ---- the tool
 
-const kindWord = { team: "team key or name", repo: "repository as owner/repo", project: "project key" };
+const kindWord = { team: "team key or name", repo: "repository as owner/repo", project: "project key", gitlab: "project as group/project" };
 
 /** The connection [asked] names among [ready]: by id, provider or label; the only one when it names none. */
 function trackerNamed(ready, asked) {
@@ -298,7 +298,7 @@ async function fileProposal(dir, proposal, asked) {
     const names = proposal.labels.map((l) => l.toLowerCase());
     labelIds = names.length ? (await labelsOf(id, teamId).catch(() => [])).filter((l) => names.includes(String(l.name).toLowerCase())).map((l) => l.id) : [];
   }
-  const priority = provider === "github" ? 0 : Math.max(0, Math.min(4, Math.trunc(Number(asked?.priority ?? proposal.priority) || 0)));
+  const priority = isOpenClosed(provider) ? 0 : Math.max(0, Math.min(4, Math.trunc(Number(asked?.priority ?? proposal.priority) || 0)));
   let issue;
   try {
     issue = await createIssue(id, { teamId, title, description: String(asked?.description ?? proposal.description), priority, labelIds });
@@ -419,7 +419,7 @@ async function handOffText(dir) {
       }
     }
     const teams = TEAM.teams[id];
-    const kind = kindWord[kindOfProvider(c.provider)];
+    const kind = c.provider === "gitlab" ? kindWord.gitlab : kindWord[kindOfProvider(c.provider)];
     const list =
       teams === "failed" || !teams.length
         ? `a ${kind}`
@@ -432,7 +432,7 @@ async function handOffText(dir) {
     `HANDING WORK ON - AS A TICKET. The workspace is connected to ${trackers} through the Issues mod, so you hand work on as a ticket the developer approves, never as a thread. Once a piece you scoped is concrete, or they ask you to file it, call the propose_ticket tool (mcp__commandslate-mcp__propose_ticket) once, at the end of your turn.`,
     "Where you can file, and what \"team\" takes there:",
     ...where,
-    'priority (optional): 0 none, 1 urgent, 2 high, 3 medium, 4 low; GitHub ignores it. labels (optional): existing label names only; others are dropped, none created. repos: every repo that needs changes, by name, main one first. You can read all of the workspace\'s repos: before proposing, search them (READMEs, then the code) for where the work lands, and name the repos where you found code that has to change - a client that only reads a changed API is not one unless it must change too. Include every repo the developer names with @ and look there first. Leave repos out only when searching settles nothing, and the repos the team\'s threads worked in before are picked. description: Markdown - the goal, what you agreed, the files that matter, and how to tell it is done.',
+    'priority (optional): 0 none, 1 urgent, 2 high, 3 medium, 4 low; GitHub and GitLab ignore it. labels (optional): existing label names only; others are dropped, none created. repos: every repo that needs changes, by name, main one first. You can read all of the workspace\'s repos: before proposing, search them (READMEs, then the code) for where the work lands, and name the repos where you found code that has to change - a client that only reads a changed API is not one unless it must change too. Include every repo the developer names with @ and look there first. Leave repos out only when searching settles nothing, and the repos the team\'s threads worked in before are picked. description: Markdown - the goal, what you agreed, the files that matter, and how to tell it is done.',
     ...(await repoLines()),
     "The developer sees the proposal as a card with Create and Edit; nothing is filed until they press one. A thread they start from the ticket works in the repos you named. One call files one ticket, never more: one idea is one ticket, however large and however many repos it spans, because a chain of tickets is a chain of merges that must land in order. If the developer's message really holds two unrelated ideas, propose the first and say the second is next. Introduce the ticket in a sentence without repeating the description. Each developer message begins with your tickets and their status.",
   ];

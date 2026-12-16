@@ -2,8 +2,8 @@
   "format": "commandslate.plugin/1",
   "id": "issues",
   "name": "Issues",
-  "version": "1.6.0",
-  "description": "Your Linear, Jira and GitHub issues, with threads and status rules.",
+  "version": "1.7.0",
+  "description": "Your Linear, Jira, GitHub and GitLab issues, with threads and status rules.",
   "author": "CommandSlate",
   "homepage": "https://commandslate.ai",
   "icon": { "lucide": "ticket", "material": "confirmation_number", "phosphor": "ticket" },
@@ -13,6 +13,7 @@
     "scripts/adf.js",
     "scripts/linear.js",
     "scripts/github.js",
+    "scripts/gitlab.js",
     "scripts/jira.js",
     "scripts/trackers.js",
     "scripts/rules.js",
@@ -23,7 +24,7 @@
     "scripts/asks.js"
   ],
   "permissions": {
-    "hosts": ["api.commandslate.ai", "api.linear.app", "api.github.com", "api.atlassian.com", "*.atlassian.net"],
+    "hosts": ["api.commandslate.ai", "api.linear.app", "api.github.com", "gitlab.com", "api.atlassian.com", "*.atlassian.net"],
     "secrets": true,
     "oauth": true,
     "threads": "write",
@@ -73,9 +74,9 @@
             },
             "team": {
               "type": "string",
-              "description": "The team key or name (Linear), project key (Jira) or owner/repo (GitHub), as your brief lists them."
+              "description": "The team key or name (Linear), project key (Jira), owner/repo (GitHub) or group/project (GitLab), as your brief lists them."
             },
-            "priority": { "type": "integer", "minimum": 0, "maximum": 4, "description": "0 none, 1 urgent, 2 high, 3 medium, 4 low. GitHub ignores it." },
+            "priority": { "type": "integer", "minimum": 0, "maximum": 4, "description": "0 none, 1 urgent, 2 high, 3 medium, 4 low. GitHub and GitLab ignore it." },
             "labels": { "type": "array", "items": { "type": "string" }, "description": "Existing label names only; others are dropped." },
             "repos": {
               "type": "array",
@@ -89,13 +90,13 @@
       },
       {
         "name": "get_ticket",
-        "description": "Read a Linear, Jira or GitHub ticket (a GitHub issue's key is `owner/repo#123`) through the operator's Issues integration: its title, status, description, latest comments, assignee, link, and the statuses it can move to (\"canMoveTo\"). Use this rather than any tracker MCP server or token - none is needed, and none should be looked for. A \"notConnected\" status means the tracker is not connected in Issues: tell the operator, and do not try another way in.",
+        "description": "Read a Linear, Jira, GitHub or GitLab ticket (a GitHub issue's key is `owner/repo#123`, a GitLab one's `group/project#123`) through the operator's Issues integration: its title, status, description, latest comments, assignee, link, and the statuses it can move to (\"canMoveTo\"). Use this rather than any tracker MCP server or token - none is needed, and none should be looked for. A \"notConnected\" status means the tracker is not connected in Issues: tell the operator, and do not try another way in.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "key": {
               "type": "string",
-              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub issue, \"owner/repo#123\". Leave out for the thread's own ticket."
+              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub or GitLab issue, \"owner/repo#123\" or \"group/sub/project#123\". Leave out for the thread's own ticket."
             }
           }
         },
@@ -103,13 +104,13 @@
       },
       {
         "name": "update_ticket_status",
-        "description": "Move a Linear, Jira or GitHub ticket to another status by name - one from get_ticket's \"canMoveTo\". Leave out `key` for this thread's own ticket, which moves without asking; any other ticket asks the operator first and BLOCKS until they answer. Jira moves only along its workflow; a GitHub issue is Open or Closed. Never close this thread's own ticket (merging its work does), and when the work is ready to look at, call ticket_ready_for_review instead. The result's summary says what happened; on \"failed\" or \"uncertain\", read the ticket before retrying.",
+        "description": "Move a Linear, Jira, GitHub or GitLab ticket to another status by name - one from get_ticket's \"canMoveTo\". Leave out `key` for this thread's own ticket, which moves without asking; any other ticket asks the operator first and BLOCKS until they answer. Jira moves only along its workflow; a GitHub or GitLab issue is Open or Closed. Never close this thread's own ticket (merging its work does), and when the work is ready to look at, call ticket_ready_for_review instead. The result's summary says what happened; on \"failed\" or \"uncertain\", read the ticket before retrying.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "key": {
               "type": "string",
-              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub issue, \"owner/repo#123\". Leave out for the thread's own ticket."
+              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub or GitLab issue, \"owner/repo#123\" or \"group/sub/project#123\". Leave out for the thread's own ticket."
             },
             "status": {
               "type": "string",
@@ -122,13 +123,13 @@
       },
       {
         "name": "comment_on_ticket",
-        "description": "Post a comment on a Linear, Jira or GitHub ticket, as the operator. Write it in Markdown; it shows properly in all three trackers. Leave out `key` for this thread's own ticket, which is commented on without asking; any other ticket asks the operator first and BLOCKS until they answer, and if they decline nothing is posted. A teammate comments only on an issue that asked it for a turn, without asking, and names it with `key`. Keep comments short and useful to the people who read the ticket: what changed, what is left, what needs a decision. Resolves with JSON: status \"ok\", \"declined\", \"notFound\", \"ambiguous\", \"notConnected\" (tell the operator to connect it in Issues), \"failed\" or \"uncertain\" (it may have been posted - read the ticket with get_ticket before posting again).",
+        "description": "Post a comment on a Linear, Jira, GitHub or GitLab ticket, as the operator. Write it in Markdown; it shows properly in all four trackers. Leave out `key` for this thread's own ticket, which is commented on without asking; any other ticket asks the operator first and BLOCKS until they answer, and if they decline nothing is posted. A teammate comments only on an issue that asked it for a turn, without asking, and names it with `key`. Keep comments short and useful to the people who read the ticket: what changed, what is left, what needs a decision. Resolves with JSON: status \"ok\", \"declined\", \"notFound\", \"ambiguous\", \"notConnected\" (tell the operator to connect it in Issues), \"failed\" or \"uncertain\" (it may have been posted - read the ticket with get_ticket before posting again).",
         "inputSchema": {
           "type": "object",
           "properties": {
             "key": {
               "type": "string",
-              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub issue, \"owner/repo#123\". Leave out for the thread's own ticket."
+              "description": "The ticket key, e.g. \"ENG-123\", \"PROJ-12\" or, for a GitHub or GitLab issue, \"owner/repo#123\" or \"group/sub/project#123\". Leave out for the thread's own ticket."
             },
             "body": {
               "type": "string",
@@ -141,7 +142,7 @@
       },
       {
         "name": "list_my_tickets",
-        "description": "The open Linear, Jira and GitHub tickets assigned to the operator, across every tracker connected in Issues, newest activity first: key, title, status, link and workspace for each. Read-only.",
+        "description": "The open Linear, Jira, GitHub and GitLab tickets assigned to the operator, across every tracker connected in Issues, newest activity first: key, title, status, link and workspace for each. Read-only.",
         "inputSchema": { "type": "object", "properties": {} },
         "for": ["thread", "worker"]
       },

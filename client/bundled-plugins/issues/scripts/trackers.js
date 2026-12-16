@@ -26,7 +26,7 @@ const LOST_CREATE_MINUTES = 5;
 /** The most of a description the shared cache keeps; the pane reads the rest. */
 const CACHED_DESCRIPTION_CHARS = 8000;
 
-const PROVIDERS = { linear: Linear, github: GitHub, jira: Jira };
+const PROVIDERS = { linear: Linear, github: GitHub, gitlab: GitLab, jira: Jira };
 
 /** Something changed that the page shows: it draws again. */
 const changes = new Set();
@@ -266,7 +266,7 @@ const connectionIds = () => T.connections.map(connectionId);
 
 /** A tracker's name as the operator knows it (`Linear`), else its id. */
 function providerName(provider) {
-  return T.providers.find((p) => p.id === provider)?.name ?? { linear: "Linear", github: "GitHub", jira: "Jira" }[provider] ?? provider;
+  return T.providers.find((p) => p.id === provider)?.name ?? { linear: "Linear", github: "GitHub", gitlab: "GitLab", jira: "Jira" }[provider] ?? provider;
 }
 
 // ---- workspace files
@@ -554,7 +554,7 @@ async function writeWithToken(id, call) {
 async function connect(providerId, dir) {
   await load();
   if (!T.providers.length) await loadProviders();
-  const p = T.providers.find((x) => x.id === providerId && ["linear", "jira", "github"].includes(x.id));
+  const p = T.providers.find((x) => x.id === providerId && ["linear", "jira", "github", "gitlab"].includes(x.id));
   T.error = null;
   if (!p || p.redirectUri !== `http://127.0.0.1:${OAUTH_PORT}${p.redirectPath}` || !p.redirectPath.startsWith("/")) {
     T.error = NOT_SET_UP;
@@ -754,16 +754,19 @@ function detailOf(issue) {
   return withToken(issue.connectionId, (c, token) => PROVIDERS[c.provider].detail(token, issue.id, issue.description ?? null));
 }
 
-/** The comments of [issue] before [cursor], a detail's `olderComments`. GitHub's detail holds its latest ten and no earlier page. */
+/** GitHub and GitLab: an issue is Open or Closed, with no priority and no earlier comment pages. */
+const isOpenClosed = (provider) => provider === "github" || provider === "gitlab";
+
+/** The comments of [issue] before [cursor], a detail's `olderComments`. A GitHub or GitLab detail holds its latest ten and no earlier page. */
 function olderCommentsOf(issue, cursor) {
   if (!issue?.connectionId || typeof issue.id !== "string") return Promise.reject(refusal("unavailable"));
-  return withToken(issue.connectionId, (c, token) => (c.provider === "github" ? { comments: [], older: null } : PROVIDERS[c.provider].olderComments(token, issue.id, cursor)));
+  return withToken(issue.connectionId, (c, token) => (isOpenClosed(c.provider) ? { comments: [], older: null } : PROVIDERS[c.provider].olderComments(token, issue.id, cursor)));
 }
 
 // ---- writes
 
-/** [teamId]'s statuses on [id] (a GitHub repo is Open and Closed). */
-const statesOf = (id, teamId) => withToken(id, (c, token) => (c.provider === "github" ? GitHub.states() : PROVIDERS[c.provider].states(token, teamId)));
+/** [teamId]'s statuses on [id] (a GitHub repo or GitLab project is Open and Closed). */
+const statesOf = (id, teamId) => withToken(id, (c, token) => (isOpenClosed(c.provider) ? PROVIDERS[c.provider].states() : PROVIDERS[c.provider].states(token, teamId)));
 
 /** Where [issue] can move now. Any team state on Linear, by position; the workflow's transitions on Jira. */
 function moveTargetsOf(issue) {
@@ -772,7 +775,7 @@ function moveTargetsOf(issue) {
   return withToken(issue.connectionId, (c, token) => {
     if (c.provider === "linear") return team ? Linear.states(token, team) : [];
     if (c.provider === "jira") return Jira.moveTargets(token, issue.id);
-    return GitHub.states();
+    return PROVIDERS[c.provider].states();
   });
 }
 
@@ -883,6 +886,7 @@ async function homeOf(id, teamId) {
     const at = teamId ? teamId.indexOf("/") : -1;
     return at > 0 ? `https://github.com/${teamId.slice(0, at)}/${teamId.slice(at + 1)}/issues` : "https://github.com/issues/created";
   }
+  if (provider === "gitlab") return teamId ? `https://gitlab.com/${teamId}/-/issues` : "https://gitlab.com/dashboard/issues";
   const { issues } = await readCache();
   const url = (Array.isArray(issues[id]) ? issues[id][0]?.url : null) ?? "";
   // `https://site.atlassian.net/browse/ENG-1` → its site; `https://linear.app/org/issue/…` → its organisation.
