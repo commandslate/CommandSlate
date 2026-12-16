@@ -5118,11 +5118,6 @@ export const l10n = {
     eventSpan: (title: string, first: string, last: string) => `${title}, ${first} – ${last}`,
     noEvents: "No events on this day.",
   },
-  /** Sub-threads nested under their parent wherever it is drawn in the sidebar. */
-  subThreadNesting: {
-    /** The mark on a sub-thread archived alone, still drawn under its open parent. */
-    archived: "Archived",
-  },
   /** LAN environments: running threads on another computer on the local network (env1). */
   environments: {
     title: "Environments",

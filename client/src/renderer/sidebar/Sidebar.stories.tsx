@@ -294,8 +294,8 @@ export const BotCloseIdleThreads: Story = {
 /**
  * A coordinator Scoper started, under Scoper's row with its sub-threads
  * nested two levels deep and its roll-up saying one needs you; it ranks
- * after the thread on a turn. A sub-thread archived alone stays under its open parent, dimmed
- * and marked Archived. Folding Scoper's threads still leaves the one that
+ * after the thread on a turn. A sub-thread archived alone leaves it for the
+ * Archive. Folding Scoper's threads still leaves the one that
  * waits; the Needs you chip lists it with its whole group.
  */
 export const BotCoordinatorNested: Story = {
@@ -312,9 +312,8 @@ export const BotCoordinatorNested: Story = {
     await expect(top).toEqual(["t-rate-limit", BOT_COORDINATOR.id, "t-retry"]);
     const group = under?.querySelector(`[data-group="${BOT_COORDINATOR.id}"]`);
     await expect(group?.querySelector('[data-group="t-bot-index"] [data-thread="t-bot-index-ranker"]')).not.toBeNull();
-    await expect(group?.querySelector('[data-thread="t-bot-spike"]')?.hasAttribute("data-archived")).toBe(true);
+    await expect(under?.querySelector('[data-thread="t-bot-spike"]')).toBeNull();
     await expect(under?.querySelector(`[data-group-rollup="${BOT_COORDINATOR.id}"]`)?.textContent).toBe("1 needs you");
-    await expect(canvasElement.querySelector('[data-archive] [data-thread="t-bot-spike"]')).toBeNull();
   },
 };
 
@@ -342,8 +341,6 @@ export const ArchiveNested: Story = {
     const coordinator = archive?.querySelector(`[data-group="${ARCHIVED_COORDINATOR.id}"]`);
     await expect(coordinator?.querySelector('[data-group="t-old-invoices"] [data-thread="t-old-invoice-fonts"]')).not.toBeNull();
     await expect(coordinator?.querySelector(':scope > [data-thread="t-old-dunning"]')).not.toBeNull();
-    // In the Archive every row is archived, so none is marked as one.
-    await expect(archive?.querySelector("[data-archived]")).toBeNull();
   },
 };
 

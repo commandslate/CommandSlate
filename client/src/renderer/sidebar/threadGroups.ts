@@ -33,14 +33,15 @@ const newest = (a: ThreadRecord, b: ThreadRecord) => (b.lastActiveAt ?? b.create
 /**
  * The parent [thread] is drawn under among [byId], or none for a row of its
  * own. A sub-thread rides under its parent wherever the parent is drawn, at
- * any depth: an archived one under its open parent too (dimmed there, never
- * in the Archive apart from it). Only an open one whose parent is archived,
- * which the engine restores with its subtree, stands as a row in the list
- * until then; so does one whose parent is gone, or whose parents loop.
+ * any depth, while the two are both open or both archived. One archived
+ * alone leaves its open parent for a row of its own in the Archive; an open
+ * one whose parent is archived, which the engine restores with its subtree,
+ * stands as a row in the list until then. So does one whose parent is gone,
+ * or whose parents loop.
  */
 function parentOf(thread: ThreadRecord, byId: ReadonlyMap<string, ThreadRecord>): ThreadRecord | undefined {
   const parent = thread.parentId ? byId.get(thread.parentId) : undefined;
-  if (!parent || (parent.archivedAt && !thread.archivedAt)) return undefined;
+  if (!parent || !parent.archivedAt !== !thread.archivedAt) return undefined;
   const seen = new Set([thread.id]);
   for (let up: ThreadRecord | undefined = parent; up?.parentId; up = byId.get(up.parentId)) {
     if (seen.has(up.id)) return undefined;

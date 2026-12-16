@@ -9,9 +9,10 @@ export type ThreadState = "needsYou" | "working" | "recent";
 
 /**
  * A sub-thread under its parent's row, with its own sub-threads under it,
- * at any depth. An archived one stays under its open parent, dimmed.
+ * at any depth. An open parent's are open and an archived one's archived:
+ * one archived alone goes to the Archive (nestThreads).
  */
-export type SubNode = { thread: ThreadRecord; state: ThreadState; archived: boolean; subs: SubNode[] };
+export type SubNode = { thread: ThreadRecord; state: ThreadState; subs: SubNode[] };
 
 /** A parent's roll-up: its open sub-threads at every depth, how many work and how many wait on the operator. */
 export type Rollup = { total: number; working: number; needsYou: number };
@@ -30,11 +31,10 @@ export const rowId = (row: SpaceRow): string => (row.kind === "teammate" ? row.m
 const RANK: Record<ThreadState, number> = { needsYou: 0, working: 1, recent: 2 };
 const when = (t: ThreadRecord) => t.lastActiveAt ?? t.createdAt ?? "";
 
-/** [subs]' roll-up: every open sub-thread under them, at any depth. Archived ones are not counted. */
+/** [subs]' roll-up: every sub-thread under them, at any depth. */
 export function rollupOf(subs: SubNode[]): Rollup {
   const out: Rollup = { total: 0, working: 0, needsYou: 0 };
   const visit = (node: SubNode) => {
-    if (node.archived) return;
     out.total++;
     if (node.state === "working") out.working++;
     if (node.state === "needsYou") out.needsYou++;
@@ -53,7 +53,6 @@ export const waitingCount = (row: SpaceRow): number => (row.kind === "thread" ? 
 /** [subs] cut down to the sub-threads that wait on the operator and the ones that lead to them. */
 export function waitingOnly(subs: SubNode[]): SubNode[] {
   return subs.flatMap((node) => {
-    if (node.archived) return [];
     const under = waitingOnly(node.subs);
     return node.state === "needsYou" || under.length > 0 ? [{ ...node, subs: under }] : [];
   });
@@ -68,15 +67,15 @@ export const flatSubs = (subs: SubNode[]): ThreadRecord[] => subs.flatMap((node)
  * pinned ones, then by state (needs you, the rest), newest first within
  * each; a thread with a sub-thread
  * that needs the operator ranks as needing them. Archived threads are left
- * to the Archive; a sub-thread rides under its parent at any depth, an
- * archived one too (nestThreads). A thread one of the teammates started
+ * to the Archive, a sub-thread archived alone too; an open one rides under
+ * its parent at any depth (nestThreads). A thread one of the teammates started
  * carries its id as `by`, unless it is pinned: a pin keeps it in the list.
  */
 export function spaceRows(threads: ThreadRecord[], team: Teammate[], stateOf: (thread: ThreadRecord) => ThreadState): SpaceRow[] {
   const mates = new Set(team.map((m) => m.id));
   const byOf = (thread: ThreadRecord) => (!thread.pinned && thread.fromTeammate && mates.has(thread.fromTeammate.id) ? { by: thread.fromTeammate.id } : {});
   const { top, subThreads } = nestThreads(threads);
-  const node = (thread: ThreadRecord): SubNode => ({ thread, state: stateOf(thread), archived: !!thread.archivedAt, subs: (subThreads.get(thread.id) ?? []).map(node) });
+  const node = (thread: ThreadRecord): SubNode => ({ thread, state: stateOf(thread), subs: (subThreads.get(thread.id) ?? []).map(node) });
   const rows = top
     .filter((thread) => !thread.archivedAt)
     .map((thread) => {
