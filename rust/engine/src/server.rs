@@ -1698,6 +1698,7 @@ impl Engine {
             | "renameThread"
             | "archiveThread"
             | "pinThread"
+            | "keepAttempt"
             | "threadGroups"
             | "createThreadGroup"
             | "renameThreadGroup"
@@ -2178,7 +2179,7 @@ impl Engine {
             "pullRequests" | "pullRequestLog" | "pullRequestComments" => self.pull_requests(cid, kind, m, rid).await,
             "runTargets" | "runList" | "runStart" | "runStop" | "runRestart" | "runDismiss" => self.run_tools(cid, kind, m, rid).await,
             "sendToThread" => self.send_to_thread(cid, m, rid).await,
-            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "setLandOrder" | "setCoordinator" | "setThreadProvider" => {
+            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "keepAttempt" | "setLandOrder" | "setCoordinator" | "setThreadProvider" => {
                 self.write_thread(cid, kind, m, rid).await
             }
             "threadGroups" | "createThreadGroup" | "renameThreadGroup" | "deleteThreadGroup" | "moveThreadGroup" | "setThreadGroup"
@@ -3500,6 +3501,14 @@ impl Engine {
         let branch = field("branch");
         // The chat the thread had on another harness does not outlive the move.
         let moved_to = (kind == "setThreadProvider").then(|| provider.clone().unwrap_or_default());
+        // try1: one attempt of a task given to several agents; checked before anything is made.
+        let attempt_group = field("attemptGroup").map(|g| g.trim().to_string()).filter(|g| !g.is_empty());
+        if attempt_group.as_ref().is_some_and(|g| g.chars().count() > threads::ATTEMPT_GROUP_MAX) {
+            let st = self.state.locked();
+            let why = format!("attemptGroup is longer than {} characters", threads::ATTEMPT_GROUP_MAX);
+            self.reply(&st, cid, coded_error(&rid, ERROR_BAD_REQUEST, &why));
+            return;
+        }
         let archiving = kind == "archiveThread" && archived == Some(true);
         let converting = kind == "setCoordinator";
         let data_root = root.clone();
@@ -3510,7 +3519,13 @@ impl Engine {
             let ws = threads::known_workspace(&root, &dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
             let mut held = None;
             let mut moved = None;
+            // try1: the attempts keepAttempt archived, whose runs end as an archived thread's do.
+            let mut set_aside: Vec<String> = Vec::new();
             let record = match kind.as_str() {
+                "keepAttempt" => threads::keep_attempt(&ws, &thread_id).map(|(kept, others)| {
+                    set_aside = others;
+                    kept
+                }),
                 "createThread" => {
                     let mut listed: Vec<String> = Vec::new();
                     for folder in &folders {
@@ -3525,6 +3540,9 @@ impl Engine {
                     };
                     if provisional_title {
                         stamp.insert(threads::PROVISIONAL_TITLE.into(), true.into());
+                    }
+                    if let Some(group) = &attempt_group {
+                        stamp.insert(threads::ATTEMPT_GROUP.into(), group.clone().into());
                     }
                     if new_space {
                         stamp.insert(threads::NEW_SPACE.into(), true.into());
@@ -3586,16 +3604,18 @@ impl Engine {
                     None => Err((ERROR_BAD_REQUEST, "archived must be true or false".into())),
                 },
             }?;
-            Ok((dir, record, held, moved))
+            Ok((dir, record, held, moved, set_aside))
         })
         .await
         .unwrap_or_else(|e| Err((ERROR_THREADS_UNREADABLE, e.to_string())));
         // The checkouts are on the record now: a chat waiting on them starts.
         let mut setup_refused = None;
         let mut moved = None;
-        let written = written.map(|(dir, record, held, carried)| {
+        let mut set_aside = Vec::new();
+        let written = written.map(|(dir, record, held, carried, aside)| {
             setup_refused = held.and_then(|(_hold, refused)| refused);
             moved = carried;
+            set_aside = aside;
             (dir, record)
         });
         if let (Some(provider), Ok((_, record))) = (&moved_to, &written) {
@@ -3633,18 +3653,24 @@ impl Engine {
             }
         }
         // An archived thread's runs, and its sub-threads', end (runlife1),
-        // behind the reply: a kill can take seconds.
-        if let (true, Ok((dir, record))) = (archiving, &written) {
-            let id = record.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+        // behind the reply: a kill can take seconds. So do the attempts a
+        // kept one set aside (try1).
+        let archived_ids = match &written {
+            Ok((_, record)) if archiving => vec![record.get("id").and_then(Value::as_str).unwrap_or_default().to_string()],
+            _ => set_aside,
+        };
+        if let (false, Ok((dir, _))) = (archived_ids.is_empty(), &written) {
             let (eng, dir) = (self.clone(), dir.clone());
             tokio::spawn(async move {
                 let found = tokio::task::spawn_blocking(move || {
                     let ws = threads::known_workspace(&data_root, &dir).ok()?;
                     let records = threads::read_threads(&ws).unwrap_or_default();
-                    let mut ids = vec![id.clone()];
-                    ids.extend(
-                        threads::descendants(&records, &id).into_iter().filter_map(|(r, _)| r.get("id").and_then(Value::as_str).map(String::from)),
-                    );
+                    let mut ids = archived_ids.clone();
+                    for id in &archived_ids {
+                        ids.extend(
+                            threads::descendants(&records, id).into_iter().filter_map(|(r, _)| r.get("id").and_then(Value::as_str).map(String::from)),
+                        );
+                    }
                     Some((ws, ids))
                 })
                 .await;

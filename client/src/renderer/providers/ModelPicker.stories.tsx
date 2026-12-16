@@ -50,6 +50,14 @@ export const NoTuning: Story = { args: { tuning: null } };
 /** The panel open: reasoning, the model list, the rail of agent tabs on the right, and the extra on the foot. */
 export const Open: Story = { play: open };
 
+/** Trying a task on several models: the chip stacks their marks, and the open list numbers each attempt. */
+export const TryingSeveral: Story = {
+  args: { also: [{ provider: "codex", model: "gpt-5.5", effort: "high" }, { provider: "claude", model: "sonnet", effort: "medium" }], onAlso: fn() },
+};
+
+/** The same, open on the list, with the foot offering Just one. */
+export const OpenTryingSeveral: Story = { ...TryingSeveral, play: open };
+
 /** With `access`, the foot also holds the workspace's tool approval. */
 export const OpenWithAccess: Story = { args: { access: true }, play: open };
 
