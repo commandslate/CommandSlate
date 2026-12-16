@@ -1,8 +1,7 @@
-// Source Control, a surface of the deck: the thread's repos, its deploys,
-// then the picked repo. Its CI checks are a surface of their own (checks/).
-// Reads are `gitRead`, `threadGit` and `deployStatus` answers; every write is one the engine
-// runs (`gitWrite`, `ship`, the deploy requests), never git or a CLI from
-// this window.
+// Source Control, a surface of the deck: the thread's repos, then the
+// picked repo. Its CI checks are a surface of their own (checks/).
+// Reads are `gitRead` and `threadGit` answers; every write is one the engine
+// runs (`gitWrite`, `ship`), never git or a CLI from this window.
 import { Ellipsis, GitFork } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -13,8 +12,6 @@ import { EmptyState } from "../ui/EmptyState.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
 import { Menu, MenuItem } from "../ui/Menu.tsx";
 import { Note } from "../ui/Text.tsx";
-import { Deploy } from "./_components/Deploy.tsx";
-import { showsDeploy } from "./deploy.ts";
 import { Section } from "./_components/Section.tsx";
 import { WorktreesDialog } from "./_components/WorktreesDialog.tsx";
 import { Repo } from "./Repo.tsx";
@@ -29,8 +26,6 @@ export function SourceControl() {
   const [worktrees, setWorktrees] = useState(false);
   const usable = checkouts.filter((c) => !c.error);
   const current = usable.find((c) => c.folder === picked) ?? usable[0];
-  // Hidden until Cloudflare or Vercel is switched on in Settings > Plugins.
-  const deploy = useStore(showsDeploy);
   // The foot of the panel, under the scroll: the picked repo docks its graph there.
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const thread = useStore((s) => s.view === "thread");
@@ -87,7 +82,6 @@ export function SourceControl() {
           </div>
         ))}
       </Section>
-      {deploy && <Deploy dirs={usable.map((c) => c.path)} />}
       {current && <Repo key={current.path} checkout={current} dock={dock} onWorktrees={() => setWorktrees(true)} />}
       {worktrees && <WorktreesDialog onClose={() => setWorktrees(false)} />}
     </div>

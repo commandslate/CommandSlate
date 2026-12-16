@@ -29,7 +29,7 @@ enum Kind {
 /// value is. Keys the app does not offer stay listed so a settings.json
 /// that holds them still loads and saves; each one nothing reads is marked
 /// Unread.
-const KEYS: [(&str, Kind); 60] = [
+const KEYS: [(&str, Kind); 57] = [
     ("themeMode", Kind::Text),
     ("themeId", Kind::Text),
     ("colorVision", Kind::Text),
@@ -103,9 +103,6 @@ const KEYS: [(&str, Kind); 60] = [
     // Who writes pull request text: {provider, model, effort?}; absent is automatic.
     (PULL_REQUEST_MODEL, Kind::Object),
     ("agentCliAutoUpdate", Kind::Bool),
-    ("enabledBuiltInPlugins", Kind::Names),
-    ("disabledBuiltInPlugins", Kind::Names),
-    ("disabledDeployPlugins", Kind::Names),
     // Unread: account names replaced it; the client clears it once it has named the accounts it hid.
     ("contentCreatorMode", Kind::Bool),
     ("eventLogEnabled", Kind::Bool),
@@ -287,22 +284,6 @@ pub fn background_fetch(data_root: &Path) -> bool {
 /// a background fetch fetches and never moves a branch or a working tree.
 pub fn auto_sync_remotes(data_root: &Path) -> bool {
     stored(data_root).ok().and_then(|all| all.get("autoSyncRemotes")?.as_bool()).unwrap_or(true)
-}
-
-/// A deploy plugin is off until switched on.
-const DEFAULT_DISABLED_DEPLOY_PLUGINS: [&str; 2] = ["cloudflare", "vercel"];
-
-/// The disabled deploy plugins: the saved list
-/// when there is one, else the default, sorted.
-pub fn disabled_deploy_plugins(data_root: &Path) -> Vec<String> {
-    let all = stored(data_root).unwrap_or_default();
-    let mut off: Vec<String> = match all.get("disabledDeployPlugins").and_then(Value::as_array) {
-        Some(list) => list.iter().filter_map(Value::as_str).map(String::from).collect(),
-        None => DEFAULT_DISABLED_DEPLOY_PLUGINS.iter().map(|id| id.to_string()).collect(),
-    };
-    off.sort();
-    off.dedup();
-    off
 }
 
 /// Settings > Agents' "Suspend quiet threads" and its grace (wake1).

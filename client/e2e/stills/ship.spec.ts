@@ -3,8 +3,7 @@
 // whole window drawn in Storybook from .storybook/samples/ship.ts, with no
 // engine and no agent, so they cost no tokens and come out the same every
 // time. A thread on Full access is asked to push, get the checks green,
-// answer a review, merge in order and deploy, and its release pipeline runs;
-// the same thread on Ask each time waits on its card.
+// answer a review and merge in order; the same thread on Ask each time waits on its card.
 //
 //   npm run stills:ship       # builds Storybook, then takes them (about two minutes)
 //
@@ -14,7 +13,7 @@
 // clock, caught frame by frame with Chrome's screencast at 2x and encoded by
 // ffmpeg (on PATH) to ship-flow.mp4 (H.264) and ship-flow.webm (VP9) at
 // 1920 x 1200, with a poster. A drawn pointer types the ask into the composer
-// and clicks Deploy, as the operator would, and a camera pushes in on each
+// as the operator would, and a camera pushes in on each
 // step as it lands (MOMENT_SHOTS) from the 2x frames, so the close-ups stay
 // sharp. Writes to e2e/.out/stills/.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -162,29 +161,11 @@ const STILL_SCENES: {
     },
   },
   {
-    id: "deploy",
-    file: "ship-deploy.png",
-    ready: async (page) => {
-      await expect(page.getByRole("button", { name: "Deploy", exact: true })).toBeVisible({ timeout: 30_000 });
-    },
-  },
-  {
-    // Deploy clicked: v4.12.0's release pipeline running in Pipelines, the tag on the Landed card.
-    id: "release",
-    file: "ship-release.png",
-    ready: async (page) => {
-      await page.getByRole("tab", { name: "Pipelines" }).click();
-      await expect(page.locator('[data-surface="checks"]').getByText("v4.12.0").first()).toBeVisible({ timeout: 30_000 });
-      await page.locator("[data-landed]").evaluate((c) => c.scrollIntoView({ block: "end" }));
-    },
-  },
-  {
     id: "live",
     file: "ship-live.png",
     ready: async (page) => {
-      await expect(page.getByText("Shipped. Invoice PDFs are live").first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText("Shipped. Invoice PDFs render").first()).toBeVisible({ timeout: 30_000 });
       await page.getByRole("tab", { name: "Pipelines" }).click();
-      await expect(page.locator('[data-surface="checks"]').getByText("v4.12.0").first()).toBeVisible({ timeout: 30_000 });
     },
   },
   {
@@ -281,7 +262,6 @@ const MOMENT_SHOTS: Record<string, [number, number, number]> = {
   green: [1, 720, 450],
   merged: [1.6, 1200, 800],
   landed: [1.5, CHAT, 560],
-  deploy: [1.45, 720, 300],
   live: [1.35, CHAT, 520],
 };
 
@@ -313,7 +293,7 @@ function zoompan(start: number, fps: number, size: string): string {
 async function follow(page: Page, until: string, done = new Set<string>()): Promise<void> {
   for (;;) {
     const moment = await page.evaluate(() => document.body.dataset.shipMoment);
-    // Aimed before the return, so the moment it waits for (the deploy card, the summary) gets its shot too.
+    // Aimed before the return, so the moment it waits for (the summary) gets its shot too.
     const shot = moment && MOMENT_SHOTS[moment];
     if (shot && !done.has(`cam:${moment}`)) {
       done.add(`cam:${moment}`);
@@ -339,17 +319,6 @@ async function follow(page: Page, until: string, done = new Set<string>()): Prom
       await page
         .locator("[data-landed]")
         .evaluate((c) => c.scrollIntoView({ block: "center", behavior: "smooth" }))
-        .catch(() => {});
-    }
-    // Deploy clicked: follow the release pipeline in Pipelines, the tag on the Landed card.
-    if (moment === "release" && !done.has("release")) {
-      done.add("release");
-      await press(page, page.getByRole("tab", { name: "Pipelines" })).catch(() => {});
-      await rest(page);
-      cam(1.7, DECK, 280);
-      await page
-        .locator("[data-landed]")
-        .evaluate((c) => c.scrollIntoView({ block: "end", behavior: "smooth" }))
         .catch(() => {});
     }
     if (moment === "reviewed") {
@@ -421,14 +390,9 @@ test("ship-flow recording", async ({ page }) => {
   await page.mouse.move(1500, 520);
   await page.evaluate(() => (document.querySelector<HTMLElement>("[data-ship-pointer]")!.style.transform = "translate(1180px, 600px)"));
 
-  // Pushed, checked, reviewed, fixed and merged with no card; then the deploy card.
-  await follow(page, "deploy");
-  const deploy = page.getByRole("button", { name: "Deploy", exact: true });
-  await expect(deploy).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(1600);
-  await press(page, deploy);
+  // Pushed, checked, reviewed, fixed and merged with no card, then the summary.
   await follow(page, "live");
-  // The chat was held on the Landed card for the release: back down to the summary.
+  // The chat was held on the Landed card: back down to the summary.
   const latest = page.locator('[data-action="jump-to-latest"]');
   if (await latest.isVisible().catch(() => false)) await press(page, latest).catch(() => {});
   await openLatestWork(page).catch(() => {});

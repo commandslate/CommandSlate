@@ -1,1 +1,0 @@
-Run ONE read-only SQL query (SELECT, or WITH ... SELECT) against a D1 database bound in the repo's wrangler config, and get the rows back as JSON. Anything that writes - INSERT, UPDATE, DELETE, DDL, PRAGMA, more than one statement - is refused before it reaches Cloudflare. Changing data is the operator's job.

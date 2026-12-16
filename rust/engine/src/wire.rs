@@ -591,19 +591,6 @@ pub const CAP_COMMIT_DETAIL: &str = "cdetail1";
 /// thread's agent as its next turn, which is how conflicts are resolved.
 pub const CAP_CONFLICTS: &str = "conflict1";
 
-/// The deploy plugins (Cloudflare Workers, Vercel) through the platform's own
-/// CLI, signed in with its own login, so the engine holds no token:
-/// deployStatus answers each target, what it claims among the given checkouts,
-/// where production would run from and what has shipped; deployAccount who the
-/// CLI is signed in as; deployPreview ships a checkout to a per-branch preview;
-/// deployProduction ships the merged main checkout, only for the commit the
-/// operator confirmed; deployLogs captures the live logs for a few seconds into
-/// the file the agents' deploy_logs reads; deploySecret, deploySetUp,
-/// deployLogin, deployLogout and deployInstall. Records go to
-/// <workspaceDir>/deploys/deploys.json, as the app and the agents' deploy tools
-/// keep them.
-pub const CAP_DEPLOY: &str = "deploy1";
-
 /// A turn's changes for a client on this machine: turnPatch, git's own patch
 /// between the turn's checkpoints, and revertTurnFile, which puts one file's
 /// working copy back to the turn's start.
@@ -910,8 +897,8 @@ pub const CAP_PROMPT_WATCH: &str = "prompt1";
 /// push_branches, open_pull_requests and merge_pull_requests go through with no
 /// operatorConfirm card, but only on a turn the operator typed in that thread;
 /// on Ask each time, and on any other turn (a relay, teammate, coordinator,
-/// automation or plugin), each gets the card. Base branches, force, deploys and
-/// releases always ask. threadShipped tells the apps what went out, and
+/// automation or plugin), each gets the card. Base branches, force and releases
+/// always ask. threadShipped tells the apps what went out, and
 /// closeThreadRequest closes a request the thread opened.
 pub const CAP_THREAD_SHIP: &str = "ship1";
 
@@ -922,7 +909,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 146] = [
+pub const CAPABILITIES: [&str; 145] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1019,7 +1006,6 @@ pub const CAPABILITIES: [&str; 146] = [
     CAP_RUN_TOOLS,
     CAP_COMMIT_DETAIL,
     CAP_CONFLICTS,
-    CAP_DEPLOY,
     CAP_TURN_CHANGES,
     CAP_WORKTREE_MANAGER,
     CAP_WORKTREE_MOVE,
@@ -2470,46 +2456,6 @@ pub mod request {
     /// conflictsHandedOff.
     pub const CONFLICTS_TO_AGENT: &str = "conflictsToAgent";
 
-    /// Each deploy target and what it makes of dirs, checkouts of repos a
-    /// workspace lists (deploy1). No CLI runs. Replies deployStatus.
-    pub const DEPLOY_STATUS: &str = "deployStatus";
-
-    /// Who target's CLI is signed in as, asked in dir (deploy1). Replies
-    /// deployAccount.
-    pub const DEPLOY_ACCOUNT: &str = "deployAccount";
-
-    /// Build dir and ship it to target's preview for its branch, recorded as
-    /// the operator's (deploy1). Replies deployed.
-    pub const DEPLOY_PREVIEW: &str = "deployPreview";
-
-    /// Build and deploy the merged main checkout behind dir to production
-    /// (deploy1), only while it is still on branch at commit, the plan the
-    /// operator confirmed. Replies deployed.
-    pub const DEPLOY_PRODUCTION: &str = "deployProduction";
-
-    /// Listen to the project's live logs for seconds (2 to 60, default 10) and
-    /// answer the last lines (deploy1). Replies deployLogs.
-    pub const DEPLOY_LOGS: &str = "deployLogs";
-
-    /// Set a secret or environment variable on the project (deploy1). The value
-    /// goes to the CLI's stdin and nowhere else. Replies deployed.
-    pub const DEPLOY_SECRET: &str = "deploySecret";
-
-    /// Make dir one of target's repos: a starter wrangler.jsonc, or vercel link
-    /// in the main checkout (deploy1). Replies deployed.
-    pub const DEPLOY_SET_UP: &str = "deploySetUp";
-
-    /// Run the CLI's own browser sign-in and wait for it, up to five minutes
-    /// (deploy1). Replies deployed.
-    pub const DEPLOY_LOGIN: &str = "deployLogin";
-
-    /// Sign the CLI out (deploy1). Replies deployed.
-    pub const DEPLOY_LOGOUT: &str = "deployLogout";
-
-    /// Install target's CLI with npm: globally, or with intoRepo as a dev
-    /// dependency of dir's repo (deploy1). Replies deployed.
-    pub const DEPLOY_INSTALL: &str = "deployInstall";
-
     /// Put one of the workspace's repos on a thread and cut its worktree, as
     /// add_repo_to_thread does once the folder is linked: the thread's branch
     /// (continued when it already exists) in a short-named checkout under the
@@ -2938,8 +2884,7 @@ pub mod reply {
     /// A hostOutsideAgents notice (confirm1): an agent asks to do something
     /// only the operator may say yes to - move a base branch (kind land), open
     /// a pull or merge request (request), push a thread's branches (push),
-    /// merge its requests in order (merge), deploy merged main to production on
-    /// the operator's own ask (deploy, ship1), or run a release's outward step
+    /// merge its requests in order (merge), or run a release's outward step
     /// (release). by names who asks (an outside agent's name, or a thread's
     /// title), shown and never trusted; title is the one-line ask and detail
     /// its lines (repos, branches, commands). One at a time, oldest first;
@@ -3430,20 +3375,6 @@ pub mod reply {
 
     /// The answer to conflictsToAgent (conflict1).
     pub const CONFLICTS_HANDED_OFF: &str = "conflictsHandedOff";
-
-    /// The answer to deployStatus (deploy1).
-    pub const DEPLOY_STATUS: &str = "deployStatus";
-
-    /// The answer to deployAccount (deploy1).
-    pub const DEPLOY_ACCOUNT: &str = "deployAccount";
-
-    /// The answer to deployPreview, deployProduction, deploySecret,
-    /// deploySetUp, deployLogin, deployLogout and deployInstall (deploy1), also
-    /// when it failed.
-    pub const DEPLOYED: &str = "deployed";
-
-    /// The answer to deployLogs (deploy1).
-    pub const DEPLOY_LOGS: &str = "deployLogs";
 
     /// The answer to addRepoToThread: the record as threads.json now holds it,
     /// and the repo's worktree.

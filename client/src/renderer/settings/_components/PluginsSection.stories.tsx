@@ -15,13 +15,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Every built-in plugin on, each switch live. */
+/** No workspace open: nothing installed, no panels. */
 export const Default: Story = {};
 
-/** The deploy plugins switched off. */
-export const DeployPluginsOff: Story = { parameters: mocked({ store: { settings: { disabledDeployPlugins: ["cloudflare", "vercel"] } } }) };
-
-/** A workspace open whose agents made panels: they list under the built-in plugins (Settings/UserPluginsGroup has each state). */
+/** A workspace open whose agents made panels (Settings/UserPluginsGroup has each state). */
 export const WithUserPlugins: Story = {
   decorators: [withPluginList],
   parameters: mocked({

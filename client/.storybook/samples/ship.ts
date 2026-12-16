@@ -3,14 +3,13 @@
 // and come out the same every time. Northwind's thread putting invoice PDFs in
 // the customer's locale has its work committed in billing-api and web-app.
 // It is on Full access (ship1), and the operator types one ask: push,
-// get the checks green, answer the review, merge in order and deploy. The
-// thread does all of it with no card, then stops at the one dialog every mode
-// keeps: Deploy to production. The `guard` moment is the same thread on Ask
+// get the checks green, answer the review and merge in order. The thread
+// does all of it with no card. The `guard` moment is the same thread on Ask
 // each time, its push waiting on the operator's card.
 //
 // The flow is a list of moments. A still is one moment drawn at rest; the
-// recording plays them in order on a clock (`playShip`), and waits at the
-// deploy card for the click. Times are relative to the moment each is drawn.
+// recording plays them in order on a clock (`playShip`). Times are relative
+// to the moment each is drawn.
 import type {
   ChatMessage,
   CiCheck,
@@ -205,56 +204,20 @@ const requestOf = (repo: Repo, m: RepoMoment): PullRequest => {
 
 /** How each repo landed on main: the squash commit the merge made, just after the merge step. */
 const MAIN_COMMITS: Record<Repo, string> = { "billing-api": "5be19d27a", "web-app": "81ab3d0c4" };
-const landings = (release?: number): ThreadLanding[] =>
-  REPOS.map((repo) => {
-    const tagged = repo === "web-app" && release !== undefined;
-    return {
-      repo,
-      dir: worktree(repo).path,
-      in: "main",
-      commit: MAIN_COMMITS[repo].slice(0, 7),
-      sha: `${MAIN_COMMITS[repo]}e7f20c41d8a9b3`,
-      subject: `${TITLES[repo]} (#${NUMBERS[repo]})`,
-      at: ago(0.07 * MINUTE),
-      tags: tagged ? [TAG] : [],
-      ...(tagged ? { pipelines: [releasePipeline(release)] } : {}),
-    };
-  });
+const landings = (): ThreadLanding[] =>
+  REPOS.map((repo) => ({
+    repo,
+    dir: worktree(repo).path,
+    in: "main",
+    commit: MAIN_COMMITS[repo].slice(0, 7),
+    sha: `${MAIN_COMMITS[repo]}e7f20c41d8a9b3`,
+    subject: `${TITLES[repo]} (#${NUMBERS[repo]})`,
+    at: ago(0.07 * MINUTE),
+    tags: [],
+  }));
 
-/** The release web-app's main is tagged with once Deploy is clicked, and its pipeline's jobs. */
-const VERSION = "4.12.0";
-const TAG = `v${VERSION}`;
-const RELEASE: [string, number][] = [
-  ["build", 41],
-  ["upload worker", 12],
-  ["migrate d1", 6],
-  ["deploy (production)", 9],
-  ["smoke (production)", 18],
-];
-const releaseChecks = (done: number): CiCheck[] =>
-  RELEASE.map(([name, took], i) => check("web-app", name, i < done ? "passed" : i === done ? "running" : "pending", 70 * SECOND, i < done ? took : undefined));
-
-/** The tag's pipeline as the Landed card has it, [done] of its jobs finished. */
-const releasePipeline = (done: number): TagPipeline => ({ tag: TAG, state: done >= RELEASE.length ? "passed" : "running", jobs: RELEASE.length, done, url: `${HOST["web-app"]}/actions/runs/7741` });
-
-/** The release pipeline the flow has reached: undefined before Deploy is clicked. */
-let currentRelease: number | undefined;
-
-/** The Pipelines tab's reading: the release first once it runs, then each pushed repo's branch pipeline, or main's once merged. */
-const pipelinesOf = (repos: PullRequestsRepo[], release?: number): ThreadChecksRepo[] => [
-  ...(release === undefined
-    ? []
-    : [
-        {
-          repo: "web-app",
-          branch: TAG,
-          dir: worktree("web-app").path,
-          note: "none" as const,
-          host: "github" as const,
-          checks: releaseChecks(release),
-          state: ciState(releaseChecks(release)),
-        },
-      ]),
+/** The Pipelines tab's reading: each pushed repo's branch pipeline, or main's once merged. */
+const pipelinesOf = (repos: PullRequestsRepo[]): ThreadChecksRepo[] => [
   ...repos.map((r): ThreadChecksRepo => {
     const pr = r.requests[0];
     const repo = r.repo as Repo;
@@ -439,22 +402,11 @@ const OPENING: ChatMessage[] = (() => {
   ];
 })();
 
-/** The ask the recording types: the whole way to production, in one message. */
-export const SHIP_ASK = "Ship it: push, open the PRs, get the checks green, deal with any review, merge in order and deploy web-app to production.";
+/** The ask the recording types: the whole way to main, in one message. */
+export const SHIP_ASK = "Ship it: push, open the PRs, get the checks green, deal with any review and merge in order.";
 
 /** The Ask each time ask: the same thread, just the push. */
 const GUARD_ASK = "Push both and open the PRs.";
-
-const DEPLOY_DETAIL = ["Cloudflare from main at 81ab3d0c4", "In /Users/sample/Developer/Workspaces/northwind/web-app", "Runs: npm run build, then wrangler deploy"];
-
-/** The deploy card: the one dialog every mode keeps. */
-export const DEPLOY_CARD: Omit<OperatorConfirmReply, "type"> = {
-  requestId: "ship-deploy",
-  kind: "deploy",
-  by: TITLE,
-  title: "Deploy Worker northwind-web 4.12.0 to production?",
-  detail: DEPLOY_DETAIL,
-};
 
 /** Ask each time's card for the same push. */
 export const PUSH_CARD: Omit<OperatorConfirmReply, "type"> = {
@@ -476,7 +428,7 @@ const OPENED = [`Opened 2 PRs, no card (Auto):`, `billing-api #418  ${url("billi
 const MERGED = ["Merged 2 PRs in order, no card (Full access), every check green:", "1. billing-api #418  squashed into main", "2. web-app #1052     squashed into main"].join("\n");
 
 const DONE = [
-  "Shipped. Invoice PDFs are live in the customer's locale.",
+  "Shipped. Invoice PDFs render in the customer's locale, on main and green on staging.",
   "",
   "| Step | billing-api | web-app |",
   "| --- | --- | --- |",
@@ -485,8 +437,6 @@ const DONE = [
   "| Review | approved | Maya's change made, approved |",
   "| Merged | 1st | 2nd |",
   "| Main | staging deploy + smoke green | staging deploy + smoke green |",
-  "| Release | - | tagged v4.12.0, pipeline 5/5 green |",
-  "| Production | - | **4.12.0** live at app.northwind.dev |",
   "",
   "The one change from review: the PDF link now uses the **customer's** locale, falling back to the team account's, so a German customer on an English team gets a German invoice.",
 ].join("\n");
@@ -503,14 +453,12 @@ export type Moment = {
   prs: Record<Repo, RepoMoment>;
   /** Fired once when the recording reaches it (a toast, a card). */
   fire?: () => void;
-  /** The recording stops here until the gate opens: `ask` once the ask is typed (window.__shipGo), `deploy` on the card's click. */
-  waits?: "ask" | "deploy";
+  /** The recording stops here until the ask is typed (window.__shipGo). */
+  waits?: "ask";
   /** The thread's row is merged. */
   merged?: boolean;
   /** Its work is on main in both repos: the chat shows the Landed card. */
   landed?: boolean;
-  /** Deploy clicked: how many of the v4.12.0 release pipeline's jobs are done. */
-  release?: number;
 };
 
 const unpushed: Record<Repo, RepoMoment> = {
@@ -572,24 +520,8 @@ const repushStep = (running = false) =>
 const rerunSay = () => say("a-4", 0.12, "Pushed the fix and replied to Maya. web-app's checks are running again.");
 const mergeSay = () => say("a-5", 0.1, "Both green and approved. Merging in order: **billing-api first**, because web-app's link asks it for `?locale=`, then web-app.");
 const mergeStep = (running = false) => step("m-1", `${MCP}merge_pull_requests`, "billing-api #418, web-app #1052", 0.08, { text: running ? "Merging in order" : "Merged the pull requests", took: 6.4, running, result: MERGED });
-const versionStep = () => step("d-0", "Bash", "git -C web-app show origin/main:package.json | jq -r .version", 0.06, { took: 0.4, result: "4.12.0" });
 const landedSay = () =>
   say("a-6", 0.065, "Landed on **main** in both repos, and main's staging deploy and smoke tests are green. Pushed, opened, reviewed and merged without a single card.");
-const deploySay = () =>
-  say(
-    "a-7",
-    0.05,
-    "web-app's main is **4.12.0**. Production is the one step CommandSlate never takes on its own, in any mode, so the deploy is yours: click **Deploy** on the card and it goes out.",
-  );
-/** The deploy: waiting on the click, going out (its release pipeline running), or done. */
-const deployStep = (stage: "waiting" | "going" | "done") =>
-  step("d-1", `${MCP}deploy_production`, stage === "waiting" ? `web-app ${VERSION}, waiting on your click` : `web-app ${VERSION}, tagged ${TAG}`, 0.04, {
-    text: stage === "waiting" ? "Deploy to production" : stage === "going" ? "Deploying to production" : "Deployed to production",
-    took: 48,
-    running: stage !== "done",
-    result: `Tagged ${TAG} on main 81ab3d0c4; its release pipeline built, migrated D1 and deployed Worker northwind-web ${VERSION} to https://app.northwind.dev (version 6f2a91c0). Smoke tests green in production.`,
-  });
-const releaseSay = () => say("a-7b", 0.03, `Deploying. web-app's main is tagged **${TAG}**, and its release pipeline is building, migrating and deploying. Following it in Pipelines.`);
 const doneSay = () => say("a-8", 0, DONE);
 
 const opening = () => [...OPENING];
@@ -730,81 +662,11 @@ export const MOMENTS: Moment[] = [
     ],
   },
   {
-    name: "deploy",
-    hold: 2600,
-    working: true,
-    merged: true,
-    landed: true,
-    prs: { "billing-api": { stand: "landed" }, "web-app": { stand: "landed" } },
-    chat: () => [
-      ...opening(),
-      userAsk(),
-      plan(),
-      pushStep(),
-      openStep(),
-      watching(),
-      readStep(),
-      commentsStep(),
-      reviewSay(),
-      fixStep(),
-      testStep(),
-      repushStep(),
-      rerunSay(),
-      mergeSay(),
-      mergeStep(),
-      landedSay(),
-      versionStep(),
-      deploySay(),
-      deployStep("waiting"),
-    ],
-    fire: () =>
-      emitBridgeEvent({
-        type: "notice",
-        reply: { type: "operatorConfirm", ...DEPLOY_CARD },
-      }),
-    waits: "deploy",
-  },
-  ...[1, 2, 3, 4].map(
-    (done): Moment => ({
-      // Deploy clicked: main tagged v4.12.0, its release pipeline running job by job.
-      name: done === 1 ? "release" : `release-${done}`,
-      hold: done === 1 ? 3200 : 2000,
-      working: true,
-      merged: true,
-      landed: true,
-      release: done,
-      prs: { "billing-api": { stand: "landed" }, "web-app": { stand: "landed" } },
-      chat: () => [
-        ...opening(),
-        userAsk(),
-        plan(),
-        pushStep(),
-        openStep(),
-        watching(),
-        readStep(),
-        commentsStep(),
-        reviewSay(),
-        fixStep(),
-        testStep(),
-        repushStep(),
-        rerunSay(),
-        mergeSay(),
-        mergeStep(),
-        landedSay(),
-        versionStep(),
-        deploySay(),
-        deployStep("going"),
-        releaseSay(),
-      ],
-    }),
-  ),
-  {
     name: "live",
     hold: 5000,
     working: false,
     merged: true,
     landed: true,
-    release: RELEASE.length,
     prs: { "billing-api": { stand: "landed" }, "web-app": { stand: "landed" } },
     chat: () => [
       ...opening(),
@@ -823,10 +685,6 @@ export const MOMENTS: Moment[] = [
       mergeSay(),
       mergeStep(),
       landedSay(),
-      versionStep(),
-      deploySay(),
-      deployStep("done"),
-      releaseSay(),
       doneSay(),
     ],
   },
@@ -903,7 +761,7 @@ function movingPart(moment: Moment, fullAccess: boolean, requestsChanged: number
       ...(ci ? { ci } : {}),
       status: moment.merged ? { kind: "merged" } : { kind: "worked", millis: thread.workedMs ?? 0 },
       model: { provider: "claude", model: "sonnet", effort: "high" },
-      git: git({ added: 214, deleted: 37, ahead, ...(moment.landed ? { landed: true, landedIn: ["main"], landings: landings(moment.release) } : {}) }),
+      git: git({ added: 214, deleted: 37, ahead, ...(moment.landed ? { landed: true, landedIn: ["main"], landings: landings() } : {}) }),
     }),
     row(THREAD_CONFIG, "recent", {
       hasChanges: true,
@@ -923,7 +781,6 @@ function movingPart(moment: Moment, fullAccess: boolean, requestsChanged: number
     row(THREAD_GO, "idle", { merged: true, status: { kind: "merged" } }),
   ];
   current = reposOf(moment.prs);
-  currentRelease = moment.release;
   return {
     approvalMode: fullAccess ? "auto" : "prompt",
     threads,
@@ -994,7 +851,7 @@ export function shipArrive(name: MomentName): void {
   momentOf(name).fire?.();
 }
 
-/** The gates the flow waits on, opened by the typed ask or the deploy card's answer. */
+/** The gates the flow waits on, opened by the typed ask. */
 const gates = new Map<string, () => void>();
 const open = (gate: string) => {
   const go = gates.get(gate);
@@ -1012,7 +869,7 @@ export function shipBridge(name?: MomentName): BridgeMock {
     ask: {
       pullRequests: () => ({ type: "pullRequests", repos: still ?? current }),
       threadChecks: (body) => {
-        const all = pipelinesOf(still ?? current, name ? momentOf(name).release : currentRelease);
+        const all = pipelinesOf(still ?? current);
         const repos = body.repo ? all.filter((r) => r.repo === body.repo) : all;
         return { type: "threadChecks", repos, state: ciState(repos.flatMap((r) => r.checks)) };
       },
@@ -1020,10 +877,7 @@ export function shipBridge(name?: MomentName): BridgeMock {
         type: "pullRequestComments",
         comments: body.repo === "web-app" ? SHIP_COMMENTS : BILLING_COMMENTS,
       }),
-      answerOperatorConfirm: (body) => {
-        if (body.requestId === DEPLOY_CARD.requestId && body.approve) open("deploy");
-        return { type: "ok" };
-      },
+      answerOperatorConfirm: () => ({ type: "ok" }),
       mcpServers: () => ({ type: "mcpServers", servers: [], catalog: [] }),
       providers: () => ({ type: "providers", providers: PROVIDERS }),
       threadTuning: () => ({
@@ -1039,10 +893,9 @@ export function shipBridge(name?: MomentName): BridgeMock {
 }
 
 /**
- * Plays the flow from its first moment: each held for its time, the toasts and
- * the deploy card fired as they are reached. Ready waits for the ask
- * (`window.__shipGo("ask")`, once the recording has typed it) and the deploy
- * for the card's click. Each moment's name goes on <body data-ship-moment>
+ * Plays the flow from its first moment: each held for its time, the toasts
+ * fired as they are reached. Ready waits for the ask
+ * (`window.__shipGo("ask")`, once the recording has typed it). Each moment's name goes on <body data-ship-moment>
  * for the recording to follow. Returns a stop.
  */
 export function playShip(): () => void {

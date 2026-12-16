@@ -406,14 +406,7 @@ One file per tool CommandSlateMCP (`cs-engine mcp`) lists, holding its descripti
 | `browser_act.md` | `browser_act` description in `tools/list`: director, thread agent (Chat only), worker | - |
 | `browser_eval.md` | `browser_eval` description in `tools/list`: director, thread agent (Chat only), worker | - |
 | `browser_read.md` | `browser_read` description in `tools/list`: director, thread agent (Chat only), worker | - |
-| `cf_d1_query.md` | `cf_d1_query` description in `tools/list`: worker (only for a checkout a deploy plugin claims) | - |
-| `deploy_logs.md` | `deploy_logs` description in `tools/list`: worker (only for a checkout a deploy plugin claims) | `names` |
-| `deploy_preview.md` | `deploy_preview` description in `tools/list`: worker (only for a checkout a deploy plugin claims) | `names` |
-| `deploy_production.md` | `deploy_production` description in `tools/list`: worker (only for a checkout a deploy plugin claims); on the operator's own ask it raises the deploy dialog (`thread.deploy`) | - |
-| `deploy_status.md` | `deploy_status` description in `tools/list`: worker (only for a checkout a deploy plugin claims) | `names` |
 | `find_page_feedback_source.md` | `find_page_feedback_source` description in `tools/list`: worker | - |
-| `fleet_search.md` | `fleet_search` description in `tools/list`: worker (only for a checkout a deploy plugin claims) | - |
-| `fleet_worker.md` | `fleet_worker` description in `tools/list`: worker (only for a checkout a deploy plugin claims) | - |
 | `get_workspace_paths.md` | `get_workspace_paths` description in `tools/list`: director, thread agent (Chat only), worker | - |
 | `get_workspace_state.md` | `get_workspace_state` description in `tools/list`: director, thread agent (Chat only), worker | - |
 | `get_page_feedback.md` | `get_page_feedback` description in `tools/list`: worker | - |

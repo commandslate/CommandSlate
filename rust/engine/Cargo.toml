@@ -27,8 +27,6 @@ portable-pty = "0.9"
 rand = "0.10"
 # The link's path scrubber and date parsing.
 regex = "1"
-# A repo's wrangler.toml, read for the Cloudflare deploy target.
-toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 # SHA-256 for a workspace dir's folder-set hash.
 ring = "0.17"
 # The process table for the resource monitor, on all three platforms.

@@ -258,7 +258,7 @@ const ALL_CATEGORIES: Category[] = [
     group: r.work,
     icon: Puzzle,
     section: PluginsSection,
-    words: [l10n.settingsParts.plugins, l10n.plugins.installed.heading, l10n.plugins.user.group, "plugins mods extensions cloudflare vercel deploy panel deck widget page agent tools user a2ui install zip git"],
+    words: [l10n.settingsParts.plugins, l10n.plugins.installed.heading, l10n.plugins.user.group, "plugins mods extensions panel deck widget page agent tools user a2ui install zip git"],
     appKeys: [],
     workspaceKeys: [],
   },

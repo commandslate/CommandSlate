@@ -266,19 +266,18 @@ npm run stills:ship     # builds Storybook, then takes the stills and the film (
 same way, from `.storybook/samples/ship.ts` through `src/renderer/Ship.stories.tsx`.
 Northwind's thread putting invoice PDFs in the customer's locale has its work
 committed in billing-api and web-app, and the operator asks it to push, get the
-checks green, deal with any review, merge in order and deploy web-app. The flow
-is a list of moments: a still is one drawn at rest, and the `Flow` story plays
-them on a clock, firing the real toasts (`threadShipped`) and the real deploy
-card (`operatorConfirm`) as the engine would. `ship-modes.png`: the chip's menu
+checks green, deal with any review and merge in order. The flow is a list of
+moments: a still is one drawn at rest, and the `Flow` story plays them on a
+clock, firing the real toasts (`threadShipped`) as the engine would. `ship-modes.png`: the chip's menu
 on Auto-push + merge. `ship-review.png`: Maya's change request open in the deck
 while the thread fixes it. `ship-merged.png`: both merged with no card and the
-Merged toast. `ship-deploy.png`: the deploy card. `ship-live.png`: the summary.
+Merged toast. `ship-live.png`: the summary.
 `ship-guard.png`: the same thread on Push guard, its push on the card.
 
 The film (`ship-flow.mp4`, H.264, and `ship-flow.webm`, VP9, 1920 x 1200, with
 `ship-flow-poster.jpg`) is the Flow story recorded with Chrome's screencast at
 2x and encoded by `ffmpeg`, which must be on PATH. A drawn pointer types the
-ask into the composer and clicks Deploy. Copy the stills into the website's
+ask into the composer. Copy the stills into the website's
 `src/assets/shots/en/dark/` and the film into its `public/media/`, bumping the
 version in the file names (`ship-flow-v<N>.*`).
 
@@ -318,7 +317,7 @@ Each surface and the engine requests it uses:
 | Deck | the panel beside the chat: a tab per surface, opened from the thread's bar, closed, dragged between groups or split into a group below; the layout is remembered | none |
 | Explorer | a thread's repos as a lazy tree, search by file name, and a read-only viewer with highlighting and line numbers (pictures shown as pictures) | `threadWork` |
 | Checks | a thread's CI, its own deck panel: the checks per repo with the PR/MR, why a repo has none (not pushed, no pipeline, CLI signed out or missing, another host), read every half minute, and Send failures to the thread (the failed jobs and their log tails as the next turn) | `threadChecks`, `ciFailures` (`ci1`) |
-| Source Control | listed in every thread's deck from the start, its tab counting the changed files; the thread's repos; the picked one's branch with pull, push, fetch, switch and new branch (agents write the commits, so there is no commit box); the ship button (Pull request first, then push to the target, push, merge locally, each with why it is off) and the host CLI's setup; staged and unstaged changes with stage, unstage, discard and diffs; the graph with lanes and ref chips; a commit opened from the graph (message, author, date, refs, the files it changed with each one's diff; copy hash, short hash or message, branch from here, revert); a merge, rebase, cherry-pick or revert stopped on conflicts (what comes into what, each file's kind and sides, take ours, theirs or both, mark resolved, Continue, Abort, or hand it to the thread's agent); Deploy for Cloudflare Workers and Vercel (each switched on or off as in Settings > Plugins, the CLI's sign-in with sign in, sign out and install, each repo's preview of its branch, production from the merged main checkout after a confirm that names its branch and commit, the live logs, a secret, set up for a repo neither deploys, and the previews and production deploys shipped, in the `deploys.json` the agents' deploy tools read); the worktree manager. Not yet: the Cloudflare fleet and the D1 panel | `threadGit`, `gitRead`, `gitWrite`, `shipPlan`, `ship`, `worktrees`, `deleteWorktree`, `commitDetail`, `commitFileDiff` (`cdetail1`), `mergeState`, `conflictFile`, `conflictsToAgent` (`conflict1`), `deployStatus`, `deployAccount`, `deployPreview`, `deployProduction`, `deployLogs`, `deploySecret`, `deploySetUp`, `deployLogin`, `deployLogout`, `deployInstall` (`deploy1`) |
+| Source Control | listed in every thread's deck from the start, its tab counting the changed files; the thread's repos; the picked one's branch with pull, push, fetch, switch and new branch (agents write the commits, so there is no commit box); the ship button (Pull request first, then push to the target, push, merge locally, each with why it is off) and the host CLI's setup; staged and unstaged changes with stage, unstage, discard and diffs; the graph with lanes and ref chips; a commit opened from the graph (message, author, date, refs, the files it changed with each one's diff; copy hash, short hash or message, branch from here, revert); a merge, rebase, cherry-pick or revert stopped on conflicts (what comes into what, each file's kind and sides, take ours, theirs or both, mark resolved, Continue, Abort, or hand it to the thread's agent); the worktree manager | `threadGit`, `gitRead`, `gitWrite`, `shipPlan`, `ship`, `worktrees`, `deleteWorktree`, `commitDetail`, `commitFileDiff` (`cdetail1`), `mergeState`, `conflictFile`, `conflictsToAgent` (`conflict1`) |
 | Diff dialog | View changes in the chat's foot: a branch against its target (picked from the repo's branches), all, committed or uncommitted, each file's lines loaded when opened, comments on a line or a dragged run sent to the agent as one review, Commit all, and the ship steps | `gitRead`, `gitWrite`, `shipPlan`, `ship` |
 | Turn diffs | each turn that changed a file, with what was asked, and per repo the files it changed and their diffs | `threadWork`, `turnPatch` |
 | Rewind | a sent message's rewind menu: code and conversation, the conversation only, or the code only, back to just before it went out. A warning first when commits were made since, the branch moved or files were edited by hand; refused while a turn runs. The bar under the chat says what it did, with Undo, until the next message, which starts a fresh session briefed with what is left | `rewindPlan`, `rewindThread`, `undoRewind` (`rwd1`) |

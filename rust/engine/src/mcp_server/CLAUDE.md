@@ -43,10 +43,7 @@ with `include_str!`. Change the words there, not here.
 - `plugins.rs`, `plugin_guard.rs`, `plugin_schema.rs`, `plugin_catalog.json`: user plugins
   and the guard every save passes.
 - `themes.rs`: the theme tools.
-- `deploy.rs`, `fleet.rs`, `toml_lite.rs`: the deploy plugins' tools and the
-  Cloudflare fleet map. A thread's `deploy_production` is asked of the
-  engine as `thread.deploy` through the pane's `slatectl` channel, which
-  shows the operator's deploy dialog (ship1); elsewhere it only explains.
+- `toml_lite.rs`: the TOML reader the release profiles use.
 - `blender.rs`: `blender_setup`.
 - `runs.rs`: `list_runs`, `stop_run`: the thread's `slatectl` runs, asked
   of the engine through the pane's `slatectl` channel (`run list` and

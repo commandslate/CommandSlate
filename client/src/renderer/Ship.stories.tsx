@@ -8,7 +8,7 @@ import { App } from "./App.tsx";
 /**
  * The whole window, staged for the website's shipping stills and recording
  * (e2e/stills/ship.spec.ts): a thread on Full access asked to push,
- * get checks green, answer a review, merge in order and deploy, and the same
+ * get checks green, answer a review and merge in order, and the same
  * thread on Ask each time with its push waiting on the card. No engine and no
  * agent, so they cost no tokens and come out the same every time.
  */
@@ -45,7 +45,7 @@ function Arrive(props: { name: MomentName; children: React.ReactNode }) {
   return <>{props.children}</>;
 }
 
-/** Plays the flow on a clock from Ready to Live, waiting at the deploy card for its click. */
+/** Plays the flow on a clock from Ready to Live. */
 function Player(props: { children: React.ReactNode }) {
   useEffect(() => playShip(), []);
   return <>{props.children}</>;
@@ -82,12 +82,6 @@ export const Merged: Story = moment("merged");
 
 /** On main in both repos: the Landed card in the chat, main's pipelines green. */
 export const Landed: Story = moment("landed");
-
-/** Production waits on the Deploy click, in every mode. */
-export const Deploy: Story = moment("deploy");
-
-/** Deploy clicked: main tagged v4.12.0 and its release pipeline running. */
-export const Release: Story = moment("release-3");
 
 /** Live: the summary of the whole run. */
 export const Live: Story = moment("live");

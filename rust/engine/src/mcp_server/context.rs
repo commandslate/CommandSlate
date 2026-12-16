@@ -8,7 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Each variable's name before the rename.
-const LEGACY: [(&str, &str); 9] = [
+const LEGACY: [(&str, &str); 8] = [
     ("WORKSPACE_ROOT", "BOARD_ROOT"),
     ("WORKSPACE_ROLE", "BOARD_ROLE"),
     ("WORKSPACE_PANE_ID", "BOARD_PANE_ID"),
@@ -16,7 +16,6 @@ const LEGACY: [(&str, &str); 9] = [
     ("WORKSPACE_FOLDERS", "BOARD_FOLDERS"),
     ("WORKSPACE_NAME", "BOARD_WORKSPACE_NAME"),
     ("WORKSPACE_BLENDER_INSTALLED", "BOARD_BLENDER_INSTALLED"),
-    ("WORKSPACE_DEPLOY_DISABLED", "BOARD_DEPLOY_DISABLED"),
     ("COMMANDSLATE_WORKSPACE_DIR", "COMMANDSLATE_BOARD_DIR"),
 ];
 

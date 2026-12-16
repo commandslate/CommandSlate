@@ -585,11 +585,6 @@
       "description": "A merge, rebase, cherry-pick or revert stopped on conflicts, always probed from git: mergeState answers what is in progress, the two sides' names and each unmerged path with its kind. gitWrite takes markResolved (paths), continueMerge and abortMerge; conflictsToAgent hands what is left to the thread's agent as its next turn, which is how conflicts are resolved."
     },
     {
-      "value": "deploy1",
-      "x-rust": "CAP_DEPLOY",
-      "description": "The deploy plugins (Cloudflare Workers, Vercel) through the platform's own CLI, signed in with its own login, so the engine holds no token: deployStatus answers each target, what it claims among the given checkouts, where production would run from and what has shipped; deployAccount who the CLI is signed in as; deployPreview ships a checkout to a per-branch preview; deployProduction ships the merged main checkout, only for the commit the operator confirmed; deployLogs captures the live logs for a few seconds into the file the agents' deploy_logs reads; deploySecret, deploySetUp, deployLogin, deployLogout and deployInstall. Records go to <workspaceDir>/deploys/deploys.json, as the app and the agents' deploy tools keep them."
-    },
-    {
       "value": "turn1",
       "x-rust": "CAP_TURN_CHANGES",
       "description": "A turn's changes for a client on this machine: turnPatch, git's own patch between the turn's checkpoints, and revertTurnFile, which puts one file's working copy back to the turn's start."
@@ -827,7 +822,7 @@
     {
       "value": "ship1",
       "x-rust": "CAP_THREAD_SHIP",
-      "description": "How a thread ships follows its access: on Full access a thread's push_branches, open_pull_requests and merge_pull_requests go through with no operatorConfirm card, but only on a turn the operator typed in that thread; on Ask each time, and on any other turn (a relay, teammate, coordinator, automation or plugin), each gets the card. Base branches, force, deploys and releases always ask. threadShipped tells the apps what went out, and closeThreadRequest closes a request the thread opened."
+      "description": "How a thread ships follows its access: on Full access a thread's push_branches, open_pull_requests and merge_pull_requests go through with no operatorConfirm card, but only on a turn the operator typed in that thread; on Ask each time, and on any other turn (a relay, teammate, coordinator, automation or plugin), each gets the card. Base branches, force and releases always ask. threadShipped tells the apps what went out, and closeThreadRequest closes a request the thread opened."
     },
     {
       "value": "nbr1",
@@ -1895,88 +1890,6 @@
         "dirty": { "type": "boolean", "description": "It has uncommitted changes." }
       },
       "required": ["repo", "branch", "ahead", "dirty"]
-    },
-    "DeployRecord": {
-      "type": "object",
-      "description": "One preview from a branch or one production deploy, as deploys.json keeps it (deploy1).",
-      "properties": {
-        "target": { "type": "string" },
-        "project": { "type": "string" },
-        "repo": { "type": "string" },
-        "repoPath": { "type": "string" },
-        "at": { "type": "string", "description": "ISO 8601, UTC." },
-        "branch": { "type": "string" },
-        "url": { "type": "string" },
-        "aliasUrl": { "type": "string", "description": "The branch's stable address, preferred over url." },
-        "targets": { "type": "array", "items": { "type": "string" }, "description": "Production only: every address it now serves." },
-        "versionId": { "type": "string" },
-        "commit": { "type": "string" },
-        "by": { "type": "string", "description": "The pane that shipped it, or operator." },
-        "pluginVersion": { "type": "string" }
-      },
-      "required": ["target", "project"]
-    },
-    "DeployDetection": {
-      "type": "object",
-      "description": "What a target found in a checkout (deploy1).",
-      "properties": {
-        "project": { "type": "string", "description": "The Worker or project deployed; absent when none is named yet." },
-        "summary": { "type": "string" },
-        "configPath": { "type": "string" },
-        "details": { "type": "array", "items": { "type": "string" } },
-        "previewBlocker": { "type": "string", "description": "Why a preview cannot work from here." },
-        "problem": { "type": "string", "description": "Why neither preview nor production can." }
-      },
-      "required": ["summary", "details"]
-    },
-    "DeployPlan": {
-      "type": "object",
-      "description": "Where a production deploy would run from, shown before it runs (deploy1).",
-      "properties": {
-        "dir": { "type": "string", "description": "In the repo's main checkout." },
-        "what": { "type": "string" },
-        "branch": { "type": "string" },
-        "commit": { "type": "string" },
-        "dirty": { "type": "boolean", "description": "Uncommitted changes there, which would deploy too." },
-        "steps": { "type": "array", "items": { "type": "string" } },
-        "refusal": { "type": "string", "description": "Why production may not deploy now." }
-      },
-      "required": ["dir", "dirty", "steps"]
-    },
-    "DeployRepo": {
-      "type": "object",
-      "description": "One checkout as a target sees it (deploy1).",
-      "properties": {
-        "dir": { "type": "string" },
-        "repo": { "type": "string" },
-        "branch": { "type": ["string", "null"] },
-        "commit": { "type": ["string", "null"] },
-        "detection": { "$ref": "#/$defs/DeployDetection" },
-        "production": { "$ref": "#/$defs/DeployPlan" }
-      },
-      "required": ["dir", "repo"]
-    },
-    "DeployTarget": {
-      "type": "object",
-      "description": "One deploy plugin and the checkouts it claims (deploy1). A switched-off one lists no repos.",
-      "properties": {
-        "id": { "type": "string" },
-        "label": { "type": "string" },
-        "version": { "type": "string" },
-        "enabled": { "type": "boolean" },
-        "noun": { "type": "string", "description": "What the platform calls the thing deployed." },
-        "bin": { "type": "string" },
-        "cli": { "type": ["object", "null"], "properties": { "source": { "type": "string", "enum": ["project", "global", "npx"] }, "describe": { "type": "string" } }, "required": ["source", "describe"] },
-        "secretScopes": { "type": "array", "items": { "type": "string" } },
-        "setUpLabel": { "type": "string" },
-        "setUpExplanation": { "type": "string" },
-        "setUpInMainCheckout": { "type": "boolean" },
-        "repos": { "type": "array", "items": { "$ref": "#/$defs/DeployRepo" } },
-        "unclaimed": { "type": "array", "items": { "$ref": "#/$defs/DeployRepo" } },
-        "previews": { "type": "array", "items": { "$ref": "#/$defs/DeployRecord" } },
-        "production": { "type": "array", "items": { "$ref": "#/$defs/DeployRecord" } }
-      },
-      "required": ["id", "label", "version", "enabled", "noun", "bin", "cli", "secretScopes", "setUpLabel", "setUpExplanation", "setUpInMainCheckout", "repos", "unclaimed", "previews", "production"]
     },
     "RewindNotice": {
       "type": "object",
@@ -5093,107 +5006,6 @@
       "required": ["workspaceDir", "threadId", "dir"]
     },
     {
-      "type": "deployStatus",
-      "description": "Each deploy target and what it makes of dirs, checkouts of repos a workspace lists (deploy1). No CLI runs. Replies deployStatus.",
-      "properties": {
-        "workspaceDir": { "type": "string" },
-        "dirs": { "type": "array", "items": { "type": "string" } }
-      },
-      "required": ["workspaceDir", "dirs"]
-    },
-    {
-      "type": "deployAccount",
-      "description": "Who target's CLI is signed in as, asked in dir (deploy1). Replies deployAccount.",
-      "properties": {
-        "target": { "type": "string" },
-        "dir": { "type": "string" }
-      },
-      "required": ["target", "dir"]
-    },
-    {
-      "type": "deployPreview",
-      "description": "Build dir and ship it to target's preview for its branch, recorded as the operator's (deploy1). Replies deployed.",
-      "properties": {
-        "workspaceDir": { "type": "string" },
-        "target": { "type": "string" },
-        "dir": { "type": "string" }
-      },
-      "required": ["workspaceDir", "target", "dir"]
-    },
-    {
-      "type": "deployProduction",
-      "description": "Build and deploy the merged main checkout behind dir to production (deploy1), only while it is still on branch at commit, the plan the operator confirmed. Replies deployed.",
-      "properties": {
-        "workspaceDir": { "type": "string" },
-        "target": { "type": "string" },
-        "dir": { "type": "string" },
-        "branch": { "type": "string" },
-        "commit": { "type": "string" }
-      },
-      "required": ["workspaceDir", "target", "dir", "branch", "commit"]
-    },
-    {
-      "type": "deployLogs",
-      "description": "Listen to the project's live logs for seconds (2 to 60, default 10) and answer the last lines (deploy1). Replies deployLogs.",
-      "properties": {
-        "workspaceDir": { "type": "string" },
-        "target": { "type": "string" },
-        "dir": { "type": "string" },
-        "seconds": { "type": "integer" },
-        "lines": { "type": "integer" }
-      },
-      "required": ["workspaceDir", "target", "dir"]
-    },
-    {
-      "type": "deploySecret",
-      "description": "Set a secret or environment variable on the project (deploy1). The value goes to the CLI's stdin and nowhere else. Replies deployed.",
-      "properties": {
-        "target": { "type": "string" },
-        "dir": { "type": "string" },
-        "name": { "type": "string" },
-        "value": { "type": "string" },
-        "scope": { "type": "string", "description": "One of the target's secretScopes; empty for a target with one place." }
-      },
-      "required": ["target", "dir", "name", "value"]
-    },
-    {
-      "type": "deploySetUp",
-      "description": "Make dir one of target's repos: a starter wrangler.jsonc, or vercel link in the main checkout (deploy1). Replies deployed.",
-      "properties": {
-        "target": { "type": "string" },
-        "dir": { "type": "string" }
-      },
-      "required": ["target", "dir"]
-    },
-    {
-      "type": "deployLogin",
-      "description": "Run the CLI's own browser sign-in and wait for it, up to five minutes (deploy1). Replies deployed.",
-      "properties": {
-        "target": { "type": "string" },
-        "dir": { "type": "string" }
-      },
-      "required": ["target", "dir"]
-    },
-    {
-      "type": "deployLogout",
-      "description": "Sign the CLI out (deploy1). Replies deployed.",
-      "properties": {
-        "target": { "type": "string" },
-        "dir": { "type": "string" }
-      },
-      "required": ["target", "dir"]
-    },
-    {
-      "type": "deployInstall",
-      "description": "Install target's CLI with npm: globally, or with intoRepo as a dev dependency of dir's repo (deploy1). Replies deployed.",
-      "properties": {
-        "target": { "type": "string" },
-        "dir": { "type": "string" },
-        "intoRepo": { "type": "boolean" }
-      },
-      "required": ["target"]
-    },
-    {
       "type": "addRepoToThread",
       "description": "Put one of the workspace's repos on a thread and cut its worktree, as add_repo_to_thread does once the folder is linked: the thread's branch (continued when it already exists) in a short-named checkout under the worktrees root, with its marker, then set up (copies, dependencies, ports, .env, setup commands). Refused as threadsBusy while an app window is attached, before any git runs (wt1). Replies repoAdded.",
       "properties": {
@@ -5947,10 +5759,10 @@
     },
     {
       "type": "operatorConfirm",
-      "description": "A hostOutsideAgents notice (confirm1): an agent asks to do something only the operator may say yes to - move a base branch (kind land), open a pull or merge request (request), push a thread's branches (push), merge its requests in order (merge), deploy merged main to production on the operator's own ask (deploy, ship1), or run a release's outward step (release). by names who asks (an outside agent's name, or a thread's title), shown and never trusted; title is the one-line ask and detail its lines (repos, branches, commands). One at a time, oldest first; answered with answerOperatorConfirm, and unanswered it is a no after ten minutes.",
+      "description": "A hostOutsideAgents notice (confirm1): an agent asks to do something only the operator may say yes to - move a base branch (kind land), open a pull or merge request (request), push a thread's branches (push), merge its requests in order (merge), or run a release's outward step (release). by names who asks (an outside agent's name, or a thread's title), shown and never trusted; title is the one-line ask and detail its lines (repos, branches, commands). One at a time, oldest first; answered with answerOperatorConfirm, and unanswered it is a no after ten minutes.",
       "properties": {
         "requestId": { "type": "string" },
-        "kind": { "type": "string", "enum": ["land", "request", "push", "merge", "deploy", "release"] },
+        "kind": { "type": "string", "enum": ["land", "request", "push", "merge", "release"] },
         "by": { "type": "string" },
         "title": { "type": "string" },
         "detail": { "type": "array", "items": { "type": "string" } },
@@ -7382,53 +7194,6 @@
         "text": { "type": "string", "description": "The instruction, when no agent took it, to copy." }
       },
       "required": ["handedOff", "busy"]
-    },
-    {
-      "type": "deployStatus",
-      "description": "The answer to deployStatus (deploy1).",
-      "properties": {
-        "nodeFound": { "type": "boolean" },
-        "npmFound": { "type": "boolean" },
-        "targets": { "type": "array", "items": { "$ref": "#/$defs/DeployTarget" } }
-      },
-      "required": ["nodeFound", "npmFound", "targets"]
-    },
-    {
-      "type": "deployAccount",
-      "description": "The answer to deployAccount (deploy1).",
-      "properties": {
-        "target": { "type": "string" },
-        "loggedIn": { "type": "boolean" },
-        "installed": { "type": "boolean", "description": "False when the CLI was not found." },
-        "who": { "type": "string" },
-        "detail": { "type": "string", "description": "The accounts or team the login reaches." },
-        "error": { "type": "string", "description": "Set when the CLI could not answer at all." }
-      },
-      "required": ["target", "loggedIn"]
-    },
-    {
-      "type": "deployed",
-      "description": "The answer to deployPreview, deployProduction, deploySecret, deploySetUp, deployLogin, deployLogout and deployInstall (deploy1), also when it failed.",
-      "properties": {
-        "ok": { "type": "boolean" },
-        "message": { "type": "string" },
-        "url": { "type": "string", "description": "Where the deploy is live." },
-        "log": { "type": "string", "description": "The CLI's last lines, for a failure." }
-      },
-      "required": ["ok", "message"]
-    },
-    {
-      "type": "deployLogs",
-      "description": "The answer to deployLogs (deploy1).",
-      "properties": {
-        "target": { "type": "string" },
-        "ok": { "type": "boolean" },
-        "project": { "type": "string" },
-        "lines": { "type": "array", "items": { "type": "string" } },
-        "note": { "type": "string" },
-        "error": { "type": "string" }
-      },
-      "required": ["target", "ok", "lines"]
     },
     {
       "type": "repoAdded",

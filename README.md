@@ -46,13 +46,12 @@ product. Create one and import your repos, or start from scratch.
 ## One ask, start to finish
 
 On **Full access**, one message does it all: *"Ship it: push, open the PRs,
-get the checks green, deal with any review, merge in order and deploy."*
+get the checks green, deal with any review and merge in order."*
 
 1. Pushes each repo's branch and opens a PR in each.
 2. Watches every pipeline, job by job.
 3. Reads a reviewer's comment, fixes it, tests and pushes again.
 4. Merges in order, every check green first.
-5. Asks to deploy. **You click Deploy**; it never does that itself.
 
 ## Shipping, your way
 
@@ -63,7 +62,7 @@ It follows the access you set in the model picker. There is no separate setting.
 | **Full access** (default) | Pushes, opens the PR (with Close PR to undo) and merges in order once every check is green. No cards. |
 | **Ask each time** | Every push, PR and merge waits on a card. |
 
-Deploying to production and cutting a release always wait on your click.
+Cutting a release always waits on your click.
 Only the thread's own branches are pushed, never a base branch, and never forced.
 
 ## Also in the box

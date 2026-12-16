@@ -4,7 +4,7 @@
 
 /** The fields a request names a place on its engine's disk by. */
 const PATH_FIELDS = ["dir", "path", "folder", "root", "repo", "cwd", "workingDirectory", "oldPath"] as const;
-const PATH_LIST_FIELDS = ["folders", "paths", "dirs"] as const;
+const PATH_LIST_FIELDS = ["folders", "paths"] as const;
 
 const isAbsolutePath = (value: unknown): value is string => typeof value === "string" && (value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value));
 const normPath = (path: string): string => path.replace(/\\/g, "/").replace(/\/+$/, "");

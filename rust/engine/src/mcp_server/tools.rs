@@ -104,11 +104,6 @@ fn names_for_role(ctx: &Ctx) -> Vec<&'static str> {
     }
     names.extend(super::runs::NAMES);
     names.push(super::chat_files::SHOW);
-    for name in DEPLOY_NAMES {
-        if listed(ctx, name) {
-            names.push(name);
-        }
-    }
     if director {
         names.extend([
             "update_goal",
@@ -135,10 +130,6 @@ fn names_for_role(ctx: &Ctx) -> Vec<&'static str> {
 fn plans_here(ctx: &Ctx) -> bool {
     matches!(ctx.harness(), Some("codex" | "claude"))
 }
-
-/// The deploy plugins' tools, in listing order.
-const DEPLOY_NAMES: [&str; 7] =
-    ["deploy_status", "deploy_preview", "deploy_logs", "deploy_production", "cf_d1_query", "fleet_search", "fleet_worker"];
 
 /// What the listing hides from [names_for_role]'s list.
 fn hidden(ctx: &Ctx) -> Vec<&'static str> {
@@ -193,7 +184,6 @@ fn with_launch_relative_paths(ctx: &Ctx, name: &str, args: &Map<String, Value>) 
         "read_image_as_png" => &["path", "output"],
         "show_in_chat" => &["path"],
         "register_worktree" => &["path"],
-        "deploy_status" | "deploy_preview" | "deploy_logs" | "deploy_production" => &["path"],
         _ => return args.clone(),
     };
     let mut out = args.clone();
@@ -236,7 +226,7 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
         };
     }
     route!(browser, feedback, project, pull_requests, requests, runs, builder, memory, blender, backdrops, plugins, installed_plugins, review);
-    base_definition(ctx, name)
+    base_definition(name)
 }
 
 /// Answers tool [name], whichever group it is in.
@@ -254,7 +244,7 @@ pub fn call(ctx: &Ctx, name: &str, args: &Map<String, Value>) -> Answer {
 }
 
 /// The tools served natively, in listing order.
-pub const NATIVE: [&str; 32] = [
+pub const NATIVE: [&str; 25] = [
     "get_workspace_paths",
     "get_workspace_state",
     "list_folders",
@@ -267,13 +257,6 @@ pub const NATIVE: [&str; 32] = [
     "theme_get",
     "theme_save",
     "show_in_chat",
-    "deploy_status",
-    "deploy_preview",
-    "deploy_logs",
-    "deploy_production",
-    "cf_d1_query",
-    "fleet_search",
-    "fleet_worker",
     "update_goal",
     "set_thread_state",
     "name_thread",
@@ -302,13 +285,6 @@ pub fn current_name(asked: &str) -> &str {
 /// whose listing is built per pane.
 pub(super) fn prompt(name: &str) -> String {
     match name {
-        "deploy_status" => tool_text!("deploy_status"),
-        "deploy_preview" => tool_text!("deploy_preview"),
-        "deploy_logs" => tool_text!("deploy_logs"),
-        "deploy_production" => tool_text!("deploy_production"),
-        "cf_d1_query" => tool_text!("cf_d1_query"),
-        "fleet_search" => tool_text!("fleet_search"),
-        "fleet_worker" => tool_text!("fleet_worker"),
         "read_image_as_png" => tool_text!("read_image_as_png"),
         "plugin_spec_guide" => tool_text!("plugin_spec_guide"),
         _ => String::new(),
@@ -316,10 +292,7 @@ pub(super) fn prompt(name: &str) -> String {
 }
 
 /// The listing of thread tool [name] for this pane.
-fn base_definition(ctx: &Ctx, name: &str) -> Option<Value> {
-    if super::deploy::NAMES.contains(&name) || name == super::deploy::D1_QUERY {
-        return super::deploy::definition(ctx, name);
-    }
+fn base_definition(name: &str) -> Option<Value> {
     if name == "read_image_as_png" {
         return Some(super::media::image_definition());
     }
@@ -328,10 +301,6 @@ fn base_definition(ctx: &Ctx, name: &str) -> Option<Value> {
     }
     if name == super::chat_files::SHOW {
         return Some(super::chat_files::definition());
-    }
-    if super::fleet::NAMES.contains(&name) {
-        let cloudflare = super::deploy::pane_targets(ctx).contains(&crate::deploy::Target::Cloudflare);
-        return cloudflare.then(|| super::fleet::definition(name)).flatten();
     }
     let timeout = || {
         json!({
@@ -540,8 +509,6 @@ pub fn listed(ctx: &Ctx, name: &str) -> bool {
         "update_plan" => plans_here(ctx),
         "update_goal" | "set_thread_state" | "name_thread" | "name_branch" | "set_space_logo" | "name_space" | "ask_operator"
         | "approve_tool_use" | "list_worktrees" => ctx.is_director(),
-        "deploy_status" | "deploy_preview" | "deploy_logs" | "deploy_production" => !super::deploy::pane_targets(ctx).is_empty(),
-        "cf_d1_query" | "fleet_search" | "fleet_worker" => super::deploy::pane_targets(ctx).contains(&crate::deploy::Target::Cloudflare),
         "show_release_notes" => {
             ctx.is_director() && ctx.folders().iter().any(|f| Path::new(&format!("{f}{}CHANGELOG.md", std::path::MAIN_SEPARATOR)).exists())
         }
@@ -603,9 +570,6 @@ fn base_call(ctx: &Ctx, name: &str, args: &Map<String, Value>) -> Answer {
         }
         "plugin_guide" => Answer::Text(prompt("plugin_spec_guide")),
         "register_worktree" => super::worktrees::register_worktree(ctx, args),
-        "deploy_status" | "deploy_preview" | "deploy_logs" | "deploy_production" | "cf_d1_query" | "fleet_search" | "fleet_worker" => {
-            super::deploy::call(ctx, name, args)
-        }
         _ => Answer::Rpc(-32602, format!("Unknown tool: {name}")),
     }
 }

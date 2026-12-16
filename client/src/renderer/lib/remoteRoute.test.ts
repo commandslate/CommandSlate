@@ -45,9 +45,6 @@ test("a request naming only a host path goes to that host", () => {
   assert.deepEqual(remoteRouteOf(listed, context()), { environmentId: "env-laptop", workspaceDir: HOST_SPACE });
   // A path that only starts with a known one's name is not inside it.
   assert.equal(remoteRouteOf({ type: "gitWrite", dir: "/home/me/CommandSlate/repos/Acme/web-old" }, context()), null);
-  // The deploys of its worktrees are named by a list of them.
-  const deploys = { type: "deployStatus", workspaceDir: LOCAL_SPACE, dirs: ["/home/me/CommandSlate/worktrees/t-remote/web"] };
-  assert.deepEqual(remoteRouteOf(deploys, context()), { environmentId: "env-laptop", workspaceDir: HOST_SPACE });
 });
 
 test("a request naming a local path, or none, stays on this computer", () => {

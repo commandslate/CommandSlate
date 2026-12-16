@@ -137,13 +137,7 @@ over a protocol, never through FFI.
   green checks for a merge); lands and releases are unchanged. What goes out
   unasked is told as `threadShipped` (the toast), and `closeThreadRequest`
   closes a request the thread's `requested` names with `gh`/`glab`. The
-  three tools' descriptions (`tools/ship_mode_*`) say the rule in force. A thread's
-  `deploy_production` goes to `thread.deploy` (`thread_deploy`): only on the
-  operator's own typed turn in that thread (`hosting_operators_ask`), for
-  one of its checkouts, it plans merged main, ALWAYS shows a `deploy`
-  confirm (in every mode) naming the version the agent read, and runs the
-  same production deploy as the Deploy menu on yes; any other caller gets
-  the old human-only answer.
+  three tools' descriptions (`tools/ship_mode_*`) say the rule in force.
 - `tbar1` (`src/server/teammate_bar.rs`, `teammate_chat::hand_over`,
   `clear`): the bar under a teammate's composer. `saveTeammate` acts on a
   changed `providerId`, `model` or `effort`: each Claude Code or Codex chat
@@ -655,19 +649,6 @@ over a protocol, never through FFI.
   resolves the files. `markResolved` stages one (a deleted one is a
   `git rm --cached`). Continue never opens an editor (`GIT_EDITOR=true`). `conflictsToAgent` relays the instruction as the
   thread agent's next turn, as `mergeIntoThread` hands off a conflict.
-- `deploy1` (`src/deploy.rs`, `deploy_cloudflare.rs`, `deploy_vercel.rs`):
-  the client's Deploy section. The agents' deploy tools (`deploy_*`, `cf_d1_query`) are
-  served from these same targets by `cs-engine mcp` (`src/mcp_server/deploy.rs`,
-  which puts back the agent-facing wording where the panel's differs). The `fleet_*` tools are
-  `src/mcp_server/fleet.rs` over `toml_lite.rs` (not the panel's
-  `toml_edit`, so its `line N:` errors stay stable), keeping
-  `deploys/fleet_cache.json`. All of them read and write `<workspaceDir>/deploys/deploys.json` and the
-  `deploys/logs/` files, so each sees the other's deploys. Production
-  takes the branch and commit the operator confirmed and refuses when the
-  main checkout has moved, before and after the build. Not built: the
-  Cloudflare fleet section and `cf_d1_query`'s panel side. Tests use
-  stand-in CLIs only: a missing CLI falls back to `npx --yes`, which
-  fetches the real one.
 - `thr2` (`src/threads.rs`): `pinThread`, and `deleteThread`, which drops
   the record and its sub-threads' at every depth (kept in
   `usage/closed_threads.jsonl`), ends their sessions, then deletes the
