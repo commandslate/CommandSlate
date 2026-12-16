@@ -1,7 +1,7 @@
 # Issues: a CommandSlate mod
 
-The Issues page as an installable mod. It shows the open Linear, Jira and GitHub issues
-assigned to you, with a pane beside the list where you can change an issue's status and
+The Issues page as an installable mod. It shows the open Linear, Jira, GitHub and GitLab
+(gitlab.com) issues assigned to you, with a pane beside the list where you can change an issue's status and
 comment on it. You can start a thread from any issue. Status rules move the issue as the
 thread's work goes on. Your agents also get the five ticket tools.
 
@@ -48,7 +48,7 @@ straight to the tracker, using your own token.
 
 | Permission | Why |
 | --- | --- |
-| `hosts` | `api.commandslate.ai` for sign-in, plus the three trackers' APIs (`*.atlassian.net` covers Jira sites) |
+| `hosts` | `api.commandslate.ai` for sign-in, plus the four trackers' APIs (`*.atlassian.net` covers Jira sites) |
 | `secrets` | The connections and their tokens. They are kept in the OS keychain's store and never written to disk as plain text |
 | `oauth` | The browser sign-in, which comes back on the app's loopback `http://127.0.0.1:8976/integrations/<id>/callback` |
 | `threads: "write"` | Thread titles on the rows, and starting a thread from an issue |
@@ -103,7 +103,7 @@ They run in order in one sandboxed frame, so each script sees what the earlier o
 | --- | --- |
 | `scripts/core.js` | Errors, one HTTP call with a timeout, the issue shape, SHA-256 and PKCE, one-at-a-time queues |
 | `scripts/adf.js` | Atlassian Document Format ↔ Markdown |
-| `scripts/linear.js`, `github.js`, `jira.js` | Each tracker: assigned issues, detail, states, moves, comments, teams, labels, create |
+| `scripts/linear.js`, `github.js`, `gitlab.js`, `jira.js` | Each tracker: assigned issues, detail, states, moves, comments, teams, labels, create |
 | `scripts/trackers.js` | The CommandSlate API client, connections and tokens, refresh, the cache, links, writes, create |
 | `scripts/rules.js` | Status rules: start, ready, push and merge, plus undo |
 | `scripts/tickets.js` | The agent tools and the brief a thread starts from |

@@ -26,7 +26,7 @@ const BROKEN_AFTER = 3;
 const WRITABLE = ["linear", "jira"];
 /** The workflow stages in the order work moves through the list. */
 const STAGES = ["started", "unstarted", "backlog", "triage"];
-const MARK_COLORS = { linear: "#5e6ad2", jira: "#2684ff" };
+const MARK_COLORS = { linear: "#5e6ad2", jira: "#2684ff", gitlab: "#fc6d26" };
 
 const issuesWords = {
   issues: "Issues",
@@ -162,7 +162,7 @@ const issuesWords = {
   ticketMayHaveBeenCreated: (p) => `${p} did not answer after the ticket was sent, so it may have been created. Check ${p} before you create it again.`,
   ticketSignInAgain: (p) => `${p} refused the sign-in. Reconnect it from the Issues view.`,
   ticketCouldNotCreate: (p) => `The ticket could not be created in ${p}. Try again in a moment.`,
-  ticketNoTracker: "No connected Linear, GitHub or Jira account is shown in this space.",
+  ticketNoTracker: "No connected Linear, GitHub, GitLab or Jira account is shown in this space.",
 };
 const W = issuesWords;
 
@@ -1282,6 +1282,7 @@ const stateColorOf = (issue) => {
   if (/^#?[0-9a-f]{6}$/i.test(issue.stateColor ?? "")) return `#${issue.stateColor.replace("#", "")}`;
   if (issue.provider === "jira" && issue.stateType === "started") return "#1d7afc";
   if (issue.provider === "github" && issue.stateType === "unstarted") return "#1a7f37";
+  if (issue.provider === "gitlab" && issue.stateType === "unstarted") return "#108548";
   return issue.stateType === "started" ? "#f2c94c" : undefined;
 };
 
@@ -1429,14 +1430,14 @@ cs.handle("comment", async (args) => {
 
 cs.handle("brief", async (args) => briefOf(issueArg(args)));
 
-const kindOfProvider = (provider) => (provider === "github" ? "repo" : provider === "jira" ? "project" : "team");
+const kindOfProvider = (provider) => (isOpenClosed(provider) ? "repo" : provider === "jira" ? "project" : "team");
 
 cs.handle("teams", async () => {
   if (!UI.dir) return [];
   const out = [];
   for (const c of await ticketReady(UI.dir)) {
     const id = connectionId(c);
-    const one = { id, name: providerName(c.provider), label: c.label, kind: kindOfProvider(c.provider), priority: c.provider !== "github", teams: [] };
+    const one = { id, name: providerName(c.provider), label: c.label, kind: kindOfProvider(c.provider), priority: !isOpenClosed(c.provider), teams: [] };
     try {
       one.teams = (await teamsOf(id)).map((t) => ({ id: t.id, key: t.key ?? t.name, name: t.name }));
     } catch {
@@ -1509,7 +1510,7 @@ async function create(asked) {
   const title = String(asked.title ?? "").trim();
   if (!title || !teamId || !UI.dir) return void cs.ui.notify("error", W.ticketCouldNotCreate(p));
   if (!(await ticketReady(UI.dir)).some((c) => connectionId(c) === id)) return void cs.ui.notify("error", W.ticketSignInAgain(p));
-  const priority = provider === "github" ? 0 : Math.max(0, Math.min(4, Math.trunc(Number(asked.priority) || 0)));
+  const priority = isOpenClosed(provider) ? 0 : Math.max(0, Math.min(4, Math.trunc(Number(asked.priority) || 0)));
   const labelIds = Array.isArray(asked.labelIds) ? asked.labelIds.filter((l) => typeof l === "string") : [];
   let issue;
   try {

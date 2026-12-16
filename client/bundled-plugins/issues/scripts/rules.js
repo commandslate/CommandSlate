@@ -8,9 +8,9 @@
 
 const EVENTS = ["start", "ready", "push", "merge"];
 
-/** The rules a connection starts with: GitHub has only Closed; the others move along. */
+/** The rules a connection starts with: GitHub and GitLab have only Closed; the others move along. */
 const defaultRules = (provider) =>
-  provider === "github"
+  isOpenClosed(provider)
     ? { start: null, ready: null, push: null, merge: "Closed", agentsMayClose: false }
     : { start: "In Progress", ready: "In Review", push: null, merge: "Done", agentsMayClose: false };
 
@@ -52,6 +52,7 @@ async function turnOffRule(move) {
 /** Every status name across [connectionId]'s teams (its first thirty), for the rules editor. */
 async function statusNames(connectionId) {
   if (connectionId.startsWith("github:")) return unionOfStateNames([GitHub.states()]);
+  if (connectionId.startsWith("gitlab:")) return unionOfStateNames([GitLab.states()]);
   const teams = (await teamsOf(connectionId)).slice(0, 30);
   const perTeam = [];
   for (const team of teams) perTeam.push(await statesOf(connectionId, team.id));
