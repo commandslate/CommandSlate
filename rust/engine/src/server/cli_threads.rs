@@ -29,6 +29,43 @@ const START_OPTIONS: [(&str, &str); 4] = [
 
 const DEFAULT_BRANCH_PREFIX: &str = "feature";
 
+/// The most models one task is tried on at once, as the idea box's picker allows (try1).
+const ATTEMPTS_MAX: usize = 4;
+
+/// How long trying a task waits for its one name before it takes the first line.
+const NAME_TRY_WAIT: Duration = Duration::from_secs(20);
+
+/// The models a task is tried on, as `provider:model` (or `provider/model`,
+/// or a bare provider for its default), or why not: two to four, none twice.
+fn attempt_picks(named: &[String]) -> Result<Vec<(String, Option<String>)>, String> {
+    let mut picks: Vec<(String, Option<String>)> = Vec::new();
+    for one in named {
+        let (provider, model) = match one.split_once(':').or_else(|| one.split_once('/')) {
+            Some((p, m)) => (p.trim().to_lowercase(), Some(m.trim().to_string()).filter(|m| !m.is_empty())),
+            None => (one.trim().to_lowercase(), None),
+        };
+        if provider.is_empty() {
+            return Err(format!("\"{one}\" names no provider. Name each model as provider:model, e.g. claude:opus."));
+        }
+        if picks.iter().any(|p| p.0 == provider && p.1 == model) {
+            return Err(format!("{one} is named twice: each model is tried once."));
+        }
+        picks.push((provider, model));
+    }
+    if picks.len() < 2 || picks.len() > ATTEMPTS_MAX {
+        return Err(format!(
+            "Name two to {ATTEMPTS_MAX} models to try it on, as provider:model, e.g. claude:opus,codex:gpt-5.5. For one, use provider and model."
+        ));
+    }
+    Ok(picks)
+}
+
+/// The branch an attempt works on: the task's, told apart by its agent and model.
+fn attempt_branch(base: &str, provider: &str, model: Option<&str>) -> String {
+    let who = crate::worktrees::slugify_title(&[Some(provider), model].into_iter().flatten().collect::<Vec<_>>().join(" "));
+    format!("{}-{who}", base.trim_end_matches(['-', '/']))
+}
+
 /// A teammate's start: the dir of the space the teammate is on, when the
 /// thread starts in another (a mod thread, in the Mod Space).
 const TEAMMATE_HOME: &str = "teammateWorkspace";
@@ -102,6 +139,8 @@ pub(super) struct Call {
     agent_id: String,
     /// The teammate a `watch_threads`, `message_thread` or `start_thread` is from.
     builder: Option<String>,
+    /// The task a start is one attempt of: set only by [Engine::thread_try], never from a caller's args.
+    attempt_group: Option<String>,
 }
 
 impl Call {
@@ -115,12 +154,23 @@ impl Call {
             from_thread: None,
             agent_id: String::new(),
             builder: None,
+            attempt_group: None,
         }
     }
 
     fn outside(caller: Caller, args: Map<String, Value>) -> Call {
         let cwd = args.get("cwd").and_then(Value::as_str).map(absolute).unwrap_or_default();
-        Call { args, cwd, cli: false, name: caller.name, level: caller.level, from_thread: None, agent_id: caller.id, builder: None }
+        Call {
+            args,
+            cwd,
+            cli: false,
+            name: caller.name,
+            level: caller.level,
+            from_thread: None,
+            agent_id: caller.id,
+            builder: None,
+            attempt_group: None,
+        }
     }
 
     /// Builder teammate [name], never the operator.
@@ -134,6 +184,7 @@ impl Call {
             from_thread: None,
             agent_id: String::new(),
             builder: Some(name.to_string()),
+            attempt_group: None,
         }
     }
 
@@ -632,7 +683,9 @@ impl Engine {
                 return Answer::error("unavailable", NO_WORKSPACE);
             };
             let mut start = Map::new();
-            for (from, to) in [("brief", "message"), ("title", "title"), ("repo", "repo"), ("branch", "branch"), ("coordinator", "coordinator")] {
+            for (from, to) in
+                [("brief", "message"), ("title", "title"), ("repo", "repo"), ("branch", "branch"), ("coordinator", "coordinator"), ("models", "models")]
+            {
                 if let Some(v) = args.get(from) {
                     start.insert(to.into(), v.clone());
                 }
@@ -640,6 +693,9 @@ impl Engine {
             start.insert("workspace".into(), json!(host.id));
             start.insert("fromTeammate".into(), json!(mate.id));
             let c = Call::builder(mate.name, start);
+            if !c.strings("models").is_empty() {
+                return self.thread_try(&client, &hosts, &open, &c, budget).await;
+            }
             return self.thread_start(&client, &hosts, &open, &c, budget).await;
         }
         let c = Call::builder(mate.name, args);
@@ -747,6 +803,7 @@ impl Engine {
                 Ok((h, r)) => Verbs::group(&client, h, r).await,
                 Err(refusal) => refusal,
             },
+            "thread.start" if !c.strings("models").is_empty() => self.thread_try(&client, &hosts, &open, c, budget).await,
             "thread.start" => self.thread_start(&client, &hosts, &open, c, budget).await,
             "team.list" | "team.show" | "team.ask" | "project.show" | "thread.watch" => self.loop_verb(&client, &hosts, c, command, budget).await,
             "thread.send" => match Verbs::addressed_thread(&hosts, c) {
@@ -979,6 +1036,9 @@ impl Engine {
         if coordinator {
             stamp.insert(threads::COORDINATOR.into(), true.into());
         }
+        if let Some(group) = &c.attempt_group {
+            stamp.insert(threads::ATTEMPT_GROUP.into(), group.clone().into());
+        }
         if let Some((id, name)) = &from_teammate {
             stamp.insert("fromTeammate".into(), crate::team_store::from_teammate(id, name));
         }
@@ -1078,6 +1138,110 @@ impl Engine {
             format!("Started {id} in {} ({}): {shown}", host.name, repos.join(", "))
         };
         Answer::ok(body, row)
+    }
+
+    /// A start that names `models` (try1): the one task tried on each, as
+    /// the idea box's Shift-click does. Every model is checked before any
+    /// thread starts; the task is named once, and each attempt is an
+    /// ordinary start on its own branch, stamped with the group the sidebar
+    /// folds and the compare view reads.
+    async fn thread_try(self: &Arc<Self>, client: &AsyncClient, hosts: &[Host], open: &[String], c: &Call, budget: i64) -> Answer {
+        let until = now_ms() + budget.max(0);
+        let picks = match attempt_picks(&c.strings("models")) {
+            Ok(picks) => picks,
+            Err(why) => return Answer::error("invalid", why),
+        };
+        if c.string("provider").is_some() || c.string("model").is_some() {
+            return Answer::error("invalid", "Name every model in models (provider:model), not in provider or model as well.");
+        }
+        if c.string("parent").is_some() || c.flag("coordinator") {
+            return Answer::error("invalid", "Each attempt is an ordinary thread: a coordinator or a sub-thread cannot be tried on several models.");
+        }
+        if c.option("worktree").as_deref() == Some("off") {
+            return Answer::error("invalid", "Each attempt works on its own branch, so worktree cannot be off.");
+        }
+        let host = match Verbs::workspace(hosts, &c.string("workspace").unwrap_or_else(|| ".".into()), c) {
+            Ok(h) => h,
+            Err(refusal) => return refusal,
+        };
+        match Verbs::start_repos(host, c) {
+            Ok(repos) if repos.is_empty() => {
+                return Answer::error("invalid", "Attempts are compared by their changes, so name a repo for them to work in.");
+            }
+            Ok(_) => {}
+            Err(refusal) => return refusal,
+        }
+        let Some(message) = c.string("message").or_else(|| c.string("brief")) else {
+            return Answer::error("invalid", "Say what the task is: the message starts each attempt's first turn.");
+        };
+        // Checked up front, so a model this computer cannot run starts none of them.
+        let asked = picks.clone();
+        let refused = tokio::task::spawn_blocking(move || {
+            let env = plan::Env::live();
+            asked.iter().find_map(|(provider, model)| {
+                if !(env.ready)(provider) {
+                    return Some(format!("{provider} cannot run on this computer. {}", plan::NEEDS_AGENT));
+                }
+                let offered = (env.models_for)(provider);
+                model.as_ref().filter(|m| !offered.is_empty() && !offered.contains(m)).map(|m| format!("{provider} does not offer {m} here. It offers: {}.", offered.join(", ")))
+            })
+        })
+        .await
+        .unwrap_or_else(|_| Some("The agents on this computer could not be read.".into()));
+        if let Some(why) = refused {
+            return Answer::error("invalid", why);
+        }
+        // One name for the task: the model tells its attempts apart.
+        let title = match c.string("title") {
+            Some(typed) => clip(&typed, TITLE_MAX),
+            None => {
+                let naming = client.request_any("nameThread", json!({"workspaceDir": host.dir, "brief": message}));
+                let named = tokio::time::timeout(NAME_TRY_WAIT, naming).await.ok().flatten().filter(|r| !is_error(r));
+                let named = named.and_then(|r| r.get("title").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(String::from));
+                clip(&named.unwrap_or_else(|| first_line(&message)), TITLE_MAX)
+            }
+        };
+        let base = match c.string("branch") {
+            Some(typed) => typed,
+            None => format!(
+                "{}/{}",
+                c.option("branch-prefix").unwrap_or_else(|| DEFAULT_BRANCH_PREFIX.into()),
+                crate::worktrees::slugify_title(&title)
+            ),
+        };
+        let group = format!("ag-{}", chrono::Utc::now().timestamp_micros());
+        let (mut lines, mut started) = (Vec::new(), Vec::new());
+        for (provider, model) in &picks {
+            let mut args = c.args.clone();
+            for key in ["models", "wait", "provider", "model"] {
+                args.remove(key);
+            }
+            args.insert("provider".into(), provider.clone().into());
+            if let Some(model) = model {
+                args.insert("model".into(), model.clone().into());
+            }
+            args.insert("title".into(), title.clone().into());
+            args.insert("branch".into(), attempt_branch(&base, provider, model.as_deref()).into());
+            let one = Call { args, attempt_group: Some(group.clone()), ..c.clone() };
+            let answer = self.thread_start(client, hosts, open, &one, (until - now_ms()).max(1_000)).await;
+            let named = model.clone().unwrap_or_else(|| provider.clone());
+            if answer.status != "ok" {
+                // The first is the task: nothing else starts without it.
+                if started.is_empty() {
+                    return answer;
+                }
+                lines.push(format!("{named}: not started. {}", answer.text));
+                continue;
+            }
+            lines.push(format!("{named}: {}", answer.text));
+            started.push(Value::Object(answer.data));
+        }
+        let body = format!(
+            "Trying \"{title}\" on {} models. The sidebar shows them as one task; when they are done, the operator compares them and keeps one.\n{}",
+            started.len(),
+            lines.join("\n")
+        );
+        Answer::ok(body, json!({"attemptGroup": group, "title": title, "threads": started}))
     }
 
     /// The threads a land brings: `threads` in order, or `id` - a
@@ -3832,6 +3996,32 @@ mod tests {
     }
 
     #[test]
+    fn a_task_is_tried_on_two_to_four_distinct_models_each_on_a_branch_of_its_own() {
+        let named = |all: &[&str]| attempt_picks(&all.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(
+            named(&["claude:opus", "Codex/gpt-5.5", "grok"]).unwrap(),
+            vec![("claude".into(), Some("opus".into())), ("codex".into(), Some("gpt-5.5".into())), ("grok".into(), None)]
+        );
+        // One provider on two of its models is two attempts.
+        assert!(named(&["claude:opus", "claude:sonnet"]).is_ok());
+        assert!(named(&["claude:opus"]).is_err());
+        assert!(named(&["claude:opus", "codex", "grok", "antigravity", "claude:sonnet"]).is_err());
+        assert!(named(&["claude:opus", "claude:opus"]).unwrap_err().contains("twice"));
+        assert!(named(&[":opus", "codex"]).unwrap_err().contains("no provider"));
+
+        let branches = [
+            attempt_branch("feature/dark-mode", "claude", Some("opus")),
+            attempt_branch("feature/dark-mode", "codex", Some("gpt-5.5")),
+            attempt_branch("feature/dark-mode", "claude", Some("sonnet")),
+            attempt_branch("feature/dark-mode/", "grok", None),
+        ];
+        assert_eq!(branches[0], "feature/dark-mode-claude-opus");
+        assert_eq!(branches[3], "feature/dark-mode-grok");
+        let distinct: std::collections::HashSet<_> = branches.iter().collect();
+        assert_eq!(distinct.len(), branches.len(), "{branches:?}");
+    }
+
+    #[test]
     fn options_and_repos_read_both_doors() {
         let mcp = Call::outside(
             Caller { id: "a2".into(), name: "x".into(), level: "full" },
@@ -3849,6 +4039,7 @@ mod tests {
             from_thread: None,
             agent_id: String::new(),
             builder: None,
+            attempt_group: None,
         };
         assert_eq!(cli.option("first-turn").as_deref(), Some("discuss"));
         assert_eq!(cli.strings("repo"), vec!["a", "b"]);
@@ -3881,6 +4072,7 @@ mod tests {
             from_thread: thread.map(String::from),
             agent_id: String::new(),
             builder: None,
+            attempt_group: None,
         }
     }
 
