@@ -147,6 +147,7 @@ export const CAPABILITIES = [
   "ws2",
   "thr2",
   "tgrp1",
+  "try1",
   "tgrp2",
   "mkco1",
   "run2",
@@ -724,6 +725,11 @@ export type ThreadRecord = {
    * The thread starts and gathers sub-threads.
    */
   coordinator?: boolean;
+  /**
+   * try1: one attempt of a task given to several agents at once; every attempt
+   * of it holds this id until one is kept (keepAttempt).
+   */
+  attemptGroup?: string;
   /**
    * The thread makes a plugin or theme for CommandSlate.
    */
@@ -5567,6 +5573,29 @@ export type CreateThreadRequest = {
    * claimed is refused (badRequest).
    */
   proposalId?: string;
+  /**
+   * try1: makes it one attempt of a task given to several agents at once; every
+   * attempt of the task is made with the same id, which the client picks. 64
+   * characters at most, else refused (badRequest).
+   */
+  attemptGroup?: string;
+};
+
+/**
+ * Keep threadId, one attempt of a task (try1): it becomes an ordinary thread,
+ * and every other open attempt of its group is archived as archiveThread does,
+ * worktrees and branches kept, their runs ended. No attempt keeps the mark, so
+ * one taken out of the Archive later is an ordinary thread. Refused as
+ * badRequest for a thread that is no attempt. Replies thread, the kept record.
+ */
+export type KeepAttemptRequest = {
+  type: "keepAttempt";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId: string;
 };
 
 /**
@@ -9115,6 +9144,7 @@ export type Request =
   | NameThreadBranchRequest
   | DataQueryRequest
   | CreateThreadRequest
+  | KeepAttemptRequest
   | RenameThreadRequest
   | ArchiveThreadRequest
   | PinThreadRequest

@@ -456,6 +456,49 @@ pub fn pin_thread(workspace_dir: &Path, thread_id: &str, pinned: bool) -> Result
     })
 }
 
+/// Marks a thread as one attempt at a task given to several agents at once
+/// (try1): every attempt of the task holds the same id, until one is kept.
+pub const ATTEMPT_GROUP: &str = "attemptGroup";
+
+/// The longest attempt group id taken; a longer one is refused.
+pub const ATTEMPT_GROUP_MAX: usize = 64;
+
+/// Keeps [thread_id], one attempt of a task (try1): it becomes an ordinary
+/// thread, and every other open attempt of its group is archived as
+/// [archive_thread] does, worktrees and branches kept, so any of them can
+/// be brought back. Every attempt loses the mark, so one brought back is an
+/// ordinary thread too. Answers the kept record and the ids archived.
+/// Refused as badRequest for a thread that is no attempt.
+pub fn keep_attempt(workspace_dir: &Path, thread_id: &str) -> Result<(Value, Vec<String>), WriteError> {
+    let now = dart_local_now();
+    let (kept, others) = change_threads(workspace_dir, |records| {
+        let at = position_of(records, thread_id)?;
+        let Some(group) = records[at].get(ATTEMPT_GROUP).and_then(Value::as_str).map(str::to_string) else {
+            return Err((crate::wire::ERROR_BAD_REQUEST, format!("thread {thread_id} is not an attempt")));
+        };
+        let in_group = |r: &Value| r.get(ATTEMPT_GROUP).and_then(Value::as_str) == Some(group.as_str());
+        let open = |r: &Value| r.get("archivedAt").is_none_or(Value::is_null);
+        let others: Vec<usize> = (0..records.len()).filter(|&i| i != at && in_group(&records[i]) && open(&records[i])).collect();
+        let ids: Vec<String> = others.iter().filter_map(|&i| records[i].get("id").and_then(Value::as_str).map(str::to_string)).collect();
+        for &i in &others {
+            archive_subtree(records, i, true, &now);
+        }
+        for record in records.iter_mut().filter(|r| in_group(r)) {
+            *record = edited(record.take(), |r| {
+                r.shift_remove(ATTEMPT_GROUP);
+            });
+        }
+        Ok((records[at].clone(), ids))
+    })?;
+    // tgrp1: as archive_thread, an archived attempt leaves its group.
+    if !others.is_empty() {
+        if let Err((_, why)) = crate::thread_groups::leave(workspace_dir, &others) {
+            eprintln!("cs-engine: attempts {others:?} stayed in their group: {why}");
+        }
+    }
+    Ok((kept, others))
+}
+
 /// The order a coordinator's group lands in, as the operator took it from
 /// a land plan's suggestion (olap1); an empty [order] clears it.
 pub fn set_land_order(workspace_dir: &Path, thread_id: &str, order: &[String]) -> Result<Value, WriteError> {
@@ -1157,6 +1200,44 @@ mod tests {
         let archived: Vec<&str> = all.iter().filter(|r| r.get("archivedAt").is_some()).filter_map(|r| r["id"].as_str()).collect();
         assert_eq!(archived, ["t-2"], "taking a sub-thread out brings its own descendants");
         assert!(archive_thread(&ws, "t-9", true).is_err());
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn keeping_an_attempt_archives_the_others_and_leaves_one_ordinary_thread() {
+        let ws = scratch("keep-attempt");
+        seed_threads(
+            &ws,
+            r#"[{"id":"t-1","title":"Task","dir":"t-1","provider":"claude","attemptGroup":"ag-1","worktrees":[{"folder":"/r","path":"/w/1","branch":"thread/t-1"}]},
+                {"id":"t-2","title":"Task","dir":"t-2","provider":"codex","attemptGroup":"ag-1","pinned":true,"worktrees":[{"folder":"/r","path":"/w/2","branch":"thread/t-2"}]},
+                {"id":"t-3","title":"Task","dir":"t-3","provider":"grok","attemptGroup":"ag-1","archivedAt":"2026-01-01T00:00:00.000","outcome":"abandoned"},
+                {"id":"t-4","title":"Other task","dir":"t-4","attemptGroup":"ag-2"},
+                {"id":"t-5","title":"Plain","dir":"t-5"}]"#,
+        );
+        let (kept, archived) = keep_attempt(&ws, "t-1").unwrap();
+        assert_eq!(kept["id"], "t-1");
+        assert!(kept.get(ATTEMPT_GROUP).is_none(), "the kept attempt is an ordinary thread");
+        assert!(kept.get("archivedAt").is_none());
+        assert_eq!(archived, ["t-2"], "only the open attempts of its own group are archived");
+
+        let all = read_threads(&ws).unwrap();
+        let by = |id: &str| all.iter().find(|r| r["id"] == id).unwrap().clone();
+        let loser = by("t-2");
+        assert!(loser.get("archivedAt").is_some());
+        assert_eq!(loser["outcome"], "abandoned");
+        assert!(loser.get("pinned").is_none());
+        assert!(loser.get(ATTEMPT_GROUP).is_none(), "brought back, it is an ordinary thread");
+        // Archiving keeps the work: the worktree and its branch stay on the record.
+        assert_eq!(loser["worktrees"][0]["branch"], "thread/t-2");
+        assert_eq!(by("t-3")["archivedAt"], "2026-01-01T00:00:00.000", "one archived earlier keeps its stamp");
+        assert!(by("t-3").get(ATTEMPT_GROUP).is_none());
+        assert_eq!(by("t-4")[ATTEMPT_GROUP], "ag-2", "another task's attempts are untouched");
+        assert!(by("t-5").get("archivedAt").is_none());
+
+        // No longer an attempt, and a thread that never was one, are refused.
+        assert_eq!(keep_attempt(&ws, "t-1").unwrap_err().0, crate::wire::ERROR_BAD_REQUEST);
+        assert_eq!(keep_attempt(&ws, "t-5").unwrap_err().0, crate::wire::ERROR_BAD_REQUEST);
+        assert_eq!(keep_attempt(&ws, "t-9").unwrap_err().0, crate::wire::ERROR_UNKNOWN_THREAD);
         let _ = fs::remove_dir_all(&ws);
     }
 

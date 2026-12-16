@@ -420,6 +420,11 @@
       "description": "The operator's own groups of threads in a space's list, kept in the space's thread-groups.json: threadGroups, createThreadGroup, renameThreadGroup, deleteThreadGroup, moveThreadGroup and setThreadGroup, each answered threadGroups and told to watchers as threadsChanged with groups. A group holds top-level threads, each in one group at most; archiving a thread takes it out of its group."
     },
     {
+      "value": "try1",
+      "x-rust": "CAP_ATTEMPTS",
+      "description": "One task given to several agents at once: createThread takes attemptGroup, which every attempt of the task shares (ThreadRecord.attemptGroup), and keepAttempt keeps one of them as an ordinary thread and archives the others, their worktrees and branches kept."
+    },
+    {
       "value": "tgrp2",
       "x-rust": "CAP_THREAD_GROUPS_SYNC",
       "description": "A space's thread groups hold its threads on every computer: createThreadGroup and setThreadGroup take elsewhere for a thread on another computer, a read keeps the ids this engine has no record of, closing a thread takes it out of its group, threadGroups answers with updatedAt, and putThreadGroups writes another computer's newer copy over this one."
@@ -1279,6 +1284,7 @@
         },
         "mergedBackAt": { "type": "string", "description": "side1: when the fork's summary was last merged back into the thread it came from." },
         "coordinator": { "type": "boolean", "description": "The thread starts and gathers sub-threads." },
+        "attemptGroup": { "type": "string", "description": "try1: one attempt of a task given to several agents at once; every attempt of it holds this id until one is kept (keepAttempt)." },
         "plugin": { "type": "boolean", "description": "The thread makes a plugin or theme for CommandSlate." },
         "provisionalTitle": { "type": "boolean", "description": "Still titled from its request's first line, with its agent asked to name it (name_thread); gone once anyone renames it." },
         "ownWorktrees": { "type": "boolean", "description": "A sub-thread on worktrees of its own, cut from its coordinator's branches, rather than in its parent's." },
@@ -3960,9 +3966,19 @@
         "plugin": { "type": "boolean", "description": "Makes the request a plugin or theme for CommandSlate: its briefing has it build one with the plugin and theme tools (plugin_guide first, then plugin_save or theme_save) rather than as code in a repo." },
         "provisionalTitle": { "type": "boolean", "description": "The title is the request's first line and no name is coming to replace it (a thread run on another computer, or an engine without name1): the thread is marked provisionalTitle and its briefing has its agent name it with name_thread. Any rename clears the mark." },
         "teammateId": { "type": "string", "description": "tmown1: makes it this teammate's own thread, as its start_thread does: stamped startedBy (its name) and fromTeammate, and kept in its record's threads. Refused (badRequest) unless the teammate is on the workspace's team with threadStart auto, or proposalId names its proposal this window claimed; unknownTeammate when it is on none." },
-        "proposalId": { "type": "string", "description": "tmown1, with teammateId: the developer is starting this teammate's thread proposal from its card, claimed first with teammateProposal claim. The teammate then owns the thread whatever its threadStart; a proposal not claimed is refused (badRequest)." }
+        "proposalId": { "type": "string", "description": "tmown1, with teammateId: the developer is starting this teammate's thread proposal from its card, claimed first with teammateProposal claim. The teammate then owns the thread whatever its threadStart; a proposal not claimed is refused (badRequest)." },
+        "attemptGroup": { "type": "string", "description": "try1: makes it one attempt of a task given to several agents at once; every attempt of the task is made with the same id, which the client picks. 64 characters at most, else refused (badRequest)." }
       },
       "required": ["workspaceDir", "title"]
+    },
+    {
+      "type": "keepAttempt",
+      "description": "Keep threadId, one attempt of a task (try1): it becomes an ordinary thread, and every other open attempt of its group is archived as archiveThread does, worktrees and branches kept, their runs ended. No attempt keeps the mark, so one taken out of the Archive later is an ordinary thread. Refused as badRequest for a thread that is no attempt. Replies thread, the kept record.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" }
+      },
+      "required": ["workspaceDir", "threadId"]
     },
     {
       "type": "renameThread",

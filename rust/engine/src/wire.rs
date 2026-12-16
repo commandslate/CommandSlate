@@ -383,6 +383,12 @@ pub const CAP_THREAD_LIST_WRITES: &str = "thr2";
 /// it out of its group.
 pub const CAP_THREAD_GROUPS: &str = "tgrp1";
 
+/// One task given to several agents at once: createThread takes attemptGroup,
+/// which every attempt of the task shares (ThreadRecord.attemptGroup), and
+/// keepAttempt keeps one of them as an ordinary thread and archives the others,
+/// their worktrees and branches kept.
+pub const CAP_ATTEMPTS: &str = "try1";
+
 /// A space's thread groups hold its threads on every computer:
 /// createThreadGroup and setThreadGroup take elsewhere for a thread on another
 /// computer, a read keeps the ids this engine has no record of, closing a
@@ -916,7 +922,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 145] = [
+pub const CAPABILITIES: [&str; 146] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -980,6 +986,7 @@ pub const CAPABILITIES: [&str; 145] = [
     CAP_EMPTY_WORKSPACE,
     CAP_THREAD_LIST_WRITES,
     CAP_THREAD_GROUPS,
+    CAP_ATTEMPTS,
     CAP_THREAD_GROUPS_SYNC,
     CAP_SET_COORDINATOR,
     CAP_RUN_EVERY_PROVIDER,
@@ -1744,6 +1751,14 @@ pub mod request {
     /// Record a new Chat only thread in threads.json and make its directory,
     /// while no app window is attached (thr1). Replies thread.
     pub const CREATE_THREAD: &str = "createThread";
+
+    /// Keep threadId, one attempt of a task (try1): it becomes an ordinary
+    /// thread, and every other open attempt of its group is archived as
+    /// archiveThread does, worktrees and branches kept, their runs ended. No
+    /// attempt keeps the mark, so one taken out of the Archive later is an
+    /// ordinary thread. Refused as badRequest for a thread that is no attempt.
+    /// Replies thread, the kept record.
+    pub const KEEP_ATTEMPT: &str = "keepAttempt";
 
     /// Retitle a thread while no app window is attached, or one that watches
     /// threads (thr1, thw1). Replies thread.
