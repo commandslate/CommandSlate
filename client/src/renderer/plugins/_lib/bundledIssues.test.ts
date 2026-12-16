@@ -489,3 +489,58 @@ test("a builder's refused start says why and leaves the card as it was", async (
     p.stop();
   }
 });
+
+test("GitLab: nested keys parse, path keys look on GitHub and GitLab, and issues map from the REST answers", async () => {
+  const p = plugin();
+  try {
+    const GL = "gitlab:7";
+    p.s.secrets.set("cs_integrations", JSON.stringify([
+      { provider: "github", externalId: "42", label: "octo", connectedAt: "2026-01-01T00:00:00.000Z" },
+      { provider: "gitlab", externalId: "7", label: "tanuki", connectedAt: "2026-01-02T00:00:00.000Z" },
+    ]));
+    p.s.secrets.set(`cs_integration_${GL}`, JSON.stringify({ accessToken: "t", refreshToken: null, expiresAt: null, scope: null }));
+    // Startup read the connections already: read them again with GitLab's.
+    p.run("T.loaded = null");
+    const json = <T>(code: string): T => JSON.parse(p.run<string>(`JSON.stringify(${code})`)) as T;
+
+    assert.deepEqual(json("gitlabKey('grp/sub/proj#12')"), ["grp/sub/proj", 12]);
+    assert.equal(json("gitlabKey('proj#1')"), null);
+    assert.equal(json("gitlabKey('grp/../proj#1')"), null);
+    assert.equal(json("normalizeIssueKey(' Grp/Sub/Proj#4 ')"), "grp/sub/proj#4");
+    assert.equal(json("remotePath('git@gitlab.com:Grp/Sub/proj.git')"), "grp/sub/proj");
+    assert.equal(json("remotePath('https://gitlab.com/grp/sub/proj/')"), "grp/sub/proj");
+
+    // GitLab's own answers, by URL.
+    p.run(`cs.http.fetch = async (url) => {
+      const json = (v) => ({ status: 200, headers: {}, body: JSON.stringify(v) });
+      const node = { references: { full: "grp/sub/proj#3" }, title: "Nested", web_url: "https://gitlab.com/grp/sub/proj/-/issues/3", updated_at: "2026-12-01T10:00:00Z", state: "opened", description: "Blocked by #2", labels: [{ name: "bug", color: "#FF0000" }] };
+      if (url.includes("/notes")) return json([{ body: "closed", system: true, created_at: "2026-12-01T11:00:00Z" }, { body: "hi", author: { username: "ada" }, created_at: "2026-12-01T10:00:00Z" }]);
+      if (url.startsWith("https://gitlab.com/api/v4/issues?")) return json([node, { title: "no reference" }]);
+      if (url.startsWith("https://gitlab.com/api/v4/projects/grp%2Fsub%2Fproj/issues/3")) return json({ ...node, labels: ["bug"], assignees: [{ username: "ada" }] });
+      return { status: 404, headers: {}, body: "" };
+    }`);
+    const [one, ...rest] = await p.run<Promise<Record<string, unknown>[]>>("GitLab.assigned('t', 'gitlab:7')").then((l) => JSON.parse(JSON.stringify(l)));
+    assert.equal(rest.length, 0, "a malformed node is dropped");
+    assert.deepEqual(
+      { id: one!.id, team: one!.teamId, ws: one!.workspace, state: one!.stateName, colors: one!.labelColors, blocked: one!.blockedBy },
+      { id: "grp/sub/proj#3", team: "grp/sub/proj", ws: "grp", state: "Open", colors: { bug: "#ff0000" }, blocked: ["grp/sub/proj#2"] },
+    );
+    const detail = await p.run<Promise<unknown>>("GitLab.detail('t', 'grp/sub/proj#3', null)").then((d) => JSON.parse(JSON.stringify(d)));
+    assert.deepEqual(detail.comments.map((c: { body: string }) => c.body), ["hi"], "system notes are dropped");
+    assert.equal(detail.assignee, "ada");
+
+    // Routing: a two-segment key is asked of both; a nested one only of GitLab.
+    p.run(`globalThis.__on = { github: new Set(), gitlab: new Set() };
+      GitHub.issue = async (_t, key, id) => (githubKey(key) && __on.github.has(key) ? { provider: "github", connectionId: id, id: key, key, title: "gh", url: "https://github.com/x", updatedAt: "2026-12-01T10:00:00.000Z" } : null);
+      GitLab.issue = async (_t, key, id) => (__on.gitlab.has(key) ? { provider: "gitlab", connectionId: id, id: key, key, title: "gl", url: "https://gitlab.com/x", updatedAt: "2026-12-01T10:00:00.000Z" } : null);`);
+    const find = (key: string) => p.run<Promise<{ status?: string; connectionId?: string }>>(`findTicket(${JSON.stringify(DIR)}, ${JSON.stringify(key)})`).then((r) => JSON.parse(JSON.stringify(r)));
+    p.run(`__on.gitlab.add("o/r#1")`);
+    assert.equal((await find("o/r#1")).connectionId, GL);
+    p.run(`__on.github.add("o/r#1")`);
+    assert.equal((await find("o/r#1")).status, "ambiguous");
+    p.run(`__on.github.add("g/s/p#2"); __on.gitlab.add("g/s/p#2")`);
+    assert.equal((await find("g/s/p#2")).connectionId, GL, "GitHub has no nested keys, so only GitLab answers");
+  } finally {
+    p.stop();
+  }
+});

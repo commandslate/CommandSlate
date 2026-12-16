@@ -78,10 +78,12 @@ async function briefOf(issue) {
 
 // ---- keys
 
-/** A GitHub key lower-cased, else an upper-case `ENG-123`; null for neither. */
+/** A GitHub or GitLab key lower-cased, else an upper-case `ENG-123`; null for neither. */
 function normalizeIssueKey(raw) {
   const github = githubKey(raw);
   if (github) return `${github[0]}/${github[1]}#${github[2]}`.toLowerCase();
+  const gitlab = gitlabKey(raw);
+  if (gitlab) return `${gitlab[0]}#${gitlab[1]}`.toLowerCase();
   const key = String(raw).trim().toUpperCase();
   return /^[A-Z][A-Z0-9_]*-[0-9]+$/.test(key) ? key : null;
 }
@@ -119,8 +121,10 @@ async function ownTicket(context) {
  * or {status} when it is not connected, not found, or on more than one.
  */
 async function findTicket(dir, key, own) {
-  const github = githubKey(key) !== null;
-  const ready = (await ticketReady(dir)).map(connectionId).filter((id) => (github ? id.startsWith("github:") : !id.startsWith("github:")));
+  // A path key may be on GitHub or GitLab (a two-segment one on either); a hit on both is ambiguous below.
+  const onPaths = (id) => id.startsWith("github:") || id.startsWith("gitlab:");
+  const path = isPathKey(key);
+  const ready = (await ticketReady(dir)).map(connectionId).filter((id) => onPaths(id) === path);
   if (own?.connectionId && connectionIds().includes(own.connectionId) && !ready.includes(own.connectionId)) ready.unshift(own.connectionId);
   if (!ready.length) return { status: "notConnected" };
   const found = [];
@@ -185,7 +189,7 @@ async function ticketData(issue) {
     tracker: providerName(issue.provider),
     team: issue.teamName ?? null,
     labels: issue.labels ?? [],
-    priority: issue.provider === "github" ? null : (issuesWords.issuesPriority[issue.priority] ?? null),
+    priority: isOpenClosed(issue.provider) ? null : (issuesWords.issuesPriority[issue.priority] ?? null),
     assignee: detail?.assignee ?? null,
     description: detail?.description ?? issue.description ?? null,
     comments: (detail?.comments ?? []).map((c) => ({ author: c.author || "Someone", at: c.at, body: c.body })),
@@ -234,7 +238,7 @@ async function ticketTool(name, args, context) {
     key = own;
   } else {
     key = normalizeIssueKey(rawKey);
-    if (!key) return error(`"${rawKey}" is not a ticket key. Keys look like ENG-123, or owner/repo#123 for a GitHub issue.`);
+    if (!key) return error(`"${rawKey}" is not a ticket key. Keys look like ENG-123, or owner/repo#123 for a GitHub or GitLab issue.`);
   }
   const isOwn = own === key;
   // A teammate's own tickets are the issues that asked it for a turn.

@@ -172,6 +172,16 @@ function githubKey(raw) {
   return [m[1], m[2], Number(m[3])];
 }
 
+/** `group/sub/project#123` (two or more path segments) as [path, iid], or null. */
+function gitlabKey(raw) {
+  const m = /^([A-Za-z0-9_.][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.][A-Za-z0-9_.-]*)+)#(\d+)$/.exec(String(raw ?? "").trim());
+  if (!m || m[1].split("/").some((s) => s === "." || s === "..") || !(Number(m[2]) > 0)) return null;
+  return [m[1], Number(m[2])];
+}
+
+/** Whether [raw] is a path key (`owner/repo#1`, `group/sub/project#1`), which GitHub or GitLab may hold. */
+const isPathKey = (raw) => githubKey(raw) !== null || gitlabKey(raw) !== null;
+
 /** The keys [text] names on `Blocked by` lines; a GitHub `#12` is read in [repo] (`owner/repo`). */
 function blockedByLines(text, repo) {
   const out = [];

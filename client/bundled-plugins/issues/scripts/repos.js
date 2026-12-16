@@ -1,6 +1,6 @@
 // Which of the workspace's repos an issue's work goes in, picked without
 // asking: the repos its team's threads worked in before, a GitHub issue's
-// own repository, a repo named by its team or a label, or the only repo
+// own repository or a GitLab issue's own project, a repo named by its team or a label, or the only repo
 // there is. Used to fill a new thread's repos, by the `thread.creating`
 // hook for a thread made elsewhere with none, and to check the repos a
 // teammate names.
@@ -18,6 +18,12 @@ const leafOf = (path) => String(path).replace(/[\\/]+$/, "").split(/[\\/]/).pop(
 /** `owner/repo` from a remote URL, either form. */
 function repoSlug(remote) {
   const m = /[:/]([^/:]+\/[^/]+?)(\.git)?\/?$/.exec(String(remote ?? ""));
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** The whole path of a remote URL, either form (`group/sub/project`), for GitLab's nested groups. */
+function remotePath(remote) {
+  const m = /^(?:[a-z][a-z0-9+.-]*:\/\/[^/]+\/|[^@/\s]+@[^:/\s]+:)(.+?)(\.git)?\/?$/i.exec(String(remote ?? "").trim());
   return m ? m[1].toLowerCase() : null;
 }
 
@@ -43,6 +49,12 @@ async function reposFor(dir, issue) {
   const gh = issue.provider === "github" ? githubKey(issue.key ?? "") : null;
   if (gh) {
     const own = added.find((r) => repoSlug(r.remote) === `${gh[0]}/${gh[1]}`.toLowerCase());
+    if (own) return [own.path];
+  }
+  // A GitLab issue lives in a project, at any depth of groups.
+  const gl = issue.provider === "gitlab" ? gitlabKey(issue.key ?? "") : null;
+  if (gl) {
+    const own = added.find((r) => remotePath(r.remote) === gl[0].toLowerCase());
     if (own) return [own.path];
   }
   // A repo its team or one of its labels is named for.
