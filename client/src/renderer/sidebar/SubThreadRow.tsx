@@ -38,8 +38,6 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
   workspaceDir?: string;
   /** False for another space's sub-thread, as Elsewhere shows one. */
   onScreen?: boolean;
-  /** Drawn in the Archive, where every row is archived: not dimmed or marked as one. */
-  inArchive?: boolean;
   /** Its own sub-threads, drawn under it: how many, and how many work and wait on the operator. */
   groupSize?: number;
   groupWorking?: number;
@@ -85,14 +83,13 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
       </div>
     );
   }
-  const archived = !!thread.archivedAt && !props.inArchive;
-  const busy = props.live && !thread.needsYou && !archived;
+  const busy = props.live && !thread.needsYou;
   const request = listed?.ci?.mergeRequests[0];
   const facts: RowFacts = {
     title: thread.title || l10n.untitled,
     provider: listed?.model?.provider ?? thread.provider,
     busy,
-    needsYou: !!thread.needsYou && !archived,
+    needsYou: !!thread.needsYou,
     status,
     work,
     asleep: listed?.asleep,
@@ -118,8 +115,7 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
           aria-selected={marked || undefined}
           data-thread={thread.id}
           data-sub-thread
-          data-tone={thread.needsYou && !archived ? "needsYou" : undefined}
-          data-archived={archived || undefined}
+          data-tone={thread.needsYou ? "needsYou" : undefined}
           data-fill={fill}
           onContextMenu={(e) => (e.preventDefault(), setMenuAt({ x: e.clientX, y: e.clientY }))}
           onClick={(e) => (onScreen ? markClick(e, thread.id, getState().threadId) || open() : open())}
@@ -127,12 +123,6 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
           onDoubleClick={(e) => !(e.shiftKey || e.metaKey || e.ctrlKey) && setRenaming(true)}
         >
           <RowLines layout={drawn} facts={facts} />
-          {/* Archived alone, it stays under its parent, dimmed, with a word that says so. */}
-          {archived && (
-            <span className={styles.archived} data-archived-mark>
-              {l10n.subThreadNesting.archived}
-            </span>
-          )}
           {/* A sub-thread's own sub-threads roll up on it, as a coordinator's do on its row. */}
           {props.groupSize !== undefined && props.groupSize > 0 && (
             <span className={styles.rollup} data-group-rollup={thread.id} data-needs-you={(props.groupNeedsYou ?? 0) > 0 || undefined}>
@@ -166,7 +156,7 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
  * bot's threads, another space's waiting rows): each a sub-thread row with
  * its own roll-up, its own sub-threads a step further in, at any depth.
  */
-export function SubThreads(props: { parent: string; subs: SubNode[]; workspaceDir?: string; onScreen?: boolean; inArchive?: boolean }) {
+export function SubThreads(props: { parent: string; subs: SubNode[]; workspaceDir?: string; onScreen?: boolean }) {
   const onScreen = props.onScreen ?? true;
   const current = useStore((s) => (onScreen && s.view === "thread" ? s.threadId : null));
   const live = useStore((s) => s.threadRows);
@@ -183,12 +173,11 @@ export function SubThreads(props: { parent: string; subs: SubNode[]; workspaceDi
               live={onScreen && (live[node.thread.id]?.working ?? false)}
               workspaceDir={props.workspaceDir}
               onScreen={onScreen}
-              inArchive={props.inArchive}
               groupSize={rollup?.total}
               groupWorking={rollup?.working}
               groupNeedsYou={rollup?.needsYou}
             />
-            <SubThreads parent={node.thread.id} subs={node.subs} workspaceDir={props.workspaceDir} onScreen={onScreen} inArchive={props.inArchive} />
+            <SubThreads parent={node.thread.id} subs={node.subs} workspaceDir={props.workspaceDir} onScreen={onScreen} />
           </Fragment>
         );
       })}

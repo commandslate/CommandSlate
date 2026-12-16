@@ -23,11 +23,17 @@ test("sub-threads nest under their parent at any depth, in the order they were s
   assert.deepEqual(ids(subtreeOf("lead", subThreads)), ["early", "deep", "late"]);
 });
 
-test("a sub-thread archived alone stays under its open parent, never in the Archive apart from it", () => {
-  const { top, subThreads } = nestThreads([thread("lead"), thread("done", { ...ARCHIVED, parentId: "lead" })]);
-  assert.deepEqual(ids(top), ["lead"]);
-  assert.deepEqual(ids(subThreads.get("lead")), ["done"]);
-  assert.deepEqual(ids(archivedThreads(top)), [], "the Archive has nothing of its own");
+test("a sub-thread archived alone leaves its open parent for the Archive, its own sub-threads with it", () => {
+  const { top, subThreads } = nestThreads([
+    thread("lead"),
+    thread("open", { parentId: "lead" }),
+    thread("done", { ...ARCHIVED, parentId: "lead" }),
+    thread("doneToo", { ...ARCHIVED, parentId: "done" }),
+  ]);
+  assert.deepEqual(ids(top), ["lead", "done"]);
+  assert.deepEqual(ids(subThreads.get("lead")), ["open"], "the list no longer draws it under its parent");
+  assert.deepEqual(ids(archivedThreads(top)), ["done"]);
+  assert.deepEqual(ids(subtreeOf("done", subThreads)), ["doneToo"]);
 });
 
 test("an archived parent takes its subtree to the Archive; an open sub-thread of one stands as a row until restored", () => {

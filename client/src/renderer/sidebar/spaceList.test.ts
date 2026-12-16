@@ -83,8 +83,8 @@ test("a coordinator a plugin starts as a builder's own nests under the builder, 
   assert.deepEqual(row?.kind === "thread" && row.subs.map((s) => s.thread.id), ["sub"], "its sub-threads ride under it");
 });
 
-/** A row's subtree as nested ids, archived ones marked with a trailing "~". */
-const tree = (subs: SubNode[]): unknown[] => subs.map((n) => (n.subs.length ? [n.thread.id + (n.archived ? "~" : ""), tree(n.subs)] : n.thread.id + (n.archived ? "~" : "")));
+/** A row's subtree as nested ids. */
+const tree = (subs: SubNode[]): unknown[] => subs.map((n) => (n.subs.length ? [n.thread.id, tree(n.subs)] : n.thread.id));
 
 test("sub-threads nest at any depth, and the roll-up counts every open one under the row", () => {
   const states: Record<string, ThreadState> = { a: "working", a1: "needsYou", b: "working" };
@@ -95,8 +95,8 @@ test("sub-threads nest at any depth, and the roll-up counts every open one under
   );
   assert.deepEqual(rows.map(rowId), ["lead"]);
   const lead = rows[0] as MateThread;
-  assert.deepEqual(tree(lead.subs), [["a", ["a1", "a2~"]], "b"], "an archived sub-thread stays under its open parent");
-  assert.deepEqual(lead.rollup, { total: 3, working: 2, needsYou: 1 }, "archived ones are not counted");
+  assert.deepEqual(tree(lead.subs), [["a", ["a1"]], "b"], "an archived sub-thread leaves the list for the Archive");
+  assert.deepEqual(lead.rollup, { total: 3, working: 2, needsYou: 1 });
   assert.equal(waits(lead), true);
   assert.equal(waitingCount(lead), 1);
   assert.deepEqual(tree(waitingOnly(lead.subs)), [["a", ["a1"]]], "only the path to what waits");
