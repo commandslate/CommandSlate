@@ -83,7 +83,7 @@ pub const CATALOG: &[Command] = &[
     Command {
         id: "run.exec",
         summary: "Run any shell command as a session on the thread.",
-        description: "For anything that runs a project but is not a target in `run list`: a script, a server, a watcher, a build. The session shows in Run Tools and can be stopped, restarted, tailed, waited on and previewed like any other.",
+        description: "For anything that runs a project but is not a target in `run list`: a server, a watcher, anything that does not exit on its own. Run builds and tests in your own shell; for one that is already a run, use `run wait`. The session shows in Run Tools and can be stopped, restarted, tailed, waited on and previewed like any other.",
         positionals: &[
             Positional { name: "command", help: "The command line: one quoted string, or the words as you would type them.", required: true, rest: true, shell_words: true, stdin: false },
         ],
