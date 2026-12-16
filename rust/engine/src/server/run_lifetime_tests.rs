@@ -115,6 +115,34 @@ async fn archiving_a_thread_stops_and_drops_its_runs_and_its_sub_threads() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn keeping_an_attempt_stops_the_runs_of_the_attempts_it_sets_aside() {
+    let b = board("keep-attempt", Some(0.0), Duration::from_secs(600)).await;
+    crate::threads::seed_threads(
+        &b.ws,
+        &json!([
+            {"id": "t-run", "title": "Task", "attemptGroup": "ag-1"},
+            {"id": "t-sub", "title": "Sub", "parentId": "t-run"},
+            {"id": "t-other", "title": "Task", "attemptGroup": "ag-1"},
+        ])
+        .to_string(),
+    );
+    let aside = b.start("t-run", "web", true, LONG);
+    let sub = b.start("t-sub", "sub", true, LONG);
+    let kept = b.start("t-other", "other", true, LONG);
+
+    let m = json!({"type": "keepAttempt", "workspaceDir": b.given, "threadId": "t-other"});
+    b.engine.write_thread(0, "keepAttempt", m.as_object().unwrap(), None).await;
+
+    assert!(b.until(5000, || [&aside, &sub].iter().all(|r| b.listed(r).is_none())).await, "a set-aside attempt's runs are still listed");
+    assert!(!b.live(&aside) && !b.live(&sub));
+    assert!(b.live(&kept), "the kept attempt's run was stopped");
+    let records = crate::threads::read_threads(&b.ws).unwrap();
+    let by = |id: &str| records.iter().find(|r| r["id"] == id).unwrap().clone();
+    assert!(by("t-run").get("archivedAt").is_some() && by("t-sub").get("archivedAt").is_some());
+    assert!(by("t-other").get("archivedAt").is_none() && by("t-other").get("attemptGroup").is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn deleting_a_thread_stops_and_drops_its_runs() {
     let b = board("delete", Some(0.0), Duration::from_secs(600)).await;
     let agent = b.start("t-run", "web", true, LONG);

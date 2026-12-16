@@ -54,7 +54,7 @@ export function ArchiveFold(props: {
   const groups = useMemo(() => archiveGroups(threads, typed, new Date(), subThreads), [threads, typed, subThreads]);
   const current = useStore((s) => (s.view === "thread" ? s.threadId : null));
   // An archived thread's sub-threads, at any depth, as the list nests them; none is live or waiting once archived.
-  const nodes = (id: string): SubNode[] => (subThreads.get(id) ?? []).map((t) => ({ thread: t, state: "recent", archived: false, subs: nodes(t.id) }));
+  const nodes = (id: string): SubNode[] => (subThreads.get(id) ?? []).map((t) => ({ thread: t, state: "recent", subs: nodes(t.id) }));
   // An archived thread's row, the list's own, then its sub-threads under it as the list draws them.
   const tree = (t: ThreadRecord): ReactNode => {
     const subs = nodes(t.id);
@@ -62,7 +62,7 @@ export function ArchiveFold(props: {
     return (
       <Fragment key={t.id}>
         <ThreadRow thread={t} current={current === t.id} live={false} onDrag={props.onDrag} groupSize={rollup?.total} groupWorking={0} groupNeedsYou={0} />
-        <SubThreads parent={t.id} subs={subs} inArchive />
+        <SubThreads parent={t.id} subs={subs} />
       </Fragment>
     );
   };

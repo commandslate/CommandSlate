@@ -959,6 +959,7 @@ fn input_schema(tool: &str) -> Value {
                 "title": {"type": "string", "description": "A title; named for you when left out."},
                 "provider": {"type": "string", "description": "The provider id, from cs_capabilities."},
                 "model": {"type": "string", "description": "A model the provider lists."},
+                "models": {"type": "array", "items": {"type": "string"}, "description": "Try the task on two to four models at once, each as provider:model from cs_capabilities: one thread each, on its own branch, shown to the operator as one task to compare and keep one of. Not with provider, model, parent or coordinator."},
                 "options": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Start options by name, from cs_capabilities."},
                 "coordinator": {"type": "boolean", "description": "Make it a coordinator: its agent splits the work into sub-threads, follows them and gathers their branches into its own."},
                 "parent": {"type": "string", "description": "Start it as a sub-thread of this coordinator thread (its id), on worktrees cut from the coordinator's branches. Its workspace and repos are the coordinator's unless repo narrows them."},

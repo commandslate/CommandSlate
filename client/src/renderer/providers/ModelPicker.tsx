@@ -17,6 +17,7 @@ import styles from "./ModelPicker.module.scss";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 import { boostWords, describePick, effortIsHeavy, effortName, modelName, useEveryAgentRuns, useProvider, type Model, type Tuning, type TuningPick } from "./providers.ts";
 import { useStore } from "../store.ts";
+import { MAX_ATTEMPTS } from "../attempts/_lib/attempts.ts";
 
 const FAVOURITES = "favourites";
 
@@ -46,6 +47,8 @@ function Panel(props: {
   onFullAccess?: () => void;
   barred?: (agent: Provider) => string | undefined;
   noBoost?: boolean;
+  also?: readonly Tuning[];
+  onAlso?: (also: Tuning[]) => void;
 }) {
   const { provider, agents, tuning, onPick: pickTuning } = props;
   const boost = props.noBoost ? undefined : provider.boost;
@@ -78,7 +81,17 @@ function Panel(props: {
   const barred = (agent: Provider) => props.barred?.(agent);
   const missing = (agent: Provider) => (!agent.installed && agent.id !== tuning.provider) || barred(agent) !== undefined;
 
-  const pickModel = (row: Row) => {
+  // try1: the other models the task is tried on, each its own thread. The pick is the first attempt.
+  const also = props.also ?? [];
+  const alsoAt = (row: Row) => also.findIndex((t) => t.provider === row.agent.id && t.model === row.model.id);
+  const toggleAlso = (row: Row) => {
+    if (!props.onAlso || missing(row.agent) || isPicked(row)) return;
+    const at = alsoAt(row);
+    if (at >= 0) return props.onAlso(also.filter((_, i) => i !== at));
+    if (1 + also.length < MAX_ATTEMPTS) props.onAlso([...also, { provider: row.agent.id, model: row.model.id }]);
+  };
+  const pickModel = (row: Row, shift = false) => {
+    if (shift && props.onAlso) return toggleAlso(row);
     if (missing(row.agent)) return;
     void pickTuning({ provider: row.agent.id, model: row.model.id });
     // Another agent is a question asked outside the panel.
@@ -118,7 +131,9 @@ function Panel(props: {
     } else if (event.key === "Enter") {
       event.preventDefault();
       const at = rows[highlight];
-      if (at) (pickModel(at), props.close());
+      // Shift+Enter adds or takes off another attempt and leaves the panel open for the next.
+      if (at && event.shiftKey && props.onAlso) toggleAlso(at);
+      else if (at) (pickModel(at), props.close());
     } else if (query === "" && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
       event.preventDefault();
       stepEffort(event.key === "ArrowRight" ? 1 : -1);
@@ -190,6 +205,7 @@ function Panel(props: {
             {rows.map((row, index) => {
               const { agent, model: m } = row;
               const picked = isPicked(row);
+              const attempt = alsoAt(row);
               const lit = index === highlight;
               const star = starred(row);
               return (
@@ -197,19 +213,26 @@ function Panel(props: {
                   key={favouriteKey(agent.id, m.id)}
                   className={cx(styles.row, lit && styles.lit)}
                   role="option"
-                  aria-selected={picked}
+                  aria-selected={picked || attempt >= 0}
                   aria-disabled={missing(agent)}
                   data-model={m.id}
                   data-agent={agent.id}
+                  data-attempt={attempt >= 0 ? attempt + 2 : undefined}
                   onMouseEnter={() => setHighlight(index)}
-                  onClick={() => pickModel(row)}
+                  onClick={(event) => pickModel(row, event.shiftKey)}
                 >
-                  <span className={cx(styles.bar, picked && styles.barOn)} />
+                  <span className={cx(styles.bar, (picked || attempt >= 0) && styles.barOn)} />
                   {onFavourites && <ProviderLogo id={agent.id} size={14} />}
                   <span className={styles.words}>
-                    <span className={cx(styles.name, picked && styles.picked)}>{m.name}</span>
+                    <span className={cx(styles.name, (picked || attempt >= 0) && styles.picked)}>{m.name}</span>
                     {m.description && <span className={styles.description}>{m.description}</span>}
                   </span>
+                  {/* With other attempts, every model the task is tried on wears its number; the pick is the first. */}
+                  {(attempt >= 0 || (picked && also.length > 0)) && (
+                    <span className={styles.attempt} title={l10n.attempts.attemptNumber(attempt >= 0 ? attempt + 2 : 1)}>
+                      {attempt >= 0 ? attempt + 2 : 1}
+                    </span>
+                  )}
                   {lit && index < 9 && <span className={styles.shortcut}>{l10n.digitShortcut(mac, index + 1)}</span>}
                   {star || lit ? (
                     <button
@@ -261,6 +284,16 @@ function Panel(props: {
           ))}
         </div>
       </div>
+      {props.onAlso && (
+        <div className={styles.tryLine} data-attempts={1 + also.length}>
+          <span>{also.length === 0 ? l10n.attempts.pickerHint : l10n.attempts.pickerMany(1 + also.length)}</span>
+          {also.length > 0 && (
+            <button className={styles.tryClear} data-action="clear-attempts" onClick={() => props.onAlso?.([])}>
+              {l10n.attempts.pickerOne}
+            </button>
+          )}
+        </div>
+      )}
       {(props.onFullAccess || boost) && (
         <div className={styles.foot}>
           {boost && (
@@ -294,6 +327,10 @@ function Panel(props: {
  * agent's extra is not offered: a teammate's chat takes none. With
  * `field` the chip is a full-size control, as a settings row's select is;
  * [label] shows in place of the model and level (an automatic pick says so).
+ * With [onAlso] (a thread not started yet, on an engine with try1), a
+ * Shift-click adds a model as another attempt at the task, up to
+ * MAX_ATTEMPTS with the pick; [also] are those added, and the chip then
+ * shows every model's mark and how many.
  */
 export function ModelPicker(props: {
   tuning: Tuning | null;
@@ -304,6 +341,8 @@ export function ModelPicker(props: {
   noBoost?: boolean;
   field?: boolean;
   label?: string;
+  also?: readonly Tuning[];
+  onAlso?: (also: Tuning[]) => void;
 }) {
   const { tuning } = props;
   const provider = useProvider(tuning?.provider);
@@ -315,6 +354,8 @@ export function ModelPicker(props: {
   if (!tuning || !provider) return null;
   const access = props.access && served;
   const agents = everyAgentRuns && !props.oneAgent ? everyAgent : [provider];
+  const also = props.onAlso ? (props.also ?? []) : [];
+  const many = also.length > 0;
   return (
     <>
       <Menu
@@ -322,9 +363,26 @@ export function ModelPicker(props: {
         right
         bare
         trigger={(open, toggle) => (
-          <button className={cx(styles.chip, props.field && styles.field)} aria-expanded={open} data-action="model" title={describePick(provider, tuning)} onClick={toggle}>
-            <ProviderLogo id={provider.id} size={props.field ? 14 : 13} />
-            {props.label ? (
+          <button
+            className={cx(styles.chip, props.field && styles.field)}
+            aria-expanded={open}
+            data-action="model"
+            data-attempts={many ? 1 + also.length : undefined}
+            title={many ? [tuning, ...also].map((t) => describePick(everyAgent.find((p) => p.id === t.provider) ?? provider, t)).join("\n") : describePick(provider, tuning)}
+            onClick={toggle}
+          >
+            {many ? (
+              <span className={styles.chipStack}>
+                {[tuning, ...also].map((t, i) => (
+                  <ProviderLogo key={i} id={t.provider} size={13} />
+                ))}
+              </span>
+            ) : (
+              <ProviderLogo id={provider.id} size={props.field ? 14 : 13} />
+            )}
+            {many ? (
+              <span className={styles.chipModel}>{l10n.attempts.chip(1 + also.length)}</span>
+            ) : props.label ? (
               <span className={styles.chipModel}>{props.label}</span>
             ) : (
               <>
@@ -332,7 +390,7 @@ export function ModelPicker(props: {
                 {tuning.effort && <span className={styles.chipEffort}>{effortName(tuning.effort)}</span>}
               </>
             )}
-            {tuning.boost && (
+            {tuning.boost && !many && (
               <span className={styles.chipBoost}>
                 <BoostIcon boost={tuning.boost} size={12} />
               </span>
@@ -350,6 +408,8 @@ export function ModelPicker(props: {
             close={close}
             barred={props.barred}
             noBoost={props.noBoost}
+            also={also}
+            onAlso={props.onAlso}
             onFullAccess={access ? () => (close(), setConfirming(true)) : undefined}
           />
         )}

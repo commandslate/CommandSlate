@@ -88,6 +88,12 @@ over a protocol, never through FFI.
   hand.
 - It advertises every capability the daemon does: `pipe1`, `pace1`,
   `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and four of its own.
+- `try1` (`threads::keep_attempt`): one task given to several agents at
+  once. Each attempt is an ordinary thread made by `createThread` with the
+  same `attemptGroup`, the client's id; the engine only keeps the mark.
+  `keepAttempt` clears it on every attempt and archives the open others in
+  one write (worktrees and branches kept, their runs ended as an archived
+  thread's), so one brought back from the Archive is an ordinary thread.
 - `tref1` (`src/thread_refs.rs`): a message that refers to other threads of
   its workspace, which the composer's `@` picks. `chatTurn` and `queueTurn`
   take `threadRefs`, eight at most; the thread's own and any the workspace

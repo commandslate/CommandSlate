@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
 
 import { mocked, SAMPLE_MACHINE, SAMPLE_STATUS } from "../../../.storybook/mocks/index.ts";
+import { ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, attemptsStore } from "../../../.storybook/samples/attempts.tsx";
 import {
   ACME,
   ARCHIVED_COORDINATOR,
@@ -294,8 +295,8 @@ export const BotCloseIdleThreads: Story = {
 /**
  * A coordinator Scoper started, under Scoper's row with its sub-threads
  * nested two levels deep and its roll-up saying one needs you; it ranks
- * after the thread on a turn. A sub-thread archived alone stays under its open parent, dimmed
- * and marked Archived. Folding Scoper's threads still leaves the one that
+ * after the thread on a turn. A sub-thread archived alone leaves it for the
+ * Archive. Folding Scoper's threads still leaves the one that
  * waits; the Needs you chip lists it with its whole group.
  */
 export const BotCoordinatorNested: Story = {
@@ -312,9 +313,8 @@ export const BotCoordinatorNested: Story = {
     await expect(top).toEqual(["t-rate-limit", BOT_COORDINATOR.id, "t-retry"]);
     const group = under?.querySelector(`[data-group="${BOT_COORDINATOR.id}"]`);
     await expect(group?.querySelector('[data-group="t-bot-index"] [data-thread="t-bot-index-ranker"]')).not.toBeNull();
-    await expect(group?.querySelector('[data-thread="t-bot-spike"]')?.hasAttribute("data-archived")).toBe(true);
+    await expect(under?.querySelector('[data-thread="t-bot-spike"]')).toBeNull();
     await expect(under?.querySelector(`[data-group-rollup="${BOT_COORDINATOR.id}"]`)?.textContent).toBe("1 needs you");
-    await expect(canvasElement.querySelector('[data-archive] [data-thread="t-bot-spike"]')).toBeNull();
   },
 };
 
@@ -342,8 +342,6 @@ export const ArchiveNested: Story = {
     const coordinator = archive?.querySelector(`[data-group="${ARCHIVED_COORDINATOR.id}"]`);
     await expect(coordinator?.querySelector('[data-group="t-old-invoices"] [data-thread="t-old-invoice-fonts"]')).not.toBeNull();
     await expect(coordinator?.querySelector(':scope > [data-thread="t-old-dunning"]')).not.toBeNull();
-    // In the Archive every row is archived, so none is marked as one.
-    await expect(archive?.querySelector("[data-archived]")).toBeNull();
   },
 };
 
@@ -772,6 +770,29 @@ export const ThreadsSectionOnlyPluginPages: Story = {
     const pages = await waitFor(() => canvasElement.querySelector('[data-pages="no-space"]') ?? Promise.reject(new Error("no pages")));
     await waitFor(() => expect(pages.querySelector('[data-action="page-issues-issues"]')).not.toBeNull());
     await expect(canvasElement.querySelector("[data-space-pages]")).toBeNull();
+  },
+};
+
+/** One task tried on three models: a single row whose line says it is ready to compare. */
+export const AttemptsReady: Story = {
+  parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS, { settings: ALL_ROWS }) }),
+  play: async ({ canvasElement }) => {
+    const task = await waitFor(() => canvasElement.querySelector<HTMLElement>("[data-attempt-task]") ?? Promise.reject(new Error("no task row")));
+    await expect(canvasElement.querySelectorAll("[data-attempt-task]")).toHaveLength(1);
+    await expect(task.textContent).toContain("Ready to compare");
+    await expect(task.querySelector('[data-action="compare-attempts"]')).not.toBeNull();
+  },
+};
+
+/** Opened, the task shows each attempt under it, named by its model. */
+export const AttemptsOpen: Story = {
+  parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS }) }),
+  play: async ({ canvasElement }) => {
+    const toggle = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-action="attempts-fold"]') ?? Promise.reject(new Error("no fold")));
+    await expect(canvasElement.querySelector("[data-attempt-task]")!.textContent).toContain("2 of 3 working");
+    await userEvent.click(toggle);
+    await waitFor(() => expect(canvasElement.querySelector('[data-attempt-fold="open"]')).not.toBeNull());
+    await expect(canvasElement.querySelector('[data-attempt-fold="open"]')!.textContent).toContain("GPT-5.5");
   },
 };
 

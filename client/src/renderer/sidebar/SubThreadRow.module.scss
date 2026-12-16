@@ -45,16 +45,10 @@
     color: var(--cs-text-primary);
   }
 
-  /* Archived alone under its open parent: dimmed, its mark saying so. */
-  &[data-archived] {
-    opacity: 0.55;
-  }
-
   @include row-fill;
 }
 
-/* The archived mark and a sub-thread's own roll-up: quiet lines under its lines. */
-.archived,
+/* A sub-thread's own roll-up: a quiet line under its lines. */
 .rollup {
   font-size: var(--cs-text-micro);
   line-height: 1.2;

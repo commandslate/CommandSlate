@@ -249,3 +249,25 @@ async fn read_only_may_learn_and_watch_but_not_ask_a_teammate_or_start() {
     // Nothing reached the Scoper.
     assert!(team::scoped_chats(&l.ws, SCOPER).is_empty());
 }
+
+/// Trying a task on several models is refused whole, before any thread
+/// exists, when one pick cannot run: no half-started task is left behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn trying_a_task_on_models_refuses_before_anything_starts() {
+    let l = a_loop("try", "full").await;
+    let refusals = [
+        (json!({"message": "Add dark mode", "models": ["claude:opus"]}), "two to"),
+        (json!({"message": "Add dark mode", "models": ["claude:opus", "claude:opus"]}), "named twice"),
+        (json!({"message": "Add dark mode", "models": ["claude:opus", "codex:gpt-5.5"], "coordinator": true}), "ordinary thread"),
+        (json!({"message": "Add dark mode", "models": ["claude:opus", "codex:gpt-5.5"], "provider": "claude"}), "not in provider"),
+        // First, since picks are checked in order against this computer: on
+        // a runner without Claude, a later pick would never be reached.
+        (json!({"message": "Add dark mode", "models": ["nosuch:model", "claude:opus"]}), "nosuch cannot run"),
+    ];
+    for (args, says) in refusals {
+        let refused = l.call("thread.start", args.clone()).await;
+        assert_eq!(refused.status, "invalid", "{args}: {}", refused.text);
+        assert!(refused.text.contains(says), "{args}: {}", refused.text);
+    }
+    assert!(threads::read_threads(&l.ws).unwrap_or_default().is_empty(), "no thread was made");
+}
