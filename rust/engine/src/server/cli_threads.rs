@@ -683,9 +683,14 @@ impl Engine {
                 return Answer::error("unavailable", NO_WORKSPACE);
             };
             let mut start = Map::new();
-            for (from, to) in
-                [("brief", "message"), ("title", "title"), ("repo", "repo"), ("branch", "branch"), ("coordinator", "coordinator"), ("models", "models")]
-            {
+            for (from, to) in [
+                ("brief", "message"),
+                ("title", "title"),
+                ("repo", "repo"),
+                ("branch", "branch"),
+                ("coordinator", "coordinator"),
+                ("models", "models"),
+            ] {
                 if let Some(v) = args.get(from) {
                     start.insert(to.into(), v.clone());
                 }
@@ -1183,7 +1188,10 @@ impl Engine {
                     return Some(format!("{provider} cannot run on this computer. {}", plan::NEEDS_AGENT));
                 }
                 let offered = (env.models_for)(provider);
-                model.as_ref().filter(|m| !offered.is_empty() && !offered.contains(m)).map(|m| format!("{provider} does not offer {m} here. It offers: {}.", offered.join(", ")))
+                model
+                    .as_ref()
+                    .filter(|m| !offered.is_empty() && !offered.contains(m))
+                    .map(|m| format!("{provider} does not offer {m} here. It offers: {}.", offered.join(", ")))
             })
         })
         .await
@@ -1203,11 +1211,9 @@ impl Engine {
         };
         let base = match c.string("branch") {
             Some(typed) => typed,
-            None => format!(
-                "{}/{}",
-                c.option("branch-prefix").unwrap_or_else(|| DEFAULT_BRANCH_PREFIX.into()),
-                crate::worktrees::slugify_title(&title)
-            ),
+            None => {
+                format!("{}/{}", c.option("branch-prefix").unwrap_or_else(|| DEFAULT_BRANCH_PREFIX.into()), crate::worktrees::slugify_title(&title))
+            }
         };
         let group = format!("ag-{}", chrono::Utc::now().timestamp_micros());
         let (mut lines, mut started) = (Vec::new(), Vec::new());
