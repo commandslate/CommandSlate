@@ -260,7 +260,9 @@ async fn trying_a_task_on_models_refuses_before_anything_starts() {
         (json!({"message": "Add dark mode", "models": ["claude:opus", "claude:opus"]}), "named twice"),
         (json!({"message": "Add dark mode", "models": ["claude:opus", "codex:gpt-5.5"], "coordinator": true}), "ordinary thread"),
         (json!({"message": "Add dark mode", "models": ["claude:opus", "codex:gpt-5.5"], "provider": "claude"}), "not in provider"),
-        (json!({"message": "Add dark mode", "models": ["claude:opus", "nosuch:model"]}), "nosuch cannot run"),
+        // First, since picks are checked in order against this computer: on
+        // a runner without Claude, a later pick would never be reached.
+        (json!({"message": "Add dark mode", "models": ["nosuch:model", "claude:opus"]}), "nosuch cannot run"),
     ];
     for (args, says) in refusals {
         let refused = l.call("thread.start", args.clone()).await;
