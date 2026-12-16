@@ -93,7 +93,7 @@ Sections every generated briefing carries.
 | `add_repo.md` | director, worker and thread-agent briefings: ask for another repo with `add_repo_to_thread`, and one line pointing at `create_project` and `note_dependency` (their descriptions hold the detail) | `repos_line` |
 | `add_repo_no_repos.md` | its repos line when every linked repo is already on the thread | - |
 | `add_repo_repos.md` | its repos line otherwise, naming the repos that can be asked for | `repos` |
-| `command_cli.md` | every briefing: the `slatectl` rule in short; the detail is in `slatectl help` (`rust/engine/src/slatectl.rs`) | - |
+| `command_cli.md` | every briefing: the `slatectl` rule in short (dev servers, and trying a task on several models); the detail is in `slatectl help` (`rust/engine/src/slatectl.rs`) | - |
 | `scratch.md` | after it, when the thread has a directory: the scratch folder, and a pointer to `show_in_chat` for mock-ups | `scratch_dir` |
 
 ### `chat-only/`

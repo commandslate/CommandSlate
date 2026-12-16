@@ -87,6 +87,7 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
                     "repo": {"type": "string", "description": "The repo it works in, by its folder name. Leave it out for a chat-only thread. With mod, the mod's folder name in the Mod Space (the title's when left out)."},
                     "branch": {"type": "string", "description": "Optional: the branch to cut, e.g. feature/short-slug."},
                     "coordinator": {"type": "boolean", "description": "Optional: it plans the work and runs sub-threads for the parts. Only for work too large for one agent."},
+                    "models": {"type": "array", "items": {"type": "string"}, "description": "Optional: try the work on two to four models at once, each as provider:model (e.g. claude:opus, codex:gpt-5.5). Each gets its own thread from the same brief, on its own branch; the developer sees them as one task, compares them and keeps one. Not with coordinator or mod."},
                     "mod": {"type": "boolean", "description": "Optional: the work is a CommandSlate mod. The thread runs in the Mod Space (made the first time), in the mod's own folder and git repo there, and is told to build it from the mod reference and install it, which asks the developer first. It stays yours to watch and message."},
                 },
                 "required": ["brief"],
@@ -169,6 +170,16 @@ pub fn call(ctx: &Ctx, name: &str, args: &Map<String, Value>) -> Answer {
             }
             if args.get("coordinator").and_then(Value::as_bool) == Some(true) {
                 asked.insert("coordinator".into(), json!(true));
+            }
+            match args.get("models") {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(all)) if all.iter().all(Value::is_string) => {
+                    if args.get("mod").and_then(Value::as_bool) == Some(true) {
+                        return Answer::Failed(error_json("A mod is built once, in its own folder: start it without models."));
+                    }
+                    asked.insert("models".into(), json!(all));
+                }
+                Some(_) => return Answer::Failed(error_json("models is a list of provider:model names, e.g. [\"claude:opus\", \"codex:gpt-5.5\"].")),
             }
             if args.get("mod").and_then(Value::as_bool) == Some(true) {
                 let brief = asked.get("brief").and_then(Value::as_str).unwrap_or_default();
