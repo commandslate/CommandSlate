@@ -69,12 +69,6 @@ pub fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::write(path, bytes).map_err(|e| fs_error("Cannot open file", &display(path), &e))
 }
 
-/// `File(path).readAsString()`.
-pub fn read_string(path: &Path) -> Result<String, String> {
-    let bytes = read_bytes(path)?;
-    String::from_utf8(bytes).map_err(|_| format!("FileSystemException: Failed to decode data using encoding 'utf-8', path = '{}'", display(path)))
-}
-
 /// `File(path).readAsBytes()`.
 pub fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| fs_error("Cannot open file", &display(path), &e))

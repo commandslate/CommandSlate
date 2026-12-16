@@ -1718,16 +1718,6 @@ impl Engine {
             | "commitFileDiff"
             | "mergeState"
             | "conflictsToAgent"
-            | "deployStatus"
-            | "deployAccount"
-            | "deployPreview"
-            | "deployProduction"
-            | "deployLogs"
-            | "deploySecret"
-            | "deploySetUp"
-            | "deployLogin"
-            | "deployLogout"
-            | "deployInstall"
             | "syncRemote"
             | "turnPatch"
             | "revertTurnFile"
@@ -2190,8 +2180,6 @@ impl Engine {
             "gitWrite" | "syncRemote" | "shipPlan" | "ship" => self.git_write(cid, kind, m, rid).await,
             "commitDetail" | "commitFileDiff" | "mergeState" => self.git_detail(cid, kind, m, rid).await,
             "conflictsToAgent" => self.conflicts_to_agent(cid, m, rid).await,
-            "deployStatus" | "deployAccount" | "deployPreview" | "deployProduction" | "deployLogs" | "deploySecret" | "deploySetUp"
-            | "deployLogin" | "deployLogout" | "deployInstall" => self.deploy(cid, kind, m, rid).await,
             "turnPatch" | "revertTurnFile" => self.turn_changes(cid, kind, m, rid).await,
             "rewindPlan" | "rewindThread" | "undoRewind" => self.rewind(cid, kind, m, rid).await,
             "clearBuildOutput" => self.clear_build_output(cid, m, rid).await,
@@ -4054,22 +4042,6 @@ impl Engine {
             Ok::<Value, (&'static str, String)>(body)
         }
         .await;
-        let st = self.state.locked();
-        let reply = match answer {
-            Ok(body) => with_id(msg(body), &rid),
-            Err((code, e)) => coded_error(&rid, code, &e),
-        };
-        self.reply(&st, cid, reply);
-    }
-
-    /// The deploy requests (deploy1), off the runtime: a preview builds and
-    /// uploads for minutes, and a sign-in waits on the browser.
-    async fn deploy(self: &Arc<Self>, cid: u64, kind: &str, m: &Map<String, Value>, rid: Option<Value>) {
-        let root = PathBuf::from(&self.config.data_root);
-        let (op, kind) = (m.clone(), kind.to_string());
-        let answer = tokio::task::spawn_blocking(move || crate::deploy::request(&root, &kind, &op))
-            .await
-            .unwrap_or_else(|e| Err((ERROR_BAD_REQUEST, e.to_string())));
         let st = self.state.locked();
         let reply = match answer {
             Ok(body) => with_id(msg(body), &rid),

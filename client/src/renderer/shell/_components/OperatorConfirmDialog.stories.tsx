@@ -23,31 +23,28 @@ type Story = StoryObj<typeof meta>;
 /** Push guard's card for a push the operator asked for. */
 export const Push: Story = {};
 
-/**
- * ship1: the operator asked the thread's agent to deploy. It read the version
- * on main; nothing goes up until Deploy is clicked, in either shipping mode.
- */
-export const Deploy: Story = {
+/** A landed release's outward step: nothing goes out until Release is clicked, whoever asked. */
+export const Release: Story = {
   args: {
     ask: {
       requestId: "c-2",
-      kind: "deploy",
+      kind: "release",
       by: "Rate limit the public API",
-      title: "Deploy Worker acme-api 1.4.2 to production?",
-      detail: ["Cloudflare from main at 3f9c2a1d0", "In /Users/sample/CommandSlate/repos/acme/acme-api", "Runs: npm run build, then wrangler deploy"],
+      title: "Release acme-api v1.4.2: run the publish steps?",
+      detail: ["acme-api: git push origin v1.4.2", "This goes out (push, publish). It cannot be taken back from CommandSlate."],
     },
   },
   play: async ({ args }) => {
     const body = within(document.body);
-    await expect(body.getByText(/builds and deploys the merged main checkout/)).toBeVisible();
-    await userEvent.click(body.getByRole("button", { name: "Deploy" }));
+    await expect(body.getByText(/runs the release's outward step/)).toBeVisible();
+    await userEvent.click(body.getByRole("button", { name: "Release" }));
     await expect(args.onAnswer).toHaveBeenCalledWith(true);
   },
 };
 
 /** Not now, Escape and the scrim are all a no. */
-export const DeployNotNow: Story = {
-  args: Deploy.args,
+export const ReleaseNotNow: Story = {
+  args: Release.args,
   play: async ({ args }) => {
     await userEvent.click(within(document.body).getByRole("button", { name: "Not now" }));
     await expect(args.onAnswer).toHaveBeenCalledWith(false);

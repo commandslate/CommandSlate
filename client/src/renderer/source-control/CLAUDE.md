@@ -1,12 +1,12 @@
 # client/src/renderer/source-control
 
-Source Control, a surface of the deck: the thread's repos, their deploys,
-then the picked repo. Every git read and write is an engine request; this
+Source Control, a surface of the deck: the thread's repos, then the picked
+repo. Every git read and write is an engine request; this
 folder runs no git. CI checks are a separate surface (`checks/`, `ci/`).
 
 ## Top level
 
-- `SourceControl.tsx`: the surface: repo list, deploys, the picked repo.
+- `SourceControl.tsx`: the surface: repo list, the picked repo.
 - `Repo.tsx`: the picked checkout: branch bar, ship button, changes, the
   graph, and the dialogs it opens over itself.
 - `useRepo.ts`: the checkout's status and graph log, reread as the engine
@@ -20,8 +20,6 @@ folder runs no git. CI checks are a separate surface (`checks/`, `ci/`).
 - `diffSummary.ts`: a branch against its target, for the Diff dialog, and
   the message a review sends to the agent.
 - `mergeTargets.ts`: remote branches a request can go into.
-- `deploy.ts`: the deploy plugins' engine requests (targets, sign-in,
-  previews, production, logs, secrets).
 
 ## _components/
 
@@ -30,4 +28,3 @@ folder runs no git. CI checks are a separate surface (`checks/`, `ci/`).
 - Dialogs: `BranchDialog`, `CommitDetail`, `DiffDialog` (with `DiffFile`,
   `DiffView`), `PullRequestDialog`, `CliSetupDialog`, `WorktreesDialog`,
   `Conflicts`.
-- Deploys: `Deploy`, `DeployDialogs`.

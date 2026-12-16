@@ -803,7 +803,6 @@ impl Engine {
             "thread.request.show" => self.request_show(&hosts, c).await,
             "thread.request.merge" => self.request_merge(&hosts, c).await,
             "thread.push" => self.thread_push(&hosts, c).await,
-            "thread.deploy" => self.thread_deploy(&hosts, c).await,
             "thread.group" => match Verbs::find_thread(&hosts, c) {
                 Ok((h, r)) => Verbs::group(&client, h, r).await,
                 Err(refusal) => refusal,
@@ -1309,7 +1308,7 @@ impl Engine {
     /// and the turn its agent is answering is the operator's own typing in
     /// it. Anything else (Ask each time, another thread, a group, an outside
     /// agent, a terminal, a relay turn) keeps the card. The handlers' other
-    /// checks run either way, and deploys and releases always ask.
+    /// checks run either way, and releases always ask.
     pub(super) fn ships_unasked(&self, hosts: &[Host], c: &Call, targets: &[String]) -> bool {
         let Some(h) = self.hosting_operators_ask(hosts, c, targets) else { return false };
         crate::thread_chat::ships_on_ask(Path::new(&h.dir), &targets[0])
@@ -1324,78 +1323,6 @@ impl Engine {
             return None;
         }
         hosts.iter().find(|h| h.threads.iter().any(|r| text(r, "id") == caller))
-    }
-
-    /// `thread.deploy` (ship1), the agent's `deploy_production`: on the
-    /// operator's own ask in the thread, the merged main checkout's
-    /// production deploy, shown on a dialog with what goes up and run only on
-    /// their click, in either shipping mode. Any other turn gets the old
-    /// answer, that production is the operator's to deploy.
-    async fn thread_deploy(self: &Arc<Self>, hosts: &[Host], c: &Call) -> Answer {
-        let (_, record) = match Verbs::find_thread(hosts, c) {
-            Ok(found) => found,
-            Err(refusal) => return refusal,
-        };
-        let id = text(record, "id");
-        let Some(host) = self.hosting_operators_ask(hosts, c, std::slice::from_ref(&id)) else {
-            return Answer::of(
-                "declined",
-                "Nothing was deployed. Only the operator's own message in this thread can ask for a production deploy; tell them it is ready, and they ask you or deploy it themselves.",
-                json!({"deployed": false, "humanOnly": true}),
-            );
-        };
-        let Some(t) = c.string("target").and_then(|t| crate::deploy::Target::by_id(&t)) else {
-            return Answer::error("invalid", "Name the deploy target (cloudflare or vercel).");
-        };
-        let dir = c.string("path").unwrap_or_default();
-        if !deploy_dir_of_thread(record, &dir) {
-            return Answer::error("invalid", format!("{dir} is not one of this thread's checkouts."));
-        }
-        let version = c.string("version").map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-        let at = PathBuf::from(&dir);
-        let plan = tokio::task::spawn_blocking(move || t.plan_production(&at)).await;
-        let Ok(plan) = plan else { return Answer::error("failed", "Could not read the main checkout.") };
-        if let Some(why) = &plan.refusal {
-            return Answer::of("refused", format!("Nothing was deployed: {why}"), json!({"deployed": false, "notReadyBecause": why}));
-        }
-        let (Some(commit), Some(branch)) = (plan.commit.clone(), plan.branch.clone()) else {
-            return Answer::of("refused", "Nothing was deployed: the main checkout has no commit to deploy.", json!({"deployed": false}));
-        };
-        let what = plan.what.clone().unwrap_or_else(|| t.noun().to_string());
-        let title = match &version {
-            Some(v) => format!("Deploy {what} {v} to production?"),
-            None => format!("Deploy {what} to production?"),
-        };
-        let mut detail = vec![format!("{} from {branch} at {}", t.label(), &commit[..commit.len().min(9)]), format!("In {}", plan.dir.display())];
-        if !plan.steps.is_empty() {
-            detail.push(format!("Runs: {}", plan.steps.join(", then ")));
-        }
-        if plan.dirty {
-            detail.push("The main checkout has uncommitted changes; only what is committed is named here.".into());
-        }
-        let by = Self::land_by(hosts, c);
-        // Never automatic, Auto-push or not: a production deploy is the operator's click.
-        if let Err(why) = self.confirm_why("deploy", &by, &title, &detail).await {
-            return Answer::of("declined", format!("{why} Nothing was deployed."), json!({"deployed": false, "why": why}));
-        }
-        let ws = PathBuf::from(&host.dir);
-        let (d, cm, br) = (PathBuf::from(&dir), commit.clone(), branch.clone());
-        let main = plan.dir.clone();
-        let outcome = tokio::task::spawn_blocking(move || {
-            let Some(cli) = t.locate(&main) else { return crate::deploy::Outcome::no(format!("{} is not installed.", t.cli().bin)) };
-            match t {
-                crate::deploy::Target::Cloudflare => crate::deploy_cloudflare::deploy_production(&cli, &d, &cm, &br, &ws),
-                crate::deploy::Target::Vercel => crate::deploy_vercel::deploy_production(&cli, &d, &cm, &br, &ws),
-            }
-        })
-        .await
-        .unwrap_or_else(|_| crate::deploy::Outcome::no("The deploy did not finish."));
-        let data = json!({"deployed": outcome.ok, "target": t.id(), "commit": commit, "branch": branch, "version": version, "url": outcome.url, "log": if outcome.ok { None } else { outcome.log.clone() }});
-        if outcome.ok {
-            Answer::ok(outcome.message, data)
-        } else {
-            Answer::of("failed", outcome.message, data)
-        }
     }
 
     /// `closeThreadRequest` (ship1): the Close PR on an Auto-push toast. Only
@@ -2373,21 +2300,6 @@ impl Engine {
         }
         Answer::ok(format!("Pushed {}.{up_to_date}", pushed.join(", ")), json!({"pushed": pushed, "current": current}))
     }
-}
-
-/// Whether [dir] is in one of [record]'s checkouts (its worktrees, or its
-/// repos' folders where it works in place), so a deploy names its own repo.
-fn deploy_dir_of_thread(record: &Value, dir: &str) -> bool {
-    if dir.trim().is_empty() {
-        return false;
-    }
-    let inside = |root: &str| {
-        let root = crate::worktrees::spelt_on_disk(root);
-        !root.is_empty() && Path::new(dir).starts_with(Path::new(&root))
-    };
-    let worktrees = crate::link_thread_work::worktrees_of(record);
-    let folders = record.get("folders").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
-    worktrees.iter().any(|w| inside(&w.path)) || folders.into_iter().any(inside)
 }
 
 /// Whether [branch] in [dir] may be pushed, and how many commits it would

@@ -373,12 +373,6 @@ pub fn environment(data_root: &Path, workspace_dir: &Path, target: &ChatTarget) 
     // Only the React client has the engine run its chats (chatTurn), and
     // The tool server leaves the page feedback tools out for it.
     set("COMMANDSLATE_CLIENT", "react".into());
-    // The tool server withholds a switched-off
-    // target's deploy tools, and reads a missing variable as all on.
-    let off = crate::settings::disabled_deploy_plugins(data_root);
-    if !off.is_empty() {
-        set("WORKSPACE_DEPLOY_DISABLED", off.join(","));
-    }
     env
 }
 

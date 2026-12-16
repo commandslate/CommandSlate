@@ -180,7 +180,6 @@ export const CAPABILITIES = [
   "runt1",
   "cdetail1",
   "conflict1",
-  "deploy1",
   "turn1",
   "wtm1",
   "wtm2",
@@ -1759,121 +1758,6 @@ export type UnmergedWork = {
    * It has uncommitted changes.
    */
   dirty: boolean;
-};
-
-/**
- * One preview from a branch or one production deploy, as deploys.json keeps it
- * (deploy1).
- */
-export type DeployRecord = {
-  target: string;
-  project: string;
-  repo?: string;
-  repoPath?: string;
-  /**
-   * ISO 8601, UTC.
-   */
-  at?: string;
-  branch?: string;
-  url?: string;
-  /**
-   * The branch's stable address, preferred over url.
-   */
-  aliasUrl?: string;
-  /**
-   * Production only: every address it now serves.
-   */
-  targets?: string[];
-  versionId?: string;
-  commit?: string;
-  /**
-   * The pane that shipped it, or operator.
-   */
-  by?: string;
-  pluginVersion?: string;
-};
-
-/**
- * What a target found in a checkout (deploy1).
- */
-export type DeployDetection = {
-  /**
-   * The Worker or project deployed; absent when none is named yet.
-   */
-  project?: string;
-  summary: string;
-  configPath?: string;
-  details: string[];
-  /**
-   * Why a preview cannot work from here.
-   */
-  previewBlocker?: string;
-  /**
-   * Why neither preview nor production can.
-   */
-  problem?: string;
-};
-
-/**
- * Where a production deploy would run from, shown before it runs (deploy1).
- */
-export type DeployPlan = {
-  /**
-   * In the repo's main checkout.
-   */
-  dir: string;
-  what?: string;
-  branch?: string;
-  commit?: string;
-  /**
-   * Uncommitted changes there, which would deploy too.
-   */
-  dirty: boolean;
-  steps: string[];
-  /**
-   * Why production may not deploy now.
-   */
-  refusal?: string;
-};
-
-/**
- * One checkout as a target sees it (deploy1).
- */
-export type DeployRepo = {
-  dir: string;
-  repo: string;
-  branch?: string | null;
-  commit?: string | null;
-  detection?: DeployDetection;
-  production?: DeployPlan;
-};
-
-/**
- * One deploy plugin and the checkouts it claims (deploy1). A switched-off one
- * lists no repos.
- */
-export type DeployTarget = {
-  id: string;
-  label: string;
-  version: string;
-  enabled: boolean;
-  /**
-   * What the platform calls the thing deployed.
-   */
-  noun: string;
-  bin: string;
-  cli: {
-    source: "project" | "global" | "npx";
-    describe: string;
-  } | null;
-  secretScopes: string[];
-  setUpLabel: string;
-  setUpExplanation: string;
-  setUpInMainCheckout: boolean;
-  repos: DeployRepo[];
-  unclaimed: DeployRepo[];
-  previews: DeployRecord[];
-  production: DeployRecord[];
 };
 
 /**
@@ -7883,160 +7767,6 @@ export type ConflictsToAgentRequest = {
 };
 
 /**
- * Each deploy target and what it makes of dirs, checkouts of repos a workspace
- * lists (deploy1). No CLI runs. Replies deployStatus.
- */
-export type DeployStatusRequest = {
-  type: "deployStatus";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  workspaceDir: string;
-  dirs: string[];
-};
-
-/**
- * Who target's CLI is signed in as, asked in dir (deploy1). Replies
- * deployAccount.
- */
-export type DeployAccountRequest = {
-  type: "deployAccount";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  dir: string;
-};
-
-/**
- * Build dir and ship it to target's preview for its branch, recorded as the
- * operator's (deploy1). Replies deployed.
- */
-export type DeployPreviewRequest = {
-  type: "deployPreview";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  workspaceDir: string;
-  target: string;
-  dir: string;
-};
-
-/**
- * Build and deploy the merged main checkout behind dir to production (deploy1),
- * only while it is still on branch at commit, the plan the operator confirmed.
- * Replies deployed.
- */
-export type DeployProductionRequest = {
-  type: "deployProduction";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  workspaceDir: string;
-  target: string;
-  dir: string;
-  branch: string;
-  commit: string;
-};
-
-/**
- * Listen to the project's live logs for seconds (2 to 60, default 10) and
- * answer the last lines (deploy1). Replies deployLogs.
- */
-export type DeployLogsRequest = {
-  type: "deployLogs";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  workspaceDir: string;
-  target: string;
-  dir: string;
-  seconds?: number;
-  lines?: number;
-};
-
-/**
- * Set a secret or environment variable on the project (deploy1). The value goes
- * to the CLI's stdin and nowhere else. Replies deployed.
- */
-export type DeploySecretRequest = {
-  type: "deploySecret";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  dir: string;
-  name: string;
-  value: string;
-  /**
-   * One of the target's secretScopes; empty for a target with one place.
-   */
-  scope?: string;
-};
-
-/**
- * Make dir one of target's repos: a starter wrangler.jsonc, or vercel link in
- * the main checkout (deploy1). Replies deployed.
- */
-export type DeploySetUpRequest = {
-  type: "deploySetUp";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  dir: string;
-};
-
-/**
- * Run the CLI's own browser sign-in and wait for it, up to five minutes
- * (deploy1). Replies deployed.
- */
-export type DeployLoginRequest = {
-  type: "deployLogin";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  dir: string;
-};
-
-/**
- * Sign the CLI out (deploy1). Replies deployed.
- */
-export type DeployLogoutRequest = {
-  type: "deployLogout";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  dir: string;
-};
-
-/**
- * Install target's CLI with npm: globally, or with intoRepo as a dev dependency
- * of dir's repo (deploy1). Replies deployed.
- */
-export type DeployInstallRequest = {
-  type: "deployInstall";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  dir?: string;
-  intoRepo?: boolean;
-};
-
-/**
  * Put one of the workspace's repos on a thread and cut its worktree, as
  * add_repo_to_thread does once the folder is linked: the thread's branch
  * (continued when it already exists) in a short-named checkout under the
@@ -9264,16 +8994,6 @@ export type Request =
   | CommitFileDiffRequest
   | MergeStateRequest
   | ConflictsToAgentRequest
-  | DeployStatusRequest
-  | DeployAccountRequest
-  | DeployPreviewRequest
-  | DeployProductionRequest
-  | DeployLogsRequest
-  | DeploySecretRequest
-  | DeploySetUpRequest
-  | DeployLoginRequest
-  | DeployLogoutRequest
-  | DeployInstallRequest
   | AddRepoToThreadRequest
   | RemoveRepoFromThreadRequest
   | ListTeamRequest
@@ -9753,9 +9473,8 @@ export type OutsideApprovalClosedReply = {
  * A hostOutsideAgents notice (confirm1): an agent asks to do something only the
  * operator may say yes to - move a base branch (kind land), open a pull or
  * merge request (request), push a thread's branches (push), merge its requests
- * in order (merge), deploy merged main to production on the operator's own ask
- * (deploy, ship1), or run a release's outward step (release). by names who asks
- * (an outside agent's name, or a thread's title), shown and never trusted;
+ * in order (merge), or run a release's outward step (release). by names who
+ * asks (an outside agent's name, or a thread's title), shown and never trusted;
  * title is the one-line ask and detail its lines (repos, branches, commands).
  * One at a time, oldest first; answered with answerOperatorConfirm, and
  * unanswered it is a no after ten minutes.
@@ -9767,7 +9486,7 @@ export type OperatorConfirmReply = {
    */
   id?: number;
   requestId: string;
-  kind: "land" | "request" | "push" | "merge" | "deploy" | "release";
+  kind: "land" | "request" | "push" | "merge" | "release";
   by: string;
   title: string;
   detail: string[];
@@ -12188,85 +11907,6 @@ export type ConflictsHandedOffReply = {
 };
 
 /**
- * The answer to deployStatus (deploy1).
- */
-export type DeployStatusReply = {
-  type: "deployStatus";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  nodeFound: boolean;
-  npmFound: boolean;
-  targets: DeployTarget[];
-};
-
-/**
- * The answer to deployAccount (deploy1).
- */
-export type DeployAccountReply = {
-  type: "deployAccount";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  loggedIn: boolean;
-  /**
-   * False when the CLI was not found.
-   */
-  installed?: boolean;
-  who?: string;
-  /**
-   * The accounts or team the login reaches.
-   */
-  detail?: string;
-  /**
-   * Set when the CLI could not answer at all.
-   */
-  error?: string;
-};
-
-/**
- * The answer to deployPreview, deployProduction, deploySecret, deploySetUp,
- * deployLogin, deployLogout and deployInstall (deploy1), also when it failed.
- */
-export type DeployedReply = {
-  type: "deployed";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  ok: boolean;
-  message: string;
-  /**
-   * Where the deploy is live.
-   */
-  url?: string;
-  /**
-   * The CLI's last lines, for a failure.
-   */
-  log?: string;
-};
-
-/**
- * The answer to deployLogs (deploy1).
- */
-export type DeployLogsReply = {
-  type: "deployLogs";
-  /**
-   * Echoes the request it answers; absent on a notice.
-   */
-  id?: number;
-  target: string;
-  ok: boolean;
-  project?: string;
-  lines: string[];
-  note?: string;
-  error?: string;
-};
-
-/**
  * The answer to addRepoToThread: the record as threads.json now holds it, and
  * the repo's worktree.
  */
@@ -13099,10 +12739,6 @@ export type Reply =
   | CommitFileDiffReply
   | MergeStateReply
   | ConflictsHandedOffReply
-  | DeployStatusReply
-  | DeployAccountReply
-  | DeployedReply
-  | DeployLogsReply
   | RepoAddedReply
   | RepoRequestAnsweredReply
   | RepoRemovedReply
