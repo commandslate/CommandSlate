@@ -4181,6 +4181,8 @@ export const l10n = {
     failed: "Failed",
     stopped: "Stopped",
   },
+  subThreadsShowStopped: (n: number) => `Show ${n} stopped`,
+  subThreadsHideStopped: "Hide stopped",
   subThreadRowLabel: (title: string, state: string) => `${title}, ${state}. Show its report and actions`,
   subThreadNow: "now:",
   subThreadQuiet: (d: string) => `quiet ${d}`,
