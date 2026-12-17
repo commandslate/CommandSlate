@@ -273,6 +273,12 @@
   color: var(--cs-state-error);
 }
 
+.showStopped {
+  align-self: flex-start;
+  margin: var(--cs-space-xs) var(--cs-space-lg);
+  font-size: var(--cs-text-tiny);
+}
+
 .foot {
   display: flex;
   align-items: center;

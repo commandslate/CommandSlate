@@ -286,7 +286,11 @@ export function SubThreadsCard(props: {
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [folded, setFolded] = useState(false);
+  const [showStopped, setShowStopped] = useState(false);
   if (props.views.length === 0) return null;
+  // Stopped and archived rows fold away under one line; the title and footer still count them.
+  const stopped = props.views.filter((v) => v.state === "stopped");
+  const shown = showStopped ? props.views : props.views.filter((v) => v.state !== "stopped");
   const title = cardTitle(props.views.map((v) => v.state));
   const toggle = (id: string) =>
     setOpen((was) => {
@@ -305,9 +309,14 @@ export function SubThreadsCard(props: {
             <ChevronDown size={14} className={styles.chevron} aria-hidden />
           </button>
           {!folded &&
-            props.views.map((v) => (
+            shown.map((v) => (
               <Row key={v.thread.id} view={v} now={props.now} open={open.has(v.thread.id)} onToggle={() => toggle(v.thread.id)} onOpen={props.onOpen} onMessage={props.onMessage} />
             ))}
+          {!folded && stopped.length > 0 && (
+            <Button variant="quiet" className={styles.showStopped} aria-expanded={showStopped} onClick={() => setShowStopped(!showStopped)} data-action="sub-threads-show-stopped">
+              {showStopped ? l10n.subThreadsHideStopped : l10n.subThreadsShowStopped(stopped.length)}
+            </Button>
+          )}
           <Landing check={props.landCheck} threads={props.views.map((v) => v.thread)} />
           {props.landCheck?.suggestedOrder && (
             <Suggested order={props.landCheck.suggestedOrder} landOrder={props.landOrder} titles={props.titles ?? {}} onUse={props.onUseOrder} />
