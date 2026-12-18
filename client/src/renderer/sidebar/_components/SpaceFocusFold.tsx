@@ -9,10 +9,11 @@ import { ChevronDown, ChevronsUpDown, Layers } from "lucide-react";
 import { useState } from "react";
 
 import { l10n } from "../../l10n.ts";
-import type { Workspace } from "../../store.ts";
+import { useStore, type Workspace } from "../../store.ts";
 import { Count } from "../../ui/Count.tsx";
 import { Dot } from "../../ui/Dot.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
+import { Splitter } from "../../ui/Splitter.tsx";
 import { Spacer } from "../../ui/Text.tsx";
 import { WorkspaceTile } from "../../workspaces/_components/WorkspaceTile.tsx";
 import { SpaceContextMenu, type SpaceActions } from "./SpaceHead.tsx";
@@ -34,8 +35,10 @@ export function SpaceFocusFold(props: {
   const [menu, setMenu] = useState<{ space: HiddenSpace; at: { x: number; y: number } } | null>(null);
   const waiting = props.spaces.reduce((n, s) => n + s.waiting, 0);
   const open = props.open && props.spaces.length > 0;
+  const height = useStore((s) => s.sizes.spaceFocus);
   return (
     <section className={styles.fold} data-space-focus-fold data-open={open || undefined}>
+      {open && <Splitter panel="spaceFocus" axis="y" grows={-1} label={l10n.spaceFocus.resize} />}
       <div className={styles.head}>
         <button className={styles.bar} aria-expanded={open} title={open ? l10n.spaceFocus.hide : l10n.spaceFocus.show} data-action="space-focus-fold" onClick={props.onToggle}>
           <Layers size={14} />
@@ -56,7 +59,8 @@ export function SpaceFocusFold(props: {
       </div>
       {open && (
         <div className={styles.body}>
-          <div className={styles.list} data-list="hidden-spaces">
+          {/* A cap, not a height: a short list does not pad itself out to the dragged size. */}
+          <div className={styles.list} data-list="hidden-spaces" style={{ maxBlockSize: height }}>
             {props.spaces.map((space) => (
               <button
                 key={space.workspace.workspaceDir}

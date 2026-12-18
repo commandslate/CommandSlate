@@ -144,6 +144,11 @@ export const SpaceFocusFoldOpen: Story = {
   play: async ({ canvasElement }) => {
     const hidden = () => [...canvasElement.querySelectorAll("[data-hidden-space]")].map((r) => r.getAttribute("data-hidden-space"));
     await waitFor(() => expect(hidden()).toEqual(["analytics", "billing", "client-portal", "design-system", "infrastructure", "personal"]));
+    // Its top edge resizes the list: up grows it.
+    const list = canvasElement.querySelector<HTMLElement>('[data-list="hidden-spaces"]')!;
+    const before = parseFloat(list.style.maxBlockSize);
+    fireEvent.keyDown(canvasElement.querySelector<HTMLElement>('[data-space-focus-fold] [role="separator"]')!, { key: "ArrowUp" });
+    await waitFor(() => expect(parseFloat(list.style.maxBlockSize)).toBe(before + 16));
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-hidden-space="client-portal"]')!);
     await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["client-portal"]));
     await expect(hidden()).toContain("acme");

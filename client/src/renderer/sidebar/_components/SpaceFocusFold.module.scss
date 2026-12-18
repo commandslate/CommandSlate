@@ -1,12 +1,12 @@
 @use "../../styles/mixins" as *;
 
 /* Just under the Archive, styled as its fold: a quiet bar on the rows' inset,
-   opening upward into a scroll of its own that never takes more than 35% of
-   the column. */
+   opening upward into a scroll of its own. Its top edge drags to resize it,
+   up to 70% of the column so the focused project keeps some room. */
 .fold {
   flex: none;
   min-block-size: 0;
-  max-block-size: 35%;
+  max-block-size: 70%;
   display: flex;
   flex-direction: column;
   border-block-start: 1px solid var(--cs-border);

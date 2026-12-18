@@ -2251,6 +2251,8 @@ export const l10n = {
     focusOn: (label: string) => `Focus on ${label}`,
     /** Ends space focus: every space back in the list, in its order and fold. */
     leave: "Leave project focus",
+    /** The drag handle on the open fold's top edge. */
+    resize: "Resize the other projects",
   },
   spaceWaiting: (n: number) => (n === 1 ? "1 thing needs you here" : `${n} things need you here`),
   spaceAdd: (label: string) => `Add to ${label}`,
