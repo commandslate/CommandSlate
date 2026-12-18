@@ -135,7 +135,8 @@ export const SpaceFocus: Story = {
 /**
  * The fold open: the hidden spaces as compact rows, each with its waiting
  * count. A click on client-portal moves space focus to it (Acme goes into the
- * fold), then Leave space focus brings every space back in its order.
+ * fold, which closes so the focused space has the full list), then Leave space
+ * focus brings every space back in its order.
  */
 export const SpaceFocusFoldOpen: Story = {
   decorators: [focusOnAcme, focusFoldKeptOpen],
@@ -145,8 +146,11 @@ export const SpaceFocusFoldOpen: Story = {
     await waitFor(() => expect(hidden()).toEqual(["analytics", "billing", "client-portal", "design-system", "infrastructure", "personal"]));
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-hidden-space="client-portal"]')!);
     await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["client-portal"]));
-    await expect(hidden()).toContain("acme");
+    await expect(hidden()).toEqual([]);
+    await expect(localStorage.getItem("cs.spaceFocusFoldOpen")).toBeNull();
     await expect(localStorage.getItem("cs.spaceFocus")).toBe(CLIENT.workspaceDir);
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-action="space-focus-fold"]')!);
+    await waitFor(() => expect(hidden()).toContain("acme"));
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-list="hidden-spaces"] ~ [data-action="leave-space-focus"]')!);
     await waitFor(() => expect(listedHeads(canvasElement)).toHaveLength(MANY_WORKSPACES.length));
     await expect(canvasElement.querySelector("[data-space-focus-fold]")).toBeNull();

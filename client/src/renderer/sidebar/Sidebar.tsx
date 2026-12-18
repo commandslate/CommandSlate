@@ -376,10 +376,12 @@ export function Sidebar() {
     if (!fold) setFocus(null);
   };
   // Space focus on [dir]: it alone in the list, opened out and on screen, every other in the fold above the Archive.
-  // From the fold, it swaps with the space that was focused.
+  // From the fold, it swaps with the space that was focused. The fold closes, so the focused space has the full list.
   const onlySpace = (dir: string) => {
     setFocus(dir);
     enter(dir);
+    setFocusFoldOpen(false);
+    localStorage.removeItem(SPACE_FOCUS_OPEN);
   };
   // Leaves space focus: every space back in the list, in its order and with its fold as it was.
   const leaveFocus = () => setFocus(null);
