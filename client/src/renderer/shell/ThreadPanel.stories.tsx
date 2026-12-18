@@ -33,7 +33,7 @@ type Story = StoryObj<typeof meta>;
 export const WithDeck: Story = {};
 
 /** The deck at a width of its own. */
-export const WideDeck: Story = { parameters: mocked({ store: { sizes: { sidebar: 296, dock: 720, terminal: 300, terminalList: 200, runTools: 300 } } }) };
+export const WideDeck: Story = { parameters: mocked({ store: { sizes: { sidebar: 296, dock: 720, terminal: 300, terminalList: 200, runTools: 300, spaceFocus: 240 } } }) };
 
 /** The deck maximised: it takes the chat's room as well. */
 export const DeckMaximized: Story = { parameters: mocked({ store: { deckMax: true } }) };
