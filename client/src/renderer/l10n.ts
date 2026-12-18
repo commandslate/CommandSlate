@@ -2238,7 +2238,7 @@ export const l10n = {
     foldAll: "Fold all projects",
     unfoldAll: "Open all projects",
   },
-  /** Space focus ("Only this space"): the other spaces' fold just above the Archive. */
+  /** Space focus ("Only this space"): the other spaces' fold just under the Archive. */
   spaceFocus: {
     /** The fold's bar, folded or open. */
     others: (n: number) => (n === 1 ? "1 other project" : `${n} other projects`),
@@ -2251,6 +2251,8 @@ export const l10n = {
     focusOn: (label: string) => `Focus on ${label}`,
     /** Ends space focus: every space back in the list, in its order and fold. */
     leave: "Leave project focus",
+    /** The drag handle on the open fold's top edge. */
+    resize: "Resize the other projects",
   },
   spaceWaiting: (n: number) => (n === 1 ? "1 thing needs you here" : `${n} things need you here`),
   spaceAdd: (label: string) => `Add to ${label}`,
@@ -2261,7 +2263,7 @@ export const l10n = {
     openHub: "Open folders",
     newThread: "New thread",
     newTeammate: "Create team bot",
-    /** Starts space focus: this space alone in the list, the rest in a fold above the Archive. */
+    /** Starts space focus: this space alone in the list, the rest in a fold under the Archive. */
     only: "Only this project",
     /** In place of "Only this space" while space focus holds: every space back in the list as it was. */
     showAll: "Leave project focus",

@@ -241,7 +241,7 @@ export function focusOf(focus: string | null, dirs: readonly string[]): string |
 
 /**
  * [spaces] split by space focus: with [focus], only that space is shown and
- * every other is hidden in the fold above the Archive, in the list's order;
+ * every other is hidden in the fold under the Archive, in the list's order;
  * without, every space is shown.
  */
 export function splitByFocus<T extends { workspaceDir: string }>(spaces: readonly T[], focus: string | null): { shown: T[]; hidden: T[] } {
