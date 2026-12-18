@@ -97,7 +97,7 @@ const BUSY = {
 const ASK = [
   "Make web/index.html in orrery: a mission map of the Earth to Mars launch window that nextWindow finds after 1 January 2026, on a canvas, dark with a few faint stars. Draw the Sun with a glow, the orbits of Mercury, Venus, Earth and Mars as thin rings, each planet where it is on launch day in its own colour with its name beside it, Mars again where it is on arrival, and the transfer as a bright arc from Earth at launch to Mars at arrival with a probe flying it on a loop and leaving a fading trail.",
   "The whole page fits a 560 x 380 px pane without scrolling: the map centred and as large as fits, a small title top left, and under the title one line worded as describeTransfer words it and one with the days in flight. No two labels overlap, and none runs off the page.",
-  "Serve web/ on your thread's own port and open it in my Browser last, so it is what I see. Do not save a theme or a backdrop.",
+  "Serve web/ on your thread's own port and open it in my Browser last, so it is what I see, sized to 560 x 380. Take a screenshot of it there and fix any label that overlaps or is cut off before you finish. Do not save a theme or a backdrop.",
   "Do not commit. End with a short table.",
 ].join("\n");
 
