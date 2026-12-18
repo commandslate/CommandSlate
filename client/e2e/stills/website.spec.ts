@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_THIRD_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, pickModel, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_THIRD_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -63,11 +63,16 @@ export function launchesOn(day: Date, launches: Launch[]): Launch[] {
   },
 };
 
-/** Quick threads on Haiku that finish while the three big ones run: the sidebar's Recent, Pinned and Needs you rows. */
-const QUICK: { project: string; brief: string }[] = [
-  { project: PROJECT, brief: "Add CHANGELOG.md with a 0.3.0 entry for nextWindow and describeTransfer. Commit it. End with one line." },
-  { project: "probe-feed", brief: "Add parseReading(line) to src/feed.ts for lines like \"V2,2026-12-01T06:00:00Z,28.4\" and a test for it in test/feed.test.ts. Run node --test and commit. End with a short table." },
+/**
+ * Quick threads that finish while the three big ones run: the sidebar's Recent, Pinned and Needs you rows.
+ * Each on another agent's first model, so the sidebar is not all Claude; the Needs you one on Codex, which
+ * reaches the app's set_thread_state tool.
+ */
+const QUICK: { agent: string; project: string; brief: string }[] = [
+  { agent: "antigravity", project: PROJECT, brief: "Add CHANGELOG.md with a 0.3.0 entry for nextWindow and describeTransfer. Commit it. End with one line." },
+  { agent: "grok", project: "probe-feed", brief: "Add parseReading(line) to src/feed.ts for lines like \"V2,2026-12-01T06:00:00Z,28.4\" and a test for it in test/feed.test.ts. Run node --test and commit. End with a short table." },
   {
+    agent: "codex",
     project: "mission-control",
     brief: "freePads in src/pads.ts ignores a pad booked for later today. I have not decided whether it should. Put the two options in two short lines, change nothing, then file this thread as needs_you with set_thread_state and stop.",
   },
@@ -81,8 +86,9 @@ const SCOPE_IDEA =
 /** The reply if the Scoper asks before proposing. */
 const SCOPE_ANSWER = "Go with your recommendations and propose the thread.";
 
-/** Started just before the stills so it is still at work in them: the sidebar's Working row. */
+/** Started just before the stills so it is still at work in them: the sidebar's Working row. On Grok. */
 const BUSY = {
+  agent: "grok",
   project: "mission-control",
   brief: "Add a pad planner to mission-control: src/planner.ts that assigns today's launches (launchesOn) to free pads (freePads) by liftoff time, with tests in test/planner.test.ts covering every pad taken, a rocket too tall for every pad and two launches at once, and a Planner section in README.md. Run node --test and commit.",
 };
@@ -193,10 +199,10 @@ test("website stills", async () => {
 
     const working = page.locator("[data-part=turn-status][data-working]");
     /**
-     * A thread from [project]'s row, on [model] with full access, briefed with [brief]; Coordinate
-     * on only when [coordinate]. Hands back its id, the newest top-level thread on disk.
+     * A thread from [project]'s row, on [agent]'s [model] (its first when left out) with full access,
+     * briefed with [brief]; Coordinate on only when [coordinate]. Hands back its id, the newest top-level thread on disk.
      */
-    const thread = async (model: string, brief: string, coordinate = false, project = PROJECT): Promise<string> => {
+    const thread = async (agent: string, model: string | undefined, brief: string, coordinate = false, project = PROJECT): Promise<string> => {
       const before = new Set(slate.threadsOnDisk().map((t) => t.id));
       await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
       const row = page.locator(`[data-project-row="${project}"]`);
@@ -204,10 +210,18 @@ test("website stills", async () => {
       const button = row.locator("[data-action=new-thread]");
       await ((await button.count()) > 0 ? button : row.locator(`[data-project="${project}"]`)).click();
       await shows(page.locator("[data-action=idea]"), 15_000);
+      await pickModel(page, agent, model);
+      // Full access, which is the workspace's: asked and confirmed once.
       await page.locator("[data-action=model]").click();
-      await page.getByRole("option", { name: new RegExp(`^${model}`) }).click();
-      await page.locator("[data-menu-layer] [data-action=access-full]").click();
-      await page.keyboard.press("Escape");
+      const full = page.locator("[data-menu-layer] [data-action=access-full]");
+      if ((await full.getAttribute("aria-checked")) !== "true") {
+        await full.click();
+        const confirm = page.locator("[data-action=confirm]");
+        await page.waitForTimeout(500);
+        if (await confirm.isVisible()) await confirm.click();
+      }
+      if (await page.locator("[data-menu-layer]").filter({ visible: true }).count()) await page.keyboard.press("Escape");
+      await expect(page.locator("[data-action=model]")).toHaveAttribute("data-tip", new RegExp(agent, "i"));
       await page.locator("[data-action=idea]").fill(brief);
       // The chip follows the words ("Coordinate…") until clicked: set to what this thread is.
       const chip = page.locator("[data-action=coordinate]");
@@ -283,10 +297,11 @@ test("website stills", async () => {
 
     // Three threads at once: the hero's, a workflow and a coordinator, started last so it is on screen for its go-ahead.
     // Between them, the quick threads on Haiku that fill out the sidebar.
-    const main = await thread(MODEL, ASK);
-    const review = await thread(MODEL, WORKFLOW);
-    for (const quick of QUICK) await thread("Haiku", quick.brief, false, quick.project);
-    const lead = await thread(MODEL, COORDINATE, true);
+    // The hero's on Codex, so the site's first picture is not Claude's; the workflow is Claude Code's own, and the coordinator stays on Claude.
+    const main = await thread("codex", undefined, ASK);
+    const review = await thread("claude", MODEL, WORKFLOW);
+    for (const quick of QUICK) await thread(quick.agent, undefined, quick.brief, false, quick.project);
+    const lead = await thread("claude", MODEL, COORDINATE, true);
     const sub = page.locator("[data-sub-thread][data-thread]");
     // A coordinator may lay out its plan and wait for a go-ahead before it starts anything: it gets one, as from a person.
     let started = false;
@@ -359,7 +374,7 @@ test("website stills", async () => {
     await page.locator(`[data-thread="${review}"]:not([data-sub-thread])`).filter({ visible: true }).first().click({ button: "right" });
     await page.locator("[data-action=pin-thread]").click();
     // One thread still at work through every still: the sidebar's Working row and the status bar's running count.
-    await thread(MODEL, BUSY.brief, false, BUSY.project);
+    await thread(BUSY.agent, undefined, BUSY.brief, false, BUSY.project);
     console.log("groups:", await page.evaluate(() => [...document.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group"))));
     // hero: the finished turn, the agent's page in the Browser over its Turn diffs.
     await open(main);

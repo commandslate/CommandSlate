@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, pickModel, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -90,16 +90,6 @@ test("providers still", async () => {
     seed(repo, FILES, "feat: launch windows between two planets");
 
     const working = page.locator("[data-part=turn-status][data-working]");
-    const panel = page.locator("[role=listbox]").filter({ visible: true });
-    /** Opens the chip's panel on [agent]'s tab and picks [model] there, or its first model. */
-    const pickModel = async (agent: string, model?: string) => {
-      await page.locator("[data-action=model]").click();
-      await page.locator(`[data-tab="${agent}"]`).filter({ visible: true }).click();
-      const options = panel.locator(`[role=option][data-agent="${agent}"]`);
-      await (model ? options.filter({ hasText: new RegExp(`^${model}`, "i") }) : options).first().click();
-      // A model on another agent closes the panel; one on the same agent leaves it open.
-      if (await panel.count()) await page.keyboard.press("Escape");
-    };
     /** A thread from the project's row on [agent], briefed with [brief]. Hands back its id, the newest top-level thread on disk. */
     const thread = async (agent: string, model: string | undefined, brief: string): Promise<string> => {
       const before = new Set(slate.threadsOnDisk().map((t) => t.id));
@@ -109,7 +99,7 @@ test("providers still", async () => {
       const button = row.locator("[data-action=new-thread]");
       await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
       await shows(page.locator("[data-action=idea]"), 15_000);
-      await pickModel(agent, model);
+      await pickModel(page, agent, model);
       // Full access, which is the workspace's: asked and confirmed once.
       await page.locator("[data-action=model]").click();
       const full = page.locator("[data-menu-layer] [data-action=access-full]");

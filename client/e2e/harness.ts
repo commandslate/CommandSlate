@@ -348,6 +348,25 @@ export async function openDeck(page: Page): Promise<void> {
 }
 
 /**
+ * Opens the model chip's panel on [agent]'s tab and picks [model] there (a pattern for the
+ * model list), or that agent's first model. The stills spread their threads across agents
+ * so the website's pictures are not all one agent's.
+ */
+export async function pickModel(page: Page, agent: string, model?: string): Promise<void> {
+  const panel = page.locator("[role=listbox]").filter({ visible: true });
+  await page.locator("[data-action=model]").last().click();
+  await page.locator(`[data-tab="${agent}"]`).filter({ visible: true }).click();
+  const options = panel.locator(`[role=option][data-agent="${agent}"]`);
+  await (model ? options.filter({ hasText: new RegExp(`^${model}`, "i") }) : options).first().click();
+  // A model on another agent closes the panel; one on the same agent leaves it open.
+  if (await panel.count()) await page.keyboard.press("Escape");
+}
+
+/** Each stills thread's agent in turn: Claude on [claudeModel], then Codex, Grok and Antigravity on their first models. */
+export const stillsAgent = (i: number, claudeModel = "Haiku"): { agent: string; model?: string } =>
+  [{ agent: "claude", model: claudeModel }, { agent: "codex" }, { agent: "grok" }, { agent: "antigravity" }][i % 4]!;
+
+/**
  * The theme every website still wears: Default's dark side, the app's own
  * look out of the box (operator, 2026-12-09). Default is no pinned theme, so a
  * stills spec writes these into the scratch settings before launch:

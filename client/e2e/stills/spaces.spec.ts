@@ -15,8 +15,8 @@
 // waiting for Start (on Haiku, with the threads). themes.png: Settings > General
 // at its Theme group, every theme's light and dark halves and the scenes.
 //
-// No agent is needed for the pictures. Short threads on Haiku in every space
-// (two to five each) give the hub's rows their counts and every section of the
+// No agent is needed for the pictures. Short threads in every space, taking turns
+// on Claude (Haiku), Codex, Grok and Antigravity (two to five each), give the hub's rows their counts and every section of the
 // sidebar its rows; CS_STILLS_THREADS=0 leaves them out and makes the run free. Handsfree and at 2x, as website.spec.ts is.
 // Writes spaces.png, picker.png, hub.png, team.png and themes.png to e2e/.out/stills/.
 import { execFileSync } from "node:child_process";
@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, pickModel, shows, Slate, stillsAgent, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES as ORRERY, LIGHTS } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -369,7 +369,7 @@ test("spaces stills", async () => {
       const working = page.locator("[data-part=turn-status][data-working]");
       /** Each thread started, by its row's id, with the title it is meant to read. */
       const named: { id: string; title: string }[] = [];
-      for (const quick of QUICK) {
+      for (const [i, quick] of QUICK.entries()) {
         // Into the thread's space by its head in the sidebar, which opens that space's hub.
         await headOf(quick.space).locator("[data-action=open-space]").click();
         await expect(currentSpace).toContainText(quick.space, { timeout: 15_000 });
@@ -379,9 +379,8 @@ test("spaces stills", async () => {
         await row.hover();
         await row.locator("[data-action=new-thread]").click();
         await shows(page.locator("[data-action=idea]"), 15_000);
-        await page.locator("[data-action=model]").click();
-        await page.getByRole("option", { name: /^Haiku/ }).click();
-        await page.keyboard.press("Escape");
+        const { agent, model } = stillsAgent(i);
+        await pickModel(page, agent, model);
         await page.locator("[data-action=idea]").fill(`${quick.title}. For now reply with the one word: ready. Change nothing and use no tools.`);
         await page.locator("[data-action=idea]").press("Enter");
         await shows(page.locator("[data-message=user]").filter({ hasText: quick.title.slice(0, 20) }).first(), 30_000);
@@ -426,7 +425,8 @@ test("spaces stills", async () => {
       while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
       box?.scrollTo(0, 0);
     });
-    // A request typed and ready, in place of the box's own typed-out examples.
+    // A request typed and ready, in place of the box's own typed-out examples, on Codex.
+    await pickModel(page, "codex");
     await page.locator("[data-action=idea]").first().fill(IDEA);
     await page.mouse.move(1, 899);
 
