@@ -18,10 +18,11 @@ pub const ANTIGRAVITY: Provider = Provider {
     steer: Steer::Join,
     turns: Turns::PerTurn,
     models: &[
-        // Checked 2026-12-12 against the Antigravity models docs and `agy
-        // models` from 1.5.30. Neon is the default for new conversations;
-        // Hydrogen stays first as the one on every plan. Hydrogen and Neon
-        // think up to xhigh, Carbon and the Claude pair to high.
+        // Checked 2026-12-18 against the Antigravity models docs and `agy
+        // models` from 1.6.0 (which dropped the Argon orchestrator). Neon is
+        // the default for new conversations; Hydrogen stays first as the one
+        // on every plan. Hydrogen and Neon think up to xhigh, Carbon and the
+        // Claude pair to high.
         Model::main("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Available on every plan, built for agent work"),
         Model::main("gemini-4-neon", "Gemini 4 Neon", "The default for new conversations on paid plans"),
         Model::plain("gemini-4-carbon", "Gemini 4 Carbon", true),
@@ -29,7 +30,6 @@ pub const ANTIGRAVITY: Provider = Provider {
         Model::more("claude-sonnet-5-5", "Claude Sonnet 5.5", "Anthropic's, through Antigravity"),
         Model::plain("gemini-pro-orchestrator-neon", "Orchestrator (Neon)", false),
         Model::plain("gemini-pro-orchestrator", "Orchestrator (Carbon)", false),
-        Model::plain("gemini-pro-orchestrator-argon", "Orchestrator (Argon)", false),
     ],
     // `thought_level`'s values, lowest first.
     efforts: &["low", "medium", "high", "xhigh"],
