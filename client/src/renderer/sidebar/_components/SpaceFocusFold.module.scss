@@ -1,6 +1,6 @@
 @use "../../styles/mixins" as *;
 
-/* Just above the Archive, styled as its fold: a quiet bar on the rows' inset,
+/* Just under the Archive, styled as its fold: a quiet bar on the rows' inset,
    opening upward into a scroll of its own that never takes more than 35% of
    the column. */
 .fold {

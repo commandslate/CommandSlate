@@ -2,7 +2,7 @@
 // the title bar and any plugin pages; then every space in one scroll, in name
 // order, each a head that folds on its own. In space focus ("Only this space")
 // the scroll holds that space alone, and the others wait in a fold of their own
-// just above the Archive, with what waits in them on its bar. The space on screen carries its
+// just under the Archive, with what waits in them on its bar. The space on screen carries its
 // teammates and its threads, as Settings >
 // Appearance > Thread rows lays them out; another space open lists its threads,
 // folded only what waits there. Each head is held at the top while its rows
@@ -235,7 +235,7 @@ export function Sidebar() {
       ),
     [workspaces, spaceOrder],
   );
-  // Space focus: one space alone in the list, the rest in a fold above the Archive. It is its own state, kept by
+  // Space focus: one space alone in the list, the rest in a fold under the Archive. It is its own state, kept by
   // folder apart from the spaces' folds, so leaving it brings every space back as it was. It ends when its space
   // is removed or one space is left; a space added meanwhile goes into the fold, and focus follows a hidden space
   // opened from elsewhere (the palette, New space, a notice), so the space on screen is never hidden.
@@ -375,7 +375,7 @@ export function Sidebar() {
     setFoldedSpaces(next);
     if (!fold) setFocus(null);
   };
-  // Space focus on [dir]: it alone in the list, opened out and on screen, every other in the fold above the Archive.
+  // Space focus on [dir]: it alone in the list, opened out and on screen, every other in the fold under the Archive.
   // From the fold, it swaps with the space that was focused and the fold stays as it is. Entering focus closes the
   // fold, so the focused space has the full list.
   const onlySpace = (dir: string) => {
@@ -1128,11 +1128,11 @@ export function Sidebar() {
         </ContextMenu>
       )}
 
-      {/* Space focus's fold: the spaces "Only this space" hid, just above the Archive. */}
-      {focus !== null && <SpaceFocusFold spaces={hiddenRows} open={focusFoldOpen} onToggle={toggleFocusFold} onFocus={onlySpace} onLeave={leaveFocus} />}
-
       {/* The Archive, apart from the spaces: its own fold, and where a dragged thread goes to be archived. */}
       <ArchiveFold threads={archived} dragging={archivable} onDrop={dropOnArchive} onCloseAll={() => setClosing(archived)} subThreads={subThreads} onDrag={setDragging} />
+
+      {/* Space focus's fold: the spaces "Only this space" hid, at the foot under the Archive. */}
+      {focus !== null && <SpaceFocusFold spaces={hiddenRows} open={focusFoldOpen} onToggle={toggleFocusFold} onFocus={onlySpace} onLeave={leaveFocus} />}
 
       {closing && closing.length > 0 && <CloseThreadsDialog threads={closing} onClose={() => (setClosing(null), clearMarks())} />}
       <MoveFilesDialog />

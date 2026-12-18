@@ -20,7 +20,7 @@ export type SpaceActions = {
   open: () => void;
   /** Folds its rows away, or opens them again. */
   fold?: () => void;
-  /** Starts space focus on this space (the rest hidden in a fold above the Archive), or, [on] (it is the focus), leaves it; absent with one space. */
+  /** Starts space focus on this space (the rest hidden in a fold under the Archive), or, [on] (it is the focus), leaves it; absent with one space. */
   only?: { on: boolean; run: () => void };
   newThread: () => void;
   /** Opens the space and asks for a new thread group's name in its list (tgrp1); absent on an engine without groups. */

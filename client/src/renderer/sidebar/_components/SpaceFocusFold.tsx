@@ -1,5 +1,5 @@
 // Space focus's fold: while "Only this space" holds, the other spaces leave the
-// list and wait here, just above the Archive, styled as its fold. Its bar says
+// list and wait here, just under the Archive, styled as its fold. Its bar says
 // how many there are and what waits on the operator in them, so nothing urgent
 // is hidden in silence. Open, it lists them as compact rows (tile, name,
 // working light, waiting count): a click moves space focus to that space, a

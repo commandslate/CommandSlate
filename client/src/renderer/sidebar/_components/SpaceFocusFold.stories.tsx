@@ -27,7 +27,7 @@ const HIDDEN: HiddenSpace[] = MANY_WORKSPACES.slice(1).map((workspace) => ({
 }));
 
 /**
- * Space focus's fold, just above the Archive while "Only this space" holds.
+ * Space focus's fold, just under the Archive while "Only this space" holds.
  * Its bar counts the hidden spaces and what waits on you in them; open, each
  * is a compact row that a click focuses and a right-click gives its menu.
  * Leave space focus, on the bar's hover and under the rows, ends it.

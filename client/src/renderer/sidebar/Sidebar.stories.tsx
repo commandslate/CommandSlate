@@ -116,7 +116,7 @@ export const SharedFromAnotherComputer: Story = {
 
 /**
  * Space focus ("Only this space" on Acme): Acme alone in the list, the six
- * other spaces in one fold just above the Archive, its bar counting what waits
+ * other spaces in one fold just under the Archive, its bar counting what waits
  * on you in them (client-portal's sub-thread) so nothing urgent is hidden.
  */
 export const SpaceFocus: Story = {
@@ -127,8 +127,8 @@ export const SpaceFocus: Story = {
     const fold = canvasElement.querySelector("[data-space-focus-fold]")!;
     await expect(fold.querySelector('[data-action="space-focus-fold"]')?.textContent).toContain("6 other projects");
     await expect(Number(fold.querySelector("[data-space-focus-waiting]")?.getAttribute("data-space-focus-waiting"))).toBeGreaterThan(0);
-    // It sits just above the Archive.
-    await expect(fold.nextElementSibling?.querySelector("[data-archive]")).not.toBeNull();
+    // It sits at the foot, just under the Archive.
+    await expect(fold.previousElementSibling?.querySelector("[data-archive]")).not.toBeNull();
   },
 };
 
