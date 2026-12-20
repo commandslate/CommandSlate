@@ -99,7 +99,8 @@ export const wrapPinnedTls = (
         done(Effect.succeed(tlsSocket));
       });
 
-      tlsSocket.once("error", (err) => {
+      // Stays on: destroying a stream that is not a real socket raises a second error.
+      tlsSocket.on("error", (err) => {
         tlsSocket.destroy();
         done(new WireError({ reason: `TLS connect failed: ${err.message}` }));
       });
