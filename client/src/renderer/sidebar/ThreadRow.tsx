@@ -151,6 +151,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
   const facts: RowFacts = {
     title: thread.title || l10n.untitled,
     provider,
+    attempts: props.attemptsSay && props.attemptsTone ? { says: props.attemptsSay, tone: props.attemptsTone } : undefined,
     busy,
     needsYou: tone === "needsYou" && wake !== "notSent",
     status,
@@ -227,11 +228,6 @@ export const ThreadRow = memo(function ThreadRow(props: {
             data-needs-you={(props.groupNeedsYou ?? 0) > 0 || undefined}
           >
             <span className={styles.rollupWords}>{l10n.groupRollup(props.groupSize, props.groupWorking ?? 0, props.groupNeedsYou ?? 0)}</span>
-          </div>
-        )}
-        {props.attemptsSay && (
-          <div className={cx(styles.rollup, indented(layout) && styles.indent)} data-attempt-says={props.attemptsTone} data-needs-you={props.attemptsTone === "needsYou" || undefined}>
-            <span className={styles.rollupWords}>{props.attemptsSay}</span>
           </div>
         )}
         {forkOf !== undefined && (

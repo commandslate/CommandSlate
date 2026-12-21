@@ -22,7 +22,7 @@ export function heldBy(row: MateThread) {
     groupSize: total,
     groupWorking: working,
     groupNeedsYou: needsYou,
-    attemptsSay: asked && `${asked.says} · ${t.foldAttempts(row.asked!.length)}`,
+    attemptsSay: asked?.says,
     attemptsTone: asked?.tone,
   };
 }

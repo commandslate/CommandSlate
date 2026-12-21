@@ -2120,7 +2120,6 @@ export const l10n = {
     /** The model chip once several are picked. */
     chip: (n: number) => `${n} models`,
     /** The sidebar row a task's attempts fold into. */
-    foldAttempts: (n: number) => `${n} attempts`,
     foldWorking: (working: number, n: number) => `${working} of ${n} working`,
     foldNeedsYou: "One needs you",
     foldReady: "Ready to compare",

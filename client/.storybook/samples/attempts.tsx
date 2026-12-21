@@ -34,7 +34,7 @@ export const ATTEMPT_SONNET = attempt("t-dark-sonnet", "claude", 40 * MINUTE + 1
 export const ATTEMPTS = [ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_SONNET];
 
 /** The thread whose chat asked for them, and the attempts as its own. */
-export const ATTEMPT_ROOT: ThreadRecord = { id: "t-settings", title: "Plan the settings page", dir: "t-settings", provider: "claude", folders: [WEB], createdAt: ago(90 * MINUTE), lastActiveAt: ago(MINUTE) };
+export const ATTEMPT_ROOT: ThreadRecord = { id: "t-settings", title: "Plan the settings page", dir: "t-settings", provider: "claude", folders: [WEB], worktrees: [{ folder: WEB, path: "/wt/t-settings", branch: "cs/settings-page" } as never], createdAt: ago(90 * MINUTE), lastActiveAt: ago(MINUTE) };
 export const ASKED_ATTEMPTS = [ATTEMPT_ROOT, ...ATTEMPTS.map((a) => ({ ...a, attemptRoot: ATTEMPT_ROOT.id }))];
 
 const row = (thread: ThreadRecord, more: Partial<ThreadListRow>): ThreadListRow => ({

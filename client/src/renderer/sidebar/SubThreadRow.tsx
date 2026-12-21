@@ -92,6 +92,7 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
   const facts: RowFacts = {
     title: thread.title || l10n.untitled,
     provider: listed?.model?.provider ?? thread.provider,
+    attempts: props.attemptsSay && props.attemptsTone ? { says: props.attemptsSay, tone: props.attemptsTone } : undefined,
     busy,
     needsYou: !!thread.needsYou,
     status,
@@ -131,11 +132,6 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
           {props.groupSize !== undefined && props.groupSize > 0 && (
             <span className={styles.rollup} data-group-rollup={thread.id} data-needs-you={(props.groupNeedsYou ?? 0) > 0 || undefined}>
               {l10n.groupRollup(props.groupSize, props.groupWorking ?? 0, props.groupNeedsYou ?? 0)}
-            </span>
-          )}
-          {props.attemptsSay && (
-            <span className={styles.rollup} data-attempt-says={props.attemptsTone} data-needs-you={props.attemptsTone === "needsYou" || undefined}>
-              {props.attemptsSay}
             </span>
           )}
           <PluginRowActions thread={thread} className={rowStyles.pluginActions} />

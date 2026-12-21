@@ -36,6 +36,7 @@ import {
 import { pluginAsks, PLUGINS_STATUS, SIDEBAR_STATUS, withPluginList } from "../../../.storybook/samples/plugins.tsx";
 import { l10n } from "../l10n.ts";
 import { putPlugins } from "../plugins/_lib/plugins.ts";
+import { ROW_PRESETS } from "./rowLayout.ts";
 import { Sidebar } from "./Sidebar.tsx";
 
 /** The window's left column: the thread list at its starting width and a window's height. */
@@ -793,6 +794,16 @@ export const AttemptsAsked: Story = {
     await expect(canvasElement.querySelector('[data-attempt-task], [data-thread^="t-dark-"]')).toBeNull();
     await userEvent.click(row);
     await waitFor(() => expect(canvasElement.querySelector(`[data-thread="${ATTEMPT_ROOT.id}"]`)!.getAttribute("aria-current")).toBe("true"));
+  },
+};
+
+/** On the one-line layout, which has no words for a state, the attempts are a glyph that says them. */
+export const AttemptsOneLine: Story = {
+  parameters: mocked({
+    store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: { ...ALL_ROWS, threadRows: { lines: ROW_PRESETS.oneLine, density: "comfortable" } }, threads: [...ASKED_ATTEMPTS, ...THREADS] }),
+  }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector(`[data-thread="${ATTEMPT_ROOT.id}"] [data-attempt-says]`)?.getAttribute("aria-label")).toBe("2 of 3 working"));
   },
 };
 

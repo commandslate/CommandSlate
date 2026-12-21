@@ -122,14 +122,6 @@
     color: var(--cs-state-waiting);
     font-weight: 600;
   }
-
-  &[data-attempt-says="working"] {
-    color: var(--cs-state-working);
-  }
-
-  &[data-attempt-says="ready"] {
-    color: var(--cs-success-text);
-  }
 }
 
 .rollupWords {
