@@ -2,10 +2,6 @@
 
 /* A task's attempts read as one row: the head is a thread row's size and
    fill, its quiet line saying where the task stands. */
-.task {
-  position: relative;
-}
-
 .head {
   @include row-density;
   @include card-row(0);
@@ -23,6 +19,11 @@
     background: var(--cs-hover);
   }
 
+  /* The thread on screen is one of its attempts. */
+  &[data-current] {
+    background: var(--cs-key-fill);
+  }
+
   &[data-tone="needsYou"] .says {
     color: var(--cs-state-waiting);
   }
@@ -36,18 +37,13 @@
   }
 }
 
-/* Folded over the thread on screen: the key fill says it is in here. */
-.holdsCurrent {
-  background: var(--cs-key-fill);
-}
-
-.toggle {
+.open {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--cs-space-sm);
-  padding: 0 0 0 4px;
+  padding: 0 0 0 8px;
   text-align: left;
   color: var(--cs-text-primary);
 
@@ -56,12 +52,6 @@
     box-shadow: inset 0 0 0 1px var(--cs-border-strong);
     border-radius: var(--cs-radius-sm);
   }
-}
-
-.chevron {
-  flex: none;
-  display: inline-flex;
-  color: var(--cs-text-tertiary);
 }
 
 /* Every agent the task runs on, overlapping a little, as the provider mark a thread row leads with. */
@@ -146,21 +136,5 @@
   &:hover {
     background: var(--cs-accent-subtle);
     color: var(--cs-accent-text);
-  }
-}
-
-/* Open: the attempts under the head, on a guide line, each a thread row named by its model. */
-.attempts {
-  position: relative;
-  margin-left: 14px;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    bottom: 2px;
-    left: var(--cs-row-inset, 6px);
-    width: 1px;
-    background: var(--cs-border);
   }
 }

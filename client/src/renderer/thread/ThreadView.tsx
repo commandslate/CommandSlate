@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ThreadAccountChip } from "../accounts/ThreadAccountChip.tsx";
 import { ThreadSignIn } from "../accounts/ThreadSignIn.tsx";
+import { AttemptStrip } from "../attempts/AttemptStrip.tsx";
 import { FileLinks } from "../chat/_lib/fileLinks.ts";
 import { ForkContext, runningTurn } from "../chat/_lib/fork.ts";
 import { buildsByStep, type ChatExtras } from "../chat/_lib/chatExtras.ts";
@@ -331,6 +332,7 @@ export function ThreadView() {
   if (popped && !POPPED_THREAD) {
     return (
       <View title={thread.title ?? l10n.untitled}>
+        <AttemptStrip thread={thread} />
         <EmptyState headline={l10n.threadPoppedOutTitle}>
           <span className={styles.poppedActions}>
             <Button variant="primary" data-action="show-popped" onClick={() => popOutThread(thread.id)}>
@@ -370,6 +372,7 @@ export function ThreadView() {
         </>
       }
     >
+      <AttemptStrip thread={thread} />
       {chatUnavailable ? (
         <EmptyState>{chatUnavailable}</EmptyState>
       ) : (

@@ -28,14 +28,19 @@ export type SpaceRow = { kind: "teammate"; mate: Teammate } | (AttemptRow & { at
  * A top-level thread row. As a task's lead (try1), its `attempts` are every
  * open attempt of the task, itself among them, each with its own state and
  * sub-threads; the lead's state and roll-up are then the whole task's, and
- * its own subs are empty, for each attempt draws its own.
+ * its own subs are empty, for each attempt keeps its own.
  */
 export type AttemptRow = { kind: "thread"; thread: ThreadRecord; state: ThreadState; subs: SubNode[]; rollup: Rollup; by?: string };
 
 export const rowId = (row: SpaceRow): string => (row.kind === "teammate" ? row.mate.id : row.thread.id);
 
-/** Every thread a thread row draws, in the order drawn: each attempt of a task, and every sub-thread under it. */
-export const rowThreadIds = (row: MateThread): string[] => (row.attempts ?? [row]).flatMap((unit) => [unit.thread.id, ...flatSubs(unit.subs).map((t) => t.id)]);
+/**
+ * Every thread a thread row draws, in the order drawn: itself and every
+ * sub-thread under it. A task's attempts are left out: its one row shows no
+ * mark, so a Shift range over it must not take them to be closed.
+ */
+export const rowThreadIds = (row: MateThread): string[] =>
+  row.attempts ? row.attempts.flatMap((a) => flatSubs(a.subs).map((t) => t.id)) : [row.thread.id, ...flatSubs(row.subs).map((t) => t.id)];
 
 /**
  * [rows] (sorted) with each task's open attempts (try1) folded into one row
@@ -207,7 +212,7 @@ export const SPACE_THREADS_SHOWN = 5;
  * never hides one of those. Each brings its whole subtree.
  */
 export function spaceShown(rows: MateThread[], cap: number, current?: string): { shown: MateThread[]; more: number } {
-  const shown = rows.filter((row, at) => at < cap || row.thread.pinned || waits(row) || row.state === "working" || row.rollup.working > 0 || row.thread.id === current);
+  const shown = rows.filter((row, at) => at < cap || row.thread.pinned || waits(row) || row.state === "working" || row.rollup.working > 0 || (row.attempts ?? [row]).some((a) => a.thread.id === current));
   return { shown, more: rows.length - shown.length };
 }
 

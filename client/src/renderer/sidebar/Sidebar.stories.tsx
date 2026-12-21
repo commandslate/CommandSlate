@@ -773,15 +773,15 @@ export const AttemptsReady: Story = {
   },
 };
 
-/** Opened, the task shows each attempt under it, named by its model. */
-export const AttemptsOpen: Story = {
+/** Two of three at work: still one row, and a click opens the task's thread without listing its attempts. */
+export const AttemptsWorking: Story = {
   parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS }) }),
   play: async ({ canvasElement }) => {
-    const toggle = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-action="attempts-fold"]') ?? Promise.reject(new Error("no fold")));
-    await expect(canvasElement.querySelector("[data-attempt-task]")!.textContent).toContain("2 of 3 working");
-    await userEvent.click(toggle);
-    await waitFor(() => expect(canvasElement.querySelector('[data-attempt-fold="open"]')).not.toBeNull());
-    await expect(canvasElement.querySelector('[data-attempt-fold="open"]')!.textContent).toContain("GPT-5.5");
+    const open = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-action="open-attempts"]') ?? Promise.reject(new Error("no task row")));
+    await expect(open.textContent).toContain("2 of 3 working");
+    await userEvent.click(open);
+    await waitFor(() => expect(canvasElement.querySelector('[data-action="open-attempts"]')!.getAttribute("aria-current")).toBe("true"));
+    await expect(canvasElement.querySelector('[data-thread^="t-dark-"]')).toBeNull();
   },
 };
 

@@ -3,7 +3,8 @@ import { expect, userEvent, waitFor } from "storybook/test";
 
 import { CLAUDE, CODEX, engine, view, WORK } from "../../../.storybook/fixtures/accounts.ts";
 import { mocked } from "../../../.storybook/mocks/index.ts";
-import { PROVIDERS } from "../../../.storybook/samples/sidebar.tsx";
+import { ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_ROWS_WORKING, ATTEMPTS } from "../../../.storybook/samples/attempts.tsx";
+import { listed, PROVIDERS } from "../../../.storybook/samples/sidebar.tsx";
 import { API, BOARD, CHAT, CHECKOUTS, MESSAGES, READY, sampleThreadWork } from "../../../.storybook/mocks/sampleBoard.ts";
 import type { EnvironmentStatus } from "../../shared/bridge.ts";
 import { l10n } from "../l10n.ts";
@@ -74,6 +75,20 @@ export const WatchingStopped: Story = {
     await userEvent.click(stop);
     await waitFor(() => expect((window as { stoppedWork?: unknown }).stoppedWork).toBe("t1"));
     await expect(canvasElement.textContent).not.toContain(l10n.watching.stopFailed);
+  },
+};
+
+/** One task on three models: a tab per attempt over the chat, and a click moves to that one. */
+export const Attempts: Story = {
+  parameters: mocked({
+    store: { threads: ATTEMPTS, ...listed(ATTEMPT_ROWS_WORKING), providers: PROVIDERS, threadId: ATTEMPT_CLAUDE.id, chat: { ...CHAT, threadId: ATTEMPT_CLAUDE.id } },
+  }),
+  play: async ({ canvasElement }) => {
+    const tab = (id: string) => canvasElement.querySelector<HTMLElement>(`[data-attempt-tab="${id}"]`)!;
+    await waitFor(() => expect(tab(ATTEMPT_CLAUDE.id).getAttribute("aria-current")).toBe("true"));
+    await expect(canvasElement.querySelectorAll("[data-attempt-tab]")).toHaveLength(3);
+    await userEvent.click(tab(ATTEMPT_CODEX.id));
+    await waitFor(() => expect(tab(ATTEMPT_CODEX.id).getAttribute("aria-current")).toBe("true"));
   },
 };
 
