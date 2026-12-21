@@ -833,8 +833,61 @@ impl Engine {
                 }
                 Err(refusal) => refusal,
             },
+            "thread.keep" => match self.keepable(&hosts, c) {
+                Ok((h, r, others)) => {
+                    let id = text(r, "id");
+                    let reply = client.request_any("keepAttempt", json!({"workspaceDir": h.dir, "threadId": id})).await;
+                    match reply.as_ref().filter(|r| !is_error(r)) {
+                        Some(_) => Answer::ok(
+                            format!(
+                                "Kept {id}, now an ordinary thread. Archived, branches kept: {}.",
+                                if others.is_empty() { "none".into() } else { others.join(", ") }
+                            ),
+                            json!({"id": id, "archived": others}),
+                        ),
+                        None => Answer::error(
+                            "failed",
+                            reply.map(|r| text(&Value::Object(r), "message")).unwrap_or_else(|| "The engine did not answer.".into()),
+                        ),
+                    }
+                }
+                Err(refusal) => refusal,
+            },
             other => Answer::error("invalid", format!("This CommandSlate does not know \"{other}\".")),
         }
+    }
+
+    /// The attempt `thread keep` names (try1) and the open ones it sets
+    /// aside, or why not. The choice is the operator's: a thread's agent keeps
+    /// only what its own chat asked for, on a turn the operator typed there.
+    pub(super) fn keepable<'a>(&self, hosts: &'a [Host], c: &Call) -> Result<(&'a Host, &'a Value, Vec<String>), Answer> {
+        let (h, r) = Verbs::addressed_thread(hosts, c)?;
+        let (id, group) = (text(r, "id"), text(r, threads::ATTEMPT_GROUP));
+        if group.is_empty() {
+            return Err(Answer::error("invalid", format!("{id} is not an attempt at a task tried on several models, or one was already kept.")));
+        }
+        let theirs = c.cli && c.from_thread.as_ref().is_none_or(|caller| text(r, threads::ATTEMPT_ROOT) == *caller && self.operator_turn(caller));
+        if !theirs {
+            return Err(Answer::error(
+                "forbidden",
+                "The operator chooses which attempt to keep: they say so in the chat of the thread that asked for the attempts, or press Keep this one on its Overview.",
+            ));
+        }
+        let others: Vec<String> = h
+            .threads
+            .iter()
+            .filter(|o| text(o, threads::ATTEMPT_GROUP) == group && o.get("archivedAt").is_none_or(Value::is_null))
+            .map(|o| text(o, "id"))
+            .filter(|o| *o != id)
+            .collect();
+        let working: Vec<&str> = others.iter().filter(|o| h.working.contains(o)).map(String::as_str).collect();
+        if !working.is_empty() && !c.flag("anyway") {
+            return Err(Answer::error(
+                "invalid",
+                format!("Still working: {}. Keeping {id} stops them. Ask the operator, then run it again with --anyway.", working.join(", ")),
+            ));
+        }
+        Ok((h, r, others))
     }
 
     /// A teammate's `start_thread` with `mod`: the thread runs in the Mod
@@ -1042,6 +1095,10 @@ impl Engine {
         }
         if let Some(group) = &c.attempt_group {
             stamp.insert(threads::ATTEMPT_GROUP.into(), group.clone().into());
+            // Only a thread of this space can show the attempts as its own.
+            if let Some(asked_in) = c.from_thread.as_ref().filter(|id| host.threads.iter().any(|r| text(r, "id") == **id)) {
+                stamp.insert(threads::ATTEMPT_ROOT.into(), asked_in.clone().into());
+            }
         }
         if let Some((id, name)) = &from_teammate {
             stamp.insert("fromTeammate".into(), crate::team_store::from_teammate(id, name));
@@ -1242,7 +1299,7 @@ impl Engine {
             started.push(Value::Object(answer.data));
         }
         let body = format!(
-            "Trying \"{title}\" on {} models. The sidebar shows them as one task; when they are done, the operator compares them and keeps one.\n{}",
+            "Trying \"{title}\" on {} models. The operator sees them as one task and keeps one. When they tell you which, run `slatectl thread keep <id>`.\n{}",
             started.len(),
             lines.join("\n")
         );

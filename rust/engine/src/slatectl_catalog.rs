@@ -562,6 +562,22 @@ pub const CATALOG: &[Command] = &[
         long_wait: false,
     },
     Command {
+        id: "thread.keep",
+        summary: "Keep one attempt of a task tried on several models.",
+        description: "For a task started with `thread start --models`. The attempt becomes an ordinary thread; the others go to the Archive, their worktrees and branches kept, their runs ended. From a thread's chat it works only in the thread that asked for the attempts, on a turn the operator typed: which one to keep is the operator's choice.",
+        positionals: &[
+            Positional { name: "id", help: "The thread id of the attempt to keep, as `thread start --models` printed it.", required: true, rest: false, shell_words: false, stdin: false },
+        ],
+        flags: &[
+            Flag { name: "anyway", help: "Keep it though other attempts are still working, which stops them.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
+        ],
+        examples: &[
+            "slatectl thread keep t-1a2b3c4d5e6f7a8b",
+        ],
+        wait_flag: false,
+        long_wait: false,
+    },
+    Command {
         id: "thread.wait",
         summary: "Wait for a thread's turn to end, and print the reply.",
         description: "Exits 0 when the turn is done, 1 if it failed or was stopped, 2 if the agent is waiting on the operator (a question or a tool approval), 3 if it was still going at --timeout (default 600).",

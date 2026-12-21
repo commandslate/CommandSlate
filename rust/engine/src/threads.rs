@@ -460,6 +460,9 @@ pub fn pin_thread(workspace_dir: &Path, thread_id: &str, pinned: bool) -> Result
 /// (try1): every attempt of the task holds the same id, until one is kept.
 pub const ATTEMPT_GROUP: &str = "attemptGroup";
 
+/// On an attempt that a thread's chat asked for (try1): that thread's id. Gone with [ATTEMPT_GROUP].
+pub const ATTEMPT_ROOT: &str = "attemptRoot";
+
 /// The longest attempt group id taken; a longer one is refused.
 pub const ATTEMPT_GROUP_MAX: usize = 64;
 
@@ -486,6 +489,7 @@ pub fn keep_attempt(workspace_dir: &Path, thread_id: &str) -> Result<(Value, Vec
         for record in records.iter_mut().filter(|r| in_group(r)) {
             *record = edited(record.take(), |r| {
                 r.shift_remove(ATTEMPT_GROUP);
+                r.shift_remove(ATTEMPT_ROOT);
             });
         }
         Ok((records[at].clone(), ids))
@@ -1208,7 +1212,7 @@ mod tests {
         let ws = scratch("keep-attempt");
         seed_threads(
             &ws,
-            r#"[{"id":"t-1","title":"Task","dir":"t-1","provider":"claude","attemptGroup":"ag-1","worktrees":[{"folder":"/r","path":"/w/1","branch":"thread/t-1"}]},
+            r#"[{"id":"t-1","title":"Task","dir":"t-1","provider":"claude","attemptGroup":"ag-1","attemptRoot":"t-5","worktrees":[{"folder":"/r","path":"/w/1","branch":"thread/t-1"}]},
                 {"id":"t-2","title":"Task","dir":"t-2","provider":"codex","attemptGroup":"ag-1","pinned":true,"worktrees":[{"folder":"/r","path":"/w/2","branch":"thread/t-2"}]},
                 {"id":"t-3","title":"Task","dir":"t-3","provider":"grok","attemptGroup":"ag-1","archivedAt":"2026-01-01T00:00:00.000","outcome":"abandoned"},
                 {"id":"t-4","title":"Other task","dir":"t-4","attemptGroup":"ag-2"},
@@ -1216,7 +1220,7 @@ mod tests {
         );
         let (kept, archived) = keep_attempt(&ws, "t-1").unwrap();
         assert_eq!(kept["id"], "t-1");
-        assert!(kept.get(ATTEMPT_GROUP).is_none(), "the kept attempt is an ordinary thread");
+        assert!(kept.get(ATTEMPT_GROUP).is_none() && kept.get(ATTEMPT_ROOT).is_none(), "the kept attempt is an ordinary thread");
         assert!(kept.get("archivedAt").is_none());
         assert_eq!(archived, ["t-2"], "only the open attempts of its own group are archived");
 
