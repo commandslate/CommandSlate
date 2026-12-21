@@ -769,11 +769,10 @@ export const AttemptsReady: Story = {
     const task = await waitFor(() => canvasElement.querySelector<HTMLElement>("[data-attempt-task]") ?? Promise.reject(new Error("no task row")));
     await expect(canvasElement.querySelectorAll("[data-attempt-task]")).toHaveLength(1);
     await expect(task.textContent).toContain("Ready to compare");
-    await expect(task.querySelector('[data-action="compare-attempts"]')).not.toBeNull();
   },
 };
 
-/** Two of three at work: still one row, and a click opens the task's thread without listing its attempts. */
+/** Two of three at work: still one row, and a click opens the task without listing its attempts. */
 export const AttemptsWorking: Story = {
   parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS }) }),
   play: async ({ canvasElement }) => {

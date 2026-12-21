@@ -8,9 +8,12 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--cs-space-xs);
+  gap: var(--cs-space-sm);
+  width: 100%;
   min-width: 0;
-  padding-right: 4px;
+  padding-inline: 8px 4px;
+  text-align: left;
+  color: var(--cs-text-primary);
   border: 1px solid transparent;
   border-radius: var(--cs-radius-md);
   transition: background-color 120ms ease-out;
@@ -20,8 +23,13 @@
   }
 
   /* The thread on screen is one of its attempts. */
-  &[data-current] {
+  &[aria-current="true"] {
     background: var(--cs-key-fill);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
   }
 
   &[data-tone="needsYou"] .says {
@@ -34,23 +42,6 @@
 
   &[data-tone="ready"] .says {
     color: var(--cs-success-text);
-  }
-}
-
-.open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--cs-space-sm);
-  padding: 0 0 0 8px;
-  text-align: left;
-  color: var(--cs-text-primary);
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
-    border-radius: var(--cs-radius-sm);
   }
 }
 
@@ -101,40 +92,4 @@
 
 .count {
   color: var(--cs-text-tertiary);
-}
-
-/* Compare: an icon, so the title keeps the room. Quiet until pointed at; lit once every attempt has stopped, when the line beside it says so. */
-.compare {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--cs-radius-sm);
-  font-size: var(--cs-text-tiny);
-  font-weight: 600;
-  color: var(--cs-text-secondary);
-  opacity: 0;
-  transition: opacity 120ms ease-out, background-color 120ms ease-out;
-
-  :is(.head:hover, .head:focus-within) > & {
-    opacity: 1;
-  }
-
-  &:hover {
-    background: var(--cs-hover-strong);
-    color: var(--cs-text-primary);
-  }
-}
-
-.compareReady {
-  opacity: 1;
-  color: var(--cs-accent-text);
-  background: var(--cs-accent-subtle);
-
-  &:hover {
-    background: var(--cs-accent-subtle);
-    color: var(--cs-accent-text);
-  }
 }

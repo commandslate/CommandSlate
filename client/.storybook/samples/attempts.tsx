@@ -12,6 +12,7 @@ const ago = (millis: number) => new Date(Date.now() - millis).toISOString();
 
 export const ATTEMPT_GROUP = "ag-sample";
 const TITLE = "Add a dark mode toggle to settings";
+export const ATTEMPT_BRIEF = "Add a dark mode toggle to settings. Follow the system until it is changed, and remember the choice.";
 
 const attempt = (id: string, provider: string, startedAgo: number, more: Partial<ThreadRecord> = {}): ThreadRecord => ({
   id,
@@ -88,6 +89,16 @@ const out = (stdout: string, exitCode = 0) => ({ type: "gitOutput" as const, exi
 
 /** The engine answers the compare view reads. */
 export const compareAsks: BridgeMock["ask"] = {
+  readThreadChat: ({ workspaceDir, threadId }) => ({
+    type: "threadChat",
+    workspaceDir,
+    threadId,
+    provider: "claude",
+    live: false,
+    working: false,
+    more: false,
+    messages: [{ id: "b1", seq: 1, kind: "user", text: ATTEMPT_BRIEF, at: Date.now() - 40 * MINUTE }],
+  }),
   threadGit: ({ threadId }) => ({
     type: "threadGit",
     threadId: threadId ?? "",

@@ -1,6 +1,6 @@
-// A task's attempts (try1) over the chat of the one on screen: a tab per
-// model with where it stands and its change, so the task is read as one
-// thread, and Compare at the end. A tab's right click is its thread's menu.
+// A task's tabs (try1) over its thread: Overview, which is the task itself,
+// then one per model with where it stands and its change. A model's right
+// click is its thread's menu.
 import { Check, CircleAlert, Columns3, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -12,7 +12,6 @@ import { CloseThreadDialog } from "../sidebar/_components/CloseThreadDialog.tsx"
 import { MergeBranchDialog } from "../sidebar/_components/MergeBranchDialog.tsx";
 import { ThreadMenu } from "../sidebar/_components/ThreadMenu.tsx";
 import { openCompare, POPPED_THREAD, providerById, selectThread, useStore } from "../store.ts";
-import { Button } from "../ui/Button.tsx";
 import { ChangeCount } from "../ui/ChangeCount.tsx";
 import { attemptsOf, standingOf, type AttemptStanding } from "./_lib/attempts.ts";
 import styles from "./AttemptStrip.module.scss";
@@ -25,18 +24,17 @@ export function AttemptStrip(props: { thread: ThreadRecord }) {
   const group = thread.attemptGroup;
   const threads = useStore((s) => s.threads);
   const attempts = useMemo(() => (group ? attemptsOf(threads, group) : []), [threads, group]);
+  const overview = useStore((s) => s.comparing === group);
   if (!group || POPPED_THREAD || attempts.length < 2) return null;
   return (
     <nav className={styles.strip} aria-label={t.stripLabel} data-attempt-strip={group}>
-      <div className={styles.tabs}>
-        {attempts.map((a) => (
-          <Tab key={a.id} thread={a} current={a.id === thread.id} />
-        ))}
-      </div>
-      <Button variant="subtle" title={t.dialogTitle} data-action="compare-attempts" onClick={() => openCompare(group)}>
+      <button className={styles.tab} aria-current={overview} data-action="attempts-overview" onClick={() => openCompare(group)}>
         <Columns3 size={13} />
-        {t.compare}
-      </Button>
+        <span className={styles.name}>{t.overview}</span>
+      </button>
+      {attempts.map((a) => (
+        <Tab key={a.id} thread={a} current={!overview && a.id === thread.id} />
+      ))}
     </nav>
   );
 }

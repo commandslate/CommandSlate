@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor } from "storybook/test";
 
 import { CLAUDE, CODEX, engine, view, WORK } from "../../../.storybook/fixtures/accounts.ts";
 import { mocked } from "../../../.storybook/mocks/index.ts";
-import { ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_ROWS_WORKING, ATTEMPTS } from "../../../.storybook/samples/attempts.tsx";
+import { ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_GROUP, ATTEMPT_ROWS_WORKING, ATTEMPTS, compareAsks } from "../../../.storybook/samples/attempts.tsx";
 import { listed, PROVIDERS } from "../../../.storybook/samples/sidebar.tsx";
 import { API, BOARD, CHAT, CHECKOUTS, MESSAGES, READY, sampleThreadWork } from "../../../.storybook/mocks/sampleBoard.ts";
 import type { EnvironmentStatus } from "../../shared/bridge.ts";
@@ -78,17 +78,31 @@ export const WatchingStopped: Story = {
   },
 };
 
-/** One task on three models: a tab per attempt over the chat, and a click moves to that one. */
+/** One task on three models: Overview is the task itself, then a tab per attempt; a click moves to that one's chat and back. */
 export const Attempts: Story = {
   parameters: mocked({
-    store: { threads: ATTEMPTS, ...listed(ATTEMPT_ROWS_WORKING), providers: PROVIDERS, threadId: ATTEMPT_CLAUDE.id, chat: { ...CHAT, threadId: ATTEMPT_CLAUDE.id } },
+    store: {
+      threads: ATTEMPTS,
+      ...listed(ATTEMPT_ROWS_WORKING),
+      providers: PROVIDERS,
+      threadId: ATTEMPT_CLAUDE.id,
+      comparing: ATTEMPT_GROUP,
+      chat: { ...CHAT, threadId: ATTEMPT_CLAUDE.id },
+    },
+    bridge: { ask: { ...compareAsks, threadWork: sampleThreadWork } },
   }),
   play: async ({ canvasElement }) => {
-    const tab = (id: string) => canvasElement.querySelector<HTMLElement>(`[data-attempt-tab="${id}"]`)!;
-    await waitFor(() => expect(tab(ATTEMPT_CLAUDE.id).getAttribute("aria-current")).toBe("true"));
+    const find = (selector: string) => canvasElement.querySelector<HTMLElement>(selector);
+    const overview = '[data-action="attempts-overview"]';
+    await waitFor(() => expect(find("[data-compare-task]")).not.toBeNull());
     await expect(canvasElement.querySelectorAll("[data-attempt-tab]")).toHaveLength(3);
-    await userEvent.click(tab(ATTEMPT_CODEX.id));
-    await waitFor(() => expect(tab(ATTEMPT_CODEX.id).getAttribute("aria-current")).toBe("true"));
+    await expect(find('[data-attempt-tab][aria-current="true"]')).toBeNull();
+    await userEvent.click(find(`[data-attempt-tab="${ATTEMPT_CODEX.id}"]`)!);
+    await waitFor(() => expect(find("[data-compare-task]")).toBeNull());
+    await expect(find('[data-attempt-tab][aria-current="true"]')!.dataset.attemptTab).toBe(ATTEMPT_CODEX.id);
+    await userEvent.click(find(overview)!);
+    await waitFor(() => expect(find("[data-compare-task]")).not.toBeNull());
+    await expect(find(overview)!.getAttribute("aria-current")).toBe("true");
   },
 };
 

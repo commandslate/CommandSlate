@@ -482,7 +482,7 @@ export type State = {
   sendErrorWhole: { shown: string; whole: string } | null;
   /** What the last action outside a chat came to; `n` tells one from the next. */
   notice: Notice | null;
-  /** The task (try1 attemptGroup) whose attempts the compare view shows; none while it is shut. */
+  /** The task (try1 attemptGroup) on its Overview, over the open attempt's chat; none while a chat shows. */
   comparing: string | null;
   /** What the slash commands this window carried out said back, by thread, oldest first. */
   cards: Record<string, CommandCard[]>;
@@ -4451,6 +4451,11 @@ export function selectThread(threadId: string): void {
   if (!POPPED_WINDOW && state.popped.includes(threadId) && state.workspaceDir) return void bridge.popOut(threadId, state.workspaceDir);
   // A teammate's window shows only its teammate: a thread it names opens in the workspace window.
   if (POPPED_TEAMMATE) return bridge.toWorkspace({ kind: "thread", id: threadId });
+  showThread(threadId);
+}
+
+/** Puts [threadId] in this window's centre: its chat, or with [comparing] the Overview of the task it is an attempt of. */
+function showThread(threadId: string, comparing: string | null = null): void {
   save("thread", threadId);
   noticeCenter.seen(threadId);
   if (state.chat && state.chat.threadId !== threadId && !POPPED_WINDOW) keepView(state.chat);
@@ -4459,7 +4464,7 @@ export function selectThread(threadId: string): void {
     movedTo.clear();
   }
   prewarmed.clear();
-  set({ view: "thread", threadId, chat: state.chat?.threadId === threadId ? state.chat : null, checkouts: [], sendError: null });
+  set({ view: "thread", threadId, chat: state.chat?.threadId === threadId ? state.chat : null, checkouts: [], sendError: null, comparing });
   void refreshThread();
 }
 
@@ -6515,8 +6520,8 @@ export const hasAttempts = (s: State): boolean => s.status?.capabilities?.includ
  * [tunings], in that order, made with one attemptGroup, one name and the
  * same brief, repos and files, so they differ only in the agent. Each tagged
  * repo gets a worktree per attempt, whatever the checkout chip says: two
- * agents in one checkout would write over each other. The first attempt
- * opens; the rest start behind it. A refusal of the first is the start's
+ * agents in one checkout would write over each other. The task opens on its
+ * Overview, the first attempt behind it; the rest start behind that. A refusal of the first is the start's
  * own; a later one is reported and the others go on.
  */
 async function startAttempts(start: { text: string; repos: string[]; files: string[]; tunings: Tuning[]; made: () => Promise<void> }): Promise<void> {
@@ -6546,6 +6551,9 @@ async function startAttempts(start: { text: string; repos: string[]; files: stri
     });
     if (i === 0) {
       await run;
+      // Unless the operator has gone elsewhere, or its send was refused, which its own composer says.
+      const open = threadById(state.threads, state.threadId);
+      if (state.view === "thread" && open?.attemptGroup === attemptGroup && !state.sendError) openCompare(attemptGroup);
       continue;
     }
     await run.catch((e: unknown) => {
@@ -6556,13 +6564,14 @@ async function startAttempts(start: { text: string; repos: string[]; files: stri
   }
 }
 
-/** Opens the compare view on task [group] (try1). */
+/**
+ * Opens task [group] (try1) on its Overview. One of its attempts is the open
+ * thread behind it: the one already open, else the first in no window of its own.
+ */
 export function openCompare(group: string): void {
-  set({ comparing: group });
-}
-
-export function closeCompare(): void {
-  set({ comparing: null });
+  const attempts = attemptsOf(state.threads, group);
+  const behind = attempts.find((a) => a.id === state.threadId) ?? attempts.find((a) => !state.popped.includes(a.id)) ?? attempts[0];
+  if (behind) showThread(behind.id, group);
 }
 
 /**

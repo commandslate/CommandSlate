@@ -2127,8 +2127,9 @@ export const l10n = {
     /** The tabs over the chat, one per attempt. */
     stripLabel: "Attempts at this task",
     compare: "Compare",
-    dialogTitle: "Compare attempts",
-    dialogLead: (n: number) => `One brief, ${n} agents, each on its own branch. Keep the one you want: the others go to the Archive with their branches.`,
+    /** The first tab: what was asked, and every attempt at it side by side. */
+    overview: "Overview",
+    lead: (n: number) => `One brief, ${n} agents, each on its own branch. Keep the one you want: the others go to the Archive with their branches.`,
     standing: { working: "Working", needsYou: "Needs you", finished: "Finished", stopped: "Stopped" },
     marks: { smallest: "Smallest change", cheapest: "Cheapest", checksPass: "Checks pass", noChanges: "No changes" },
     changes: "Changes",
@@ -2158,7 +2159,6 @@ export const l10n = {
     /** Said once, when the last of a task's attempts stops working. */
     ready: (title: string, n: number) => `All ${n} attempts at “${title}” have stopped.`,
     startFailed: (model: string) => `Could not start the ${model} attempt`,
-    gone: "These attempts are no longer open.",
   },
   threadGroup: {
     /** A group's right-click: an empty thread made in the group. */

@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ThreadAccountChip } from "../accounts/ThreadAccountChip.tsx";
 import { ThreadSignIn } from "../accounts/ThreadSignIn.tsx";
+import { attemptsOf } from "../attempts/_lib/attempts.ts";
 import { AttemptStrip } from "../attempts/AttemptStrip.tsx";
+import { CompareAttempts } from "../attempts/CompareAttempts.tsx";
 import { FileLinks } from "../chat/_lib/fileLinks.ts";
 import { ForkContext, runningTurn } from "../chat/_lib/fork.ts";
 import { buildsByStep, type ChatExtras } from "../chat/_lib/chatExtras.ts";
@@ -164,6 +166,7 @@ export function ThreadView() {
   const mirrored = useStore((s) => s.mirroredWorkspaces);
   const threadHere = useMemo(() => (thread ? threadAsHere(thread) : undefined), [thread, mirrored]);
   const cards = useStore((s) => (s.threadId ? s.cards[s.threadId] : undefined));
+  const comparing = useStore((s) => s.comparing);
   const popped = useStore((s) => s.threadId !== null && s.popped.includes(s.threadId));
   // The hub's deck control stands once a project row has been clicked: the deck shows that project.
   const hubDeck = useStore(hubDeckHasProject);
@@ -325,6 +328,16 @@ export function ThreadView() {
     return (
       <View title="">
         <EmptyState headline={none ? l10n.noWorkspaces : l10n.pickThread}>{none ? l10n.noWorkspacesBody : l10n.pickThreadBody}</EmptyState>
+      </View>
+    );
+  }
+
+  // A task given to several agents (try1), on its Overview; once one attempt is left it is an ordinary thread.
+  if (!POPPED_THREAD && comparing !== null && comparing === thread.attemptGroup && attemptsOf(threads, comparing).length > 1) {
+    return (
+      <View title={thread.title || l10n.untitled} actions={<DeckShowButton />}>
+        <AttemptStrip thread={thread} />
+        <CompareAttempts key={comparing} group={comparing} />
       </View>
     );
   }
