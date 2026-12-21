@@ -35,6 +35,7 @@ import { dialog, net, protocol, shell, type WebContents } from "electron";
 import { CHANNEL, type ShownRead } from "../shared/bridge.ts";
 import { handle, windowOf } from "./handlers.ts";
 import { LOCAL_SCHEME, PREVIEW_BYTES, fileExtension, fileMode, isShownPath } from "../shared/fileMode.ts";
+import { SHOWN_PAGE_REPORTER } from "../shared/shownPage.ts";
 import { PLUGIN_ID } from "../shared/plugins.ts";
 import { CANVAS_HOST, CANVAS_POLICY } from "../shared/canvas.ts";
 import { CHART_HOST, CHART_POLICY, PLUGIN_HOST, PLUGIN_POLICY, stagedCanvasDocument, stagedChartDocument, stagedPluginDocument } from "./plugins/documents.ts";
@@ -169,6 +170,11 @@ export async function answerLocal(dataDir: string, request: Request): Promise<Re
   headers.set("Content-Security-Policy", POLICY);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Cache-Control", "no-store");
+  // A shown page says how tall it is, so its frame in the chat fits it. Added at the end, past any doctype.
+  if (url.hostname === HOST && !range && answer.ok && fileMode(real) === "html") {
+    headers.delete("Content-Length");
+    return new Response(new Blob([await answer.arrayBuffer(), SHOWN_PAGE_REPORTER]), { status: answer.status, headers });
+  }
   return new Response(answer.body, { status: answer.status, headers });
 }
 
