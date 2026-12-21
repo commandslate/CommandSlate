@@ -1,9 +1,10 @@
 import { AlertTriangle, Download, ExternalLink, File, FileCode, FileImage, FileText, Image, Info, Maximize2, Minimize2, Table, Unlink, Expand, Workflow } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { ChatMessage } from "../../../engine/wire.ts";
 import type { ShownRead } from "../../../shared/bridge.ts";
 import { fileMode, type FileMode } from "../../../shared/fileMode.ts";
+import { shownPageHeight } from "../../../shared/shownPage.ts";
 import { l10n } from "../../l10n.ts";
 import { useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -39,16 +40,21 @@ const PAGE_SANDBOX = "allow-scripts";
 
 const ICONS: Partial<Record<FileMode, typeof File>> = { pdf: FileText, html: FileCode, image: Image, svg: Image, csv: Table, mermaid: Workflow, external: Table };
 
+/** What draws with no card around it, the chat column's full width. */
+const VISUAL: ReadonlySet<FileMode> = new Set<FileMode>(["html", "image", "svg", "mermaid"]);
+
 /**
  * A file the agent showed in the chat (`show_in_chat`), drawn under its
- * step: its title, the file inline, and Open full view, Open in default
- * app and Save a copy. A page draws in a sandboxed frame from the chat's
+ * step, with Open full view, Open in default app and Save a copy. A page, a
+ * picture or a diagram fills the column with nothing around it, its actions
+ * over its corner on hover; its step's row names it. Any other file is a card
+ * with its title. A page draws in a sandboxed frame from the chat's
  * own folder (`main/localFiles.ts`) that runs its script, so a React mock-up
  * or an A2UI preview draws, but with an opaque origin: no reach into the app.
- * Collapsed it takes no input and a click expands it. A Mermaid file
+ * It is live in place, as tall as the page says it is. A Mermaid file
  * (`.mmd`) draws as its diagram (`_lib/mermaid.ts`), with Save as SVG
  * beside Save a copy; one that does not parse shows its source and why.
- * A right click on its head offers the same, with Copy Path.
+ * A right click on the card's head, or the picture, offers the same, with Copy Path.
  */
 export function ShownFileCard(props: { file: ShownFile }) {
   const { file } = props;
@@ -72,50 +78,61 @@ export function ShownFileCard(props: { file: ShownFile }) {
   const diagram = useMermaid(mode === "mermaid" && read?.kind === "text" ? read.text : null);
   const svg = diagram && "svg" in diagram ? diagram.svg : null;
   const toggle = () => setExpanded((e) => !e);
-  const preview = previewOf(read, mode, { expanded, toggle, overflows, setOverflows, title, diagram });
-  const expandable = svg ? true : read?.kind === "text" ? overflows || read.truncated || expanded : read?.kind === "url" && mode !== "pdf";
+  const preview = previewOf(read, mode, { expanded, toggle, openFull: () => setFull(true), overflows, setOverflows, title, diagram });
+  const visual = VISUAL.has(mode) && (!read || read.kind === "url" || (read.kind === "text" && !(diagram && "error" in diagram)));
+  const expandable = !visual && read?.kind === "text" && (overflows || read.truncated || expanded);
   const gone = read?.kind === "missing";
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const pluginItems = usePluginMenuItems("file", menuAt ? fileTarget(file.path) : null);
   const m = l10n.shownFileMenu;
+  const openMenu = (e: MouseEvent) => (e.preventDefault(), setMenuAt({ x: e.clientX, y: e.clientY }));
+  const actions = [
+    { action: "shown-open-full", Icon: Expand, label: t().openFull, run: () => setFull(true) },
+    { action: "shown-open", Icon: ExternalLink, label: t().openInDefaultApp, run: () => void window.commandslate.openShown(file.path, host) },
+    { action: "shown-save", Icon: Download, label: t().saveCopy, run: () => void window.commandslate.saveShownCopy(file.path, host) },
+    ...(svg ? [{ action: "shown-save-svg", Icon: FileImage, label: t().saveSvg, run: () => saveSvg(svg, file.path) }] : []),
+  ];
   return (
     <div className={styles.frame} data-item="shown-file" data-mode={mode}>
-      <div className={styles.card}>
-        <div className={styles.head} onContextMenu={(e) => (e.preventDefault(), setMenuAt({ x: e.clientX, y: e.clientY }))}>
-          <div className={styles.title} title={file.path}>
-            <Icon size={16} className={styles.icon} />
-            <span className={styles.name}>{title}</span>
-          </div>
-          {preview && expandable && (
-            <IconButton aria-label={expanded ? t().collapse : t().expand} title={expanded ? t().collapse : t().expand} data-action="shown-toggle" onClick={toggle}>
-              {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </IconButton>
+      {visual ? (
+        <div className={styles.visual} onContextMenu={openMenu}>
+          {preview}
+          {read && (
+            <div className={styles.overlay}>
+              {actions.map(({ action, Icon, label, run }) => (
+                <IconButton key={action} aria-label={label} title={label} data-action={action} onClick={run}>
+                  <Icon size={14} />
+                </IconButton>
+              ))}
+            </div>
           )}
         </div>
-        {preview && <div className={styles.preview}>{preview}</div>}
-        {read && !gone && (
-          <div className={styles.actions}>
-            <Button variant="quiet" data-action="shown-open-full" onClick={() => setFull(true)}>
-              <Expand size={14} />
-              {t().openFull}
-            </Button>
-            <Button variant="quiet" data-action="shown-open" onClick={() => void window.commandslate.openShown(file.path, host)}>
-              <ExternalLink size={14} />
-              {t().openInDefaultApp}
-            </Button>
-            <Button variant="quiet" data-action="shown-save" onClick={() => void window.commandslate.saveShownCopy(file.path, host)}>
-              <Download size={14} />
-              {t().saveCopy}
-            </Button>
-            {svg && (
-              <Button variant="quiet" data-action="shown-save-svg" onClick={() => saveSvg(svg, file.path)}>
-                <FileImage size={14} />
-                {t().saveSvg}
-              </Button>
+      ) : (
+        <div className={styles.card}>
+          <div className={styles.head} onContextMenu={openMenu}>
+            <div className={styles.title} title={file.path}>
+              <Icon size={16} className={styles.icon} />
+              <span className={styles.name}>{title}</span>
+            </div>
+            {preview && expandable && (
+              <IconButton aria-label={expanded ? t().collapse : t().expand} title={expanded ? t().collapse : t().expand} data-action="shown-toggle" onClick={toggle}>
+                {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </IconButton>
             )}
           </div>
-        )}
-      </div>
+          {preview && <div className={styles.preview}>{preview}</div>}
+          {read && !gone && (
+            <div className={styles.actions}>
+              {actions.map(({ action, Icon, label, run }) => (
+                <Button key={action} variant="quiet" data-action={action} onClick={run}>
+                  <Icon size={14} />
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {menuAt && (
         <ContextMenu at={menuAt} onClose={() => setMenuAt(null)} data-panel="shown-file-menu">
           {preview && expandable && (
@@ -169,7 +186,7 @@ function saveSvg(svg: string, path: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-type Box = { expanded: boolean; toggle: () => void; overflows: boolean; setOverflows: (v: boolean) => void; title: string; diagram: MermaidResult | null };
+type Box = { expanded: boolean; toggle: () => void; openFull: () => void; overflows: boolean; setOverflows: (v: boolean) => void; title: string; diagram: MermaidResult | null };
 
 /** The inline preview, or null for a format nothing here draws. */
 function previewOf(read: ShownRead | null, mode: FileMode, box: Box): ReactNode {
@@ -185,8 +202,8 @@ function previewOf(read: ShownRead | null, mode: FileMode, box: Box): ReactNode 
     case "url":
       // The window draws no PDF viewer: the buttons are its way in.
       if (mode === "pdf") return null;
-      if (mode === "html") return <PageBox url={read.url} box={box} />;
-      return <PictureBox className={styles.imageBox} url={read.url} box={box} />;
+      if (mode === "html") return <PageBox url={read.url} title={box.title} />;
+      return <PictureBox url={read.url} box={box} />;
     case "text":
       if (!read.text.trim()) return null;
       if (mode === "mermaid") {
@@ -198,18 +215,18 @@ function previewOf(read: ShownRead | null, mode: FileMode, box: Box): ReactNode 
               <DocBox text={read.text} truncated={read.truncated} mode="text" box={box} />
             </>
           );
-        return <PictureBox className={styles.diagramBox} url={svgDataUrl(box.diagram.svg)} box={box} />;
+        return <PictureBox url={svgDataUrl(box.diagram.svg)} box={box} />;
       }
       return <DocBox text={read.text} truncated={read.truncated} mode={mode} box={box} />;
   }
 }
 
-/** A picture that opens wider on a click; the placeholder holds its place until it is decoded, so its row changes size once. */
-function PictureBox(props: { className: string; url: string; box: Box }) {
+/** A picture that opens the full view on a click; the placeholder holds its place until it is decoded, so its row changes size once. */
+function PictureBox(props: { url: string; box: Box }) {
   const { box } = props;
   if (!useDecoded(props.url)) return <div className={styles.pending} />;
   return (
-    <button type="button" className={props.className} data-expanded={box.expanded || undefined} onClick={box.toggle}>
+    <button type="button" className={styles.picture} onClick={box.openFull}>
       <img src={props.url} alt={box.title} />
     </button>
   );
@@ -225,14 +242,26 @@ function DiagramProblem(props: { error: string }) {
   );
 }
 
-function PageBox(props: { url: string; box: Box }) {
-  const { box } = props;
-  return (
-    <div className={styles.pageBox} data-expanded={box.expanded || undefined}>
-      <iframe src={props.url} sandbox={PAGE_SANDBOX} referrerPolicy="no-referrer" title={t().frameTitle(box.title)} tabIndex={box.expanded ? 0 : -1} />
-      {!box.expanded && <button type="button" className={styles.cover} aria-label={t().expand} data-action="shown-expand" onClick={box.toggle} />}
-    </div>
-  );
+/** Each page's last height, so one scrolled back into view does not jump. */
+const pageHeights = new Map<string, number>();
+
+/** A live page at the height it reports (`main/localFiles.ts` adds the script that does); until then, and for one that never does, the stylesheet's. */
+function PageBox(props: { url: string; title: string }) {
+  const { url } = props;
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(pageHeights.get(url));
+  useEffect(() => {
+    const hear = (event: globalThis.MessageEvent) => {
+      if (!frame.current || event.source !== frame.current.contentWindow) return;
+      const next = shownPageHeight(event.data);
+      if (next === null) return;
+      pageHeights.set(url, next);
+      setHeight(next);
+    };
+    window.addEventListener("message", hear);
+    return () => window.removeEventListener("message", hear);
+  }, [url]);
+  return <iframe ref={frame} className={styles.page} style={{ height }} src={url} sandbox={PAGE_SANDBOX} referrerPolicy="no-referrer" title={t().frameTitle(props.title)} />;
 }
 
 function DocBox(props: { text: string; truncated: boolean; mode: FileMode; box: Box }) {
