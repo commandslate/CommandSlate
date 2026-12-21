@@ -6,6 +6,7 @@ import { l10n } from "../../l10n.ts";
 import { ProviderLogo } from "../../providers/ProviderLogo.tsx";
 import { openCompare, useStore } from "../../store.ts";
 import { cx } from "../../ui/cx.ts";
+import { attemptsSay } from "../attemptsSay.ts";
 import { clearMarks } from "../marks.ts";
 import { useRowLayout } from "../rowLayout.ts";
 import type { MateThread } from "../spaceList.ts";
@@ -26,10 +27,7 @@ export function AttemptFold(props: {
   // The provider each attempt runs on, as the engine lists it once it has.
   const providers = useStore((s) => attempts.map((a) => s.threadRows[a.thread.id]?.model?.provider ?? a.thread.provider ?? "").join(" "));
   const holdsCurrent = attempts.some((a) => a.thread.id === props.current);
-  const working = attempts.filter((a) => a.state === "working").length;
-  const waiting = attempts.some((a) => a.state === "needsYou");
-  const says = waiting ? t.foldNeedsYou : working > 0 ? t.foldWorking(working, attempts.length) : t.foldReady;
-  const tone = waiting ? "needsYou" : working > 0 ? "working" : "ready";
+  const { says, tone } = attemptsSay(attempts);
   return (
     <button
       className={styles.head}
@@ -46,7 +44,7 @@ export function AttemptFold(props: {
         ))}
       </span>
       <span className={styles.words}>
-        <span className={cx(styles.title, working > 0 && styles.busy)}>{row.thread.title || l10n.untitled}</span>
+        <span className={cx(styles.title, attempts.some((a) => a.state === "working") && styles.busy)}>{row.thread.title || l10n.untitled}</span>
         <span className={styles.says} data-attempt-says={tone}>
           {says}
           <span className={styles.count}>{` · ${t.foldAttempts(attempts.length)}`}</span>

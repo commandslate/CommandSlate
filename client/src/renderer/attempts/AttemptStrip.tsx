@@ -1,8 +1,10 @@
-// A task's tabs (try1) over its thread: Overview, which is the task itself,
-// then one per model with where it stands and its change. A model's right
-// click is its thread's menu.
-import { Check, CircleAlert, Columns3, Loader2 } from "lucide-react";
-import { useMemo, useState } from "react";
+// A task's tabs (try1) over its thread: the thread it was asked for in, when
+// a chat asked, then Overview, which is the task itself, then one per model
+// with where it stands and its change. A model's right click is its thread's
+// menu. Several tasks asked for in one thread each have their Overview; only
+// the one on screen lists its models.
+import { Check, CircleAlert, Columns3, Loader2, MessageSquare } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
 
 import type { ThreadRecord } from "../../engine/wire.ts";
 import { l10n } from "../l10n.ts";
@@ -13,7 +15,7 @@ import { MergeBranchDialog } from "../sidebar/_components/MergeBranchDialog.tsx"
 import { ThreadMenu } from "../sidebar/_components/ThreadMenu.tsx";
 import { openCompare, POPPED_THREAD, providerById, selectThread, useStore } from "../store.ts";
 import { ChangeCount } from "../ui/ChangeCount.tsx";
-import { attemptsOf, standingOf, type AttemptStanding } from "./_lib/attempts.ts";
+import { standingOf, tasksOf, type AttemptStanding } from "./_lib/attempts.ts";
 import styles from "./AttemptStrip.module.scss";
 
 const t = l10n.attempts;
@@ -21,20 +23,32 @@ const t = l10n.attempts;
 /** The strip for [thread]'s task, or nothing when it is no task's or the only attempt left. A popped window holds one thread, so it has none. */
 export function AttemptStrip(props: { thread: ThreadRecord }) {
   const { thread } = props;
-  const group = thread.attemptGroup;
   const threads = useStore((s) => s.threads);
-  const attempts = useMemo(() => (group ? attemptsOf(threads, group) : []), [threads, group]);
-  const overview = useStore((s) => s.comparing === group);
-  if (!group || POPPED_THREAD || attempts.length < 2) return null;
+  const { root, tasks } = useMemo(() => tasksOf(threads, thread), [threads, thread]);
+  const comparing = useStore((s) => s.comparing);
+  if (POPPED_THREAD || tasks.length === 0) return null;
   return (
-    <nav className={styles.strip} aria-label={t.stripLabel} data-attempt-strip={group}>
-      <button className={styles.tab} aria-current={overview} data-action="attempts-overview" onClick={() => openCompare(group)}>
-        <Columns3 size={13} />
-        <span className={styles.name}>{t.overview}</span>
-      </button>
-      {attempts.map((a) => (
-        <Tab key={a.id} thread={a} current={!overview && a.id === thread.id} />
-      ))}
+    <nav className={styles.strip} aria-label={t.stripLabel} data-attempt-strip>
+      {root && (
+        <button className={styles.tab} aria-current={root.id === thread.id} title={t.askedHere} data-action="attempts-root" onClick={() => selectThread(root.id)}>
+          <MessageSquare size={13} />
+          <span className={styles.name}>{root.title || l10n.untitled}</span>
+        </button>
+      )}
+      {tasks.map((attempts) => {
+        const group = attempts[0]!.attemptGroup!;
+        const title = attempts[0]!.title || l10n.untitled;
+        const overview = comparing === group;
+        return (
+          <Fragment key={group}>
+            <button className={styles.tab} aria-current={overview} title={title} data-action="attempts-overview" onClick={() => openCompare(group)}>
+              <Columns3 size={13} />
+              <span className={styles.name}>{tasks.length > 1 ? title : t.overview}</span>
+            </button>
+            {(tasks.length === 1 || group === thread.attemptGroup) && attempts.map((a) => <Tab key={a.id} thread={a} current={!overview && a.id === thread.id} />)}
+          </Fragment>
+        );
+      })}
     </nav>
   );
 }

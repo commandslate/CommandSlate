@@ -19,6 +19,25 @@ export function attemptsOf(threads: readonly ThreadRecord[], group: string): Thr
     .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
 }
 
+/**
+ * The thread [attempt]'s task was asked for in, which then shows the task as
+ * its own; undefined for a task started from the idea box, and once that
+ * thread is closed. A sub-thread or another task's attempt has no row of its
+ * own to show it on, so neither counts.
+ */
+export function askedIn(threads: readonly ThreadRecord[], attempt: ThreadRecord): ThreadRecord | undefined {
+  const root = attempt.attemptRoot ? threads.find((t) => t.id === attempt.attemptRoot) : undefined;
+  return root && !root.archivedAt && !root.parentId && !root.attemptGroup ? root : undefined;
+}
+
+/** The tasks [thread]'s tabs show: the ones asked for in it, each with two or more open attempts, else the one it is an attempt of. */
+export function tasksOf(threads: readonly ThreadRecord[], thread: ThreadRecord): { root?: ThreadRecord; tasks: ThreadRecord[][] } {
+  const root = thread.attemptGroup ? askedIn(threads, thread) : thread;
+  const groups = root ? threads.flatMap((t) => (t.attemptGroup && askedIn(threads, t)?.id === root.id ? [t.attemptGroup] : [])) : [thread.attemptGroup!];
+  const tasks = [...new Set(groups)].map((group) => attemptsOf(threads, group)).filter((task) => task.length > 1);
+  return { root, tasks: tasks.sort((a, b) => (a[0]!.createdAt ?? "").localeCompare(b[0]!.createdAt ?? "")) };
+}
+
 /** Where an attempt stands, as the compare view says it. */
 export type AttemptStanding = "working" | "needsYou" | "finished" | "stopped";
 

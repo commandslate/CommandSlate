@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor } from "storybook/test";
 
 import { CLAUDE, CODEX, engine, view, WORK } from "../../../.storybook/fixtures/accounts.ts";
 import { mocked } from "../../../.storybook/mocks/index.ts";
-import { ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_GROUP, ATTEMPT_ROWS_WORKING, ATTEMPTS, compareAsks } from "../../../.storybook/samples/attempts.tsx";
+import { ASKED_ATTEMPTS, ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_GROUP, ATTEMPT_ROOT, ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, ATTEMPTS, compareAsks } from "../../../.storybook/samples/attempts.tsx";
 import { listed, PROVIDERS } from "../../../.storybook/samples/sidebar.tsx";
 import { API, BOARD, CHAT, CHECKOUTS, MESSAGES, READY, sampleThreadWork } from "../../../.storybook/mocks/sampleBoard.ts";
 import type { EnvironmentStatus } from "../../shared/bridge.ts";
@@ -103,6 +103,31 @@ export const Attempts: Story = {
     await userEvent.click(find(overview)!);
     await waitFor(() => expect(find("[data-compare-task]")).not.toBeNull());
     await expect(find(overview)!.getAttribute("aria-current")).toBe("true");
+  },
+};
+
+/** Attempts asked for in this chat: it stays the first tab, its chat still open to say which to keep. */
+export const AttemptsAsked: Story = {
+  parameters: mocked({
+    store: {
+      threads: ASKED_ATTEMPTS,
+      ...listed(ATTEMPT_ROWS),
+      providers: PROVIDERS,
+      threadId: ATTEMPT_ROOT.id,
+      chat: { ...CHAT, threadId: ATTEMPT_ROOT.id },
+    },
+    bridge: { ask: { ...compareAsks, threadWork: sampleThreadWork } },
+  }),
+  play: async ({ canvasElement }) => {
+    const find = (selector: string) => canvasElement.querySelector<HTMLElement>(selector);
+    const root = '[data-action="attempts-root"]';
+    await waitFor(() => expect(find(root)?.getAttribute("aria-current")).toBe("true"));
+    await userEvent.click(find('[data-action="attempts-overview"]')!);
+    await waitFor(() => expect(find("[data-compare-task]")).not.toBeNull());
+    await expect(find(root)!.getAttribute("aria-current")).toBe("false");
+    await userEvent.click(find(root)!);
+    await waitFor(() => expect(find("[data-compare-task]")).toBeNull());
+    await expect(canvasElement.querySelectorAll("[data-attempt-tab]")).toHaveLength(3);
   },
 };
 

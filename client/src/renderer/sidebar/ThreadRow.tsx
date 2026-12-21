@@ -22,6 +22,7 @@ import { WorkspaceTile } from "../workspaces/_components/WorkspaceTile.tsx";
 import { useDragOut } from "./useDragOut.ts";
 import { TicketChips, useThreadBadges } from "../plugins/_components/ThreadBadges.tsx";
 import { PluginRowActions } from "../plugins/_components/PluginMenuItems.tsx";
+import type { AttemptsTone } from "./attemptsSay.ts";
 import { markClick, useMarked } from "./marks.ts";
 import { useRowFill } from "./rowFill.ts";
 import { useRowLayout } from "./rowLayout.ts";
@@ -63,6 +64,9 @@ export const ThreadRow = memo(function ThreadRow(props: {
   groupSize?: number;
   groupWorking?: number;
   groupNeedsYou?: number;
+  /** Where the attempts asked for in it stand (try1), and how loud that is. */
+  attemptsSay?: string;
+  attemptsTone?: AttemptsTone;
 }) {
   const { thread, workspaceDir } = props;
   const onScreen = props.onScreen ?? true;
@@ -223,6 +227,11 @@ export const ThreadRow = memo(function ThreadRow(props: {
             data-needs-you={(props.groupNeedsYou ?? 0) > 0 || undefined}
           >
             <span className={styles.rollupWords}>{l10n.groupRollup(props.groupSize, props.groupWorking ?? 0, props.groupNeedsYou ?? 0)}</span>
+          </div>
+        )}
+        {props.attemptsSay && (
+          <div className={cx(styles.rollup, indented(layout) && styles.indent)} data-attempt-says={props.attemptsTone} data-needs-you={props.attemptsTone === "needsYou" || undefined}>
+            <span className={styles.rollupWords}>{props.attemptsSay}</span>
           </div>
         )}
         {forkOf !== undefined && (

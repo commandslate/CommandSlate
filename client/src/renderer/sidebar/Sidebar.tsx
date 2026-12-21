@@ -16,6 +16,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type DragE
 import type { Teammate, ThreadGroup, ThreadRecord } from "../../engine/wire.ts";
 import { l10n } from "../l10n.ts";
 import { useSidebarRows } from "../lib/settings.ts";
+import { heldBy } from "./attemptsSay.ts";
 import { mateWaits } from "./rowStatus.ts";
 import {
   archiveThread,
@@ -698,20 +699,21 @@ export function Sidebar() {
         ))}
       </>
     ) : (
-      plainThreadRow(row, dir)
+      <>
+        {plainThreadRow(row, dir)}
+        {!dir && row.asked?.map((a) => <SubThreads key={a.thread.id} parent={a.thread.id} subs={a.subs} />)}
+      </>
     );
   const plainThreadRow = (row: MateThread, dir?: string) => (
     <ThreadRow
       thread={row.thread}
-      current={!dir && isCurrentThread(row.thread.id)}
+      current={!dir && [row, ...(row.asked ?? [])].some((a) => isCurrentThread(a.thread.id))}
       live={threadRows[row.thread.id]?.working ?? false}
       onDrag={setDragging}
       onMoveDrag={onMoveDrag}
       workspaceDir={dir}
       onScreen={!dir}
-      groupSize={row.rollup.total}
-      groupWorking={row.rollup.working}
-      groupNeedsYou={row.rollup.needsYou}
+      {...heldBy(row)}
     />
   );
   // Each space's teammates, above its threads.

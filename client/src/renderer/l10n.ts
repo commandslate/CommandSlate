@@ -2126,8 +2126,10 @@ export const l10n = {
     foldReady: "Ready to compare",
     /** The tabs over the chat, one per attempt. */
     stripLabel: "Attempts at this task",
+    /** On the tab of the thread whose chat asked for the attempts. */
+    askedHere: "The thread where you asked for these attempts",
     compare: "Compare",
-    /** The first tab: what was asked, and every attempt at it side by side. */
+    /** The task's own tab: what was asked, and every attempt at it side by side. */
     overview: "Overview",
     lead: (n: number) => `One brief, ${n} agents, each on its own branch. Keep the one you want: the others go to the Archive with their branches.`,
     standing: { working: "Working", needsYou: "Needs you", finished: "Finished", stopped: "Stopped" },

@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
 
 import { mocked, SAMPLE_MACHINE, SAMPLE_STATUS } from "../../../.storybook/mocks/index.ts";
-import { ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, attemptsStore } from "../../../.storybook/samples/attempts.tsx";
+import { ASKED_ATTEMPTS, ATTEMPT_ROOT, ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, attemptsStore } from "../../../.storybook/samples/attempts.tsx";
 import {
   ACME,
   ARCHIVED_COORDINATOR,
@@ -781,6 +781,18 @@ export const AttemptsWorking: Story = {
     await userEvent.click(open);
     await waitFor(() => expect(canvasElement.querySelector('[data-action="open-attempts"]')!.getAttribute("aria-current")).toBe("true"));
     await expect(canvasElement.querySelector('[data-thread^="t-dark-"]')).toBeNull();
+  },
+};
+
+/** Asked for in a thread's chat: that thread's one row stands for them too, and opens its own chat. */
+export const AttemptsAsked: Story = {
+  parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS, threads: [...ASKED_ATTEMPTS, ...THREADS] }) }),
+  play: async ({ canvasElement }) => {
+    const row = await waitFor(() => canvasElement.querySelector<HTMLElement>(`[data-thread="${ATTEMPT_ROOT.id}"]`) ?? Promise.reject(new Error("no row")));
+    await expect(row.textContent).toContain("2 of 3 working");
+    await expect(canvasElement.querySelector('[data-attempt-task], [data-thread^="t-dark-"]')).toBeNull();
+    await userEvent.click(row);
+    await waitFor(() => expect(canvasElement.querySelector(`[data-thread="${ATTEMPT_ROOT.id}"]`)!.getAttribute("aria-current")).toBe("true"));
   },
 };
 

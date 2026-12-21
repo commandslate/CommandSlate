@@ -13,6 +13,7 @@ import {
   passes,
   reordered,
   rowId,
+  rowThreadIds,
   spaceRows,
   spaceShown,
   spacesInOrder,
@@ -101,6 +102,19 @@ test("sub-threads nest at any depth, and the roll-up counts every open one under
   assert.equal(waits(lead), true);
   assert.equal(waitingCount(lead), 1);
   assert.deepEqual(tree(waitingOnly(lead.subs)), [["a", ["a1"]]], "only the path to what waits");
+});
+
+test("attempts asked for in a thread share its row, and stand alone once it is closed", () => {
+  const tried = { attemptGroup: "ag", attemptRoot: "root" };
+  const states: Record<string, ThreadState> = { a: "working", sub: "needsYou" };
+  const list = (root: Partial<ThreadRecord>) =>
+    spaceRows([thread("root", root), thread("a", tried), thread("b", tried), thread("sub", { parentId: "b" }), thread("other")], [], (t) => states[t.id] ?? "recent") as MateThread[];
+  const rows = list({});
+  assert.deepEqual(rows.map(rowId), ["root", "other"], "one row, where the working attempt stood");
+  assert.deepEqual(rows[0]!.asked?.map((a) => a.thread.id), ["a", "b"]);
+  assert.deepEqual(rows[0]!.rollup, { total: 3, working: 1, needsYou: 1 });
+  assert.deepEqual(rowThreadIds(rows[0]!), ["root", "sub"], "a Shift range over it takes no attempt");
+  assert.equal(list({ archivedAt: "2026-01-02" })[0]!.attempts?.length, 2);
 });
 
 test("a row whose sub-thread needs you ranks with needs-you and passes every filter", () => {

@@ -14,6 +14,7 @@ import { MergeBranchDialog } from "./_components/MergeBranchDialog.tsx";
 import { ThreadCard } from "./_components/ThreadCard.tsx";
 import { ThreadMenu } from "./_components/ThreadMenu.tsx";
 import { PluginRowActions } from "../plugins/_components/PluginMenuItems.tsx";
+import type { AttemptsTone } from "./attemptsSay.ts";
 import rowStyles from "./ThreadRow.module.scss";
 import { markClick, useMarked } from "./marks.ts";
 import { useRowFill } from "./rowFill.ts";
@@ -42,6 +43,9 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
   groupSize?: number;
   groupWorking?: number;
   groupNeedsYou?: number;
+  /** Where the attempts asked for in it stand (try1), and how loud that is. */
+  attemptsSay?: string;
+  attemptsTone?: AttemptsTone;
 }) {
   const { thread, workspaceDir } = props;
   const onScreen = props.onScreen ?? true;
@@ -127,6 +131,11 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
           {props.groupSize !== undefined && props.groupSize > 0 && (
             <span className={styles.rollup} data-group-rollup={thread.id} data-needs-you={(props.groupNeedsYou ?? 0) > 0 || undefined}>
               {l10n.groupRollup(props.groupSize, props.groupWorking ?? 0, props.groupNeedsYou ?? 0)}
+            </span>
+          )}
+          {props.attemptsSay && (
+            <span className={styles.rollup} data-attempt-says={props.attemptsTone} data-needs-you={props.attemptsTone === "needsYou" || undefined}>
+              {props.attemptsSay}
             </span>
           )}
           <PluginRowActions thread={thread} className={rowStyles.pluginActions} />
