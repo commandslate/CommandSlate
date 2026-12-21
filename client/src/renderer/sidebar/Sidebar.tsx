@@ -86,6 +86,7 @@ import { SpaceFocusFold } from "./_components/SpaceFocusFold.tsx";
 import {
   flatSubs,
   focusFollowing,
+  focusStepped,
   focusOf,
   idleThreads,
   passes,
@@ -129,8 +130,6 @@ const TEAM_FOLDED = "cs.teamFolded";
 const MATES_FOLDED = "cs.mateThreadsFolded";
 /** The space in space focus ("Only this space"), by folder; unset, every space is listed. */
 const SPACE_FOCUS = "cs.spaceFocus";
-/** Whether space focus's fold of the other spaces is open. */
-const SPACE_FOCUS_OPEN = "cs.spaceFocusFoldOpen";
 /** The operator's thread groups folded under their bar, by id. */
 const GROUPS_FOLDED = "cs.threadGroupsFolded";
 /** A thread group's bar dragged to another place among its space's groups. */
@@ -235,9 +234,9 @@ export function Sidebar() {
       ),
     [workspaces, spaceOrder],
   );
-  // Space focus: one space alone in the list, the rest in a fold under the Archive. It is its own state, kept by
+  // Space focus: one space alone in the list, every space a chip in the strip under the Archive. It is its own state, kept by
   // folder apart from the spaces' folds, so leaving it brings every space back as it was. It ends when its space
-  // is removed or one space is left; a space added meanwhile goes into the fold, and focus follows a hidden space
+  // is removed or one space is left; a space added meanwhile joins the strip, and focus follows a hidden space
   // opened from elsewhere (the palette, New space, a notice), so the space on screen is never hidden.
   const [keptFocus, setKeptFocus] = useState<string | null>(() => localStorage.getItem(SPACE_FOCUS));
   const spaceDirs = useMemo(() => spaces.map((s) => s.workspaceDir), [spaces]);
@@ -262,14 +261,7 @@ export function Sidebar() {
       return next;
     });
   }, [onScreen]);
-  const { shown: listedSpaces, hidden: hiddenSpaces } = useMemo(() => splitByFocus(spaces, focus), [spaces, focus]);
-  const [focusFoldOpen, setFocusFoldOpen] = useState(() => localStorage.getItem(SPACE_FOCUS_OPEN) === "1");
-  const toggleFocusFold = () =>
-    setFocusFoldOpen((was) => {
-      if (was) localStorage.removeItem(SPACE_FOCUS_OPEN);
-      else localStorage.setItem(SPACE_FOCUS_OPEN, "1");
-      return !was;
-    });
+  const { shown: listedSpaces } = useMemo(() => splitByFocus(spaces, focus), [spaces, focus]);
   // Whether each space shows on the paired computers: offered with a computer paired, on an engine that keeps
   // space settings (wset1), for a space of this computer's own (not one mirrored here). Each is read once.
   // The head's mark shows only while the space is visible on a connected (ready) computer: Enabled, or Auto
@@ -375,14 +367,8 @@ export function Sidebar() {
     setFoldedSpaces(next);
     if (!fold) setFocus(null);
   };
-  // Space focus on [dir]: it alone in the list, opened out and on screen, every other in the fold under the Archive.
-  // From the fold, it swaps with the space that was focused and the fold stays as it is. Entering focus closes the
-  // fold, so the focused space has the full list.
+  // Space focus on [dir]: it alone in the list, opened out and on screen, every space a chip in the strip under the Archive.
   const onlySpace = (dir: string) => {
-    if (focus === null) {
-      setFocusFoldOpen(false);
-      localStorage.removeItem(SPACE_FOCUS_OPEN);
-    }
     setFocus(dir);
     enter(dir);
   };
@@ -638,6 +624,22 @@ export function Sidebar() {
   );
   // The digits follow the list as drawn, so in space focus they skip the hidden spaces.
   useSpaceShortcuts(listedSpaces, mac, enter);
+  // In space focus, Cmd+Left / Cmd+Right (Ctrl off macOS) move it along the strip; a text field keeps them for its caret.
+  useEffect(() => {
+    if (focus === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      const held = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (!held || event.altKey || event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+      if ((event.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [contenteditable=''], [role='dialog']")) return;
+      const next = focusStepped(focus, spaceDirs, event.key === "ArrowRight" ? 1 : -1);
+      if (next === null || next === focus) return;
+      event.preventDefault();
+      setFocus(next);
+      enter(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focus, spaceDirs, mac, enter, setFocus]);
   const actionsFor = (space: Workspace): SpaceActions => {
     const dir = space.workspaceDir;
     const root = space.root;
@@ -678,8 +680,8 @@ export function Sidebar() {
   const waitingIn = ({ rows }: (typeof sections)[number]) => rows.filter((row) => (row.kind === "teammate" ? mateWaits(row.mate) : waits(row)));
   // How many things wait in a space: each teammate, and each thread and sub-thread on its own (spaceWaitCount).
   const waitCount = spaceWaitCount;
-  // Space focus's fold: the hidden spaces, each with what waits there as its head would count it folded.
-  const hiddenRows = hiddenSpaces.map((space) => {
+  // Space focus's strip: every space, each with what waits there as its head would count it folded.
+  const focusRows = spaces.map((space) => {
     const section = sections.find((s) => s.space.workspaceDir === space.workspaceDir);
     return { workspace: space, waiting: section ? spaceWaitCount(section.rows) : 0, working: workingDirs.includes(space.workspaceDir), actions: actionsFor(space) };
   });
@@ -1131,8 +1133,8 @@ export function Sidebar() {
       {/* The Archive, apart from the spaces: its own fold, and where a dragged thread goes to be archived. */}
       <ArchiveFold threads={archived} dragging={archivable} onDrop={dropOnArchive} onCloseAll={() => setClosing(archived)} subThreads={subThreads} onDrag={setDragging} />
 
-      {/* Space focus's fold: the spaces "Only this space" hid, at the foot under the Archive. */}
-      {focus !== null && <SpaceFocusFold spaces={hiddenRows} open={focusFoldOpen} onToggle={toggleFocusFold} onFocus={onlySpace} onLeave={leaveFocus} />}
+      {/* Space focus's strip: every space as a chip, at the foot under the Archive. */}
+      {focus !== null && <SpaceFocusFold spaces={focusRows} focus={focus} onFocus={onlySpace} onLeave={leaveFocus} />}
 
       {closing && closing.length > 0 && <CloseThreadsDialog threads={closing} onClose={() => (setClosing(null), clearMarks())} />}
       <MoveFilesDialog />
