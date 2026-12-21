@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { Teammate, ThreadRecord } from "../../engine/wire.ts";
 import {
   focusFollowing,
+  focusStepped,
   focusOf,
   idleThreads,
   spaceWaitCount,
@@ -269,6 +270,14 @@ test("space focus shows the focused space alone and hides the rest in the list's
   const all = splitByFocus(spaces, null);
   assert.deepEqual(all.shown.map((s) => s.workspaceDir), ["a", "b", "c", "d"]);
   assert.deepEqual(all.hidden, []);
+});
+
+test("Cmd+arrow steps space focus through the list, wrapping at either end", () => {
+  const dirs = ["a", "b", "c"];
+  assert.equal(focusStepped("b", dirs, 1), "c");
+  assert.equal(focusStepped("c", dirs, 1), "a");
+  assert.equal(focusStepped("a", dirs, -1), "c");
+  assert.equal(focusStepped("gone", dirs, 1), null);
 });
 
 test("space focus follows a hidden space opened from elsewhere, and holds otherwise", () => {

@@ -258,6 +258,12 @@ export function focusFollowing(focus: string | null, onScreen: string | undefine
   return focus !== null && onScreen !== undefined && onScreen !== focus && dirs.includes(onScreen) ? onScreen : focus;
 }
 
+/** The space [step] places from [focus] in [dirs], wrapping at either end; null when [focus] is not there. */
+export function focusStepped(focus: string, dirs: readonly string[], step: 1 | -1): string | null {
+  const at = dirs.indexOf(focus);
+  return at < 0 ? null : dirs[(at + step + dirs.length) % dirs.length]!;
+}
+
 /** [ids] with [moved] let go just before [target], or just after it when [after]. */
 export function reordered(ids: readonly string[], moved: string, target: string, after: boolean): string[] {
   if (moved === target || !ids.includes(moved) || !ids.includes(target)) return [...ids];

@@ -47,15 +47,11 @@ const inColumn: Decorator = (Story) => (
 
 /** Every story starts with Elsewhere folded and out of space focus, as a first run does, whatever another story kept. */
 const elsewhereFolded: Decorator = (Story) => (
-  localStorage.removeItem("cs.elsewhereOpen"), localStorage.removeItem("cs.spaceFocus"), localStorage.removeItem("cs.spaceFocusFoldOpen"), localStorage.removeItem("cs.spacesFolded"), Story()
+  localStorage.removeItem("cs.elsewhereOpen"), localStorage.removeItem("cs.spaceFocus"),localStorage.removeItem("cs.spacesFolded"), Story()
 );
 
 /** Space focus on Acme, the space on screen, as "Only this space" leaves it. Inside elsewhereFolded, so it runs after the reset. */
 const focusOnAcme: Decorator = (Story) => (localStorage.setItem("cs.spaceFocus", ACME.workspaceDir), Story());
-
-/** Space focus's fold kept open, as its bar leaves it. */
-const focusFoldKeptOpen: Decorator = (Story) => (localStorage.setItem("cs.spaceFocusFoldOpen", "1"), Story());
-
 /** The heads the list draws, by space name. */
 const listedHeads = (canvas: HTMLElement) => [...canvas.querySelectorAll("[data-list='all-spaces'] [data-space]")].map((h) => h.getAttribute("data-space"));
 
@@ -115,67 +111,35 @@ export const SharedFromAnotherComputer: Story = {
 };
 
 /**
- * Space focus ("Only this space" on Acme): Acme alone in the list, the six
- * other spaces in one fold just under the Archive, its bar counting what waits
- * on you in them (client-portal's sub-thread) so nothing urgent is hidden.
+ * Space focus ("Only this space" on Acme): Acme alone in the list, every space
+ * a chip in the strip just under the Archive. A click on client-portal moves
+ * focus to it, Cmd+Left moves it one chip back, then the focused space's menu
+ * (Leave space focus) brings every space back in its order.
  */
 export const SpaceFocus: Story = {
   decorators: [focusOnAcme],
   parameters: mocked({ store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES }) }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["acme"]));
-    const fold = canvasElement.querySelector("[data-space-focus-fold]")!;
-    await expect(fold.querySelector('[data-action="space-focus-fold"]')?.textContent).toContain("6 other projects");
-    await expect(Number(fold.querySelector("[data-space-focus-waiting]")?.getAttribute("data-space-focus-waiting"))).toBeGreaterThan(0);
+    const strip = canvasElement.querySelector("[data-space-focus-fold]")!;
+    const chips = () => [...strip.querySelectorAll("[data-focus-space]")].map((r) => r.getAttribute("data-focus-space"));
+    await expect(chips()).toHaveLength(MANY_WORKSPACES.length);
+    const order = chips();
     // It sits at the foot, just under the Archive.
-    await expect(fold.previousElementSibling?.querySelector("[data-archive]")).not.toBeNull();
-  },
-};
-
-/**
- * The fold open: the hidden spaces as compact rows, each with its waiting
- * count. A click on client-portal moves space focus to it (Acme goes into the
- * fold, which stays open), then Leave space focus brings every space back in
- * its order.
- */
-export const SpaceFocusFoldOpen: Story = {
-  decorators: [focusOnAcme, focusFoldKeptOpen],
-  parameters: mocked({ store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES }) }),
-  play: async ({ canvasElement }) => {
-    const hidden = () => [...canvasElement.querySelectorAll("[data-hidden-space]")].map((r) => r.getAttribute("data-hidden-space"));
-    await waitFor(() => expect(hidden()).toEqual(["analytics", "billing", "client-portal", "design-system", "infrastructure", "personal"]));
-    // Its top edge resizes the list: up grows it.
-    const list = canvasElement.querySelector<HTMLElement>('[data-list="hidden-spaces"]')!;
-    const before = parseFloat(list.style.maxBlockSize);
-    fireEvent.keyDown(canvasElement.querySelector<HTMLElement>('[data-space-focus-fold] [role="separator"]')!, { key: "ArrowUp" });
-    await waitFor(() => expect(parseFloat(list.style.maxBlockSize)).toBe(before + 16));
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-hidden-space="client-portal"]')!);
+    await expect(strip.previousElementSibling?.querySelector("[data-archive]")).not.toBeNull();
+    await userEvent.click(strip.querySelector<HTMLElement>('[data-focus-space="client-portal"]')!);
     await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["client-portal"]));
-    await expect(hidden()).toContain("acme");
     await expect(localStorage.getItem("cs.spaceFocus")).toBe(CLIENT.workspaceDir);
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-list="hidden-spaces"] ~ [data-action="leave-space-focus"]')!);
+    fireEvent.keyDown(document.body, { key: "ArrowLeft", metaKey: true });
+    await waitFor(() => expect(listedHeads(canvasElement)).toEqual([order[order.indexOf("client-portal") - 1]]));
+    // The focused space's menu leaves space focus.
+    const head = canvasElement.querySelector<HTMLElement>("[data-list='all-spaces'] [data-space]")!;
+    const box = head.getBoundingClientRect();
+    fireEvent.contextMenu(head, { clientX: box.left + 20, clientY: box.top + 10 });
+    await userEvent.click(await waitFor(() => document.querySelector<HTMLElement>('[data-action="leave-space-focus"]') ?? Promise.reject(new Error("no menu"))));
     await waitFor(() => expect(listedHeads(canvasElement)).toHaveLength(MANY_WORKSPACES.length));
     await expect(canvasElement.querySelector("[data-space-focus-fold]")).toBeNull();
     await expect(localStorage.getItem("cs.spaceFocus")).toBeNull();
-  },
-};
-
-/**
- * Only this space on Acme, with the fold left open last time: the fold starts
- * closed, so the focused space has the full list.
- */
-export const SpaceFocusEnterFoldsOthers: Story = {
-  decorators: [focusFoldKeptOpen],
-  parameters: mocked({ store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES }) }),
-  play: async ({ canvasElement }) => {
-    const head = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-list="all-spaces"] [data-space="acme"]') ?? Promise.reject(new Error("no head")));
-    const box = head.getBoundingClientRect();
-    fireEvent.contextMenu(head, { clientX: box.left + 20, clientY: box.top + 10 });
-    const only = await waitFor(() => document.querySelector<HTMLElement>('[data-action="only-this-space"]') ?? Promise.reject(new Error("no menu")));
-    await userEvent.click(only);
-    await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["acme"]));
-    await expect(canvasElement.querySelector("[data-space-focus-fold]")?.hasAttribute("data-open")).toBe(false);
-    await expect(localStorage.getItem("cs.spaceFocusFoldOpen")).toBeNull();
   },
 };
 

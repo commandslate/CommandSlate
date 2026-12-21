@@ -135,7 +135,7 @@ export type PermissionOutcome = "allowed" | "declined" | "skipped" | "notNeeded"
 /** `plugin:<plugin>/<page>` is an installed plugin's page. */
 export type View = "thread" | "projects" | "team" | `plugin:${string}/${string}`;
 
-export type PanelName = "sidebar" | "dock" | "terminal" | "terminalList" | "runTools" | "spaceFocus";
+export type PanelName = "sidebar" | "dock" | "terminal" | "terminalList" | "runTools";
 /** How small and large a drag may make each panel, and where it starts. */
 export const PANEL_LIMITS: Record<PanelName, { min: number; max: number; initial: number }> = {
   sidebar: { min: 240, max: 520, initial: 296 },
@@ -144,8 +144,6 @@ export const PANEL_LIMITS: Record<PanelName, { min: number; max: number; initial
   terminal: { min: 120, max: 700, initial: 300 },
   terminalList: { min: 140, max: 420, initial: 200 },
   runTools: { min: 220, max: 560, initial: 300 },
-  // The other projects' list in project focus; the sidebar's own height caps it further (its fold's max-block-size).
-  spaceFocus: { min: 80, max: 1200, initial: 240 },
 };
 
 /**
@@ -167,7 +165,6 @@ function savedSizes(): Record<PanelName, number> {
     terminal: PANEL_LIMITS.terminal.initial,
     terminalList: PANEL_LIMITS.terminalList.initial,
     runTools: PANEL_LIMITS.runTools.initial,
-    spaceFocus: PANEL_LIMITS.spaceFocus.initial,
   };
   try {
     const stored = JSON.parse(localStorage.getItem("cs.sizes") ?? "{}") as Record<string, unknown>;

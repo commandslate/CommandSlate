@@ -2238,21 +2238,12 @@ export const l10n = {
     foldAll: "Fold all projects",
     unfoldAll: "Open all projects",
   },
-  /** Space focus ("Only this space"): the other spaces' fold just under the Archive. */
+  /** Space focus ("Only this space"): the strip of space chips just under the Archive. */
   spaceFocus: {
-    /** The fold's bar, folded or open. */
-    others: (n: number) => (n === 1 ? "1 other project" : `${n} other projects`),
-    /** The bar's tooltip and label, by whether a press opens or folds it. */
-    show: "Show the projects hidden by project focus",
-    hide: "Fold the projects hidden by project focus",
-    /** The bar's count of what waits on the operator in the hidden spaces. */
-    waiting: (n: number) => (n === 1 ? "1 thing needs you in the other projects" : `${n} things need you in the other projects`),
-    /** A hidden space's row: a click moves space focus to it. */
+    /** Another space's chip: a click (or Cmd+Left / Cmd+Right) moves space focus to it. */
     focusOn: (label: string) => `Focus on ${label}`,
     /** Ends space focus: every space back in the list, in its order and fold. */
     leave: "Leave project focus",
-    /** The drag handle on the open fold's top edge. */
-    resize: "Resize the other projects",
   },
   spaceWaiting: (n: number) => (n === 1 ? "1 thing needs you here" : `${n} things need you here`),
   spaceAdd: (label: string) => `Add to ${label}`,
