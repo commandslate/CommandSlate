@@ -16,8 +16,8 @@
   &[data-full-width] {
     --chat-column: 100vw;
     --chat-gutter: var(--cs-space-lg);
-    /* A preview runs over the gutter to the panel's edges. */
-    --chat-bleed: var(--chat-gutter);
+    /* A preview runs over the gutter, to a step short of the panel's edges. */
+    --chat-bleed: calc(var(--chat-gutter) - var(--cs-space-md));
   }
 }
 
