@@ -181,7 +181,7 @@ export const Teammate: Story = {
 
 const WIDE_PICTURE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2400' height='900'%3E%3Crect width='100%25' height='100%25' fill='%2335507a'/%3E%3C/svg%3E";
 
-/** Settings > Chat > Full width chat: the words fill the panel, and a preview reaches its edges. */
+/** Settings > Chat > Full width chat: the words fill the panel, and a preview stands 8px off its edges. */
 export const FullWidth: Story = {
   args: { messages: [...FINISHED_TURN, { ...FINISHED_TURN.at(-1)!, id: "shown-wide", seq: FINISHED_TURN.at(-1)!.seq + 1, kind: "tool", text: "", tool: "show_in_chat", shown: { title: "Wide mock-up", path: "/Users/sample/shown/wide.png" } }] },
   parameters: mocked({ store: { settings: { chatFullWidth: true } }, bridge: { methods: { readShown: async () => ({ kind: "url", url: WIDE_PICTURE }) } } }),
