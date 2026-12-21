@@ -16,6 +16,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type DragE
 import type { Teammate, ThreadGroup, ThreadRecord } from "../../engine/wire.ts";
 import { l10n } from "../l10n.ts";
 import { useSidebarRows } from "../lib/settings.ts";
+import { heldBy } from "./attemptsSay.ts";
 import { mateWaits } from "./rowStatus.ts";
 import {
   archiveThread,
@@ -102,7 +103,6 @@ import {
   threadsByMate,
   waitingOnly,
   waits,
-  type AttemptRow,
   type MateThread,
   type ThreadState,
 } from "./spaceList.ts";
@@ -688,36 +688,32 @@ export function Sidebar() {
 
   // A coordinator carries its group's roll-up as primitives, so its memoised row redraws only when they change.
   // Another space's row opens that space first ([dir], not on screen); its details come from that space's last read.
-  // A task's attempts (try1) fold into one row, each drawn as its own thread row with its sub-threads once open.
+  // A task's attempts (try1) are one row, with any sub-threads of theirs under it.
   // Only the space on screen's: another space's task opens that space first, as its rows do.
   const threadRow = (row: MateThread, dir?: string) =>
     row.attempts && !dir ? (
-      <AttemptFold
-        row={row}
-        current={view === "thread" ? (threadId ?? undefined) : undefined}
-        attempt={(a) => (
-          <>
-            {plainThreadRow(a, undefined, true)}
-            <SubThreads parent={a.thread.id} subs={a.subs} />
-          </>
-        )}
-      />
+      <>
+        <AttemptFold row={row} current={view === "thread" ? (threadId ?? undefined) : undefined} />
+        {row.attempts.map((a) => (
+          <SubThreads key={a.thread.id} parent={a.thread.id} subs={a.subs} />
+        ))}
+      </>
     ) : (
-      plainThreadRow(row, dir)
+      <>
+        {plainThreadRow(row, dir)}
+        {!dir && row.asked?.map((a) => <SubThreads key={a.thread.id} parent={a.thread.id} subs={a.subs} />)}
+      </>
     );
-  const plainThreadRow = (row: AttemptRow, dir?: string, asAttempt = false) => (
+  const plainThreadRow = (row: MateThread, dir?: string) => (
     <ThreadRow
       thread={row.thread}
-      current={!dir && isCurrentThread(row.thread.id)}
+      current={!dir && [row, ...(row.asked ?? [])].some((a) => isCurrentThread(a.thread.id))}
       live={threadRows[row.thread.id]?.working ?? false}
       onDrag={setDragging}
       onMoveDrag={onMoveDrag}
       workspaceDir={dir}
       onScreen={!dir}
-      groupSize={row.rollup.total}
-      groupWorking={row.rollup.working}
-      groupNeedsYou={row.rollup.needsYou}
-      asAttempt={asAttempt}
+      {...heldBy(row)}
     />
   );
   // Each space's teammates, above its threads.

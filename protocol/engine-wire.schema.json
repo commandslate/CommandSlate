@@ -1280,6 +1280,7 @@
         "mergedBackAt": { "type": "string", "description": "side1: when the fork's summary was last merged back into the thread it came from." },
         "coordinator": { "type": "boolean", "description": "The thread starts and gathers sub-threads." },
         "attemptGroup": { "type": "string", "description": "try1: one attempt of a task given to several agents at once; every attempt of it holds this id until one is kept (keepAttempt)." },
+        "attemptRoot": { "type": "string", "description": "try1: the thread whose chat asked for the task to be tried on several models (`slatectl thread start --models`), for an attempt started that way; that thread shows the attempts as its own. Gone with attemptGroup." },
         "plugin": { "type": "boolean", "description": "The thread makes a plugin or theme for CommandSlate." },
         "provisionalTitle": { "type": "boolean", "description": "Still titled from its request's first line, with its agent asked to name it (name_thread); gone once anyone renames it." },
         "ownWorktrees": { "type": "boolean", "description": "A sub-thread on worktrees of its own, cut from its coordinator's branches, rather than in its parent's." },

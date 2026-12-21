@@ -1,29 +1,26 @@
 @use "../styles/mixins" as *;
 
-/* Room for four columns side by side. */
-.dialog {
-  width: min(1120px, calc(100vw - 64px));
-  max-width: none;
+.page {
+  @include scroll-y;
+  padding: var(--cs-space-xl);
+
+  > * {
+    max-width: 1120px;
+    margin-inline: auto;
+  }
 }
 
 .lead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-space-xs);
-  margin-bottom: var(--cs-space-md);
+  margin-block: var(--cs-space-xl) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
 }
 
-.task {
-  @include truncate;
-  font-size: var(--cs-text-base);
-  font-weight: 600;
-  color: var(--cs-text-primary);
-}
-
+/* Four side by side where there is room, wrapping beside a docked deck. */
 .columns {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--cs-space-md);
-  align-items: stretch;
 }
 
 /* One attempt: the same rows in the same places in every column, so the eye reads across. */

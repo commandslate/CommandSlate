@@ -228,3 +228,31 @@ fn a_requests_number_is_read_from_its_url() {
     assert_eq!(request_number("https://gitlab.com/g/r/-/merge_requests/37/"), Some(37));
     assert_eq!(request_number("https://example.com/nothing"), None);
 }
+
+#[tokio::test]
+async fn an_agent_keeps_only_the_attempt_the_operator_named_in_the_thread_that_asked() {
+    let (b, work, _) = bench("keep").await;
+    let mut hosts = hosts(&work, true);
+    for (id, group) in [("t-a", "ag-1"), ("t-b", "ag-1"), ("t-c", "ag-2")] {
+        hosts[0].threads.push(json!({"id": id, "attemptGroup": group, "attemptRoot": "t-1"}));
+    }
+    let keep = |from: Option<&str>, id: &str, anyway: bool| Call {
+        args: json!({"id": id, "anyway": anyway}).as_object().unwrap().clone(),
+        from_thread: from.map(String::from),
+        ..push_from("t-1")
+    };
+    let e = &b.engine;
+    let status = |hosts: &[Host], c: &Call| e.keepable(hosts, c).map(|(_, _, others)| others).map_err(|a| a.status);
+
+    assert_eq!(status(&hosts, &keep(Some("t-1"), "t-a", false)), Err("forbidden"), "its turn is not the operator's");
+    e.note_turn_source("t-1", &operator_turn("keep the Opus one"));
+    e.note_turn_source("t-a", &operator_turn("add a toggle"));
+    assert_eq!(status(&hosts, &keep(Some("t-1"), "t-a", false)), Ok(vec!["t-b".to_string()]), "only its own task's attempts are set aside");
+    assert_eq!(status(&hosts, &keep(Some("t-a"), "t-a", false)), Err("forbidden"), "an attempt cannot keep itself");
+    assert_eq!(status(&hosts, &keep(Some("t-1"), "t-3", false)), Err("invalid"), "not an attempt");
+    assert!(status(&hosts, &keep(None, "t-a", false)).is_ok(), "the operator's own terminal");
+
+    hosts[0].working.push("t-b".into());
+    assert_eq!(status(&hosts, &keep(Some("t-1"), "t-a", false)), Err("invalid"), "keeping it would stop one at work");
+    assert!(status(&hosts, &keep(Some("t-1"), "t-a", true)).is_ok());
+}

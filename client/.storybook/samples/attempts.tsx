@@ -12,6 +12,7 @@ const ago = (millis: number) => new Date(Date.now() - millis).toISOString();
 
 export const ATTEMPT_GROUP = "ag-sample";
 const TITLE = "Add a dark mode toggle to settings";
+export const ATTEMPT_BRIEF = "Add a dark mode toggle to settings. Follow the system until it is changed, and remember the choice.";
 
 const attempt = (id: string, provider: string, startedAgo: number, more: Partial<ThreadRecord> = {}): ThreadRecord => ({
   id,
@@ -31,6 +32,10 @@ export const ATTEMPT_CLAUDE = attempt("t-dark-claude", "claude", 40 * MINUTE + 3
 export const ATTEMPT_CODEX = attempt("t-dark-codex", "codex", 40 * MINUTE + 2, { finished: "Toggle added in Settings > Appearance." });
 export const ATTEMPT_SONNET = attempt("t-dark-sonnet", "claude", 40 * MINUTE + 1);
 export const ATTEMPTS = [ATTEMPT_CLAUDE, ATTEMPT_CODEX, ATTEMPT_SONNET];
+
+/** The thread whose chat asked for them, and the attempts as its own. */
+export const ATTEMPT_ROOT: ThreadRecord = { id: "t-settings", title: "Plan the settings page", dir: "t-settings", provider: "claude", folders: [WEB], worktrees: [{ folder: WEB, path: "/wt/t-settings", branch: "cs/settings-page" } as never], createdAt: ago(90 * MINUTE), lastActiveAt: ago(MINUTE) };
+export const ASKED_ATTEMPTS = [ATTEMPT_ROOT, ...ATTEMPTS.map((a) => ({ ...a, attemptRoot: ATTEMPT_ROOT.id }))];
 
 const row = (thread: ThreadRecord, more: Partial<ThreadListRow>): ThreadListRow => ({
   id: thread.id,
@@ -88,6 +93,16 @@ const out = (stdout: string, exitCode = 0) => ({ type: "gitOutput" as const, exi
 
 /** The engine answers the compare view reads. */
 export const compareAsks: BridgeMock["ask"] = {
+  readThreadChat: ({ workspaceDir, threadId }) => ({
+    type: "threadChat",
+    workspaceDir,
+    threadId,
+    provider: "claude",
+    live: false,
+    working: false,
+    more: false,
+    messages: [{ id: "b1", seq: 1, kind: "user", text: ATTEMPT_BRIEF, at: Date.now() - 40 * MINUTE }],
+  }),
   threadGit: ({ threadId }) => ({
     type: "threadGit",
     threadId: threadId ?? "",

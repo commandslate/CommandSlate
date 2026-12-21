@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
 
 import { mocked, SAMPLE_MACHINE, SAMPLE_STATUS } from "../../../.storybook/mocks/index.ts";
-import { ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, attemptsStore } from "../../../.storybook/samples/attempts.tsx";
+import { ASKED_ATTEMPTS, ATTEMPT_ROOT, ATTEMPT_ROWS, ATTEMPT_ROWS_WORKING, attemptsStore } from "../../../.storybook/samples/attempts.tsx";
 import {
   ACME,
   ARCHIVED_COORDINATOR,
@@ -36,6 +36,7 @@ import {
 import { pluginAsks, PLUGINS_STATUS, SIDEBAR_STATUS, withPluginList } from "../../../.storybook/samples/plugins.tsx";
 import { l10n } from "../l10n.ts";
 import { putPlugins } from "../plugins/_lib/plugins.ts";
+import { ROW_PRESETS } from "./rowLayout.ts";
 import { Sidebar } from "./Sidebar.tsx";
 
 /** The window's left column: the thread list at its starting width and a window's height. */
@@ -769,19 +770,40 @@ export const AttemptsReady: Story = {
     const task = await waitFor(() => canvasElement.querySelector<HTMLElement>("[data-attempt-task]") ?? Promise.reject(new Error("no task row")));
     await expect(canvasElement.querySelectorAll("[data-attempt-task]")).toHaveLength(1);
     await expect(task.textContent).toContain("Ready to compare");
-    await expect(task.querySelector('[data-action="compare-attempts"]')).not.toBeNull();
   },
 };
 
-/** Opened, the task shows each attempt under it, named by its model. */
-export const AttemptsOpen: Story = {
+/** Two of three at work: still one row, and a click opens the task without listing its attempts. */
+export const AttemptsWorking: Story = {
   parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS }) }),
   play: async ({ canvasElement }) => {
-    const toggle = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-action="attempts-fold"]') ?? Promise.reject(new Error("no fold")));
-    await expect(canvasElement.querySelector("[data-attempt-task]")!.textContent).toContain("2 of 3 working");
-    await userEvent.click(toggle);
-    await waitFor(() => expect(canvasElement.querySelector('[data-attempt-fold="open"]')).not.toBeNull());
-    await expect(canvasElement.querySelector('[data-attempt-fold="open"]')!.textContent).toContain("GPT-5.5");
+    const open = await waitFor(() => canvasElement.querySelector<HTMLElement>('[data-action="open-attempts"]') ?? Promise.reject(new Error("no task row")));
+    await expect(open.textContent).toContain("2 of 3 working");
+    await userEvent.click(open);
+    await waitFor(() => expect(canvasElement.querySelector('[data-action="open-attempts"]')!.getAttribute("aria-current")).toBe("true"));
+    await expect(canvasElement.querySelector('[data-thread^="t-dark-"]')).toBeNull();
+  },
+};
+
+/** Asked for in a thread's chat: that thread's one row stands for them too, and opens its own chat. */
+export const AttemptsAsked: Story = {
+  parameters: mocked({ store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: ALL_ROWS, threads: [...ASKED_ATTEMPTS, ...THREADS] }) }),
+  play: async ({ canvasElement }) => {
+    const row = await waitFor(() => canvasElement.querySelector<HTMLElement>(`[data-thread="${ATTEMPT_ROOT.id}"]`) ?? Promise.reject(new Error("no row")));
+    await expect(row.textContent).toContain("2 of 3 working");
+    await expect(canvasElement.querySelector('[data-attempt-task], [data-thread^="t-dark-"]')).toBeNull();
+    await userEvent.click(row);
+    await waitFor(() => expect(canvasElement.querySelector(`[data-thread="${ATTEMPT_ROOT.id}"]`)!.getAttribute("aria-current")).toBe("true"));
+  },
+};
+
+/** On the one-line layout, which has no words for a state, the attempts are a glyph that says them. */
+export const AttemptsOneLine: Story = {
+  parameters: mocked({
+    store: () => attemptsStore(ATTEMPT_ROWS_WORKING, { settings: { ...ALL_ROWS, threadRows: { lines: ROW_PRESETS.oneLine, density: "comfortable" } }, threads: [...ASKED_ATTEMPTS, ...THREADS] }),
+  }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector(`[data-thread="${ATTEMPT_ROOT.id}"] [data-attempt-says]`)?.getAttribute("aria-label")).toBe("2 of 3 working"));
   },
 };
 

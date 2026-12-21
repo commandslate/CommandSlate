@@ -2114,21 +2114,23 @@ export const l10n = {
     attemptNumber: (n: number) => `Attempt ${n}`,
     /** The model picker's line, before a second model is added. */
     pickerHint: "Shift-click another model to try this on both",
-    pickerMany: (n: number) => `Tried on ${n} models, a thread and worktree each, to compare after`,
+    pickerMany: (n: number) => `Tried on ${n} models in one thread, a worktree each, to compare after`,
     /** Takes the other models off, back to one thread. */
     pickerOne: "Just one",
     /** The model chip once several are picked. */
     chip: (n: number) => `${n} models`,
     /** The sidebar row a task's attempts fold into. */
-    foldAttempts: (n: number) => `${n} attempts`,
     foldWorking: (working: number, n: number) => `${working} of ${n} working`,
     foldNeedsYou: "One needs you",
     foldReady: "Ready to compare",
-    showAttempts: "Show the attempts",
-    hideAttempts: "Hide the attempts",
+    /** The tabs over the chat, one per attempt. */
+    stripLabel: "Attempts at this task",
+    /** On the tab of the thread whose chat asked for the attempts. */
+    askedHere: "The thread where you asked for these attempts",
     compare: "Compare",
-    dialogTitle: "Compare attempts",
-    dialogLead: (n: number) => `One brief, ${n} agents, each on its own branch. Keep the one you want: the others go to the Archive with their branches.`,
+    /** The task's own tab: what was asked, and every attempt at it side by side. */
+    overview: "Overview",
+    lead: (n: number) => `One brief, ${n} agents, each on its own branch. Keep the one you want: the others go to the Archive with their branches.`,
     standing: { working: "Working", needsYou: "Needs you", finished: "Finished", stopped: "Stopped" },
     marks: { smallest: "Smallest change", cheapest: "Cheapest", checksPass: "Checks pass", noChanges: "No changes" },
     changes: "Changes",
@@ -2147,7 +2149,7 @@ export const l10n = {
     noFiles: "No files changed yet",
     note: "Its agent says",
     open: "Open",
-    openTitle: "Open this attempt's thread: its chat, diff and review",
+    openTitle: "Open this attempt: its chat, diff and review",
     keep: "Keep this one",
     stillWorkingTitle: "Keep this attempt now?",
     stillWorking: (names: string[]) => `${listed.format(names)} ${names.length === 1 ? "is" : "are"} still working. Keeping this one sends the others to the Archive and stops their runs; their branches stay.`,
@@ -2158,7 +2160,6 @@ export const l10n = {
     /** Said once, when the last of a task's attempts stops working. */
     ready: (title: string, n: number) => `All ${n} attempts at “${title}” have stopped.`,
     startFailed: (model: string) => `Could not start the ${model} attempt`,
-    gone: "These attempts are no longer open.",
   },
   threadGroup: {
     /** A group's right-click: an empty thread made in the group. */
