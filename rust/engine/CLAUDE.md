@@ -94,6 +94,10 @@ over a protocol, never through FFI.
   `keepAttempt` clears it on every attempt and archives the open others in
   one write (worktrees and branches kept, their runs ended as an archived
   thread's), so one brought back from the Archive is an ordinary thread.
+  Attempts a thread's chat asked for (`slatectl thread start --models`) hold
+  its id as `attemptRoot`, and that thread shows them as its own. Its agent
+  keeps the one the operator names with `slatectl thread keep`
+  (`Engine::thread_keep`), only on a turn the operator typed there.
 - `tref1` (`src/thread_refs.rs`): a message that refers to other threads of
   its workspace, which the composer's `@` picks. `chatTurn` and `queueTurn`
   take `threadRefs`, eight at most; the thread's own and any the workspace

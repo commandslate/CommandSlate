@@ -69,9 +69,9 @@ export const SteerWithInterruptingHarness: Story = {
 /** An engine that cannot send into a running reply: the choice is off and says why. */
 export const SteerUnavailable: Story = { parameters: mocked({ store: { status: SETTINGS_STATUS, settings: { sendDuringReply: "steer" } } }) };
 
-/** Every chat setting changed: work logs open, Enter steers, diffs numbered and coloured. */
+/** Every chat setting changed: work logs open, full width, Enter steers, diffs numbered and coloured. */
 export const Customised: Story = {
-  parameters: mocked({ store: { settings: { chatToolSteps: "expanded", sendDuringReply: "steer", chatDiffs: { ...DEFAULT_DIFF_LOOK, ...DIFF_PRESETS.rich } } } }),
+  parameters: mocked({ store: { settings: { chatToolSteps: "expanded", chatFullWidth: true, sendDuringReply: "steer", chatDiffs: { ...DEFAULT_DIFF_LOOK, ...DIFF_PRESETS.rich } } } }),
 };
 
 export const BothThemes: Story = { parameters: { layout: "fullscreen" }, globals: { theme: "side-by-side" } };

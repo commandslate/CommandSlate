@@ -15,7 +15,7 @@ import { RepoRequest, type RepoAnswer } from "./_components/RepoRequest.tsx";
 import { triggered } from "../lib/keybindings.ts";
 import type { ThreadOption } from "../lib/mention.ts";
 import { steady } from "../lib/steady.ts";
-import { useToolSteps, type ToolSteps } from "../lib/settings.ts";
+import { useSetting, useToolSteps, type ToolSteps } from "../lib/settings.ts";
 import type { CardTarget } from "../plugins/_lib/plugins.ts";
 import { PluginChatTarget } from "../plugins/_lib/points.ts";
 import { useStore, type QueuedTurn } from "../store.ts";
@@ -181,6 +181,7 @@ export function Chat(props: {
   const [finding, setFinding] = useState(false);
   // Find searches the words put away too, so an open find shows every step.
   const chosen = useToolSteps();
+  const fullWidth = useSetting("chatFullWidth");
   const steps = props.teammate || finding ? "expanded" : chosen;
   // The Agents window, and the agent it opens on; `null` while it is shut.
   const [agentsWindow, setAgentsWindow] = useState<{ id?: string } | null>(null);
@@ -229,7 +230,7 @@ export function Chat(props: {
   };
 
   return (
-    <div className={styles.chat} ref={chat} onKeyDown={onKeyDown}>
+    <div className={styles.chat} data-full-width={fullWidth || undefined} ref={chat} onKeyDown={onKeyDown}>
       {finding && (
         // Keyed apart from the tray beside it, which is keyed by the chat too.
         <FindBarSlot

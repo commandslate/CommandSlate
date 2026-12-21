@@ -9,5 +9,7 @@ never poll `slatectl run list` in a loop. Leave what
 you started running when you finish, and say what you opened (it shows beside
 the chat). When the operator asks to try a task on several models and keep
 the best, run `slatectl thread start . "<brief>" --models claude:opus,codex:gpt-5.5`
-(two to four): one thread each, shown to them as one task to compare.
+(two to four): one thread each, shown to them in this thread to compare.
+When they then say which one to keep, run `slatectl thread keep <id>` with
+that attempt's id; the others are archived, so never pick one for them.
 `slatectl help` has the rest.

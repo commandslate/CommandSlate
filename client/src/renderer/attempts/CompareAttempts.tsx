@@ -1,5 +1,6 @@
-// The compare view (try1): a task's attempts side by side, for the one
-// decision it exists for, which to keep. Each column says the few things
+// A task's Overview (try1), the first tab of its thread: what the operator
+// asked, then the attempts at it side by side, for the one decision it
+// exists for, which to keep. Each column says the few things
 // that decide it (where the attempt stands, how big its change is, its
 // checks, what it cost, what its agent said) and marks only what sets it
 // apart. Its files are listed with the ones no other attempt touched
@@ -10,16 +11,17 @@ import { ArrowUpRight, Check, CircleDot } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { InsightsThread } from "../../engine/wire.ts";
+import { UserMessage } from "../chat/_components/UserMessage.tsx";
 import { l10n } from "../l10n.ts";
+import { useRead } from "../lib/useRead.ts";
 import { ProviderLogo } from "../providers/ProviderLogo.tsx";
 import { modelName, providerName } from "../providers/providers.ts";
 import { readSummary, type FileChange } from "../source-control/diffSummary.ts";
-import { ask, closeCompare, keepAttempt, providerById, selectThread, useStore } from "../store.ts";
+import { ask, keepAttempt, providerById, selectThread, useStore } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { ChangeCount } from "../ui/ChangeCount.tsx";
 import { Confirm } from "../ui/Confirm.tsx";
 import { cx } from "../ui/cx.ts";
-import { Dialog, DialogBody } from "../ui/Dialog.tsx";
 import { Refusal } from "../ui/Text.tsx";
 import { attemptsOf, factsOf, fileReach, marksOf, type AttemptFacts } from "./_lib/attempts.ts";
 import styles from "./CompareAttempts.module.scss";
@@ -29,10 +31,20 @@ const t = l10n.attempts;
 const FILES_SHOWN = 8;
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 
-/** The compare view on the task the store names, or nothing while none is. */
-export function CompareAttempts() {
-  const group = useStore((s) => s.comparing);
-  return group ? <Compare group={group} /> : null;
+/** The most turns one read takes; a longer chat's first message is not in it, so none is shown. */
+const BRIEF_TURNS = 200;
+
+/** What the operator asked: the first message of [threadId]'s chat, which every attempt was given. Reread as a turn starts or ends ([working]), until then it may not be recorded. */
+function useBrief(workspaceDir: string | null, threadId: string | undefined, working: boolean) {
+  return useRead(
+    `${workspaceDir} ${threadId} ${working}`,
+    async () => {
+      if (!workspaceDir || !threadId) return null;
+      const chat = await ask({ type: "readThreadChat", workspaceDir, threadId, turns: BRIEF_TURNS }, "threadChat");
+      return chat.more ? null : (chat.messages.find((m) => m.kind === "user") ?? null);
+    },
+    { keep: true },
+  );
 }
 
 /**
@@ -86,7 +98,7 @@ function useUsage(workspaceDir: string | null): Record<string, InsightsThread> {
   return usage;
 }
 
-function Compare(props: { group: string }) {
+export function CompareAttempts(props: { group: string }) {
   const workspaceDir = useStore((s) => s.workspaceDir);
   const threads = useStore((s) => s.threads);
   const rows = useStore((s) => s.threadRows);
@@ -97,6 +109,7 @@ function Compare(props: { group: string }) {
   const moved = ids.map((id) => `${rows[id]?.git?.ahead ?? 0}:${rows[id]?.git?.changed ?? 0}:${rows[id]?.working ?? false}`).join(" ");
   const files = useAttemptFiles(workspaceDir, ids, moved);
   const usage = useUsage(workspaceDir);
+  const brief = useBrief(workspaceDir, ids[0], rows[ids[0] ?? ""]?.working ?? false);
   const facts = attempts.map((a) => factsOf(a, rows[a.id], usage[a.id], files[a.id]));
   const marks = marksOf(facts);
   const reach = fileReach(facts);
@@ -122,13 +135,11 @@ function Compare(props: { group: string }) {
 
   return (
     <>
-      <Dialog title={t.dialogTitle} onClose={closeCompare} wide className={styles.dialog}>
-        <div className={styles.lead} data-compare-task={props.group}>
-          <div className={styles.task}>{attempts[0]?.title || l10n.untitled}</div>
-          <DialogBody>{attempts.length > 0 ? t.dialogLead(attempts.length) : t.gone}</DialogBody>
-        </div>
+      <div className={styles.page} data-compare-task={props.group}>
+        {brief && <UserMessage message={brief} />}
+        <p className={styles.lead}>{t.lead(attempts.length)}</p>
         {refused && <Refusal>{refused}</Refusal>}
-        <div className={styles.columns} style={{ gridTemplateColumns: `repeat(${Math.max(1, facts.length)}, minmax(0, 1fr))` }}>
+        <div className={styles.columns}>
           {facts.map((f) => (
             <Column
               key={f.thread.id}
@@ -138,12 +149,12 @@ function Compare(props: { group: string }) {
               reach={reach}
               others={facts.length - 1}
               busy={busy}
-              onOpen={() => (closeCompare(), selectThread(f.thread.id))}
+              onOpen={() => selectThread(f.thread.id)}
               onKeep={() => askToKeep(f)}
             />
           ))}
         </div>
-      </Dialog>
+      </div>
       {keeping && (
         <Confirm
           title={t.stillWorkingTitle}

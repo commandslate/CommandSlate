@@ -41,6 +41,17 @@
   opacity: 0.85;
 }
 
+/* A task's agents, overlapping a little. */
+.stack {
+  flex: none;
+  display: inline-flex;
+  opacity: 0.85;
+
+  > * + * {
+    margin-left: -4px;
+  }
+}
+
 .name {
   @include truncate;
   flex: 1;

@@ -137,7 +137,7 @@ $rail-width: 232px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--cs-space-lg);
+  gap: var(--cs-space-xxl);
   padding: var(--cs-space-lg) var(--cs-space-xl) var(--cs-space-xxl);
 }
 
@@ -197,7 +197,7 @@ $rail-width: 232px;
 .found {
   display: flex;
   flex-direction: column;
-  gap: var(--cs-space-lg);
+  gap: var(--cs-space-xxl);
 
   /* A category that stops answering stays mounted, hidden, so its reads are not made again. */
   &[hidden] {
@@ -205,7 +205,7 @@ $rail-width: 232px;
   }
 
   &:not([hidden]) ~ &:not([hidden]) {
-    padding-top: var(--cs-space-xl);
+    padding-top: var(--cs-space-xxl);
     border-top: 1px solid $soft-rule;
   }
 }

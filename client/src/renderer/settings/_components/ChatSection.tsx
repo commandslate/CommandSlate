@@ -1,4 +1,4 @@
-// Settings > Chat: how much of a turn's work a chat shows, what Enter does
+// Settings > Chat: how much of a turn's work a chat shows, how wide it is, what Enter does
 // with a message sent while the agent replies, how the card a turn leaves
 // is laid out, and how an edit's diff is drawn. The chat's shortcuts stay in Settings > Keyboard.
 import { useMemo } from "react";
@@ -9,6 +9,7 @@ import { TOOL_STEPS, useSetting, useToolSteps, type ToolSteps } from "../../lib/
 import { duringReplyOf, steerByHarness, type DuringReply } from "../../lib/steerMode.ts";
 import { useStore } from "../../store.ts";
 import { Select } from "../../ui/Select.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { Refusal } from "../../ui/Text.tsx";
 import { useDefaultOf, useSave } from "../_lib/useSave.ts";
 import { ChatDiffsGroup } from "./ChatDiffsGroup.tsx";
@@ -25,6 +26,7 @@ const TOOL_STEPS_NAMES: Record<ToolSteps, string> = {
 
 export function ChatSection() {
   const steps = useToolSteps();
+  const fullWidth = useSetting("chatFullWidth");
   const { refused, save } = useSave();
   const defaultOf = useDefaultOf(save);
   return (
@@ -32,6 +34,9 @@ export function ChatSection() {
       <SettingGroup>
         <SettingRow name={l10n.prefs.chatToolSteps} about={l10n.prefs.chatToolStepsSubtitle} words="tool steps work log collapsed expanded quiet" {...defaultOf("chatToolSteps")}>
           <Select label={l10n.prefs.chatToolSteps} value={steps} options={TOOL_STEPS.map((value) => ({ value, label: TOOL_STEPS_NAMES[value] }))} onChange={(picked) => save("chatToolSteps", picked)} />
+        </SettingRow>
+        <SettingRow name={l10n.prefs.chatFullWidth} about={l10n.prefs.chatFullWidthSubtitle} words="wide width column narrow" {...defaultOf("chatFullWidth")}>
+          <Switch on={fullWidth} label={l10n.prefs.chatFullWidth} data-setting="chatFullWidth" onChange={(on) => save("chatFullWidth", on)} />
         </SettingRow>
         <SendDuringReplyRow onSave={(value) => save("sendDuringReply", value)} {...defaultOf("sendDuringReply")} />
         {refused && <Refusal>{refused}</Refusal>}

@@ -1,18 +1,41 @@
 @use "../../styles/mixins" as *;
 
-// Heights are fixed per state: a document's text,
-// a page, a picture.
+// A document's height is fixed per state; a page's is what it stands at until
+// it reports its own.
 $doc: 220px;
 $doc-open: 520px;
-$page: 300px;
-$page-open: 640px;
-$image: 260px;
-$image-open: 640px;
-$diagram: 280px;
-$diagram-open: 640px;
+$page: 480px;
 
 .frame {
   padding: var(--cs-space-xs) 0;
+}
+
+/* A page, picture or diagram: the column's full width, nothing around it. */
+.visual {
+  position: relative;
+  margin-inline: calc(-1 * var(--chat-bleed, 0px));
+}
+
+/* The actions, over the corner while the pointer or focus is in the preview. */
+.overlay {
+  position: absolute;
+  inset-block-start: var(--cs-space-sm);
+  inset-inline-end: var(--cs-space-sm);
+  display: flex;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-surface-raised);
+  box-shadow: 0 0 0 1px var(--cs-border);
+  opacity: 0;
+  transition: opacity 120ms ease;
+
+  .visual:hover &,
+  &:focus-within {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
 }
 
 .card {
@@ -82,69 +105,33 @@ $diagram-open: 640px;
   border-radius: var(--cs-radius-md);
 }
 
-.pageBox {
-  @extend %boxed;
-  position: relative;
+.page {
+  display: block;
+  width: 100%;
   height: $page;
-  background: #fff;
-  transition: height 120ms ease;
-
-  &[data-expanded] {
-    height: $page-open;
-  }
-
-  iframe {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border: 0;
-  }
-}
-
-/* Collapsed, the page takes no input: a click anywhere expands it. */
-.cover {
-  position: absolute;
-  inset: 0;
   border: 0;
-  background: transparent;
-  cursor: pointer;
+  background: #fff;
 }
 
-.imageBox {
-  @extend %boxed;
-  align-self: flex-start;
+/* Scaled down to the column, never up: a small picture stays sharp. */
+.picture {
+  display: block;
+  width: 100%;
   padding: 0;
+  border: 0;
   background: none;
-  cursor: pointer;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
 
   img {
     display: block;
     max-width: 100%;
-    max-height: $image;
-  }
-
-  &[data-expanded] img {
-    max-height: $image-open;
-  }
-}
-
-/* A Mermaid diagram on the chat's ground, scaled down to fit, never up. */
-.diagramBox {
-  @extend %boxed;
-  display: flex;
-  justify-content: center;
-  padding: var(--cs-space-lg);
-  background: var(--cs-bg);
-  cursor: pointer;
-
-  img {
-    display: block;
-    max-width: 100%;
-    max-height: $diagram;
-  }
-
-  &[data-expanded] img {
-    max-height: $diagram-open;
+    height: auto;
+    margin-inline: auto;
   }
 }
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { l10n } from "../../l10n.ts";
 import { useStore } from "../../store.ts";
 import { SubThreadRow, SubThreads } from "../SubThreadRow.tsx";
+import { heldBy } from "../attemptsSay.ts";
 import { mateShown, type MateThread } from "../spaceList.ts";
 import styles from "./MateThreads.module.scss";
 
@@ -50,17 +51,15 @@ export function MateThreads(props: { mateId: string; rows: MateThread[]; folded?
   if (shown.length === 0 && more === 0) return null;
   return (
     <div className={styles.threads} data-mate-threads={props.mateId}>
-      {shown.map(({ thread, subs, rollup }) => (
+      {shown.map(({ thread, subs, ...row }) => (
         <div key={thread.id} data-mate-thread={thread.id}>
           <SubThreadRow
             thread={thread}
-            current={current === thread.id}
+            current={[thread, ...(row.asked ?? []).map((a) => a.thread)].some((t) => t.id === current)}
             live={live[thread.id]?.working ?? false}
             workspaceDir={workspaceDir}
             onScreen={onScreen}
-            groupSize={rollup.total}
-            groupWorking={rollup.working}
-            groupNeedsYou={rollup.needsYou}
+            {...heldBy({ ...row, thread, subs })}
           />
           {subs.length > 0 && (
             <div className={styles.nested}>

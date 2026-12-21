@@ -11,6 +11,14 @@
      a mid-sized window still reads as a centred column, not edge to edge. A
      percentage, so it resolves against each full-width band that uses it. */
   --chat-gutter: clamp(var(--cs-space-xl), 7%, 80px);
+
+  /* Settings > Chat > Full width chat. A length, not `none`: it is used in calc(). */
+  &[data-full-width] {
+    --chat-column: 100vw;
+    --chat-gutter: var(--cs-space-lg);
+    /* A preview runs over the gutter to the panel's edges. */
+    --chat-bleed: var(--chat-gutter);
+  }
 }
 
 /* Where the composer would be, in a chat that is only read. */

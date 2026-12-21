@@ -103,15 +103,17 @@ const ALL_CATEGORIES: Category[] = [
     section: ChatSection,
     words: [
       p.chatToolSteps,
+      p.chatFullWidth,
       l10n.keys.sendDuringReply,
       p.turnCard.title,
       p.chatDiffs.title,
       "tool steps work log collapsed expanded quiet",
+      "wide width column narrow",
       "enter send reply queue steer",
       "changes card turn files changed view changes layout lines",
       "diff diffs edit line numbers wrap syntax highlight colour color hunk density customise customize",
     ],
-    appKeys: ["chatToolSteps", "sendDuringReply", "turnCard", "chatDiffs"],
+    appKeys: ["chatToolSteps", "chatFullWidth", "sendDuringReply", "turnCard", "chatDiffs"],
     workspaceKeys: [],
   },
   {

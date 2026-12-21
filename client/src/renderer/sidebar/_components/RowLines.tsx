@@ -1,4 +1,4 @@
-import { GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
+import { Columns3, GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import type { CiState } from "../../../engine/wire.ts";
@@ -8,6 +8,7 @@ import { l10n } from "../../l10n.ts";
 import { ProviderLogo } from "../../providers/ProviderLogo.tsx";
 import type { ThreadWork } from "../../store.ts";
 import { cx } from "../../ui/cx.ts";
+import type { AttemptsTone } from "../attemptsSay.ts";
 import { lineParts, type RowItem, type RowLayout } from "../rowLayout.ts";
 import { overlapSays, rowSays, rowTone, worked, workedAt, type OverlapMark, type RowStatus, type RowWake, type SetupState } from "../rowStatus.ts";
 import { DiffCount } from "./DiffCount.tsx";
@@ -18,6 +19,10 @@ import styles from "./RowLines.module.scss";
 export type RowFacts = {
   title: string;
   provider?: string;
+  /** A task's agents (try1), in place of one provider. */
+  providers?: string[];
+  /** Where the attempts it stands for are (try1): said in place of its own state, unless it waits on the operator itself. */
+  attempts?: { says: string; tone: AttemptsTone };
   /** On a turn that does not wait on the operator. */
   busy: boolean;
   /** Waits on the operator; read from [status] when not given. */
@@ -55,6 +60,14 @@ function part(item: RowItem, facts: RowFacts): ReactNode {
   const { status, work } = facts;
   switch (item) {
     case "provider":
+      if (facts.providers)
+        return (
+          <span className={styles.stack} aria-hidden>
+            {facts.providers.map((id, i) => (
+              <ProviderLogo key={i} id={id} />
+            ))}
+          </span>
+        );
       // The same width with or without one, so titles line up.
       return <span className={styles.mark}>{facts.provider && <ProviderLogo id={facts.provider} />}</span>;
     case "title":
@@ -86,6 +99,13 @@ function part(item: RowItem, facts: RowFacts): ReactNode {
     case "ci":
       return facts.ci && <CiDot state={facts.ci} />;
     case "state": {
+      if (facts.attempts && rowTone(status, facts.wake) !== "needsYou")
+        return (
+          <span className={cx(styles.glyphed, styles.state)} data-row-state={facts.attempts.tone} data-attempt-says>
+            <Columns3 size={10} />
+            <span className={styles.text}>{facts.attempts.says}</span>
+          </span>
+        );
       // A running turn says so with the Agent state part's spinner, not in words.
       const words = rowSays(status);
       return (
@@ -183,6 +203,7 @@ function OverlapMarker(props: { mark: OverlapMark; onOpen?: (threadId: string) =
 export function RowLines(props: { layout: RowLayout; facts: RowFacts }) {
   const { layout, facts } = props;
   const indent = indented(layout);
+  const saysState = layout.lines.some((line) => lineParts(line).includes("state"));
   return layout.lines.map((line, i) => {
     const titled = lineParts(line).includes("title");
     const draw = (items: RowItem[]) => items.map((each) => ({ each, node: part(each, facts) || null })).filter((drawn) => drawn.node !== null);
@@ -197,6 +218,12 @@ export function RowLines(props: { layout: RowLayout; facts: RowFacts }) {
         {/* The title takes its line's slack itself; on any other line this holds the end side at the end. */}
         {!titled && <span className={styles.spacer} />}
         {nodes(end)}
+        {/* On a layout with no words for its state, its attempts are a glyph. */}
+        {titled && facts.attempts && !saysState && (
+          <span className={cx(styles.glyphed, styles.fixed, styles.state)} data-row-state={facts.attempts.tone} data-attempt-says role="img" title={facts.attempts.says} aria-label={facts.attempts.says}>
+            <Columns3 size={11} />
+          </span>
+        )}
         {/* Another open thread it meets (olap1), on every layout: subtle for a clean overlap, strong for a predicted conflict. */}
         {titled && facts.overlap && <OverlapMarker mark={facts.overlap} onOpen={facts.onOverlap} />}
         {/* The row's own signal, on every layout: a send that did not go, what needs you, setup, a wake, a running turn. */}
