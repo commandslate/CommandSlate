@@ -14,6 +14,7 @@ import { MergeBranchDialog } from "./_components/MergeBranchDialog.tsx";
 import { ThreadCard } from "./_components/ThreadCard.tsx";
 import { ThreadMenu } from "./_components/ThreadMenu.tsx";
 import { PluginRowActions } from "../plugins/_components/PluginMenuItems.tsx";
+import type { AttemptsTone } from "./attemptsSay.ts";
 import rowStyles from "./ThreadRow.module.scss";
 import { markClick, useMarked } from "./marks.ts";
 import { useRowFill } from "./rowFill.ts";
@@ -42,6 +43,9 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
   groupSize?: number;
   groupWorking?: number;
   groupNeedsYou?: number;
+  /** Where the attempts asked for in it stand (try1), and how loud that is. */
+  attemptsSay?: string;
+  attemptsTone?: AttemptsTone;
 }) {
   const { thread, workspaceDir } = props;
   const onScreen = props.onScreen ?? true;
@@ -88,6 +92,7 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
   const facts: RowFacts = {
     title: thread.title || l10n.untitled,
     provider: listed?.model?.provider ?? thread.provider,
+    attempts: props.attemptsSay && props.attemptsTone ? { says: props.attemptsSay, tone: props.attemptsTone } : undefined,
     busy,
     needsYou: !!thread.needsYou,
     status,

@@ -43,7 +43,8 @@ export function ThreadMenu(props: {
   /** False for a row in a space not on screen: what needs its space open (changes, merges) is left out. */
   onScreen?: boolean;
   at: { x: number; y: number };
-  onRename: () => void;
+  /** Absent where the thread's name is not what is shown, as on an attempt's tab. */
+  onRename?: () => void;
   onDelete: () => void;
   onMergeBranch: () => void;
   /** Given by a row whose thread can be a fork; the item shows only on one. */
@@ -109,9 +110,11 @@ export function ThreadMenu(props: {
       >
         {archived ? l10n.unarchive : l10n.archive}
       </MenuItem>
-      <MenuItem icon={<Pencil size={ICON} />} data-action="rename-thread" shortcut="r" onClick={props.onRename}>
-        {l10n.threadRenameTitle}
-      </MenuItem>
+      {props.onRename && (
+        <MenuItem icon={<Pencil size={ICON} />} data-action="rename-thread" shortcut="r" onClick={props.onRename}>
+          {l10n.threadRenameTitle}
+        </MenuItem>
+      )}
       {canCoordinate && (
         <MenuItem
           icon={<Network size={ICON} />}

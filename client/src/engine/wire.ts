@@ -730,6 +730,12 @@ export type ThreadRecord = {
    */
   attemptGroup?: string;
   /**
+   * try1: the thread whose chat asked for the task to be tried on several
+   * models (`slatectl thread start --models`), for an attempt started that way;
+   * that thread shows the attempts as its own. Gone with attemptGroup.
+   */
+  attemptRoot?: string;
+  /**
    * The thread makes a plugin or theme for CommandSlate.
    */
   plugin?: boolean;

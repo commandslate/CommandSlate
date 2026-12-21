@@ -22,6 +22,7 @@ import { WorkspaceTile } from "../workspaces/_components/WorkspaceTile.tsx";
 import { useDragOut } from "./useDragOut.ts";
 import { TicketChips, useThreadBadges } from "../plugins/_components/ThreadBadges.tsx";
 import { PluginRowActions } from "../plugins/_components/PluginMenuItems.tsx";
+import type { AttemptsTone } from "./attemptsSay.ts";
 import { markClick, useMarked } from "./marks.ts";
 import { useRowFill } from "./rowFill.ts";
 import { useRowLayout } from "./rowLayout.ts";
@@ -63,8 +64,9 @@ export const ThreadRow = memo(function ThreadRow(props: {
   groupSize?: number;
   groupWorking?: number;
   groupNeedsYou?: number;
-  /** One attempt of a task (try1), under the task's row: named by its model, the task's title being the row above. */
-  asAttempt?: boolean;
+  /** Where the attempts asked for in it stand (try1), and how loud that is. */
+  attemptsSay?: string;
+  attemptsTone?: AttemptsTone;
 }) {
   const { thread, workspaceDir } = props;
   const onScreen = props.onScreen ?? true;
@@ -147,8 +149,9 @@ export const ThreadRow = memo(function ThreadRow(props: {
   const said = [repos && manyFolders ? repos : undefined, rowSays(status), overlap && overlapSays(overlap)].filter(Boolean).join(", ");
   const request = listed?.ci?.mergeRequests[0];
   const facts: RowFacts = {
-    title: (props.asAttempt && model) || thread.title || l10n.untitled,
+    title: thread.title || l10n.untitled,
     provider,
+    attempts: props.attemptsSay && props.attemptsTone ? { says: props.attemptsSay, tone: props.attemptsTone } : undefined,
     busy,
     needsYou: tone === "needsYou" && wake !== "notSent",
     status,
