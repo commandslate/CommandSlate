@@ -3839,6 +3839,8 @@ export const l10n = {
     chatToolStepsExpanded: "Expanded",
     chatToolStepsHideSuccessful: "Hide successful",
     chatToolStepsQuiet: "Quiet",
+    chatFullWidth: "Full width chat",
+    chatFullWidthSubtitle: "Messages use all the width of the chat, and previews reach its edges.",
     // Terminal
     fontSize: "Font size",
     fontSizeSubtitle: "Changes every terminal straight away.",

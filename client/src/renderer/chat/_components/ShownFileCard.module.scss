@@ -13,6 +13,7 @@ $page: 480px;
 /* A page, picture or diagram: the column's full width, nothing around it. */
 .visual {
   position: relative;
+  margin-inline: calc(-1 * var(--chat-bleed, 0px));
 }
 
 /* The actions, over the corner while the pointer or focus is in the preview. */
