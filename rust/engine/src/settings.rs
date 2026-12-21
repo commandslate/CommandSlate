@@ -29,7 +29,7 @@ enum Kind {
 /// value is. Keys the app does not offer stay listed so a settings.json
 /// that holds them still loads and saves; each one nothing reads is marked
 /// Unread.
-const KEYS: [(&str, Kind); 57] = [
+const KEYS: [(&str, Kind); 58] = [
     ("themeMode", Kind::Text),
     ("themeId", Kind::Text),
     ("colorVision", Kind::Text),
@@ -52,6 +52,7 @@ const KEYS: [(&str, Kind); 57] = [
     ("backdropClarity", Kind::Number),
     ("backdropTint", Kind::Number),
     ("chatToolSteps", Kind::Text),
+    ("chatFullWidth", Kind::Bool),
     // How a chat draws an edit's diff: numbers, marks, colours, wrapping, headers, density and height (the client's diffLook.ts).
     ("chatDiffs", Kind::Object),
     // How the card a turn leaves is laid out: its lines, each side's parts, and its density (the client's turnCard.ts).

@@ -37,6 +37,8 @@ const DEFAULTS = {
   backdropTint: 1,
   /** A `ToolSteps`; read through `toolStepsOf`. */
   chatToolSteps: "collapsed",
+  /** A chat fills its panel, however wide, in place of reading as a column. */
+  chatFullWidth: false,
   /** What Enter does with a message while the agent replies: "queue" holds it for the reply's end, "steer" sends it into the reply. */
   sendDuringReply: "queue",
   /** Blank is the client's own monospace stack. */
