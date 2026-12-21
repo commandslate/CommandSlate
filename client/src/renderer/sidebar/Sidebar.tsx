@@ -1134,7 +1134,7 @@ export function Sidebar() {
       <ArchiveFold threads={archived} dragging={archivable} onDrop={dropOnArchive} onCloseAll={() => setClosing(archived)} subThreads={subThreads} onDrag={setDragging} />
 
       {/* Space focus's strip: every space as a chip, at the foot under the Archive. */}
-      {focus !== null && <SpaceFocusFold spaces={focusRows} focus={focus} onFocus={onlySpace} onLeave={leaveFocus} />}
+      {focus !== null && <SpaceFocusFold spaces={focusRows} focus={focus} onFocus={onlySpace} />}
 
       {closing && closing.length > 0 && <CloseThreadsDialog threads={closing} onClose={() => (setClosing(null), clearMarks())} />}
       <MoveFilesDialog />

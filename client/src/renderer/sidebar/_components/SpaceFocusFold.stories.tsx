@@ -30,21 +30,21 @@ const ACME = MANY_WORKSPACES[0]!.workspaceDir;
 /**
  * Space focus's strip, just under the Archive while "Only this space" holds:
  * every space as a chip, the focused one marked. A click on another focuses
- * it, a right-click gives its menu; the button at the end leaves space focus.
+ * it, a right-click gives its menu.
  */
 const meta = {
   title: "Sidebar/Space focus strip",
   component: SpaceFocusFold,
   decorators: [inThreadList],
   parameters: mocked({ store: sidebarStore() }),
-  args: { spaces: SPACES, focus: ACME, onFocus: fn(), onLeave: fn() },
+  args: { spaces: SPACES, focus: ACME, onFocus: fn() },
   argTypes: { spaces: { table: { disable: true } } },
 } satisfies Meta<typeof SpaceFocusFold>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Acme focused; a click on Billing focuses it, a click on Acme does nothing, and the end button leaves. */
+/** Acme focused; a click on Billing focuses it, a click on Acme does nothing. */
 export const Strip: Story = {
   play: async ({ args, canvasElement }) => {
     await expect(canvasElement.querySelector("[aria-current]")?.getAttribute("data-focus-space")).toBe("acme");
@@ -52,8 +52,6 @@ export const Strip: Story = {
     await expect(args.onFocus).not.toHaveBeenCalled();
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-focus-space="billing"]')!);
     await expect(args.onFocus).toHaveBeenCalledWith(SPACES.find((s) => s.workspace.name === "billing")!.workspace.workspaceDir);
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-action="leave-space-focus"]')!);
-    await expect(args.onLeave).toHaveBeenCalled();
   },
 };
 

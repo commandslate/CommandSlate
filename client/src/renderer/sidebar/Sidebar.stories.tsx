@@ -113,8 +113,8 @@ export const SharedFromAnotherComputer: Story = {
 /**
  * Space focus ("Only this space" on Acme): Acme alone in the list, every space
  * a chip in the strip just under the Archive. A click on client-portal moves
- * focus to it, Cmd+Left moves it back to Acme, then Leave space focus brings
- * every space back in its order.
+ * focus to it, Cmd+Left moves it one chip back, then the focused space's menu
+ * (Leave space focus) brings every space back in its order.
  */
 export const SpaceFocus: Story = {
   decorators: [focusOnAcme],
@@ -132,7 +132,11 @@ export const SpaceFocus: Story = {
     await expect(localStorage.getItem("cs.spaceFocus")).toBe(CLIENT.workspaceDir);
     fireEvent.keyDown(document.body, { key: "ArrowLeft", metaKey: true });
     await waitFor(() => expect(listedHeads(canvasElement)).toEqual([order[order.indexOf("client-portal") - 1]]));
-    await userEvent.click(strip.querySelector<HTMLElement>('[data-action="leave-space-focus"]')!);
+    // The focused space's menu leaves space focus.
+    const head = canvasElement.querySelector<HTMLElement>("[data-list='all-spaces'] [data-space]")!;
+    const box = head.getBoundingClientRect();
+    fireEvent.contextMenu(head, { clientX: box.left + 20, clientY: box.top + 10 });
+    await userEvent.click(await waitFor(() => document.querySelector<HTMLElement>('[data-action="leave-space-focus"]') ?? Promise.reject(new Error("no menu"))));
     await waitFor(() => expect(listedHeads(canvasElement)).toHaveLength(MANY_WORKSPACES.length));
     await expect(canvasElement.querySelector("[data-space-focus-fold]")).toBeNull();
     await expect(localStorage.getItem("cs.spaceFocus")).toBeNull();

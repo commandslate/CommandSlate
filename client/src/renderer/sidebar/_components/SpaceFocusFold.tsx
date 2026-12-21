@@ -3,15 +3,12 @@
 // one is marked; the others show their working light and what waits on the
 // operator in them, so nothing urgent is hidden in silence. A click (or
 // Cmd+Left / Cmd+Right, in the Sidebar) moves space focus; a right-click gives
-// the space's usual menu. Leave space focus, at the strip's end, brings every
-// space back to the list as it was.
-import { ChevronsUpDown } from "lucide-react";
+// the space's usual menu, where the focused space's Leave space focus ends it.
 import { useEffect, useRef, useState } from "react";
 
 import { l10n } from "../../l10n.ts";
 import type { Workspace } from "../../store.ts";
 import { Dot } from "../../ui/Dot.tsx";
-import { IconButton } from "../../ui/IconButton.tsx";
 import { WorkspaceTile } from "../../workspaces/_components/WorkspaceTile.tsx";
 import { SpaceContextMenu, type SpaceActions } from "./SpaceHead.tsx";
 import styles from "./SpaceFocusFold.module.scss";
@@ -26,8 +23,6 @@ export function SpaceFocusFold(props: {
   focus: string;
   /** Moves space focus to [dir]. */
   onFocus: (dir: string) => void;
-  /** Ends space focus. */
-  onLeave: () => void;
 }) {
   const [menu, setMenu] = useState<{ space: FocusSpace; at: { x: number; y: number } } | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -64,9 +59,6 @@ export function SpaceFocusFold(props: {
           );
         })}
       </div>
-      <IconButton className={styles.leave} title={l10n.spaceFocus.leave} data-action="leave-space-focus" onClick={props.onLeave}>
-        <ChevronsUpDown size={13} />
-      </IconButton>
       {menu && <SpaceContextMenu workspace={menu.space.workspace} actions={menu.space.actions} at={menu.at} onClose={() => setMenu(null)} />}
     </section>
   );
