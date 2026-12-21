@@ -1,7 +1,7 @@
 {
   "name": "@commandslate/desktop",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "module",
   "description": "The CommandSlate desktop client on Electron and React, a client of cs-engine.",
   "homepage": "https://commandslate.ai",
