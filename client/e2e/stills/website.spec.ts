@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, pickModel, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_THIRD_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
-import { ORBITAL_ICON } from "../../.storybook/samples/projectIcons.ts";
+import { ATLAS_ICON, FIELD_NOTES_ICON, LEDGER_ICON, ORBITAL_ICON, STARFALL_ICON } from "../../.storybook/samples/projectIcons.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -26,6 +26,17 @@ const STILLS = join(out, "stills");
 const MODEL = process.env.CS_STILLS_MODEL ?? "Sonnet";
 /** The threads run at once and a coordinator waits on its sub-threads, so each gets longer than the thread suite's turn. */
 const TURN_MS = Number(process.env.CS_STILLS_TURN_S ?? 900) * 1000;
+
+/** The space every thread runs in, and the others on the rail beside it: spaces.spec.ts's five. */
+const SPACE = { name: "Orbital Labs", icon: ORBITAL_ICON };
+const OTHER_SPACES = [
+  { name: "Starfall", icon: STARFALL_ICON },
+  { name: "Ledger", icon: LEDGER_ICON },
+  { name: "Field Notes", icon: FIELD_NOTES_ICON },
+  { name: "Atlas Maps", icon: ATLAS_ICON },
+];
+/** A space's folder, as the engine names it. */
+const slug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
 
 /** Two more small repos beside the demo one, so the sidebar reads as a person's working day across projects. */
 const OTHER_PROJECTS: Record<string, Record<string, string>> = {
@@ -166,18 +177,26 @@ test("website stills", async () => {
     await page.getByRole("button", { name: "Choose…" }).click();
     await expect(page.getByText("3 of 3 done")).toBeVisible();
     await page.locator("[data-action=continue]").click();
-    await firstSpace(page);
+    await firstSpace(page, SPACE.name);
     await expect(page.getByText("No folders yet", { exact: true })).toBeVisible();
     // The deck at a third of the window, so the Browser and the work beside the chat read at a glance.
     await page.evaluate(({ sidebar, dock }) => localStorage.setItem("cs.sizes", JSON.stringify({ ...JSON.parse(localStorage.getItem("cs.sizes") ?? "{}"), dock, sidebar })), { sidebar: STILLS_SIDEBAR_WIDTH, dock: STILLS_THIRD_DOCK_WIDTH });
     // The graph open under Source control, for coordinate.
     await page.evaluate(() => localStorage.setItem("cs.scGraph", JSON.stringify({ collapsed: false, fraction: 0.58 })));
-    // The space's own icon, kept where the engine keeps one (workspace_icon.rs): read by the reload.
+    // Each space's own icon, kept where the engine keeps one (workspace_icon.rs): read by the reload.
+    for (const { name } of OTHER_SPACES) await firstSpace(page, name);
     const kept = join(scratch.data, "workspaces");
-    for (const dir of readdirSync(kept)) if (dir.startsWith("default-space")) writeFileSync(join(kept, dir, "icon.svg"), ORBITAL_ICON);
+    for (const { name, icon } of [SPACE, ...OTHER_SPACES]) {
+      const dir = readdirSync(kept).find((d) => d.startsWith(slug(name)));
+      expect(dir, `${name}'s workspace folder`).toBeTruthy();
+      writeFileSync(join(kept, dir!, "icon.svg"), icon);
+    }
     await page.reload();
+    await expect(page.locator("aside [data-action=rail-space] [data-icon]")).toHaveCount(1 + OTHER_SPACES.length, { timeout: 30_000 });
+    const tile = page.locator(`aside [data-action=rail-space][aria-label^="${SPACE.name}"]`);
+    await tile.click();
+    await expect(page.locator("aside [data-space][aria-current=true]")).toContainText(SPACE.name);
     await expect(page.getByText("No folders yet", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await shows(page.locator("aside [data-action=rail-space] [data-icon]"), 15_000);
 
     // The demo repos, each with a first commit to cut worktrees from.
     const projects: [string, Record<string, string>, string][] = [
@@ -189,7 +208,7 @@ test("website stills", async () => {
       await nameProject(page, name);
       await createProject(page);
       await expect(page.getByText(new RegExp(`· ${n + 1} folders?$`))).toBeVisible();
-      const repo = join(scratch.spaces, "default-space", name);
+      const repo = join(scratch.spaces, slug(SPACE.name), name);
       await expect.poll(() => existsSync(join(repo, ".git"))).toBe(true);
       // .git is there before the engine has finished making the repo: seeding then finds no git directory.
       await expect(page.getByText(`Creating ${name}…`)).toHaveCount(0, { timeout: 30_000 });
@@ -205,7 +224,7 @@ test("website stills", async () => {
       await expect.poll(() => slate.threadsOnDisk().some((t) => t.id === empty.id), { timeout: 15_000 }).toBe(false);
     }
     // Back to the space from the Threads tile.
-    await page.locator("aside [data-action=rail-space]").first().click();
+    await tile.click();
 
     const working = page.locator("[data-part=turn-status][data-working]");
     /**
@@ -403,6 +422,8 @@ test("website stills", async () => {
     // coordinate: the coordinator's report with its sub-threads nested under it, and Source control with the graph open.
     await open(lead);
     await deckShow("git", "Source control");
+    // Off the graph, so no row's card hangs over the chat.
+    await page.mouse.move(1, 899);
     await page.waitForTimeout(3_000);
     console.log("sub-threads:", await sub.count());
     await still("coordinate");
