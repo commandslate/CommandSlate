@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { l10n } from "../../l10n.ts";
+import { isChristmas, useChatDate } from "../../lib/useChatDate.ts";
 import styles from "./Greeting.module.scss";
 
 /** The part of the day an hour falls in, for its greeting. */
@@ -7,25 +7,6 @@ export function partOfDay(hour: number): "morning" | "afternoon" | "evening" {
   if (hour >= 5 && hour < 12) return "morning";
   if (hour >= 12 && hour < 18) return "afternoon";
   return "evening";
-}
-
-/** Refresh an idle chat at the next local greeting change. */
-function useGreetingDate() {
-  const [date, setDate] = useState(() => new Date());
-  useEffect(() => {
-    let timer: number;
-    function refresh() {
-      const now = new Date();
-      const h = now.getHours();
-      setDate(now);
-      const next = new Date(now);
-      next.setHours(h < 5 ? 5 : h < 12 ? 12 : h < 18 ? 18 : 24, 0, 0, 0);
-      timer = window.setTimeout(refresh, next.getTime() - now.getTime());
-    }
-    refresh();
-    return () => window.clearTimeout(timer);
-  }, []);
-  return date;
 }
 
 function Pine({ x, y, size }: { x: number; y: number; size: number }) {
@@ -137,9 +118,9 @@ function Christmas() {
 
 export function Greeting(props: { project?: string; hour?: number; christmas?: boolean }) {
   const words = l10n.emptyThread.greeting;
-  const date = useGreetingDate();
+  const date = useChatDate();
   const part = partOfDay(props.hour ?? date.getHours());
-  const christmas = props.christmas ?? (date.getMonth() === 11 && date.getDate() <= 26);
+  const christmas = props.christmas ?? isChristmas(date);
   return (
     <div className={styles.greeting} data-part="thread-greeting">
       <Orb part={part} christmas={christmas} />

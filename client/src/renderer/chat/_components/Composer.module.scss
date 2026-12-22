@@ -36,6 +36,17 @@
   }
 }
 
+/* Logical insets and pointer-events are supported in Electron's Chromium. */
+.snow {
+  position: absolute;
+  pointer-events: none;
+  inset-block-start: -13px;
+  inset-inline: var(--cs-space-sm);
+  inline-size: calc(100% - 2 * var(--cs-space-sm));
+  block-size: 16px;
+  filter: drop-shadow(0 2px #b9d7ee) drop-shadow(0 1px 1px #37587955);
+}
+
 /* The passages cited into the message, over its files and text. */
 .quotes {
   /* Many quotes scroll here, so the box under them stays in reach. */

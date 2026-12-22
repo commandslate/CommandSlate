@@ -6,6 +6,7 @@ import { l10n } from "../../l10n.ts";
 import { modifiedEnterLabel, triggered } from "../../lib/keybindings.ts";
 import { candidates, MAX_REFS, mentionAt, threadCandidates, without, type Mention, type ThreadOption, type ThreadState } from "../../lib/mention.ts";
 import { leaf } from "../../lib/paths.ts";
+import { isChristmas, useChatDate } from "../../lib/useChatDate.ts";
 import { PluginComposerButtons, usePluginComposer } from "../../plugins/_components/PluginComposer.tsx";
 import { runSlash } from "../../plugins/_lib/composerPoints.ts";
 import type { ComposerHandle } from "../../plugins/_lib/composers.ts";
@@ -136,6 +137,8 @@ export const Composer = memo(function Composer(props: {
   under?: ReactNode;
 }) {
   const { chatKey } = props;
+  const date = useChatDate();
+  const snow = date.getFullYear() === 2026 && isChristmas(date);
   const [text, setText] = useState(() => draftFor(chatKey));
   const [files, setFiles] = useState<string[]>([]);
   const held = useQuotes(chatKey);
@@ -533,6 +536,11 @@ export const Composer = memo(function Composer(props: {
       <div className={styles.column}>
         <QueuedMessages ref={queueBox} messages={props.queued ?? []} onRemove={(index) => props.onUnqueue?.(index)} onEditEnd={() => area.current?.focus()} {...props.queueActions} />
         <div className={styles.box} data-drag-over={dragOver} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
+          {snow && (
+            <svg className={styles.snow} viewBox="0 0 800 16" preserveAspectRatio="none" aria-hidden>
+              <path fill="#f5fbff" d="M0 13Q8 5 28 7Q46 0 81 6T155 8Q180 3 212 9T328 8Q361 1 400 8T508 9Q546 5 581 8T673 6Q707 0 741 6Q792 5 800 13Q760 10 719 12T623 11Q589 10 541 12T442 11Q389 10 355 12T261 11Q188 10 151 12T65 11Q27 10 0 13Z" />
+            </svg>
+          )}
           {slash !== null && (
             <SlashList
               rows={commands.map((c) => ({ id: c.name, name: `/${c.name}`, hint: c.hint, description: c.description, source: c.source }))}
