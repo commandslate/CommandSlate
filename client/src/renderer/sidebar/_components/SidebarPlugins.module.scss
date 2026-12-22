@@ -1,6 +1,6 @@
 @use "../../styles/mixins" as *;
 
-/* Last in Elsewhere, under the Archive; they scroll with the rest of the fold. */
+/* Last in the list, above the Archive; they scroll with the threads. */
 .plugins {
   display: flex;
   flex-direction: column;

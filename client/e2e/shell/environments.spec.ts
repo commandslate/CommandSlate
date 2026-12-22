@@ -607,14 +607,15 @@ test("from another space, its thread stays listed under its own, with what the o
   await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator("aside [data-space][aria-current=true]")).toContainText("Second", { timeout: 30_000 });
 
-  // The first space is no longer the one on screen: its section still has the other computer's thread.
+  // Back on the first space, from its tile on the rail: its list still has the other computer's thread.
+  await page.locator('aside [data-action=rail-space][aria-label^="Default space"]').click();
   const row = page.locator(`aside [data-thread="${id}"]`).first();
   await shows(row, 45_000);
   await shows(page.locator("[data-host-tag]").filter({ hasText: HOST_NAME }).first(), 15_000);
   await shows(row.locator("[data-row-diff]"), 45_000);
-  await slate.step(info, "Listed under its own space, from another");
+  await slate.step(info, "Listed under its own space, back from another");
 
-  // Opening it from there opens its space and its chat.
+  // Opening it opens its chat.
   await row.click();
   await shows(page.locator("[data-message=user]").filter({ hasText: "Key the rate limiter on the account" }), 30_000);
   await expect(page.locator("aside [data-space][aria-current=true]")).toContainText("Default space");

@@ -1,13 +1,12 @@
 // The thread list's top: the title bar, which leaves the traffic lights their
-// room on macOS and holds back, forward, New space and the toggle (with the
-// menus' button before them on Linux). Search is in the bottom bar and
-// Insights opens from the foot. The spaces themselves are sections of the
-// list below.
-import { ArrowLeft, ArrowRight, FolderPlus, Menu as MenuIcon, PanelLeft, X } from "lucide-react";
+// room on macOS and holds back, forward and the toggle (with the menus'
+// button before them on Linux). Search is in the bottom bar and Insights
+// opens from the foot. The spaces themselves are on the rail below.
+import { ArrowLeft, ArrowRight, Menu as MenuIcon, PanelLeft, X } from "lucide-react";
 
 import { l10n } from "../../l10n.ts";
 import { goBack, goForward, useNavHistory } from "../../lib/navHistory.ts";
-import { CAPABILITIES, openPalette, toggleSidebar, useStore } from "../../store.ts";
+import { CAPABILITIES, toggleSidebar, useStore } from "../../store.ts";
 import { cx } from "../../ui/cx.ts";
 import { useFlyoverClose } from "../../ui/Flyover.tsx";
 import styles from "./SidebarTop.module.scss";
@@ -45,9 +44,6 @@ export function SidebarTop() {
             <ArrowRight size={15} />
           </button>
         </div>
-        <button className={styles.control} title={l10n.newWorkspace} aria-label={l10n.newWorkspace} data-action="new-space" onClick={() => openPalette("newSpace")}>
-          <FolderPlus size={15} />
-        </button>
         {/* Over the view it is the flyover's close, an X as a dialog's is. */}
         <button
           className={styles.control}

@@ -413,7 +413,7 @@ export const STILLS_SIDEBAR = ["team"];
  * The thread list's and the deck's widths in the stills, in px, the same on
  * both sides so the chat sits centred between them (operator, 2026-12-07).
  * 300 is the deck's own minimum (PANEL_LIMITS.dock.min), so the two can match;
- * the thread list's default is 296. Written into `cs.sizes` as `sidebar` and `dock`.
+ * it is the sidebar's minimum too, its space rail included (its default is 356). Written into `cs.sizes` as `sidebar` and `dock`.
  */
 export const STILLS_SIDEBAR_WIDTH = 300;
 export const STILLS_DOCK_WIDTH = 300;

@@ -9,7 +9,7 @@ import styles from "./SidebarPlugins.module.scss";
 
 /**
  * The plugins its agents placed in the sidebar (`placement: "sidebar"`), last
- * in the Elsewhere fold whichever thread is open: each its icon, name and Open in
+ * in the list whichever thread is open: each its icon, name and Open in
  * deck, over the same A2UI panel a deck tab draws. Nothing when there are
  * none; a plugin switched off or broken is left out, as Settings > Plugins says why.
  */

@@ -37,7 +37,7 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
   live: boolean;
   /** The space the thread is in; the one on screen unless given. */
   workspaceDir?: string;
-  /** False for another space's sub-thread, as Elsewhere shows one. */
+  /** False for a sub-thread of a space not on screen, as the Threads page shows one before its home is opened. */
   onScreen?: boolean;
   /** Its own sub-threads, drawn under it: how many, and how many work and wait on the operator. */
   groupSize?: number;

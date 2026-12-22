@@ -2036,13 +2036,17 @@ export const l10n = {
     `${name} asks in this chat before a tool beyond its usual ones. Allow it for good to trust that tool from then on.`,
   teamAccessFullConfirmTitle: (name: string) => `Let ${name} use tools without asking?`,
   workspacesHeading: "Projects",
-  /** The fold at the thread list's foot: the other spaces, the Archive and the sidebar's plugins. */
-  elsewhere: "Your projects",
   teamFoldName: "Bots",
   teamWaiting: (n: number) => (n === 1 ? "1 bot needs you" : `${n} bots need you`),
   /** The bar over a space's own threads, which folds them away as Bots does the bots. */
   threadsFoldName: "Threads",
   threadsWaiting: (n: number) => (n === 1 ? "1 thread needs you" : `${n} threads need you`),
+  /** The space rail at the sidebar's left edge. */
+  spaceRail: {
+    label: "Projects",
+    /** A tile's name while something waits on the operator there. */
+    waiting: (label: string, n: number) => (n === 1 ? `${label}: 1 thing needs you` : `${label}: ${n} things need you`),
+  },
   /** The Threads bar's right-click. */
   threadsFold: "Fold threads",
   threadsUnfold: "Unfold threads",
@@ -2068,8 +2072,6 @@ export const l10n = {
     /** The palette's entry. */
     paletteNewThread: "New thread without a project",
     empty: "Chats with no project land here. Drag one onto a project to move it there.",
-    fold: "Fold threads",
-    unfold: "Show threads",
     moveTo: "Move to project",
     newProject: "New project from this thread",
     /** Asks the new project's name, suggested from the thread, then makes it and moves the thread into it. */
@@ -2089,6 +2091,7 @@ export const l10n = {
     moved: (thread: string, project: string) => (thread ? `Moved “${thread}” to ${project}.` : `Moved the thread to ${project}.`),
     notMoved: (thread: string, why: string) => (thread ? `Could not move “${thread}”: ${why}` : `Could not move the thread: ${why}`),
     notStarted: (why: string) => `Could not start a thread: ${why}`,
+    notOpened: (why: string) => `Could not open Threads: ${why}`,
     notMovableRepos: "It has repos checked out, which belong to its project. Only a thread with no repos moves.",
     notMovableSub: "A sub-thread stays with its coordinator.",
     notMovableSubs: "It has sub-threads; close them first.",
@@ -2196,12 +2199,9 @@ export const l10n = {
   mateThreadsShow: (name: string) => `Show ${name}'s threads`,
   mateThreadsMore: (n: number) => (n === 1 ? "1 more thread" : `${n} more threads`),
   mateThreadsLess: "Show less",
-  elsewhereWaiting: (n: number) => (n === 1 ? "1 thing needs you in another project" : `${n} things need you in other projects`),
   digitShortcut: (mac: boolean, digit: number) => (mac ? `⌘${digit}` : `Ctrl+${digit}`),
   workspaceSettings: "Project settings",
   workspaceNew: "New project…",
-  /** The space list's head and its add menu. */
-  spacesAdd: "Add a project",
   newSpace: {
     folderMessage: (space: string) =>
       `Choose a folder for ${space}, from anywhere on this computer. It moves into ${space}'s folder, and git is set up if it is not a repo yet. A folder of repos becomes ${space} where it is.`,
@@ -2224,29 +2224,13 @@ export const l10n = {
   },
 
   spaceImportNoRepos: (folder: string) => `${folder} has no git repos directly inside it, and is not one itself.`,
-  /** A space's head in the list: it opens its hub, folds its threads, and starts a thread there. */
+  /** The head of the space on screen: it opens its hub, and starts a thread there. */
   spaceOpenHub: (label: string) => `Open ${label}'s folders`,
-  spaceFold: (label: string) => `Hide ${label}'s threads`,
-  spaceUnfold: (label: string) => `Show ${label}'s threads`,
   spaceNewThread: (label: string) => `New thread in ${label}`,
   spaceNewTeammate: (label: string) => `Create team bot in ${label}`,
   spaceNoThreads: "No threads yet",
   spaceThreadsMore: (n: number) => (n === 1 ? "Show 1 more thread" : `Show ${n} more threads`),
   spaceThreadsLess: "Show less",
-  /** The space list's right-click, where no row takes it. */
-  spaceListMenu: {
-    newSpace: "New project…",
-    foldAll: "Fold all projects",
-    unfoldAll: "Open all projects",
-  },
-  /** Space focus ("Only this space"): the strip of space chips just under the Archive. */
-  spaceFocus: {
-    /** Another space's chip: a click (or Cmd+Left / Cmd+Right) moves space focus to it. */
-    focusOn: (label: string) => `Focus on ${label}`,
-    /** Ends space focus: every space back in the list, in its order and fold. */
-    leave: "Leave project focus",
-  },
-  spaceWaiting: (n: number) => (n === 1 ? "1 thing needs you here" : `${n} things need you here`),
   spaceAdd: (label: string) => `Add to ${label}`,
   spaceMore: (label: string) => `More for ${label}`,
   /** The strip over the spaces of every thread and teammate waiting on the operator. */
@@ -2255,10 +2239,6 @@ export const l10n = {
     openHub: "Open folders",
     newThread: "New thread",
     newTeammate: "Create team bot",
-    /** Starts space focus: this space alone in the list, the rest in a fold under the Archive. */
-    only: "Only this project",
-    /** In place of "Only this space" while space focus holds: every space back in the list as it was. */
-    showAll: "Leave project focus",
     repos: "Repositories",
     /** The plugins' pages, each ticked while it shows under this space. */
     mods: "Plugins enabled",

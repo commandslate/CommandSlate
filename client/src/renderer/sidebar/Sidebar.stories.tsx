@@ -41,23 +41,14 @@ import { Sidebar } from "./Sidebar.tsx";
 
 /** The window's left column: the thread list at its starting width and a window's height. */
 const inColumn: Decorator = (Story) => (
-  <div style={{ width: 296, height: 760, display: "flex" }}>
+  <div style={{ width: 356, height: 760, display: "flex" }}>
     <Story />
   </div>
 );
 
-/** Every story starts with Elsewhere folded and out of space focus, as a first run does, whatever another story kept. */
-const elsewhereFolded: Decorator = (Story) => (
-  localStorage.removeItem("cs.elsewhereOpen"), localStorage.removeItem("cs.spaceFocus"),localStorage.removeItem("cs.spacesFolded"), Story()
-);
-
-/** Space focus on Acme, the space on screen, as "Only this space" leaves it. Inside elsewhereFolded, so it runs after the reset. */
-const focusOnAcme: Decorator = (Story) => (localStorage.setItem("cs.spaceFocus", ACME.workspaceDir), Story());
-/** The heads the list draws, by space name. */
-const listedHeads = (canvas: HTMLElement) => [...canvas.querySelectorAll("[data-list='all-spaces'] [data-space]")].map((h) => h.getAttribute("data-space"));
-
-/** Elsewhere kept open, as its bar leaves it. Inside elsewhereFolded, so it runs after the reset. */
-const elsewhereKeptOpen: Decorator = (Story) => (localStorage.setItem("cs.elsewhereOpen", "1"), Story());
+/** The tile of project [name] on the rail, and the place on it that takes a dragged thread. */
+const tileOf = (canvas: HTMLElement, name: string) => canvas.querySelector<HTMLElement>(`[data-rail-space="${name}"] [data-action="rail-space"]`);
+const dropOf = (canvas: HTMLElement, name: string) => tileOf(canvas, name)?.closest("[data-move-to]") ?? null;
 
 /** The threads BotThreads has Scoper start: five open ones and a pinned one. */
 /** Every bot's thread list starts collapsed to its first three. */
@@ -75,7 +66,7 @@ const ALL_ROWS = { sidebarRows: ["team"] };
 const meta = {
   title: "Sidebar/Sidebar",
   component: Sidebar,
-  decorators: [inColumn, elsewhereFolded],
+  decorators: [inColumn],
   parameters: {
     layout: "centered",
     ...mocked({
@@ -89,67 +80,47 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Acme, on screen: its head, its bots (folding under their bar), the
- * threads' filter (Needs you, Working, Pinned; All shows every thread), then
- * its threads (pinned, needs you, working, recent) as Settings > Appearance >
- * Thread rows lays them out. Elsewhere, folded at the foot, counts what waits
- * in the other spaces; open it for their heads and the sidebar's plugins. The
- * Archive is its own fold under it. A head opens its space; hover it for +
- * and …, or right-click it.
+ * The rail with every space, Acme's tile ringed, then Acme: its head, its
+ * bots (folding under their bar) and its threads (working, pinned, needs you,
+ * recent) as Settings > Appearance > Thread rows lays them out. The other
+ * tiles count what waits in their spaces. The Archive is its own fold at the
+ * foot. A tile opens its space; right-click it for the space's menu.
  */
 export const Default: Story = {};
 
-/** More spaces than the column holds, most with no threads read yet. */
+/** Many spaces, most with no threads read yet. */
 export const ManySpaces: Story = {
   parameters: mocked({ store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES }) }),
 };
 
-/** A space mirrored here from another computer carries its mark beside the name, apart from this computer's own. */
+/** A space mirrored here from another computer, on screen, carries its mark beside the name. */
 export const SharedFromAnotherComputer: Story = {
   parameters: mocked({
-    store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES.map((w, i) => (i === 1 ? { ...w, sharedId: "s-1", mirroredFrom: "Studio Mac" } : w)) }),
+    store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES.map((w) => (w.workspaceDir === ACME.workspaceDir ? { ...w, sharedId: "s-1", mirroredFrom: "Studio Mac" } : w)) }),
   }),
 };
 
-/**
- * Space focus ("Only this space" on Acme): Acme alone in the list, every space
- * a chip in the strip just under the Archive. A click on client-portal moves
- * focus to it, Cmd+Left moves it one chip back, then the focused space's menu
- * (Leave space focus) brings every space back in its order.
- */
-export const SpaceFocus: Story = {
-  decorators: [focusOnAcme],
+/** A click on client-portal's tile shows that space alone; Cmd+Left steps to the tile above it, Cmd+1 to the first. */
+export const RailSwitchesSpace: Story = {
   parameters: mocked({ store: () => sidebarStore({ settings: ALL_ROWS, workspaces: MANY_WORKSPACES }) }),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["acme"]));
-    const strip = canvasElement.querySelector("[data-space-focus-fold]")!;
-    const chips = () => [...strip.querySelectorAll("[data-focus-space]")].map((r) => r.getAttribute("data-focus-space"));
-    await expect(chips()).toHaveLength(MANY_WORKSPACES.length);
-    const order = chips();
-    // It sits at the foot, just under the Archive.
-    await expect(strip.previousElementSibling?.querySelector("[data-archive]")).not.toBeNull();
-    await userEvent.click(strip.querySelector<HTMLElement>('[data-focus-space="client-portal"]')!);
-    await waitFor(() => expect(listedHeads(canvasElement)).toEqual(["client-portal"]));
-    await expect(localStorage.getItem("cs.spaceFocus")).toBe(CLIENT.workspaceDir);
+    const listed = () => [...canvasElement.querySelectorAll("[data-space-top]")].map((s) => s.getAttribute("data-space-top"));
+    const order = [...canvasElement.querySelectorAll("[data-rail-space]")].map((t) => t.getAttribute("data-rail-space"));
+    await expect(order).toHaveLength(MANY_WORKSPACES.length);
+    await expect(listed()).toEqual(["acme"]);
+    await userEvent.click(tileOf(canvasElement, "client-portal")!);
+    await waitFor(() => expect(listed()).toEqual(["client-portal"]));
+    await expect(tileOf(canvasElement, "client-portal")!.getAttribute("aria-current")).toBe("true");
     fireEvent.keyDown(document.body, { key: "ArrowLeft", metaKey: true });
-    await waitFor(() => expect(listedHeads(canvasElement)).toEqual([order[order.indexOf("client-portal") - 1]]));
-    // The focused space's menu leaves space focus.
-    const head = canvasElement.querySelector<HTMLElement>("[data-list='all-spaces'] [data-space]")!;
-    const box = head.getBoundingClientRect();
-    fireEvent.contextMenu(head, { clientX: box.left + 20, clientY: box.top + 10 });
-    await userEvent.click(await waitFor(() => document.querySelector<HTMLElement>('[data-action="leave-space-focus"]') ?? Promise.reject(new Error("no menu"))));
-    await waitFor(() => expect(listedHeads(canvasElement)).toHaveLength(MANY_WORKSPACES.length));
-    await expect(canvasElement.querySelector("[data-space-focus-fold]")).toBeNull();
-    await expect(localStorage.getItem("cs.spaceFocus")).toBeNull();
+    await waitFor(() => expect(listed()).toEqual([order[order.indexOf("client-portal") - 1]]));
+    fireEvent.keyDown(document.body, { key: "1", metaKey: true });
+    await waitFor(() => expect(listed()).toEqual([order[0]]));
   },
 };
 
-/** Elsewhere open: the other spaces' heads with what waits there; the Archive's bar under it. */
-export const ElsewhereOpen: Story = { decorators: [elsewhereKeptOpen] };
-
-/** A plugin its agent placed in the sidebar (`placement: "sidebar"`), last in Elsewhere; hover it for Open in deck. */
+/** A plugin its agent placed in the sidebar (`placement: "sidebar"`), last in the list; hover it for Open in deck. */
 export const WithSidebarPlugin: Story = {
-  decorators: [withPluginList, elsewhereKeptOpen],
+  decorators: [withPluginList],
   parameters: mocked({
     store: () => sidebarStore({ settings: ALL_ROWS, status: PLUGINS_STATUS }),
     bridge: { ask: pluginAsks([SIDEBAR_STATUS]) },
@@ -305,19 +276,6 @@ export const BotCoordinatorNested: Story = {
     await expect(group?.querySelector('[data-group="t-bot-index"] [data-thread="t-bot-index-ranker"]')).not.toBeNull();
     await expect(under?.querySelector('[data-thread="t-bot-spike"]')).toBeNull();
     await expect(under?.querySelector(`[data-group-rollup="${BOT_COORDINATOR.id}"]`)?.textContent).toBe("1 needs you");
-  },
-};
-
-/**
- * Elsewhere open: Client's coordinator shows because a sub-thread two
- * levels under it needs you, with the path to that sub-thread nested under
- * it; the waiting count counts the sub-thread, not the coordinator.
- */
-export const ElsewhereNestedWaiting: Story = {
-  decorators: [elsewhereKeptOpen],
-  play: async ({ canvasElement }) => {
-    const client = canvasElement.querySelector('[data-space-section="client-portal"]');
-    await expect(client?.querySelector('[data-group="t-portal-reports"] [data-group="t-portal-reports-api"] [data-thread="t-portal-reports-csv"]')).not.toBeNull();
   },
 };
 
@@ -576,55 +534,42 @@ async function dragOver(canvas: HTMLElement, id: string, target: () => Element |
   return { zone, drop: () => (fire(zone, "drop"), fire(row, "dragend")) };
 }
 
-/** The head of project [name], as the list draws it. */
-const headOf = (canvas: HTMLElement, name: string) => canvas.querySelector(`[data-list='all-spaces'] [data-space="${name}"]`);
+/** The Threads tile picked: the chats with no project are on screen. */
+const homeOnScreen = (threads: typeof HOME_THREADS = HOME_THREADS) => homeStore(threads, true, { settings: ALL_ROWS, workspaceDir: THREADS_HOME.workspaceDir, threads });
 
 /**
- * Threads with no project (home1): the Threads section above every project,
- * its head with its own toolbar (New thread, the fold), and its chats busiest
- * first. No folder and no project name shows.
+ * Threads with no project (home1), from the rail's first tile: a head with
+ * New thread, and the chats busiest first. No folder and no project name shows.
  */
 export const ThreadsSection: Story = {
-  parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
+  parameters: mocked({ store: () => homeOnScreen() }),
   play: async ({ canvasElement }) => {
     const section = await waitFor(() => canvasElement.querySelector("[data-threads-section]") ?? Promise.reject(new Error("no section")));
     await expect(section.textContent).toContain(l10n.projectless.heading);
     const rows = [...section.querySelectorAll("[data-thread]")].map((r) => r.getAttribute("data-thread"));
     await expect(rows).toEqual(expect.arrayContaining(HOME_THREADS.map((t) => t.id)));
     await expect(section.querySelector('[data-action="threads-section-new"]')).not.toBeNull();
-    // Above the projects, and never one of them.
-    await expect(section.compareDocumentPosition(canvasElement.querySelector("[data-list='all-spaces']")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(headOf(canvasElement, THREADS_HOME.name)).toBeNull();
+    // No project shows with them, and the home is never one of the projects.
+    await expect(canvasElement.querySelector("[data-space-top]")).toBeNull();
+    await expect(tileOf(canvasElement, THREADS_HOME.name)).toBeNull();
   },
 };
 
-/** No thread without a project yet: the section says what lands there, and a click starts the first. */
+/** No thread without a project yet: the list says what lands there, and a click starts the first. */
 export const ThreadsSectionEmpty: Story = {
-  parameters: mocked({ store: () => homeStore([], false, { settings: ALL_ROWS }) }),
+  parameters: mocked({ store: () => homeOnScreen([]) }),
   play: async ({ canvasElement }) => {
     const empty = await waitFor(() => canvasElement.querySelector('[data-action="threads-section-empty"]') ?? Promise.reject(new Error("no empty line")));
     await expect(empty.textContent).toBe(l10n.projectless.empty);
   },
 };
 
-/** A chat with no project dragged over a project's head: the head lights and names where it goes. */
+/** A chat with no project dragged over a project's tile: the tile lights and names where it goes. */
 export const ThreadsSectionDragOverProject: Story = {
-  parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
+  parameters: mocked({ store: () => homeOnScreen() }),
   play: async ({ canvasElement }) => {
-    await dragOver(canvasElement, "t-chat-sketch", () => headOf(canvasElement, PERSONAL.name)?.closest("[data-move-to]") ?? null);
+    await dragOver(canvasElement, "t-chat-sketch", () => dropOf(canvasElement, PERSONAL.name));
     const lit = await waitFor(() => canvasElement.querySelector('[data-move-over="move"]') ?? Promise.reject(new Error("not lit")));
-    await expect(lit.textContent).toContain(l10n.projectless.dropHere(PERSONAL.label));
-  },
-};
-
-/** Over a project's rows, not only its head: the whole project is outlined and its head's line names the move. */
-export const ThreadsSectionDragOverProjectRows: Story = {
-  parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
-  play: async ({ canvasElement }) => {
-    // The project's body, under its head: its pages, team and threads.
-    await dragOver(canvasElement, "t-chat-sketch", () => canvasElement.querySelector(`[data-move-to="${PERSONAL.workspaceDir}"] > :last-child`));
-    const lit = await waitFor(() => canvasElement.querySelector('[data-move-over="move"]') ?? Promise.reject(new Error("not lit")));
-    await expect(lit.getAttribute("data-move-to")).toBe(PERSONAL.workspaceDir);
     await expect(lit.textContent).toContain(l10n.projectless.dropHere(PERSONAL.label));
   },
 };
@@ -632,19 +577,19 @@ export const ThreadsSectionDragOverProjectRows: Story = {
 /** A chat that has made nothing yet, dragged over a project: it says why it stays in Threads. */
 export const ThreadsSectionRefusesNothingMade: Story = {
   parameters: mocked({
-    store: () => homeStore(HOME_THREADS.map((t) => (t.id === "t-chat-sketch" ? { ...t, ownFiles: false } : t)), true, { settings: ALL_ROWS }),
+    store: () => homeOnScreen(HOME_THREADS.map((t) => (t.id === "t-chat-sketch" ? { ...t, ownFiles: false } : t))),
   }),
   play: async ({ canvasElement }) => {
-    await dragOver(canvasElement, "t-chat-sketch", () => headOf(canvasElement, PERSONAL.name)?.closest("[data-move-to]") ?? null);
+    await dragOver(canvasElement, "t-chat-sketch", () => dropOf(canvasElement, PERSONAL.name));
     const refused = await waitFor(() => canvasElement.querySelector('[data-move-over="refused"]') ?? Promise.reject(new Error("not refused")));
     await expect(refused.textContent).toContain(l10n.projectless.notMovableEmpty);
   },
 };
 
-/** Let go on the project's head, the thread is asked to move there. */
+/** Let go on the project's tile, the thread is asked to move there. */
 export const ThreadsSectionDropMoves: Story = {
   parameters: mocked({
-    store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }),
+    store: () => homeOnScreen(),
     bridge: {
       ask: {
         moveThreadToSpace: (body) => {
@@ -655,7 +600,7 @@ export const ThreadsSectionDropMoves: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
-    const { drop } = await dragOver(canvasElement, "t-chat-sketch", () => headOf(canvasElement, PERSONAL.name)?.closest("[data-move-to]") ?? null);
+    const { drop } = await dragOver(canvasElement, "t-chat-sketch", () => dropOf(canvasElement, PERSONAL.name));
     drop();
     await waitFor(() =>
       expect((window as { moved?: unknown }).moved).toEqual({ type: "moveThreadToSpace", workspaceDir: THREADS_HOME.workspaceDir, threadId: "t-chat-sketch", toWorkspaceDir: PERSONAL.workspaceDir }),
@@ -663,11 +608,11 @@ export const ThreadsSectionDropMoves: Story = {
   },
 };
 
-/** A project's thread with repos dragged onto Threads: it says why it stays, and nothing is asked. */
+/** A project's thread with repos dragged onto the Threads tile: it says why it stays, and nothing is asked. */
 export const ThreadsSectionRefusesRepos: Story = {
   parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
   play: async ({ canvasElement }) => {
-    await dragOver(canvasElement, THREAD_WORKING.id, () => canvasElement.querySelector("[data-threads-section] [data-move-to]"));
+    await dragOver(canvasElement, THREAD_WORKING.id, () => canvasElement.querySelector('[data-action="rail-threads"]')?.closest("[data-move-to]") ?? null);
     const refused = await waitFor(() => canvasElement.querySelector('[data-move-over="refused"]') ?? Promise.reject(new Error("not refused")));
     await expect(refused.textContent).toContain(l10n.projectless.notMovableRepos);
   },
@@ -691,7 +636,7 @@ async function threadMenu(canvas: HTMLElement, id: string): Promise<Element> {
  */
 export const ThreadsSectionCreateProject: Story = {
   parameters: mocked({
-    store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }),
+    store: () => homeOnScreen(),
     bridge: {
       ask: {
         workspacesRoot: () => ({ type: "workspacesRoot" as const, root: "/Users/sample/Projects", exists: true, custom: false, folders: [] }),

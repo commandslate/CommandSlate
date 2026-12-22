@@ -3,12 +3,9 @@ import { test } from "node:test";
 
 import type { Teammate, ThreadRecord } from "../../engine/wire.ts";
 import {
-  focusFollowing,
-  focusStepped,
-  focusOf,
   idleThreads,
+  spaceStepped,
   spaceWaitCount,
-  splitByFocus,
   mateShown,
   passes,
   reordered,
@@ -19,7 +16,6 @@ import {
   spacesInOrder,
   threadsByMate,
   waitingCount,
-  waitingOnly,
   waits,
   type MateThread,
   type SpaceFilter,
@@ -100,9 +96,7 @@ test("sub-threads nest at any depth, and the roll-up counts every open one under
   assert.deepEqual(tree(lead.subs), [["a", ["a1"]], "b"], "an archived sub-thread leaves the list for the Archive");
   assert.deepEqual(lead.rollup, { total: 3, working: 2, needsYou: 1 });
   assert.equal(waits(lead), true);
-  assert.equal(waitingCount(lead), 1);
-  assert.deepEqual(tree(waitingOnly(lead.subs)), [["a", ["a1"]]], "only the path to what waits");
-});
+  assert.equal(waitingCount(lead), 1);});
 
 test("attempts asked for in a thread share its row, and stand alone once it is closed", () => {
   const tried = { attemptGroup: "ag", attemptRoot: "root" };
@@ -266,43 +260,12 @@ test("a bot's idle threads are the ones it started, each closing with its whole 
   assert.deepEqual(idleThreads(rows, { by: "juno", current: "mineDeep" }), []);
 });
 
-test("space focus holds only while its space is listed and another is there to hide", () => {
-  assert.equal(focusOf("b", ["a", "b", "c"]), "b");
-  assert.equal(focusOf(null, ["a", "b"]), null);
-  // The focused space removed: focus ends.
-  assert.equal(focusOf("gone", ["a", "b"]), null);
-  // One space left: there is nothing to hide, so no fold.
-  assert.equal(focusOf("a", ["a"]), null);
-});
-
-test("space focus shows the focused space alone and hides the rest in the list's order", () => {
-  const spaces = ["a", "b", "c", "d"].map((workspaceDir) => ({ workspaceDir }));
-  const split = splitByFocus(spaces, "c");
-  assert.deepEqual(split.shown.map((s) => s.workspaceDir), ["c"]);
-  assert.deepEqual(split.hidden.map((s) => s.workspaceDir), ["a", "b", "d"]);
-  // Left, every space is shown again in its order.
-  const all = splitByFocus(spaces, null);
-  assert.deepEqual(all.shown.map((s) => s.workspaceDir), ["a", "b", "c", "d"]);
-  assert.deepEqual(all.hidden, []);
-});
-
-test("Cmd+arrow steps space focus through the list, wrapping at either end", () => {
+test("Cmd+arrow steps through the rail's spaces, wrapping at either end", () => {
   const dirs = ["a", "b", "c"];
-  assert.equal(focusStepped("b", dirs, 1), "c");
-  assert.equal(focusStepped("c", dirs, 1), "a");
-  assert.equal(focusStepped("a", dirs, -1), "c");
-  assert.equal(focusStepped("gone", dirs, 1), null);
-});
-
-test("space focus follows a hidden space opened from elsewhere, and holds otherwise", () => {
-  const dirs = ["a", "b", "new"];
-  assert.equal(focusFollowing("a", "new", dirs), "new");
-  assert.equal(focusFollowing("a", "a", dirs), "a");
-  assert.equal(focusFollowing("a", undefined, dirs), "a");
-  // A space the list does not hold (not read yet) leaves focus where it is.
-  assert.equal(focusFollowing("a", "elsewhere", dirs), "a");
-  // Without focus there is nothing to follow.
-  assert.equal(focusFollowing(null, "b", dirs), null);
+  assert.equal(spaceStepped("b", dirs, 1), "c");
+  assert.equal(spaceStepped("c", dirs, 1), "a");
+  assert.equal(spaceStepped("a", dirs, -1), "c");
+  assert.equal(spaceStepped("gone", dirs, 1), null);
 });
 
 test("a space's waiting count counts each waiting teammate, thread and sub-thread", () => {

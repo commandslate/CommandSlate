@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from "react";
 import type { Teammate } from "../../engine/wire.ts";
 import { l10n } from "../l10n.ts";
 import { anyWaking, notSent } from "../chat/_lib/pendingSends.ts";
-import { CAPABILITIES, editTeammate, openSpaceTeammate, popOutTeammate, putBackTeammate, selectTeammate, sendKey, stopTeammate, teammatePopped, useStore } from "../store.ts";
+import { CAPABILITIES, editTeammate,popOutTeammate, putBackTeammate, selectTeammate, sendKey, stopTeammate, teammatePopped, useStore } from "../store.ts";
 import { Face } from "../team/_components/Face.tsx";
 import { RemoveTeammate } from "../team/_components/RemoveTeammate.tsx";
 import { roleWords } from "../team/_lib/draft.ts";
@@ -31,8 +31,6 @@ const TEAMMATE_DRAG = "application/x-cs-teammate";
 /**
  * A teammate in the list: its face, its name, what it is doing, and its light. [onDrag] hears its drag start and end.
  * [closeIdle] counts the idle threads it started (spaceList's idleThreads) and asks to close them; disabled at none.
- * With [workspaceDir] it is another space's: a click opens that space first, and its menu only opens it, for the
- * rest acts on the space on screen.
  */
 export function TeammateRow(props: {
   mate: Teammate;
@@ -40,18 +38,16 @@ export function TeammateRow(props: {
   onDrag?: (id: string | null) => void;
   foldable?: boolean;
   closeIdle?: { count: number; run: () => void };
-  workspaceDir?: string;
 }) {
-  const { mate, workspaceDir } = props;
-  const away = workspaceDir !== undefined;
-  const open = () => (workspaceDir ? openSpaceTeammate(workspaceDir, mate.id) : selectTeammate(mate.id));
+  const { mate } = props;
+  const open = () => selectTeammate(mate.id);
   const light = LIGHT[mate.state];
   const popped = useStore((s) => teammatePopped(s, mate.id));
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [removing, setRemoving] = useState(false);
   const pluginItems = usePluginMenuItems("teammate", menuAt ? { kind: "teammate", id: mate.id, name: mate.name } : null);
   const canWrite = useStore((s) => s.status?.capabilities?.includes("teamw1") ?? false);
-  const dragOut = useDragOut({ teammate: mate.id, workspaceDir });
+  const dragOut = useDragOut({ teammate: mate.id });
   const roleName = mate.role ? roleWords(mate.role).name : undefined;
   // The model it runs on, the agent's default when none is picked; the agent's name joins it in the tooltip.
   const provider = useProvider(mate.provider);
@@ -77,8 +73,7 @@ export function TeammateRow(props: {
         onContextMenu={(e) => (e.preventDefault(), setMenuAt({ x: e.clientX, y: e.clientY }))}
         draggable
         onDragStart={(e) => {
-          // Only the space on screen's bots reorder; another's still pops out when let go outside the window.
-          if (!away) e.dataTransfer.setData(TEAMMATE_DRAG, mate.id);
+          e.dataTransfer.setData(TEAMMATE_DRAG, mate.id);
           e.dataTransfer.effectAllowed = "move";
           dragOut.start(e);
           props.onDrag?.(mate.id);
@@ -127,12 +122,12 @@ export function TeammateRow(props: {
               {l10n.teammateMenu.open}
             </MenuItem>
           )}
-          {!away && mate.state === "working" && (
+          {mate.state === "working" && (
             <MenuItem icon={<Square size={ICON} />} data-action="stop-teammate" onClick={() => void stopTeammate(mate.id)}>
               {l10n.teammateMenu.stop}
             </MenuItem>
           )}
-          {!away && CAPABILITIES.windows && (
+          {CAPABILITIES.windows && (
             <MenuItem
               icon={popped ? <Undo2 size={ICON} /> : <ExternalLink size={ICON} />}
               data-action={popped ? "put-back" : "pop-out"}
@@ -152,7 +147,7 @@ export function TeammateRow(props: {
               {l10n.spaceMenu.closeIdle(props.closeIdle.count)}
             </MenuItem>
           )}
-          {!away && canWrite && (
+          {canWrite && (
             <>
               <MenuSeparator />
               {/* The form opens in the Team page, on this teammate; a popped one is edited in its own window. */}

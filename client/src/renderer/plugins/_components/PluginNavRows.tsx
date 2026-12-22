@@ -1,9 +1,8 @@
 // The thread list's rows for installed plugins' pages: each page that asks for
 // one, with its mark (a glyph drawn as the app's own, else its icon) and the
 // count its plugin last gave; under a space, the marks it gave for that space's
-// dir ([spaceDir]: the trackers it shows there). Under a space ([space]), only the pages shown
-// there; a page opens on that space, so another space's row opens the space
-// first ([onOpen]).
+// dir ([spaceDir]: the trackers it shows there). Under a space ([space]), only
+// the pages shown there.
 import { useMemo } from "react";
 
 import type { PluginPageSpec } from "../../../shared/plugins.ts";
@@ -40,25 +39,23 @@ export function useSpacePageSwitches(space: string): { page: NavPage; shown: boo
   return useMemo(() => all.map((page) => ({ page, shown: pluginPageShownIn(hidden, page.plugin, page.page.id, space) })), [all, hidden, space]);
 }
 
-export function PluginNavRows(props: { space?: string; spaceDir?: string; onScreen?: boolean; onOpen?: (target: NavPage["target"]) => void }) {
+export function PluginNavRows(props: { space?: string; spaceDir?: string }) {
   const view = useStore((s) => s.view);
   const counts = usePlugins((s) => s.counts);
   const marks = usePlugins((s) => s.marks);
   const pages = useNavPages(props.space);
-  // A plugin counts for the space on screen, and with a space named for any space's row.
-  const onScreen = props.onScreen ?? true;
   return (
     <>
       {pages.map(({ plugin, page, target }) => (
         <NavRow
           key={target}
-          current={onScreen && view === target}
+          current={view === target}
           icon={page.glyph ? <GlyphMark glyph={page.glyph} /> : page.icon ? <PluginIcon icon={page.icon} size={16} /> : undefined}
           // A space's own count when its plugin gave one, else the on-screen space's.
-          count={(props.spaceDir ? counts[marksKey(surfaceKey(plugin, page.id), props.spaceDir)] : undefined) ?? (onScreen ? counts[surfaceKey(plugin, page.id)] : undefined)}
+          count={(props.spaceDir ? counts[marksKey(surfaceKey(plugin, page.id), props.spaceDir)] : undefined) ?? counts[surfaceKey(plugin, page.id)]}
           trail={props.spaceDir ? marks[marksKey(surfaceKey(plugin, page.id), props.spaceDir)]?.map((m) => <span key={m.image} title={m.name}><Mark mark={m} plugin={plugin} /></span>) : undefined}
           data-action={`page-${plugin}-${page.id}`}
-          onClick={() => (props.onOpen ? props.onOpen(target) : showView(target))}
+          onClick={() => showView(target)}
         >
           {page.title}
         </NavRow>

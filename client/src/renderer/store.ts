@@ -136,9 +136,11 @@ export type PermissionOutcome = "allowed" | "declined" | "skipped" | "notNeeded"
 export type View = "thread" | "projects" | "team" | `plugin:${string}/${string}`;
 
 export type PanelName = "sidebar" | "dock" | "terminal" | "terminalList" | "runTools";
+/** The space rail's width (SpaceRail.module.scss), which the sidebar holds beside its list. */
+const SPACE_RAIL_WIDTH = 60;
 /** How small and large a drag may make each panel, and where it starts. */
 export const PANEL_LIMITS: Record<PanelName, { min: number; max: number; initial: number }> = {
-  sidebar: { min: 240, max: 520, initial: 296 },
+  sidebar: { min: 240 + SPACE_RAIL_WIDTH, max: 520 + SPACE_RAIL_WIDTH, initial: 296 + SPACE_RAIL_WIDTH },
   // No fixed cap worth having: the window bounds it (panelRoom leaves the chat its CHAT_FLOOR), so on an ultrawide it can take most of the screen.
   dock: { min: 300, max: 8000, initial: 420 },
   terminal: { min: 120, max: 700, initial: 300 },
@@ -152,7 +154,7 @@ export const PANEL_LIMITS: Record<PanelName, { min: number; max: number; initial
  * the other keeps its full width. Below these the window is too small for
  * all three columns, and folding the thread list is the way to room.
  */
-export const SIDEBAR_SQUEEZED = 200;
+export const SIDEBAR_SQUEEZED = 200 + SPACE_RAIL_WIDTH;
 export const DECK_SQUEEZED = 240;
 
 /** A side panel that opens over the view, rather than beside it, in a window with no room to dock it. */
@@ -6168,6 +6170,16 @@ async function ensureThreadsHome(): Promise<string> {
   const { workspaceDir } = await ask({ type: "ensureThreadsHome" }, "threadsHome");
   await loadWorkspaces();
   return workspaceDir;
+}
+
+/** Opens the threads with no project, on none of them: the home is no project, so it has no hub to show. */
+export async function openThreadsHome(): Promise<void> {
+  try {
+    selectWorkspace(await ensureThreadsHome());
+    set({ view: "thread" });
+  } catch (e) {
+    notify("error", [l10n.projectless.notOpened(failureReason(e))]);
+  }
 }
 
 /**

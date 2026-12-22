@@ -6,9 +6,9 @@
 // committed) by a small cast of made-up authors, so the graph reads as a team's
 // month and not a single commit.
 //
-// spaces.png: the Projects hub with all five spaces in the sidebar, each a
-// section with its threads, some with their Bots folded away, and one space's
-// right-click menu open on its head. picker.png: the New space dialog with a space's projects
+// spaces.png: the Projects hub with all five spaces on the sidebar's rail, the
+// open one's bots and threads beside it, and another space's right-click menu
+// open on its tile. picker.png: the New space dialog with a space's projects
 // laid out, about to open. hub.png: the Projects hub with Source Control in
 // the deck beside it, the graph open. team.png: the Scoper teammate that
 // space starts with, having turned a rough idea into a thread it proposes, its card
@@ -16,8 +16,8 @@
 // at its Theme group, every theme's light and dark halves and the scenes.
 //
 // No agent is needed for the pictures. Short threads in every space, taking turns
-// on Claude (Haiku), Codex, Grok and Antigravity (two to five each), give the hub's rows their counts and every section of the
-// sidebar its rows; CS_STILLS_THREADS=0 leaves them out and makes the run free. Handsfree and at 2x, as website.spec.ts is.
+// on Claude (Haiku), Codex, Grok and Antigravity (two to five each), give the hub's rows their counts and every space's
+// list its rows; CS_STILLS_THREADS=0 leaves them out and makes the run free. Handsfree and at 2x, as website.spec.ts is.
 // Writes spaces.png, picker.png, hub.png, team.png and themes.png to e2e/.out/stills/.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -189,7 +189,7 @@ const SPACES: SpacePlan[] = [
 ];
 
 /**
- * Quick threads in every space, so each section of the sidebar reads as work under way and not "No threads yet":
+ * Quick threads in every space, so each space's list reads as work under way and not "No threads yet":
  * each one a title in the sidebar and a count on its project's row. The hub's space goes last, so it is the one left open.
  */
 const QUICK: { space: string; repo: string; title: string }[] = [
@@ -212,9 +212,7 @@ const QUICK: { space: string; repo: string; title: string }[] = [
   { space: "Orbital Labs", repo: "ground-station", title: "Doppler shift on fast passes" },
 ];
 
-/** The spaces whose Bots fold is shut in the pictures, so some sections show only their threads. */
-const BOTS_FOLDED = ["Atlas Maps", "Ledger", "Starfall"];
-/** The space whose head is right-clicked in spaces.png, its menu open. */
+/** The space whose tile is right-clicked in spaces.png, its menu open. */
 const MENU_SPACE = "Field Notes";
 
 /** Writes [files] under [root]. */
@@ -292,15 +290,12 @@ test("spaces stills", async () => {
     writeFileSync(join(STILLS, `${name}.png`), bytes);
     await page.evaluate(() => document.querySelector("[data-stills-lights]")?.remove());
   };
-  /** The space on screen: its section's head in the sidebar, marked current. */
+  /** The space on screen: its head in the sidebar, marked current. */
   const currentSpace = page.locator("aside [data-space][aria-current=true]");
   /** The open space's head: its Projects hub, out of any thread. */
   const toHub = () => currentSpace.locator("[data-action=open-space]").click();
-  /** A space's head in the sidebar, by its name. */
-  const headIn = (label: string) => page.locator("[data-space]").filter({ has: page.locator("[data-action=open-space]", { hasText: label }) });
-  const headOf = (label: string) => page.locator("aside").locator(headIn(label));
-  /** A space's whole section in the sidebar, its head, bots and threads (`has` reads inside the section, so no `aside`). */
-  const sectionOf = (label: string) => page.locator("aside section").filter({ has: headIn(label) });
+  /** A space's tile on the sidebar's rail, by its name; its label goes on to say what waits there. */
+  const tileOf = (label: string) => page.locator(`aside [data-action=rail-space][aria-label^="${label}"]`);
   /**
    * New space, in its dialog: Open folder answers with the space's folder, and the confirm screen lists its repos, named over the folder's name.
    * The harness answers every folder pick with CS_DESKTOP_PICK (the scratch folder), ahead of the dialog, so that is what changes.
@@ -310,7 +305,7 @@ test("spaces stills", async () => {
     await slate.app.evaluate((_electron, path) => {
       process.env.CS_DESKTOP_PICK = path;
     }, folder);
-    // The title bar's New space: always there, where the + at Elsewhere shows only once another space exists.
+    // The + at the rail's end.
     await page.locator("[data-action=new-space]").click();
     await page.locator("[role=dialog] [data-action=space-from-folders]").click();
     await nameNewSpace(page, space.label);
@@ -345,8 +340,8 @@ test("spaces stills", async () => {
       await expect(currentSpace).toContainText(space.label, { timeout: 30_000 });
     }
 
-    // The space onboarding made is removed, so the sidebar lists only the five. Every space is a section of the sidebar.
-    const spare = page.locator("aside [data-space]").filter({ hasNotText: new RegExp(SPACES.map((s) => s.label).join("|")) });
+    // The space onboarding made is removed, so the rail holds only the five.
+    const spare = page.locator(`aside [data-action=rail-space]${SPACES.map((s) => `:not([aria-label^="${s.label}"])`).join("")}`);
     while ((await spare.count()) > 0) {
       await spare.first().click({ button: "right" });
       await page.locator("[data-panel=space-menu] [data-action=remove-workspace]").click();
@@ -354,9 +349,10 @@ test("spaces stills", async () => {
       await expect(spare).toHaveCount(0, { timeout: 15_000 });
     }
     await expect(currentSpace).toContainText(SPACES[0]!.label);
-    // A first run with no space opens on a new chat with no project (App.tsx). Never written in, it would sit
-    // atop the sidebar as "New thread" in every still: deleted through its row's menu, as a person would.
+    // A first run with no space opens on a new chat with no project (App.tsx). Never written in, it is
+    // deleted through its row's menu on the Threads tile, as a person would.
     for (const empty of slate.threadsOnDisk().filter((t) => t.provisionalTitle === true && t.lastActiveAt === t.createdAt)) {
+      await page.locator("[data-action=rail-threads]").click();
       await page.locator(`[data-thread="${empty.id}"]`).filter({ visible: true }).first().click({ button: "right" });
       await page.locator("[data-action=delete-thread]").click();
       await page.locator("[role=dialog] [data-action=confirm]").click();
@@ -368,10 +364,10 @@ test("spaces stills", async () => {
       // which the handsfree app is not). The brief leads with the title the thread is named for.
       const working = page.locator("[data-part=turn-status][data-working]");
       /** Each thread started, by its row's id, with the title it is meant to read. */
-      const named: { id: string; title: string }[] = [];
+      const named: { id: string; title: string; space: string }[] = [];
       for (const [i, quick] of QUICK.entries()) {
-        // Into the thread's space by its head in the sidebar, which opens that space's hub.
-        await headOf(quick.space).locator("[data-action=open-space]").click();
+        // Into the thread's space by its tile on the rail, then its hub.
+        await tileOf(quick.space).click();
         await expect(currentSpace).toContainText(quick.space, { timeout: 15_000 });
         await toHub();
         const row = page.locator(`[data-project-row="${quick.repo}"]`);
@@ -387,12 +383,13 @@ test("spaces stills", async () => {
         await expect(working).toHaveCount(0, { timeout: 120_000 });
         const open = page.locator("aside [data-thread][aria-current=true]").first();
         await shows(open, 15_000);
-        named.push({ id: (await open.getAttribute("data-thread"))!, title: quick.title });
+        named.push({ id: (await open.getAttribute("data-thread"))!, title: quick.title, space: quick.space });
       }
       // Each thread's own title, as a person renames a row (double-click, type, Enter): the model sometimes names it
       // for the whole brief or a single word, and late, so this waits until every thread has had its name.
       await page.waitForTimeout(5_000);
-      for (const { id, title } of named) {
+      for (const { id, title, space } of named) {
+        await tileOf(space).click();
         const row = page.locator(`aside [data-thread="${id}"]`).first();
         await row.scrollIntoViewIfNeeded();
         // Kept only when named for the title alone: a name that runs on into the brief ("… For now reply…") holds it too.
@@ -409,32 +406,18 @@ test("spaces stills", async () => {
     }
 
     // Back on the hub of Orbital Labs, the threads' chats shut.
-    await headOf(SPACES[0]!.label).locator("[data-action=open-space]").click();
+    await tileOf(SPACES[0]!.label).click();
     await expect(currentSpace).toContainText(SPACES[0]!.label, { timeout: 15_000 });
     await toHub();
     await shows(page.locator(`[data-project-row="${MISSION_CONTROL.name}"]`), 15_000);
-    // Some spaces' Bots folded away, so those sections show only their threads.
-    for (const label of BOTS_FOLDED) {
-      const fold = sectionOf(label).locator("[data-action=team-fold][aria-expanded=true]");
-      if (await fold.count()) await fold.first().click();
-      await expect(sectionOf(label).locator("[data-action=team-fold]").first()).toHaveAttribute("aria-expanded", "false");
-    }
-    // The sidebar back at its top, so the first spaces lead the picture.
-    await page.locator("aside [data-list=all-spaces]").evaluate((el) => {
-      let box: HTMLElement | null = el.parentElement;
-      while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
-      box?.scrollTo(0, 0);
-    });
     // A request typed and ready, in place of the box's own typed-out examples, on Codex.
     await pickModel(page, "codex");
     await page.locator("[data-action=idea]").first().fill(IDEA);
     await page.mouse.move(1, 899);
 
-    // spaces: every space in the sidebar beside the hub, one space's right-click menu open on its head.
+    // spaces: every space on the rail beside the hub, one space's right-click menu open on its tile.
     await page.waitForTimeout(800);
-    const menuHead = headOf(MENU_SPACE);
-    const box = (await menuHead.boundingBox())!;
-    await page.mouse.click(box.x + box.width * 0.45, box.y + box.height / 2, { button: "right" });
+    await tileOf(MENU_SPACE).click({ button: "right" });
     await shows(page.locator("[data-panel=space-menu]"), 10_000);
     // Off the menu, so no item is lit as pointed at.
     await page.mouse.move(1, 899);
@@ -452,14 +435,6 @@ test("spaces stills", async () => {
       if (await fold.count()) await fold.first().click({ timeout: 2_000 });
       await expect(dock).toHaveAttribute("data-open", { timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
-    // The sidebar scrolled down to the open space, so this picture shows Orbital Labs' own bots and threads. The list
-    // ends too soon under it to bring Orbital Labs to the top (a row of the space above would peek out under its sticky
-    // head), so Ledger, the space above, leads, whole, with Orbital Labs under it.
-    await sectionOf("Ledger").evaluate((el) => {
-      let box: HTMLElement | null = el.parentElement;
-      while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
-      if (box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    });
     await page.waitForTimeout(3_000);
     // Off the graph, so no row's card hangs over the hub.
     await page.mouse.move(1, 899);
@@ -470,7 +445,6 @@ test("spaces stills", async () => {
       // team: the Scoper every new space starts with (the sidebar's Team row is on in the settings
       // above), turning a rough idea into a thread it proposes, its card above the composer waiting
       // for Start.
-      // The open space's own Scoper: every space is a section of the sidebar, each with its Scoper.
       const scoper = page.locator("aside section[data-space-top] [data-teammate]").filter({ hasText: "Scoper" }).first();
       await shows(scoper, 20_000);
       await scoper.click();

@@ -31,11 +31,8 @@ function keptExpanded(): Set<string> {
  * opens the list out in place to every one of them, and Show less to close it
  * again; which bots are opened out is kept across launches.
  */
-export function MateThreads(props: { mateId: string; rows: MateThread[]; folded?: boolean; workspaceDir?: string }) {
-  // Another space's bot ([workspaceDir]): its threads open that space first, and none of them is the one open.
-  const { workspaceDir } = props;
-  const onScreen = workspaceDir === undefined;
-  const current = useStore((s) => (onScreen && s.view === "thread" ? s.threadId : null));
+export function MateThreads(props: { mateId: string; rows: MateThread[]; folded?: boolean }) {
+  const current = useStore((s) => (s.view === "thread" ? s.threadId : null));
   const live = useStore((s) => s.threadRows);
   const [expanded, setExpanded] = useState(() => keptExpanded().has(props.mateId));
   const expand = (next: boolean) => {
@@ -57,13 +54,11 @@ export function MateThreads(props: { mateId: string; rows: MateThread[]; folded?
             thread={thread}
             current={[thread, ...(row.asked ?? []).map((a) => a.thread)].some((t) => t.id === current)}
             live={live[thread.id]?.working ?? false}
-            workspaceDir={workspaceDir}
-            onScreen={onScreen}
             {...heldBy({ ...row, thread, subs })}
           />
           {subs.length > 0 && (
             <div className={styles.nested}>
-              <SubThreads parent={thread.id} subs={subs} workspaceDir={workspaceDir} onScreen={onScreen} />
+              <SubThreads parent={thread.id} subs={subs} />
             </div>
           )}
         </div>

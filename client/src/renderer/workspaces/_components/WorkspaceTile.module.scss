@@ -4,7 +4,7 @@
   flex: none;
   width: var(--tile);
   height: var(--tile);
-  border-radius: var(--cs-radius-sm);
+  border-radius: var(--tile-radius, var(--cs-radius-sm));
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -12,9 +12,17 @@
   background: transparent;
 }
 
-/* Everything under the title row, straight on the window's ground (App.module.scss). */
+/* Under the title row: the space rail, then the list of the space on screen. */
+.columns {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* The list, straight on the window's ground (App.module.scss). */
 .card {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -46,57 +54,8 @@
   }
 }
 
-/* Each space set off from the one above by a gap alone, no rule, as a project list does. */
-/* A space's head drags the space; another space's head dragged over it draws a
-   2px accent line on the side it would land, half the gap out. */
 .space {
-  position: relative;
   padding-top: var(--cs-space-xs);
-
-  &[data-drop]::after {
-    content: "";
-    position: absolute;
-    left: calc(var(--cs-row-inset, 6px) + 4px);
-    right: calc(var(--cs-row-inset, 6px) + 4px);
-    height: 2px;
-    border-radius: 1px;
-    background: var(--cs-accent);
-    pointer-events: none;
-    z-index: 3;
-  }
-
-  &[data-drop="before"]::after {
-    top: calc(var(--cs-space-sm) / -2 - 1px);
-  }
-
-  &[data-drop="after"]::after {
-    bottom: calc(var(--cs-space-sm) / -2 - 1px);
-  }
-
-  /* The first and last spaces' lines stay inside the list, where the scroll would clip them. */
-  &:first-of-type[data-drop="before"]::after {
-    top: 0;
-  }
-
-  &:last-of-type[data-drop="after"]::after {
-    bottom: 0;
-  }
-}
-
-.space + .space {
-  margin-top: var(--cs-space-sm);
-}
-
-/* Holds the scroll so a right-click on its empty part reaches the list's menu; it takes the scroll's room. */
-.listArea {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-
-  > * {
-    flex: 1;
-  }
 }
 
 /* A space's mod pages, first under its head, on the nav rows' own inset. */
@@ -107,12 +66,6 @@
 .spacePages {
   display: flex;
   flex-direction: column;
-}
-
-/* What a space holds, stepped in under its head so each space reads as its
-   own group rather than one long list: the rows start under the space's name. */
-.spaceInner {
-  padding-left: 12px;
 }
 
 /* The operator's own groups (GroupFold), between the pinned threads and the rest, a little apart from both. */
@@ -165,9 +118,8 @@
   }
 }
 
-/* A space's head stays at the scroll's top while its own rows pass under it;
-   the next space's head pushes it off. On the list's ground, so rows do not
-   show through it. */
+/* A space's head stays at the scroll's top while its rows pass under it, on
+   the list's ground, so rows do not show through it. */
 /* No band of its own at rest, so it reads as part of the list; painted only
    while stuck, to hide the rows scrolling under it. */
 .stickyHead {
