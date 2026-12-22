@@ -1,0 +1,120 @@
+.window {
+  width: 176px;
+  height: 112px;
+  margin-bottom: var(--cs-space-sm);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--cs-surface-raised);
+  box-shadow:
+    0 0 0 1px var(--cs-border),
+    0 14px 32px -14px color-mix(in srgb, var(--cs-accent-solid) 45%, transparent);
+
+  svg {
+    display: block;
+  }
+}
+
+.bar {
+  fill: color-mix(in srgb, var(--cs-text-primary) 7%, transparent);
+}
+
+.reload {
+  fill: none;
+  stroke: var(--cs-text-tertiary);
+  stroke-width: 1.5;
+}
+
+.field {
+  fill: color-mix(in srgb, var(--cs-text-primary) 9%, transparent);
+}
+
+/* At rest the page is in. It plays three times and stops there, so it never nags beside a chat. */
+.address,
+.load,
+.block {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: 5s ease-out 3;
+}
+
+.address {
+  fill: var(--cs-text-secondary);
+  animation-name: type;
+}
+
+.load {
+  fill: var(--cs-accent);
+  opacity: 0;
+  animation-name: load;
+}
+
+.block {
+  fill: color-mix(in srgb, var(--cs-text-primary) 12%, transparent);
+  animation-name: come-in;
+
+  &:nth-last-child(3) {
+    animation-delay: 90ms;
+  }
+
+  &:nth-last-child(2) {
+    animation-delay: 180ms;
+  }
+
+  &:nth-last-child(1) {
+    animation-delay: 270ms;
+  }
+}
+
+.hero {
+  fill: color-mix(in srgb, var(--cs-accent) 45%, transparent);
+}
+
+@keyframes type {
+  5%,
+  12% {
+    transform: scaleX(0);
+    animation-timing-function: steps(14);
+  }
+
+  34% {
+    transform: none;
+  }
+}
+
+@keyframes load {
+  0%,
+  36% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+
+  52% {
+    opacity: 1;
+    transform: none;
+  }
+
+  58% {
+    opacity: 0;
+  }
+}
+
+@keyframes come-in {
+  5%,
+  50% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .address,
+  .load,
+  .block {
+    animation: none;
+  }
+}

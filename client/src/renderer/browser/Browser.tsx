@@ -2,7 +2,6 @@
 // server the agent just started or the docs it cites. The page is an Electron
 // <webview>: its own process and its own cookie jar, with no way to reach this
 // window or the engine.
-import { Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { l10n } from "../l10n.ts";
@@ -26,6 +25,7 @@ import {
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { AddressBar } from "./_components/AddressBar.tsx";
 import { AgentOverlay } from "./_components/AgentOverlay.tsx";
+import { BlankPage } from "./_components/BlankPage.tsx";
 import { isThreadOwner, toUrl } from "./_lib/address.ts";
 import { frameCapFor, frameCapScript } from "./_lib/frameCap.ts";
 import { activeTab, type BrowserTab } from "./_lib/tabs.ts";
@@ -240,7 +240,7 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
           )}
         </div>
       ) : (
-        <EmptyState icon={Globe} headline={l10n.browserEmpty} data-empty="browser">
+        <EmptyState art={<BlankPage />} headline={l10n.browserEmpty} data-empty="browser">
           {l10n.browserEmptyBody}
         </EmptyState>
       )}
