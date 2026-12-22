@@ -7740,9 +7740,11 @@ function changeDeck(deck: Layout): void {
 /**
  * The room a drag leaves the chat beside docked panels. The panels stay docked
  * however narrow the window gets (they never fold over the view by width), so
- * this only caps how wide a drag may make one.
+ * this only caps how wide a drag may make one. It is also the chat's room in
+ * the window's least width (`minWindowWidth`): were a drag allowed to leave
+ * less, the window would grow under the pointer to make it up.
  */
-export const CHAT_FLOOR = 280;
+export const CHAT_FLOOR = 360;
 /** What a flyover leaves of the view beside it, to see what it is over and click to close it; as wide as macOS's traffic lights' inset (`$lights-inset`), so a deck flyover's tabs never run under them. */
 const FLYOVER_GAP = 92;
 
@@ -8498,10 +8500,8 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** The chat's least room beside the docked panels, as the window's own floor (`WINDOW_FLOOR` in main). */
-const CHAT_LEAST = 360;
-/** The narrowest the window may be with the panels docked now: theirs and the chat's room, so none runs off its edge. */
-export const minWindowWidth = (s: State): number => (sidebarDocked(s) ? s.sizes.sidebar : 0) + deckTakes(s) + CHAT_LEAST;
+/** The narrowest the window may be with the panels docked now: theirs and the chat's room (as the window's own floor, `WINDOW_FLOOR` in main), so none runs off its edge. */
+export const minWindowWidth = (s: State): number => (sidebarDocked(s) ? s.sizes.sidebar : 0) + deckTakes(s) + CHAT_FLOOR;
 
 if (typeof window !== "undefined") {
   let sent = 0;
