@@ -101,6 +101,8 @@ export function resetValues<K extends string>(keys: readonly K[]): Record<K, nul
 export const PAGE_ALIASES: Readonly<Record<string, string>> = {
   appearance: "general",
   "general#notifications": "notifications",
+  "general#threadRows": "sidebar#threadRows",
+  "general#subThreadRows": "sidebar#subThreadRows",
   threads: "agents#threads",
   permissions: "agents#permissions",
   integrations: "connections#integrations",

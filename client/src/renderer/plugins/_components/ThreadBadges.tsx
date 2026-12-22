@@ -1,5 +1,5 @@
 // What the running plugins put on a thread's row (badges.set), drawn as the
-// row's Ticket part wherever Settings > Appearance > Thread rows places it:
+// row's Ticket part wherever Settings > Sidebar > Thread rows places it:
 // one chip a plugin, its mark or icon, its key in bold, and its status's dot.
 // The reminder text and the status's name are in the chip's tooltip.
 import { PluginIcon } from "../_lib/iconSpec.tsx";

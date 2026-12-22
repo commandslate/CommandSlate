@@ -1,6 +1,6 @@
 // How a thread row is laid out: which parts it shows, on which line, at
 // which side of it and in what order, and how tightly the rows pack. Stored
-// as the `threadRows` setting; Settings > Appearance edits it.
+// as the `threadRows` setting; Settings > Sidebar edits it.
 import { copiedLines, lineParts, sameLines, storedLines, type FixedLines, type PartLine } from "../lib/partLayout.ts";
 import { useStore } from "../store.ts";
 
