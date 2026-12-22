@@ -1,12 +1,13 @@
-/* Low in the empty chat, so it reads with the composer under it, not lost at the top. */
 .greeting {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: safe center;
+  margin-block: auto;
+  min-block-size: 100%;
   gap: var(--cs-space-sm);
-  padding-top: 14vh;
   text-align: center;
-  animation: rise 360ms ease-out both;
+  overflow-wrap: anywhere;
 }
 
 .hello {
@@ -22,160 +23,135 @@
   color: var(--cs-text-secondary);
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-/* The brand's pane, so its sky and slate keep their own colours in every theme. */
-.pane {
-  --sky-top: #3d5a8c;
-  --sky-foot: #f3b48a;
-  --orb: #ffe0a3;
-  --orb-y: 58px;
+.globe {
+  --sky: #7568ac, #ffaaa0 34%, #ffdf9d 52%;
+  --ridge: #c88193;
+  --snow: #fff0df;
+  --shade: #d3bada;
+  --pine: #39375c;
 
   position: relative;
-  width: 176px;
-  height: 112px;
-  margin-bottom: var(--cs-space-md);
-  overflow: hidden;
-  border-radius: var(--cs-radius-xxl);
-  background: linear-gradient(var(--sky-top), var(--sky-foot) 75%);
-  box-shadow: 0 0 0 1px var(--cs-border);
-
-  /* The title bar, plain as the mark's is. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 1;
-    height: 14px;
-    background: #2b3036;
-    border-bottom: 1px solid rgb(0 0 0 / 40%);
-  }
-
-  svg {
-    display: block;
-  }
+  inline-size: min(176px, 100%);
+  aspect-ratio: 1 / 1.04;
+  margin-block-end: var(--cs-space-md);
 
   &[data-sky="afternoon"] {
-    --sky-top: #3f86c9;
-    --sky-foot: #b9dcf0;
-    --orb: #fff1c4;
-    --orb-y: 40px;
+    --sky: #2376c7, #82d7ff 36%, #fffdeb 60%;
+    --ridge: #568ec3;
+    --snow: #f5fcff;
+    --shade: #a4d6ed;
+    --pine: #12516a;
   }
 
   &[data-sky="evening"] {
-    --sky-top: #10142b;
-    --sky-foot: #3a3f73;
-    --orb: #e8ecf6;
-    --orb-y: 42px;
+    --sky: #111736, #293675 38%, #b18cd9 60%;
+    --ridge: #484989;
+    --snow: #cbdeff;
+    --shade: #809bd6;
+    --pine: #14254b;
   }
 }
 
-.orb {
-  fill: var(--orb);
-  transform: translate(118px, var(--orb-y));
-  animation: orb-up 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
+.glass {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(var(--sky));
+  box-shadow: 0 0 0 1px #aedbff80, 0 0 34px #70cfff20;
 
-.halo {
-  filter: blur(7px);
-  opacity: 0.35;
-  animation: breathe 5s ease-in-out infinite alternate;
-}
-
-.star {
-  fill: #fff;
-  opacity: 0.85;
-  animation: twinkle 2.6s ease-in-out infinite alternate;
-
-  &:nth-child(2n) {
-    animation-delay: -1.1s;
+  svg {
+    display: block;
+    inline-size: 100%;
   }
 
-  &:nth-child(3n) {
-    animation-delay: -1.9s;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(ellipse 38% 24% at 36% 16%, #ffffff52, transparent),
+      radial-gradient(circle, transparent 58%, #13366a55 66%, #dbfcff99 70%);
+    box-shadow: inset 2px 2px 3px #fff9, inset -3px -4px 6px #d4faff80;
   }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    border-block-start-color: #fffd;
+    transform: rotate(-38deg);
+    clip-path: inset(0 36% 50% 23%);
+    z-index: 1;
+  }
+}
+
+.sun {
+  fill: #fffbd6;
+  filter: drop-shadow(0 0 10px #ffda77);
 }
 
 .cloud {
-  fill: #fff;
-  opacity: 0.6;
-  animation: drift 14s ease-in-out infinite alternate;
-
-  & + & {
-    opacity: 0.4;
-    animation-duration: 20s;
-    animation-direction: alternate-reverse;
-  }
+  fill: #fff9;
 }
 
-.far {
-  fill: #4a525d;
+.light {
+  fill: #ffde84;
+  filter: drop-shadow(0 0 4px #ff9b34);
 }
 
-.near {
-  fill: #1b1d20;
-}
-
-.edge {
-  stroke: #d3dae1;
-  stroke-opacity: 0.6;
-}
-
-.chevron {
+.aurora {
   fill: none;
-  stroke: #fff;
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke: #50ffd5;
+  stroke-width: 13;
+  filter: blur(9px);
+  opacity: 0.68;
 }
 
-.cursor {
-  fill: #fff;
-  animation: blink 1.2s step-end infinite;
+.flakes::after,
+.flakes::before {
+  content: "";
+  position: absolute;
+  inset: -70px -10px 0;
+  background:
+    radial-gradient(circle at 10% 23%, white 1px, transparent 1.6px),
+    radial-gradient(circle at 60% 65%, white 0.7px, transparent 1.3px),
+    radial-gradient(circle at 85% 38%, white 1.4px, transparent 2px);
+  background-size: 64px 64px;
+  animation: snow 9s linear infinite;
 }
 
-@keyframes orb-up {
-  from {
-    transform: translate(118px, 100px);
-  }
+.flakes::before {
+  inset-inline-start: -32px;
+  opacity: 0.6;
+  animation-duration: 6s;
+  animation-delay: -3s;
 }
 
-@keyframes breathe {
-  to {
-    opacity: 0.6;
-  }
-}
-
-@keyframes twinkle {
-  to {
-    opacity: 0.25;
-  }
-}
-
-@keyframes drift {
-  from {
-    transform: translateX(-6px);
-  }
-
-  to {
-    transform: translateX(8px);
-  }
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
+@keyframes snow {
+  50% { transform: translate(6px, 32px); }
+  to { transform: translateY(64px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .greeting,
-  .greeting * {
+  .flakes::after,
+  .flakes::before {
     animation: none;
   }
+}
+
+.base {
+  position: absolute;
+  inset-inline: 18%;
+  inset-block-end: 0;
+  block-size: 14%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--cs-radius-xl) var(--cs-radius-xl) var(--cs-radius-xs) var(--cs-radius-xs);
+  color: #fff;
+  background: linear-gradient(100deg, #152335, #46607b 22%, #263953 55%, #122032);
+  box-shadow: inset 0 2px 1px #accbe8, inset 0 -3px #0c1625, 0 5px 10px #0003;
 }
