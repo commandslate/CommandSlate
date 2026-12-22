@@ -74,7 +74,7 @@ function spaceMenuItems(a: SpaceActions, machine: Machine, done: (run: () => voi
     <>
       {item("open-space", <LayoutGrid size={ICON} />, m.openHub, a.open)}
       {item("space-new-thread", <SquarePen size={ICON} />, m.newThread, a.newThread)}
-      {item("space-new-group", <LayoutList size={ICON} />, l10n.threadGroup.newGroup, a.newGroup)}
+      {item("space-new-group", <LayoutList size={ICON} />, l10n.threadGroup.newSection, a.newGroup)}
       {item("space-new-teammate", <UserPlus size={ICON} />, m.newTeammate, a.newTeammate)}
       <MenuSeparator />
       {a.repos.length > 0 && (

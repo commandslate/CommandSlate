@@ -2038,18 +2038,12 @@ export const l10n = {
   workspacesHeading: "Projects",
   teamFoldName: "Bots",
   teamWaiting: (n: number) => (n === 1 ? "1 bot needs you" : `${n} bots need you`),
-  /** The bar over a space's own threads, which folds them away as Bots does the bots. */
-  threadsFoldName: "Threads",
-  threadsWaiting: (n: number) => (n === 1 ? "1 thread needs you" : `${n} threads need you`),
   /** The space rail at the sidebar's left edge. */
   spaceRail: {
     label: "Projects",
     /** A tile's name while something waits on the operator there. */
     waiting: (label: string, n: number) => (n === 1 ? `${label}: 1 thing needs you` : `${label}: ${n} things need you`),
   },
-  /** The Threads bar's right-click. */
-  threadsFold: "Fold threads",
-  threadsUnfold: "Unfold threads",
   /** A thread made empty from the thread list, which asks what to work on and is named from the answer. */
   emptyThread: {
     title: "New thread",
@@ -2165,15 +2159,15 @@ export const l10n = {
     startFailed: (model: string) => `Could not start the ${model} attempt`,
   },
   threadGroup: {
-    /** A group's right-click: an empty thread made in the group. */
+    /** A section's right-click: an empty thread made in the section. */
     newThread: "New thread",
-    /** Under New thread, in the Threads bar's and the space's menus. */
-    newGroup: "New group",
-    /** The inline field a new or renamed group's name is typed in. */
-    namePlaceholder: "Group name",
-    nameLabel: "Group name",
+    /** In the space's menu and every right-click in its list. */
+    newSection: "New section",
+    /** The inline field a new or renamed section's name is typed in. */
+    namePlaceholder: "Section name",
+    nameLabel: "Section name",
     rename: "Rename",
-    delete: "Delete group",
+    delete: "Delete section",
     archiveAll: "Archive all threads",
     moveUp: "Move up",
     moveDown: "Move down",
@@ -2182,16 +2176,16 @@ export const l10n = {
     waiting: (n: number) => (n === 1 ? "1 thread needs you" : `${n} threads need you`),
     fold: (name: string) => `Fold ${name}`,
     unfold: (name: string) => `Unfold ${name}`,
-    /** On a group's heading while a thread is dragged over it. */
+    /** On a section's heading while a thread is dragged over it. */
     dropHere: (name: string) => `Move to ${name}`,
     /** Empty and open: how a thread gets in. */
     empty: "Drag threads here, or right-click for a new one",
-    /** Where an ungrouped thread falls back to when dragged out of a group. */
-    dropToList: "Drag here to take it out of its group",
+    /** Where a thread falls back to when dragged out of a section. */
+    dropToList: "Drag here to take it out of its section",
     archiveTitle: (n: number, name: string) => (n === 1 ? `Archive the thread in ${name}?` : `Archive ${n} threads in ${name}?`),
-    archiveLead: "They go to the Archive with their sub-threads, and leave the group. Nothing is deleted: restore them from the Archive at any time.",
+    archiveLead: "They go to the Archive with their sub-threads, and leave the section. Nothing is deleted: restore them from the Archive at any time.",
     archiveConfirm: (n: number) => (n === 1 ? "Archive 1 thread" : `Archive ${n} threads`),
-    failed: (why: string) => `The thread groups were not changed: ${why}`,
+    failed: (why: string) => `The sections were not changed: ${why}`,
   },
   teamFold: "Fold bots",
   teamUnfold: "Unfold bots",
@@ -2229,8 +2223,6 @@ export const l10n = {
   spaceNewThread: (label: string) => `New thread in ${label}`,
   spaceNewTeammate: (label: string) => `Create team bot in ${label}`,
   spaceNoThreads: "No threads yet",
-  spaceThreadsMore: (n: number) => (n === 1 ? "Show 1 more thread" : `Show ${n} more threads`),
-  spaceThreadsLess: "Show less",
   spaceAdd: (label: string) => `Add to ${label}`,
   spaceMore: (label: string) => `More for ${label}`,
   /** The strip over the spaces of every thread and teammate waiting on the operator. */

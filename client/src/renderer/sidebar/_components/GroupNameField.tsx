@@ -1,5 +1,5 @@
 // The inline field a thread group's name is typed in, where its bar stands:
-// for New group, or Rename. Enter (or leaving it) keeps the name; Escape, or
+// for New section, or Rename. Enter (or leaving it) keeps the name; Escape, or
 // an empty name, cancels.
 import { useRef, useState } from "react";
 
