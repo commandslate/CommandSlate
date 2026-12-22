@@ -79,11 +79,6 @@ function SnowGlobe({ part }: { part: Part }) {
         </svg>
         <div className={styles.flakes} />
       </div>
-      <div className={styles.base}>
-        <svg viewBox="0 0 28 16" width="24">
-          <path d="M4 3l6 5-6 5m11 0h8" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </div>
     </div>
   );
 }
