@@ -36,15 +36,25 @@
   }
 }
 
-/* Logical insets and pointer-events are supported in Electron's Chromium. */
+/* Chromium supports touch-action. Only the ledge above the field takes input. */
 .snow {
   position: absolute;
-  pointer-events: none;
-  inset-block-start: -13px;
+  inset-block-end: 100%;
   inset-inline: var(--cs-space-sm);
-  inline-size: calc(100% - 2 * var(--cs-space-sm));
-  block-size: 16px;
-  filter: drop-shadow(0 2px #b9d7ee) drop-shadow(0 1px 1px #37587955);
+  block-size: 20px;
+  cursor: grab;
+  touch-action: none;
+
+  &:active { cursor: grabbing; }
+
+  canvas {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: -38px;
+    inline-size: 100%;
+    block-size: calc(96px + var(--snowfall, 0) * var(--fall-distance, 0px));
+    pointer-events: none;
+  }
 }
 
 /* The passages cited into the message, over its files and text. */

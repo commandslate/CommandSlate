@@ -1,4 +1,9 @@
 .chat {
+  @media (prefers-reduced-motion: no-preference) {
+    &:has([data-part="thread-greeting"]) {
+      --snowfall: 1;
+    }
+  }
   position: relative;
   flex: 1;
   min-height: 0;

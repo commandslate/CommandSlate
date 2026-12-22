@@ -970,6 +970,7 @@ export const l10n = {
   noMessages: "No messages yet",
   thought: "Thought",
   /** The composer's placeholder: an invitation while the chat is empty, a reply once it is going, each with what the box takes. Short, so it is not cut off. */
+  clearSnow: "Drag to brush away snow, or press Enter to clear it all",
   composerHint: "What should we build? / for commands · @ to add a repo · drop in files",
   composerReplyHint: "Reply · / for commands · @ to add a repo · drop in files",
   /** The same two where an `@` offers the space's other threads too. */
