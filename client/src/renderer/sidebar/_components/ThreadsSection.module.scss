@@ -1,40 +1,17 @@
 @use "../../styles/mixins" as *;
 
-/* Above the projects, spaced as one project is from the next (Sidebar's .space
-   and .space + .space), with no rule between. */
 .section {
   padding-top: var(--cs-space-xs);
-  margin-bottom: var(--cs-space-sm);
 }
 
-/* A 32px row inset 6px, as a project's head is; its tools at the far right,
-   the fold last, flush to the row's padding. */
+/* A 32px row inset 6px, spaced as a project's head is (SpaceHead's .open): mark, 8px, name, then its tool at the far right. */
 .head {
   @include bar(32px);
   width: calc(100% - 12px);
   margin: 2px 6px;
   padding: 0 var(--cs-space-xs) 0 10px;
-  gap: 2px;
-  border-radius: var(--cs-radius-md);
-  color: var(--cs-text-secondary);
-
-  &:hover,
-  &:focus-within {
-    background: var(--cs-hover);
-    color: var(--cs-text-primary);
-  }
-}
-
-/* Spaced as a project's head (SpaceHead's .open): mark, 8px, name. */
-.title {
-  flex: 1;
-  min-width: 0;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
   gap: var(--cs-space-md);
-  text-align: left;
-  color: inherit;
+  color: var(--cs-text-primary);
 }
 
 /* As wide as a project's 20px tile, so its name starts where theirs do. */
@@ -47,35 +24,13 @@
   color: var(--cs-text-tertiary);
 }
 
-/* The weight a project's name has. */
+/* The weight a project's name has; it takes the slack. */
 .name {
   @include truncate;
+  flex: 1;
+  min-width: 0;
   font-size: var(--cs-text-base);
-  font-weight: 500;
-}
-
-.waiting {
-  flex: none;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--cs-radius-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--cs-text-micro);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--cs-state-waiting);
-  background: color-mix(in srgb, var(--cs-state-waiting) 16%, transparent);
-}
-
-/* The section's toolbar: always shown, as a chat app's New chat is. */
-.tools {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 2px;
 }
 
 .head .tool {
@@ -88,9 +43,9 @@
   }
 }
 
-/* In as far as a project's thread rows are (its body's 10px and its Threads fold's 12px), so the titles line up. */
+/* In as far as a project's thread rows are (Sidebar's .spaceBody), so the titles line up from page to page. */
 .body {
-  padding: 2px 0 0 22px;
+  padding: 2px 0 0 10px;
 }
 
 /* With none yet: what lands here, and a click starts the first. */

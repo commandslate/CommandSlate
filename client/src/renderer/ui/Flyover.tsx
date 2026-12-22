@@ -14,13 +14,14 @@ export const useFlyoverClose = () => useContext(FlyoverClose);
 
 /**
  * A click that picked something: on a button, link or menu item that neither
- * opens a menu nor folds a group, and not inside a dialog opened from the
- * flyover, which closing it would take away.
+ * opens a menu nor folds a group nor only changes what the flyover lists
+ * (data-flyover-stay), and not inside a dialog opened from the flyover, which
+ * closing it would take away.
  */
 function picked(target: EventTarget, panel: HTMLElement | null): boolean {
   if (!(target instanceof Element)) return false;
   const control = target.closest('button, a[href], [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"]');
-  if (!control || control.matches(":disabled, [aria-haspopup], [aria-expanded]") || control.closest("[data-menu-anchor]")) return false;
+  if (!control || control.matches(":disabled, [aria-haspopup], [aria-expanded], [data-flyover-stay]") || control.closest("[data-menu-anchor]")) return false;
   const dialog = control.closest('[role="dialog"]');
   return dialog === null || dialog === panel;
 }

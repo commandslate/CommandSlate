@@ -29,7 +29,7 @@ const meta = {
   component: SpaceHead,
   decorators: [inThreadList],
   parameters: mocked({ store: sidebarStore() }),
-  args: { workspace: ACME, current: true, working: false, folded: false, waiting: 0, actions: actions(3) },
+  args: { workspace: ACME, working: false, actions: actions(3) },
 } satisfies Meta<typeof SpaceHead>;
 
 export default meta;

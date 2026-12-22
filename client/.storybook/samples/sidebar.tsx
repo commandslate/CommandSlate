@@ -490,7 +490,7 @@ export const chatSession = (workspace: Workspace, thread: ThreadRecord): Session
 /** Pins, merging a branch, writing the team and Insights: everything the thread list offers. */
 export const SIDEBAR_STATUS = { ...SAMPLE_STATUS, capabilities: ["thr2", "tmrg2", "teamw1", "ins1", "wsicon1", "wtm4"] };
 
-/** A thread in another space, for its section of the space list. */
+/** A thread in another space, for its tile's count and its own list. */
 const elsewhere = (id: string, title: string, folder: string, hoursAgo: number, extra: Partial<ThreadRecord> = {}): ThreadRecord => ({
   id,
   title,
@@ -512,7 +512,7 @@ export const SPACE_THREADS: Record<string, ThreadRecord[]> = {
     elsewhere("t-portal-sso", "SSO sign-in for portal users", CLIENT.folders[0]!, 1),
     elsewhere("t-portal-invoices", "Invoice export to CSV", CLIENT.folders[1]!, 20),
     elsewhere("t-portal-rate", "Rate limit the public API", CLIENT.folders[1]!, 60, { provider: "codex" }),
-    // A coordinator whose sub-thread, a level down, waits: Elsewhere nests the path to it under the coordinator.
+    // A coordinator whose sub-thread, two levels down, waits: the space's tile counts it.
     elsewhere("t-portal-reports", "Usage reports", CLIENT.folders[1]!, 2, { coordinator: true }),
     elsewhere("t-portal-reports-api", "Reports API", CLIENT.folders[1]!, 2, { parentId: "t-portal-reports" }),
     elsewhere("t-portal-reports-csv", "CSV download", CLIENT.folders[1]!, 2, { parentId: "t-portal-reports-api", needsYou: "Include deleted users?" }),

@@ -1,8 +1,8 @@
 @use "../../styles/mixins" as *;
 
 /* A 32px row inset 6px, as the rows under it are: its tile at 16px, its name
-   at 44px, where the rows under it put their marks. The add, the … and the
-   fold sit at the far right. */
+   at 44px, where the rows under it put their marks. A title over its rows,
+   washed only while pointed at. The add and the … sit at the far right. */
 .head {
   @include bar(32px);
   width: calc(100% - 12px);
@@ -10,23 +10,12 @@
   padding: 0 var(--cs-space-xs) 0 10px;
   gap: 2px;
   border-radius: var(--cs-radius-md);
-  color: var(--cs-text-secondary);
+  color: var(--cs-text-primary);
 
   &:hover,
   &:focus-within,
   &[data-menu] {
     background: var(--cs-hover);
-    color: var(--cs-text-primary);
-  }
-
-  /* The space on screen, alone at the list's top: no wash, its name at full
-     weight, as a title over its rows. A wash shows only while pointed at. */
-  &[aria-current="true"] {
-    color: var(--cs-text-primary);
-
-    .name {
-      font-weight: 600;
-    }
   }
 }
 
@@ -46,45 +35,19 @@
   @include truncate;
   min-width: 0;
   font-size: var(--cs-text-base);
-  font-weight: 500;
+  font-weight: 600;
 }
 
-/* Under .head, so they outrank IconButton's own display. */
-.head .actions,
-.head .fold {
+.actions {
   flex: none;
-  display: none;
+  display: flex;
   align-items: center;
   gap: 2px;
 }
 
-/* Shown on the space on screen always; on another while pointed at,
-   focused, or while one of its menus is open. */
-.head[aria-current="true"],
-.head:hover,
-.head:focus-within,
-.head[data-menu],
-.head:has([aria-expanded="true"][data-action^="space-"]) {
-  .actions,
-  .fold {
-    display: flex;
-  }
-}
-
-.actions button,
-.head .fold {
+.actions button {
   width: 24px;
   height: 24px;
-}
-
-/* A folded space keeps its fold in sight, so it reads as folded. */
-.head .fold {
-  justify-content: center;
-  color: var(--cs-text-tertiary);
-}
-
-.head[data-folded] .fold {
-  display: flex;
 }
 
 /* Sharing set by hand (Enabled or Disabled), quiet beside the name; Auto draws nothing. */
@@ -103,19 +66,3 @@
   color: var(--cs-accent);
 }
 
-/* What waits on the operator in a closed space, as a small amber count. */
-.waiting {
-  flex: none;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--cs-radius-lg);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--cs-text-micro);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--cs-warning-text);
-  background: color-mix(in srgb, var(--cs-warning-text) 16%, transparent);
-}

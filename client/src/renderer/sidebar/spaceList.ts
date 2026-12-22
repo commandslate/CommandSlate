@@ -131,14 +131,6 @@ export const waits = (row: SpaceRow): boolean => row.kind === "thread" && (row.s
 /** How many things wait on the operator in a thread row: itself and its sub-threads at every depth. */
 export const waitingCount = (row: SpaceRow): number => (row.kind === "thread" ? Number(row.state === "needsYou") + row.rollup.needsYou : 0);
 
-/** [subs] cut down to the sub-threads that wait on the operator and the ones that lead to them. */
-export function waitingOnly(subs: SubNode[]): SubNode[] {
-  return subs.flatMap((node) => {
-    const under = waitingOnly(node.subs);
-    return node.state === "needsYou" || under.length > 0 ? [{ ...node, subs: under }] : [];
-  });
-}
-
 /** Every sub-thread in [subs], at any depth, in the order drawn. */
 export const flatSubs = (subs: SubNode[]): ThreadRecord[] => subs.flatMap((node) => [node.thread, ...flatSubs(node.subs)]);
 
@@ -264,43 +256,15 @@ export function spacesInOrder<T extends { workspaceDir: string }>(spaces: readon
 }
 
 /**
- * How many things wait on the operator in a space, as its head counts them:
+ * How many things wait on the operator in a space, as its tile counts them:
  * each teammate that waits, and each thread and sub-thread that does, on its own.
  */
 export const spaceWaitCount = (rows: SpaceRow[]): number =>
   rows.reduce((n, row) => n + (row.kind === "teammate" ? Number(mateWaits(row.mate)) : waitingCount(row)), 0);
 
-/**
- * The space in focus ("Only this space"), as the list holds it: the kept
- * [focus] while it is still among [dirs] and there is another space to hide.
- * A focused space removed, or a list down to one space, ends space focus.
- */
-export function focusOf(focus: string | null, dirs: readonly string[]): string | null {
-  return focus !== null && dirs.length > 1 && dirs.includes(focus) ? focus : null;
-}
-
-/**
- * [spaces] split by space focus: with [focus], only that space is shown and
- * every other is hidden in the fold under the Archive, in the list's order;
- * without, every space is shown.
- */
-export function splitByFocus<T extends { workspaceDir: string }>(spaces: readonly T[], focus: string | null): { shown: T[]; hidden: T[] } {
-  if (focus === null) return { shown: [...spaces], hidden: [] };
-  return { shown: spaces.filter((s) => s.workspaceDir === focus), hidden: spaces.filter((s) => s.workspaceDir !== focus) };
-}
-
-/**
- * Where space focus goes when the space on screen changes to [onScreen]: it
- * follows to a hidden space opened from elsewhere (the palette, a new space,
- * a notice), so the space on screen is never the one hidden; otherwise it holds.
- */
-export function focusFollowing(focus: string | null, onScreen: string | undefined, dirs: readonly string[]): string | null {
-  return focus !== null && onScreen !== undefined && onScreen !== focus && dirs.includes(onScreen) ? onScreen : focus;
-}
-
-/** The space [step] places from [focus] in [dirs], wrapping at either end; null when [focus] is not there. */
-export function focusStepped(focus: string, dirs: readonly string[], step: 1 | -1): string | null {
-  const at = dirs.indexOf(focus);
+/** The space [step] places from [current] in [dirs], wrapping at either end; null when [current] is not there. */
+export function spaceStepped(current: string, dirs: readonly string[], step: 1 | -1): string | null {
+  const at = dirs.indexOf(current);
   return at < 0 ? null : dirs[(at + step + dirs.length) % dirs.length]!;
 }
 

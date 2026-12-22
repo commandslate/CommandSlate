@@ -18,7 +18,7 @@ const SPREAD: ThreadRecord[] = [THREAD_ARCHIVED, ...MANY_ARCHIVED.slice(0, 9)].m
 const ARCHIVED = SPREAD.slice(0, 4);
 
 /**
- * The Archive, its own fold at the thread list's foot under Elsewhere. Its
+ * The Archive, its own fold at the thread list's foot. Its
  * bar toggles `showArchived` in the store and takes a dragged thread to
  * archive it; hover it for close all. Open, it searches once there are six or
  * more, groups by when each was archived, and each row restores or closes on hover.

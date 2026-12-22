@@ -1,7 +1,7 @@
-// A whole project (its head and its rows), or the Threads section, as a place a
-// dragged thread is let go to move it there (home1). While a thread from another
-// space is over it, it is outlined, and a tag on its head's line names where the
-// thread goes, or why it cannot move. The tag floats, so nothing under it shifts.
+// A project's tile on the space rail, or the Threads one, as a place a dragged
+// thread is let go to move it there (home1). While a thread from another space
+// is over it, it is outlined, and a tag beside it names where the thread goes,
+// or why it cannot move. The tag floats over the list, so nothing shifts.
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import { l10n } from "../../l10n.ts";
@@ -39,8 +39,6 @@ export function MoveDrop(props: {
   refusal: string | null;
   onMove: (drag: MoveDrag) => void;
   className?: string;
-  /** Lights it as if a thread were over it, for its stories. */
-  lit?: boolean;
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
@@ -49,7 +47,7 @@ export function MoveDrop(props: {
   const { moving } = props;
   const active = moving !== null && moving.workspaceDir !== props.to;
   const carries = (event: DragEvent) => active && event.dataTransfer.types.includes(THREAD_MOVE);
-  const lit = props.lit ?? (over && active);
+  const lit = over && active;
   return (
     <div
       className={cx(props.className, styles.zone, lit && (props.refusal ? styles.refused : styles.lit))}
@@ -81,10 +79,8 @@ export function MoveDrop(props: {
       }}
     >
       {lit && (
-        <div className={styles.pin}>
-          <div className={styles.label} role="status" title={props.refusal ?? undefined}>
-            {props.refusal ?? l10n.projectless.dropHere(props.name)}
-          </div>
+        <div className={styles.label} role="status">
+          {props.refusal ?? l10n.projectless.dropHere(props.name)}
         </div>
       )}
       {props.children}

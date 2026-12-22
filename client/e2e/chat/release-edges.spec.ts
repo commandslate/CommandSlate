@@ -991,6 +991,7 @@ for (const harness of HARNESSES) {
         const made = await check("m. setup: a project to drag onto, and a fresh project-less thread with an Add-folder repo and a commit", async (ev) => {
           await firstSpace(page, project);
           ev.push(`project ${project} made`);
+          await page.locator("[data-action=rail-threads]").click();
           await page.locator("[data-action=threads-section-new], [data-action=threads-section-empty]").filter({ visible: true }).first().click();
           await expect(addFolder).toBeVisible({ timeout: 30_000 });
           await pickHarness();
@@ -1024,10 +1025,10 @@ for (const harness of HARNESSES) {
             beforeM = snapshot(folderM);
             ev.push(`thread ${mThread} in ${homeOf()}; folder: ${JSON.stringify(beforeM)}`);
           }));
-        /** Drags thread [id]'s row onto [project]'s row in the sidebar, as the operator would; what the drop zone said. */
+        /** Drags thread [id]'s row onto [project]'s tile on the rail, as the operator would; what the drop zone said. */
         const drag = async (id: string): Promise<string | null> => {
           const row = page.locator(`[data-thread="${id}"]`).filter({ visible: true }).first();
-          const zone = page.locator("[data-move-to]").filter({ hasText: project }).filter({ visible: true }).first();
+          const zone = page.locator("[data-move-to]").filter({ has: page.locator(`[aria-label^="${project}"]`) }).filter({ visible: true }).first();
           const tag = page.locator("[data-move-over] [role=status]").first();
           let box = (await zone.boundingBox())!;
           let said: string | null = null;
@@ -1167,6 +1168,7 @@ for (const harness of HARNESSES) {
         }
         if (made)
           await check("m. control: a project-less thread with only scratch files gets the files question and moves", async (ev) => {
+            await page.locator("[data-action=rail-threads]").click();
             await page.locator("[data-action=threads-section-new], [data-action=threads-section-empty]").filter({ visible: true }).first().click();
             await expect(addFolder).toBeVisible({ timeout: 30_000 });
             await pickHarness();

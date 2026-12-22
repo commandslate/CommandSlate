@@ -1,0 +1,147 @@
+@use "../../styles/mixins" as *;
+
+/* The sidebar's left edge, under the title bar: one column of tiles, a hairline from the list beside it.
+   SPACE_RAIL_WIDTH in store.ts is this width, which the sidebar's limits leave room for. */
+.rail {
+  flex: none;
+  inline-size: 60px;
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--cs-border);
+}
+
+/* Scrolls with no bar, as the list does. */
+.list {
+  @include scroll-y;
+  padding-block: var(--cs-space-sm) var(--cs-space-lg);
+  scroll-padding-block: var(--cs-space-lg);
+  scrollbar-width: none;
+}
+
+/* A tile's row, the rail's full width, so a drop has no dead edge. */
+.slot {
+  display: flex;
+  justify-content: center;
+  padding-block: 6px;
+}
+
+.rule {
+  inline-size: 28px;
+  margin: 4px auto;
+  border: 0;
+  border-block-start: 1px solid var(--cs-border-strong);
+}
+
+.tile,
+.add {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--cs-radius-xl);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.add:hover {
+  background: var(--cs-hover);
+}
+
+.tile {
+  --tile-radius: var(--cs-radius-xl);
+  background: var(--cs-surface-raised);
+  box-shadow: 0 0 0 1px var(--cs-border);
+
+  /* The pill on the rail's edge: short while pointed at, tall on the one on screen. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -10px;
+    inline-size: 4px;
+    block-size: 0;
+    border-start-end-radius: 4px;
+    border-end-end-radius: 4px;
+    background: var(--cs-text-primary);
+    transition: block-size var(--cs-motion-fast) ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &:hover::before,
+  [data-menu] > &::before {
+    block-size: 10px;
+  }
+
+  &[aria-current] {
+    color: var(--cs-text-primary);
+    box-shadow: 0 0 0 2px var(--cs-panel-list), 0 0 0 4px var(--cs-text-tertiary);
+    cursor: default;
+
+    &::before {
+      block-size: 24px;
+    }
+  }
+}
+
+/* A dragged space lands on this line, between two tiles. */
+.space {
+  position: relative;
+
+  &[data-drop]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    block-size: 2px;
+    border-radius: 1px;
+    background: var(--cs-accent);
+    pointer-events: none;
+  }
+
+  &[data-drop="before"]::after {
+    inset-block-start: -7px;
+  }
+
+  &[data-drop="after"]::after {
+    inset-block-end: -7px;
+  }
+}
+
+/* Both sit on the tile's corners, ringed in the rail's tone so they read on any picture. */
+.light {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  display: flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--cs-panel-list);
+}
+
+.waiting {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding-inline: 4px;
+  border-radius: var(--cs-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--cs-text-micro);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-warning-text);
+  background: color-mix(in srgb, var(--cs-warning-text) 16%, var(--cs-panel-list));
+  box-shadow: 0 0 0 2px var(--cs-panel-list);
+}

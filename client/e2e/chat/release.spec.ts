@@ -611,6 +611,8 @@ for (const harness of HARNESSES) {
           await page.reload();
           const head = page.locator(`[data-move-to="${projectDir}"]`).first();
           await expect(head).toBeVisible({ timeout: 20_000 });
+          // Its row is listed with the threads that have no project, on the rail's first tile.
+          await page.locator("[data-action=rail-threads]").click();
           await page.locator(`[data-thread="${record!.id}"]`).filter({ visible: true }).first().dragTo(head);
           // Only its own scratch files are asked about; folders from elsewhere are not.
           const asked = page.locator("[data-action=files-reference]");

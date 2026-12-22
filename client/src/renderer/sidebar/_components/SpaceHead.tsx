@@ -1,4 +1,4 @@
-import { AppWindow, BrushCleaning, ChevronDown, ChevronRight, ChevronsUpDown, CircleCheckBig, Copy, Ellipsis, Focus, Folder, FolderCog, FolderGit2, FolderInput, FolderOpen, GitFork, GitPullRequest, LayoutGrid, LayoutList, Monitor, MonitorCheck, MonitorDown, Plus, Puzzle, Settings2, Sparkles, SquarePen, Trash2, UserPlus } from "lucide-react";
+import { AppWindow, BrushCleaning, CircleCheckBig, Copy, Ellipsis, Folder, FolderCog, FolderGit2, FolderInput, FolderOpen, GitFork, GitPullRequest, LayoutGrid, LayoutList, Monitor, MonitorCheck, MonitorDown, Plus, Puzzle, Settings2, Sparkles, SquarePen, Trash2, UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { OpenInApp, RepoSurface } from "../../../shared/bridge.ts";
@@ -18,10 +18,6 @@ const ICON = 14;
 /** What a space's head can do; an absent one is not offered. */
 export type SpaceActions = {
   open: () => void;
-  /** Folds its rows away, or opens them again. */
-  fold?: () => void;
-  /** Starts space focus on this space (the rest hidden in a fold under the Archive), or, [on] (it is the focus), leaves it; absent with one space. */
-  only?: { on: boolean; run: () => void };
   newThread: () => void;
   /** Opens the space and asks for a new thread group's name in its list (tgrp1); absent on an engine without groups. */
   newGroup?: () => void;
@@ -81,10 +77,6 @@ function spaceMenuItems(a: SpaceActions, machine: Machine, done: (run: () => voi
       {item("space-new-thread", <SquarePen size={ICON} />, m.newThread, a.newThread)}
       {item("space-new-group", <LayoutList size={ICON} />, l10n.threadGroup.newGroup, a.newGroup)}
       {item("space-new-teammate", <UserPlus size={ICON} />, m.newTeammate, a.newTeammate)}
-      {a.only &&
-        (a.only.on
-          ? item("leave-space-focus",<ChevronsUpDown size={ICON} />, m.showAll, a.only.run)
-          : item("only-this-space", <Focus size={ICON} />, m.only, a.only.run))}
       <MenuSeparator />
       {a.repos.length > 0 && (
         <MenuSub icon={<FolderGit2 size={ICON} />} label={m.repos} data-action="space-repos">
@@ -154,14 +146,6 @@ function spaceMenuItems(a: SpaceActions, machine: Machine, done: (run: () => voi
   );
 }
 
-/**
- * A space's head in the list: its tile, name and working light, which open
- * the space and its projects hub. A closed space counts what waits on the
- * operator there. While pointed at, an add (new thread or teammate there) and
- * a … with the rest of its menu, which a right-click opens too. Only the space
- * on screen is open, highlighted, with a fold that shows on hover or while
- * folded.
- */
 /** What the space's menu reads from the machine and the plugins, for [workspace]. */
 function useSpaceMenu(workspace: Workspace): { machine: Machine; mods: ModSwitch[] } {
   const apps = useStore((s) => s.openInApps);
@@ -174,7 +158,7 @@ function useSpaceMenu(workspace: Workspace): { machine: Machine; mods: ModSwitch
   return { machine: { apps, platform }, mods };
 }
 
-/** A space's usual menu as a right-click at [at], for a row that is not its head (the space focus fold's). */
+/** A space's usual menu as a right-click at [at], for its head and its tile on the space rail. */
 export function SpaceContextMenu(props: { workspace: Workspace; actions: SpaceActions; at: { x: number; y: number }; onClose: () => void }) {
   const { machine, mods } = useSpaceMenu(props.workspace);
   return (
@@ -184,15 +168,19 @@ export function SpaceContextMenu(props: { workspace: Workspace; actions: SpaceAc
   );
 }
 
-export function SpaceHead(props: { workspace: Workspace; current: boolean; working: boolean; folded: boolean; waiting: number; actions: SpaceActions }) {
+/**
+ * The head of the space on screen, over its rows: its tile, name and working
+ * light, which open its projects hub, then an add (new thread or teammate
+ * there) and a … with the rest of its menu, which a right-click opens too.
+ */
+export function SpaceHead(props: { workspace: Workspace; working: boolean; actions: SpaceActions }) {
   const { workspace, actions } = props;
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const { machine, mods } = useSpaceMenu(workspace);
   return (
     <div
       className={styles.head}
-      aria-current={props.current}
-      data-folded={props.folded ? "" : undefined}
+      aria-current="true"
       data-menu={menuAt ? "" : undefined}
       data-space={workspace.name}
       onContextMenu={(e) => (e.preventDefault(), setMenuAt({ x: e.clientX, y: e.clientY }))}
@@ -211,11 +199,6 @@ export function SpaceHead(props: { workspace: Workspace; current: boolean; worki
           </span>
         )}
         {props.working && <Dot state="working" />}
-        {props.waiting > 0 && (
-          <span className={styles.waiting} title={l10n.spaceWaiting(props.waiting)} data-space-waiting={props.waiting}>
-            {props.waiting}
-          </span>
-        )}
       </button>
       <span className={styles.actions}>
         {actions.newTeammate ? (
@@ -254,11 +237,6 @@ export function SpaceHead(props: { workspace: Workspace; current: boolean; worki
           {(shut) => spaceMenuItems(actions, machine, (run) => () => (shut(), run()), mods)}
         </Menu>
       </span>
-      {actions.fold && (
-        <IconButton className={styles.fold} title={props.folded ? l10n.spaceUnfold(workspace.label) : l10n.spaceFold(workspace.label)} aria-expanded={!props.folded} data-action="fold-space" onClick={actions.fold}>
-          {props.folded ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-        </IconButton>
-      )}
       {/* The context menu shuts itself on any click inside it. */}
       {menuAt && <SpaceContextMenu workspace={workspace} actions={actions} at={menuAt} onClose={() => setMenuAt(null)} />}
     </div>

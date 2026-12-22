@@ -1,4 +1,4 @@
-import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { mocked, updateStore } from "../../../.storybook/mocks/index.ts";
 import { listed, SUB_THREADS, sidebarStore, THREAD_COORDINATOR, THREAD_ROWS, THREAD_WORKING, THREADS } from "../../../.storybook/samples/sidebar.tsx";
@@ -10,9 +10,6 @@ import { Sidebar } from "./Sidebar.tsx";
 
 type Sides = "both" | "dark" | "light";
 type Args = { fill: RowFill; density: RowDensity; sides: Sides; height: number };
-
-/** Every story starts with Elsewhere folded, whatever another story kept. */
-const elsewhereFolded: Decorator = (Story) => (localStorage.removeItem("cs.elsewhereOpen"), Story());
 
 /**
  * Writes the controls into the store's settings before the columns render,
@@ -38,7 +35,7 @@ function AllThemes({ fill, density, sides, height }: Args) {
         // cs-sb-half wears the theme's own tokens and frame, as the toolbar's side by side does.
         <section key={theme} className="cs-sb-half" data-theme={theme} style={{ padding: 12, borderRadius: 12 }}>
           <h2 style={{ margin: "0 0 8px", font: "600 12px/1.4 var(--cs-font-sans, system-ui)", color: "var(--cs-text-secondary)" }}>{theme}</h2>
-          <div style={{ width: 296, height, display: "flex" }}>
+          <div style={{ width: 356, height,display: "flex" }}>
             <Sidebar />
           </div>
         </section>
@@ -60,7 +57,6 @@ function AllThemes({ fill, density, sides, height }: Args) {
 const meta = {
   title: "Sidebar/All Themes",
   component: AllThemes,
-  decorators: [elsewhereFolded],
   args: { fill: DEFAULT_ROW_FILL, density: DEFAULT_ROW_LAYOUT.density, sides: "both", height: 760 },
   argTypes: {
     fill: { control: "inline-radio", options: ROW_FILLS },
