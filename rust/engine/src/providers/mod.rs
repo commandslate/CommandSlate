@@ -142,22 +142,12 @@ impl Provider {
 
     /// Whether its CLI is on this machine: on PATH, or where its installer puts it.
     pub fn installed(&self) -> bool {
-        self.candidates().iter().any(|path| path.is_file())
+        self.resolve().is_some()
     }
 
     /// Where its CLI is on this machine.
     pub fn resolve(&self) -> Option<PathBuf> {
-        self.candidates().into_iter().find(|path| path.is_file())
-    }
-
-    /// Every place its CLI could be, in the order they are tried.
-    fn candidates(&self) -> Vec<PathBuf> {
-        let names: Vec<String> = if cfg!(windows) {
-            ["exe", "cmd", "bat"].iter().map(|ext| format!("{}.{ext}", self.binary)).collect()
-        } else {
-            vec![self.binary.to_string()]
-        };
-        search_dirs().iter().flat_map(|dir| names.iter().map(move |name| dir.join(name))).collect()
+        find_cli(self.binary)
     }
 
     /// As the wire's `Provider`.
@@ -228,6 +218,13 @@ pub fn per_turn(id: &str) -> bool {
 pub fn describe_all() -> Value {
     let providers: Vec<Value> = ALL.iter().map(|p| p.describe()).collect();
     json!({"type": "providers", "providers": providers})
+}
+
+/// Where the CLI [binary] is on this machine, the first of [search_dirs] that has it.
+pub(crate) fn find_cli(binary: &str) -> Option<PathBuf> {
+    let names: Vec<String> =
+        if cfg!(windows) { ["exe", "cmd", "bat"].iter().map(|ext| format!("{binary}.{ext}")).collect() } else { vec![binary.to_string()] };
+    search_dirs().iter().flat_map(|dir| names.iter().map(move |name| dir.join(name))).find(|path| path.is_file())
 }
 
 /// PATH, then the folders the CLIs' own installers use, which a process

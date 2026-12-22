@@ -29,7 +29,7 @@ enum Kind {
 /// value is. Keys the app does not offer stay listed so a settings.json
 /// that holds them still loads and saves; each one nothing reads is marked
 /// Unread.
-const KEYS: [(&str, Kind); 58] = [
+const KEYS: [(&str, Kind); 59] = [
     ("themeMode", Kind::Text),
     ("themeId", Kind::Text),
     ("colorVision", Kind::Text),
@@ -89,6 +89,8 @@ const KEYS: [(&str, Kind); 58] = [
     // Unread: idle conversations are always compacted.
     ("compactIdleConversations", Kind::Bool),
     ("loadClaudeAiConnectors", Kind::Bool),
+    // Threads' Claude chats start through `slate-agent`: Claude Code with a smaller prompt.
+    ("slateAgent", Kind::Bool),
     ("sessionDaemon", Kind::Bool),
     // Unread: the daemon's agents always run at background priority on macOS.
     ("agentsBackgroundPriority", Kind::Bool),
@@ -190,11 +192,13 @@ pub struct ClaudePrefs {
     pub auto_compact_window: u64,
     /// `loadClaudeAiConnectors`, off unless switched on.
     pub load_connectors: bool,
+    /// `slateAgent`, off unless switched on: the chat starts through `slate-agent`.
+    pub slate_agent: bool,
 }
 
 impl Default for ClaudePrefs {
     fn default() -> Self {
-        Self { hide_attribution: true, auto_compact_window: AUTO_COMPACT_DEFAULT, load_connectors: false }
+        Self { hide_attribution: true, auto_compact_window: AUTO_COMPACT_DEFAULT, load_connectors: false, slate_agent: false }
     }
 }
 
@@ -300,6 +304,7 @@ pub fn claude_prefs(data_root: &Path) -> ClaudePrefs {
         // A stored `claudeAutoCompactWindow` is ignored: the window is always the default.
         auto_compact_window: fallback.auto_compact_window,
         load_connectors: all.get("loadClaudeAiConnectors").and_then(Value::as_bool).unwrap_or(fallback.load_connectors),
+        slate_agent: all.get("slateAgent").and_then(Value::as_bool).unwrap_or(fallback.slate_agent),
     }
 }
 
@@ -425,7 +430,9 @@ mod tests {
         assert_eq!(read(dir.path())["values"]["hideClaudeAttribution"], json!(false));
 
         let prefs = claude_prefs(dir.path());
-        assert!(!prefs.hide_attribution);
+        assert!(!prefs.hide_attribution && !prefs.slate_agent);
+        write(dir.path(), &object(json!({"slateAgent": true}))).unwrap();
+        assert!(claude_prefs(dir.path()).slate_agent);
         assert_eq!(prefs.auto_compact_window, ClaudePrefs::default().auto_compact_window);
         assert!(native_git_probes(dir.path()));
 
