@@ -80,7 +80,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * The rail with every space, Acme's tile ringed, then Acme: its head, its
+ * The rail with every space, the pill on Acme's tile, then Acme: its head, its
  * bots (folding under their bar) and its threads (working, pinned, needs you,
  * recent) as Settings > Appearance > Thread rows lays them out. The other
  * tiles count what waits in their spaces. The Archive is its own fold at the

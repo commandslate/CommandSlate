@@ -1,7 +1,7 @@
 // The space rail: the sidebar's left edge, a column of tiles that says which
 // space the list beside it shows. Threads (no project) comes first, then every
-// space in the operator's order, then New project. The one on screen is ringed;
-// each shows its working light and, unless it is on screen, what waits on the
+// space in the operator's order, then New project. A tall pill marks the one
+// on screen; each shows its working light and, unless it is on screen, what waits on the
 // operator there. A right-click gives a space's menu, a drag reorders the
 // spaces, and a thread let go on a tile moves there.
 import { MessageSquare, Plus } from "lucide-react";
