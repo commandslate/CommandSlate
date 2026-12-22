@@ -1,10 +1,12 @@
-/* Low in the empty chat, so it reads with the composer under it, not lost at the top. */
 .greeting {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: safe center;
+  min-block-size: 100%;
+  margin-block: auto;
   gap: var(--cs-space-sm);
-  padding: 24vh var(--cs-space-xl) 0;
+  padding-inline: var(--cs-space-xl);
   text-align: center;
   animation: rise 360ms ease-out both;
 

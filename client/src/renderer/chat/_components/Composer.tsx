@@ -30,6 +30,7 @@ import { QuoteChips } from "./QuoteChips.tsx";
 import { PlusMenu } from "./PlusMenu.tsx";
 import { QueuedMessages, type QueueActions, type QueueBox } from "./QueuedMessages.tsx";
 import { ThreadChips } from "./ThreadChips.tsx";
+import { ComposerSnow } from "./ComposerSnow.tsx";
 
 /** How each state reads in the `@` list: waiting on the operator stands out, work merged or finished reads done. */
 const STATE_TONE: Record<ThreadState, MentionTone> = {
@@ -533,6 +534,7 @@ export const Composer = memo(function Composer(props: {
       <div className={styles.column}>
         <QueuedMessages ref={queueBox} messages={props.queued ?? []} onRemove={(index) => props.onUnqueue?.(index)} onEditEnd={() => area.current?.focus()} {...props.queueActions} />
         <div className={styles.box} data-drag-over={dragOver} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
+          <ComposerSnow />
           {slash !== null && (
             <SlashList
               rows={commands.map((c) => ({ id: c.name, name: `/${c.name}`, hint: c.hint, description: c.description, source: c.source }))}
