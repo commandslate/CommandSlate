@@ -13,6 +13,7 @@ import type { State, ThreadWork } from "../../src/renderer/store.ts";
 import type { BridgeMock } from "../mocks/index.ts";
 import { SAMPLE_MACHINE } from "../mocks/index.ts";
 import { READY, RESOURCES } from "../mocks/sampleBoard.ts";
+import { iconUrl, NORTHWIND_ICON } from "./projectIcons.ts";
 import { PROVIDERS } from "./sidebar.tsx";
 
 /**
@@ -39,7 +40,7 @@ export const REPOS = ["infra", "billing-api", "notify-worker", "gateway", "web-a
 type Repo = (typeof REPOS)[number];
 const dir = (repo: string) => `${ROOT}/${repo}`;
 
-export const NORTHWIND: Workspace = { name: "northwind", label: "Northwind", workspaceDir: WORKSPACE_DIR, root: ROOT, folders: REPOS.map(dir), lastOpened: iso(0) };
+export const NORTHWIND: Workspace = { name: "northwind", label: "Northwind", workspaceDir: WORKSPACE_DIR, root: ROOT, folders: REPOS.map(dir), lastOpened: iso(0), icon: iconUrl(NORTHWIND_ICON) };
 
 export const BRANCH = "chore/config-guideline";
 export const THREAD_ID = "t-config";

@@ -222,8 +222,10 @@ spaces of two to four repos each are seeded in `~/Spaces` (the run stops if
 that folder already exists, and removes it when done), each repo with a
 fortnight of history by invented authors (feature branches merged back, tags,
 open branches, edits left uncommitted), and each space opened through the
-app's own New space palette. `spaces.png`: the Projects hub, every space a section
-of the sidebar, Bots folded in some, and one space's right-click menu open. `picker.png`: New space asking where
+app's own New space palette. Each space has a logo of its own
+(`.storybook/samples/projectIcons.ts`, shared with the staged stills), which
+the app finds in its first repo. `spaces.png`: the Projects hub, every space a tile
+on the sidebar's rail, and one space's right-click menu open. `picker.png`: New space asking where
 the space's repos come from.
 `hub.png`: the hub with mission-control's Source Control beside it, the graph
 open. `themes.png`: Settings > General at its Theme group, every theme's light
