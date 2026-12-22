@@ -1,13 +1,12 @@
 @use "../../styles/mixins" as *;
 
-/* The sidebar's left edge, under the title bar: one column of tiles, a hairline from the list beside it.
+/* The sidebar's left edge, under the title bar: one column of tiles. The hairline beside it is the list's (Sidebar's .card).
    SPACE_RAIL_WIDTH in store.ts is this width, which the sidebar's limits leave room for. */
 .rail {
   flex: none;
   inline-size: 60px;
   display: flex;
   flex-direction: column;
-  border-inline-end: 1px solid var(--cs-border);
 }
 
 /* Scrolls with no bar, as the list does. */

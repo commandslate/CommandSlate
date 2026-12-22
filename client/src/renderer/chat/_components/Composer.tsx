@@ -1,5 +1,5 @@
 import { ArrowUp, Paperclip, Square } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ThreadRef } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
@@ -13,8 +13,9 @@ import { pluginsState, type CardTarget } from "../../plugins/_lib/plugins.ts";
 import type { PluginSlash } from "../../plugins/_lib/points.ts";
 import { fileOnDisk, notify, pickFiles, queuedEditable, useStore, type QueuedTurn } from "../../store.ts";
 import { Confirm } from "../../ui/Confirm.tsx";
+import { cx } from "../../ui/cx.ts";
 import { MentionList, type MentionThread, type MentionTone } from "../../ui/MentionList.tsx";
-import { insertDictated, useDictationBusy, useDictationSession } from "../../voice/dictation.ts";
+import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
 import { DictationButton, MicrophoneMenuButton } from "../../voice/DictationButton.tsx";
 import { extensionOf } from "../_lib/attachments.ts";
 import { draftFor, keepDraft, keepQuotes, useQuotes } from "../_lib/drafts.ts";
@@ -29,9 +30,6 @@ import { QuoteChips } from "./QuoteChips.tsx";
 import { PlusMenu } from "./PlusMenu.tsx";
 import { QueuedMessages, type QueueActions, type QueueBox } from "./QueuedMessages.tsx";
 import { ThreadChips } from "./ThreadChips.tsx";
-
-/** One row of the box: a line of text and its padding. */
-const ROW_HEIGHT = 30;
 
 /** How each state reads in the `@` list: waiting on the operator stands out, work merged or finished reads done. */
 const STATE_TONE: Record<ThreadState, MentionTone> = {
@@ -159,13 +157,9 @@ export const Composer = memo(function Composer(props: {
   /** The skill name being typed after a `$`, while its list is open. */
   const [skill, setSkill] = useState<SkillAt | null>(null);
   const [highlight, setHighlight] = useState(0);
-  /** The text has outgrown the row: it stays so until the box is emptied. */
-  const [roomy, setRoomy] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const queueBox = useRef<QueueBox>(null);
   const platform = useStore((s) => s.machine?.platform);
-  /** The text laid out unseen under the field, which is as tall as it is. */
-  const mirror = useRef<HTMLDivElement>(null);
   /** Where the caret goes once a mention has been taken out of the text. */
   const caret = useRef<number | null>(null);
 
@@ -184,15 +178,11 @@ export const Composer = memo(function Composer(props: {
     if (props.takesCaret !== false) area.current?.focus();
   }, [chatKey]);
 
-  // The box grows with what is typed, up to its cap.
   useLayoutEffect(() => {
     if (caret.current !== null) {
       area.current?.setSelectionRange(caret.current, caret.current);
       caret.current = null;
     }
-    // An emptied box goes back to one row; a second line, or a first one too long for the row, opens it.
-    if (text === "") setRoomy(false);
-    else if (!roomy && (text.includes("\n") || (mirror.current?.offsetHeight ?? 0) > ROW_HEIGHT * 1.5)) setRoomy(true);
   }, [text]);
 
   const type = (next: string) => {
@@ -257,7 +247,6 @@ export const Composer = memo(function Composer(props: {
   };
 
   const dictation = useDictationSession();
-  const dictating = useDictationBusy(dictation);
   /** A transcript lands where the caret is, and the box takes the focus back. */
   const dictated = (transcript: string) => {
     const field = area.current;
@@ -607,16 +596,9 @@ export const Composer = memo(function Composer(props: {
               {l10n.plugins.points.slashWaiting(asking)}
             </div>
           )}
-          {/* One layout at rest and open: the field grows up and across, and the buttons stay on the bottom edge, so the caret never moves. */}
-          <div
-            className={styles.line}
-            data-open={roomy || chipped || files.length > 0 || quotes.length > 0}
-            data-attach={props.attach ?? false}
-            data-dictating={dictating}
-            style={plugins.buttons.length > 0 ? ({ "--plugins": `${plugins.buttons.length * 30}px` } as CSSProperties) : undefined}
-          >
+          <div className={styles.line}>
             <div className={styles.field}>
-              <div className={styles.mirror} ref={mirror} aria-hidden>
+              <div className={styles.mirror} aria-hidden>
                 {/* A last empty line still takes its height. */}
                 {`${text}​`}
               </div>
@@ -633,9 +615,24 @@ export const Composer = memo(function Composer(props: {
                 onBlur={() => (setMention(null), setSlash(null), setArgument(null), setSkill(null))}
               />
             </div>
+            <div className={styles.tools}>
+              {props.pluginTarget && (
+                <PluginComposerButtons
+                  buttons={plugins.buttons}
+                  target={props.pluginTarget}
+                  composer={plugins.composer}
+                  draft={() => current.current.text}
+                  className={styles.pluginButtons}
+                  buttonClassName={styles.pluginButton}
+                />
+              )}
+              <DictationButton session={dictation} onTranscript={dictated} />
+              <MicrophoneMenuButton />
+            </div>
+          </div>
+          <div className={styles.rail}>
             {props.attach && props.plus && (
               <PlusMenu
-                className={styles.plus}
                 onFiles={() => void browse()}
                 research={research}
                 onResearch={setResearch}
@@ -649,32 +646,20 @@ export const Composer = memo(function Composer(props: {
                 <Paperclip size={16} />
               </button>
             )}
-            {props.pluginTarget && (
-              <PluginComposerButtons
-                buttons={plugins.buttons}
-                target={props.pluginTarget}
-                composer={plugins.composer}
-                draft={() => current.current.text}
-                className={styles.pluginButtons}
-                buttonClassName={styles.pluginButton}
-              />
-            )}
-            <div className={styles.voice}>
-              <DictationButton session={dictation} onTranscript={dictated} />
-              <MicrophoneMenuButton />
-            </div>
+            <div className={styles.foot}>{props.foot}</div>
             {props.working && props.onStop && empty ? (
-              <button className={styles.stop} title={l10n.stopTurn} data-action="stop" onClick={props.onStop}>
+              <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} data-action="stop" onClick={props.onStop}>
+                <span className={styles.sendWord}>{l10n.stopTurn}</span>
                 <Square size={12} fill="currentColor" />
               </button>
             ) : (
               <button className={styles.send} title={sendTitle} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
-                <ArrowUp size={17} />
+                <span className={styles.sendWord}>{l10n.send}</span>
+                <ArrowUp size={16} />
               </button>
             )}
           </div>
         </div>
-        <div className={styles.foot}>{props.foot}</div>
         <div className={styles.under}>{props.under}</div>
       </div>
       {adding !== null && (

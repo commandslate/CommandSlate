@@ -1,19 +1,7 @@
 @use "../../styles/mixins" as *;
 
 .trigger {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--cs-text-secondary);
-
-  &:hover,
-  &[aria-expanded="true"] {
-    background: var(--cs-hover);
-    color: var(--cs-text-primary);
-  }
+  @include rail-lead;
 }
 
 .heading {

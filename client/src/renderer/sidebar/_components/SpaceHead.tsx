@@ -10,7 +10,6 @@ import { openFolder, openIn, useStore, type Workspace } from "../../store.ts";
 import { Dot } from "../../ui/Dot.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { ContextMenu, Menu, MenuItem, MenuSeparator, MenuSub } from "../../ui/Menu.tsx";
-import { WorkspaceTile } from "../../workspaces/_components/WorkspaceTile.tsx";
 import styles from "./SpaceHead.module.scss";
 
 const ICON = 14;
@@ -169,9 +168,10 @@ export function SpaceContextMenu(props: { workspace: Workspace; actions: SpaceAc
 }
 
 /**
- * The head of the space on screen, over its rows: its tile, name and working
- * light, which open its projects hub, then an add (new thread or teammate
- * there) and a … with the rest of its menu, which a right-click opens too.
+ * The head of the space on screen, over its rows: its name and working light,
+ * which open its projects hub, then an add (new thread or teammate there) and
+ * a … with the rest of its menu, which a right-click opens too. Its tile is on
+ * the rail alone.
  */
 export function SpaceHead(props: { workspace: Workspace; working: boolean; actions: SpaceActions }) {
   const { workspace, actions } = props;
@@ -186,7 +186,6 @@ export function SpaceHead(props: { workspace: Workspace; working: boolean; actio
       onContextMenu={(e) => (e.preventDefault(), setMenuAt({ x: e.clientX, y: e.clientY }))}
     >
       <button className={styles.open} title={l10n.spaceOpenHub(workspace.label)} data-action="open-space" onClick={actions.open}>
-        <WorkspaceTile workspace={workspace} size={20} />
         <span className={styles.name}>{workspace.label}</span>
         {workspace.mirroredFrom && (
           <span className={styles.sharedFrom} title={l10n.spaceMenu.sharedFrom(workspace.mirroredFrom)} data-space-shared-from={workspace.mirroredFrom}>
