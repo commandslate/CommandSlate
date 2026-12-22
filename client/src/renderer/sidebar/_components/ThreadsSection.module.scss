@@ -4,7 +4,7 @@
   padding-top: var(--cs-space-xs);
 }
 
-/* A 32px row inset 6px, spaced as a project's head is (SpaceHead's .open): mark, 8px, name, then its tool at the far right. */
+/* A 32px row inset 6px, spaced as a project's head is (SpaceHead's .open): name, then its tool at the far right. */
 .head {
   @include bar(32px);
   width: calc(100% - 12px);
@@ -12,16 +12,6 @@
   padding: 0 var(--cs-space-xs) 0 10px;
   gap: var(--cs-space-md);
   color: var(--cs-text-primary);
-}
-
-/* As wide as a project's 20px tile, so its name starts where theirs do. */
-.mark {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  color: var(--cs-text-tertiary);
 }
 
 /* The weight a project's name has; it takes the slack. */
