@@ -11,8 +11,6 @@
   color: var(--cs-text-tertiary);
   padding: var(--cs-space-xxl);
   text-align: center;
-  /* The mark's halo sits behind it, never behind the view. */
-  isolation: isolate;
   animation: arrive 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
   @media (prefers-reduced-motion: reduce) {
@@ -27,9 +25,8 @@
   }
 }
 
-/* The view's own mark in a tile lit from above in the accent, with a faint halo behind it. */
+/* The view's own mark in a plain tile: one fill, one edge. */
 .mark {
-  position: relative;
   width: 52px;
   height: 52px;
   margin-bottom: var(--cs-space-xs);
@@ -37,21 +34,9 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--cs-radius-xxl);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-accent-solid) 16%, var(--cs-surface-raised)), var(--cs-surface-raised));
-  border: 1px solid color-mix(in srgb, var(--cs-accent-solid) 22%, var(--cs-border));
-  box-shadow:
-    0 1px 0 color-mix(in srgb, white 8%, transparent) inset,
-    0 8px 24px -8px color-mix(in srgb, var(--cs-accent-solid) 35%, transparent);
+  background: var(--cs-surface-raised);
+  border: 1px solid var(--cs-border);
   color: var(--cs-text-primary);
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -28px;
-    z-index: -1;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--cs-accent-solid) 12%, transparent), transparent);
-  }
 }
 
 .headline {

@@ -24,6 +24,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** With the view's mark in its tile. */
+export const WithMark: Story = { args: { icon: Plus } };
+
 /** The line alone, no headline. */
 export const LineOnly: Story = { args: { headline: undefined, children: l10n.insights.unsupported } };
 
