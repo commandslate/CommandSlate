@@ -84,11 +84,10 @@
 
   &[aria-current] {
     color: var(--cs-text-primary);
-    box-shadow: 0 0 0 2px var(--cs-panel-list), 0 0 0 4px var(--cs-text-tertiary);
     cursor: default;
 
     &::before {
-      block-size: 24px;
+      block-size: 32px;
     }
   }
 }
