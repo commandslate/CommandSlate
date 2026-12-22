@@ -32,7 +32,7 @@
   /* Keeps a glass panel's frosting layer (`glass-blur`) under its own box rather than under the scrim. */
   isolation: isolate;
   background: var(--cs-panel-chat);
-  box-shadow: 0 0 32px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--cs-shadow-lg);
 
   @include over-backdrop {
     @include glass-blur;

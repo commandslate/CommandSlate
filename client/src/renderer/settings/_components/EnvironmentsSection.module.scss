@@ -225,7 +225,7 @@
       block-size: 0;
       border-block: 4px solid transparent;
       border-inline-start: 5px solid currentColor;
-      transition: transform 120ms ease;
+      transition: transform var(--cs-motion-fast) ease;
     }
 
     &:hover {
@@ -407,6 +407,6 @@
 .fingerprint {
   @include mono;
   @include selectable;
-  font-size: 11px;
+  font-size: var(--cs-text-tiny);
   overflow-wrap: anywhere;
 }

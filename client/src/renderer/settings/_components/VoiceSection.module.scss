@@ -129,7 +129,7 @@
 .progressFill {
   height: 100%;
   background: var(--cs-accent-solid);
-  transition: width 120ms linear;
+  transition: width var(--cs-motion-fast) linear;
 }
 
 .indeterminate {

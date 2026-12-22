@@ -33,6 +33,19 @@ test("the stacking layers rise in the order they are listed", () => {
   assert.equal(new Set(values).size, values.length);
 });
 
+test("no stylesheet sets a corner of 4px or more, or a font weight off 400/500/600/700, as a bare number", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const bare: string[] = [];
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+    if (!file.endsWith(".scss")) continue;
+    const scss = readFileSync(join(root, file), "utf8");
+    // A value of numbers alone; a calc() on a token is the token's.
+    for (const m of scss.matchAll(/border-radius:\s*([\d.px\s]+);/g)) if (m[1]!.split(/\s+/).some((v) => parseFloat(v) >= 4)) bare.push(`${file}: ${m[0]}`);
+    for (const m of scss.matchAll(/font-weight:\s*(\d+)/g)) if (!["400", "500", "600", "700"].includes(m[1]!)) bare.push(`${file}: ${m[0]}`);
+  }
+  assert.deepEqual(bare, []);
+});
+
 test("no stylesheet sets a z-index of 20 or more as a bare number", () => {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const bare: string[] = [];

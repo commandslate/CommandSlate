@@ -103,11 +103,11 @@
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-lg);
   background: var(--cs-input-bg);
-  font-size: 17px;
+  font-size: var(--cs-text-subhead);
   font-weight: 600;
   color: var(--cs-text-primary);
   outline: none;
-  transition: border-color 120ms;
+  transition: border-color var(--cs-motion-fast);
 
   &:focus {
     border-color: color-mix(in srgb, var(--cs-text-primary) 40%, transparent);

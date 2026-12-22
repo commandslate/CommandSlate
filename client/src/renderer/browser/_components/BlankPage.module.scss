@@ -3,11 +3,9 @@
   height: 112px;
   margin-bottom: var(--cs-space-sm);
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--cs-radius-xxl);
   background: var(--cs-surface-raised);
-  box-shadow:
-    0 0 0 1px var(--cs-border),
-    0 14px 32px -14px color-mix(in srgb, var(--cs-accent-solid) 45%, transparent);
+  box-shadow: 0 0 0 1px var(--cs-border);
 
   svg {
     display: block;

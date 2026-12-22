@@ -61,7 +61,7 @@
   min-width: 15px;
   height: 15px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--cs-radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;

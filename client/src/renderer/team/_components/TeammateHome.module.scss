@@ -108,7 +108,7 @@
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-md);
   min-width: 0;
-  transition: border-color 120ms ease;
+  transition: border-color var(--cs-motion-fast) ease;
 
   &:hover {
     border-color: var(--cs-border-strong);

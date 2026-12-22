@@ -13,8 +13,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   border-radius: calc(var(--cs-radius-xxl) + 6px);
   box-shadow:
     0 1px 0 var(--cs-hover-wash) inset,
-    0 40px 100px -30px rgba(0, 0, 0, 0.55),
-    0 12px 30px -12px rgba(0, 0, 0, 0.35);
+    var(--cs-shadow-lg);
 
   &::before {
     content: "";
@@ -78,7 +77,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   margin: 4px 0 6px;
   text-align: center;
   font-size: calc(var(--cs-text-headline) + 2px);
-  font-weight: 680;
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--cs-text-primary);
@@ -133,7 +132,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   transition:
     background var(--cs-motion-slow),
     border-color var(--cs-motion-slow),
-    transform 200ms $ease,
+    transform var(--cs-motion-slow) $ease,
     box-shadow var(--cs-motion-slow);
 
   &:hover:not(:disabled) {
@@ -164,7 +163,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 11px;
+  border-radius: var(--cs-radius-xl);
   color: var(--cs-text-primary);
   background: linear-gradient(150deg, var(--cs-hover-strong), var(--cs-hover));
   box-shadow:
@@ -202,7 +201,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   kbd {
     @include mono;
     padding: 1px 5px;
-    border-radius: 5px;
+    border-radius: var(--cs-radius-xs);
     border: 1px solid var(--cs-border-strong);
     font-size: var(--cs-text-tiny);
     color: var(--cs-text-secondary);
@@ -224,7 +223,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   background: var(--cs-surface-overlay);
   font-size: var(--cs-text-small);
   color: var(--cs-text-secondary);
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--cs-shadow-lg);
   transform: translateX(-50%);
   animation: rise 250ms $ease;
 }
@@ -244,7 +243,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   width: 56px;
   height: 56px;
   border-radius: var(--cs-radius-xxl);
-  font-size: 22px;
+  font-size: var(--cs-text-headline);
   font-weight: 700;
   color: var(--cs-on-accent);
   background: linear-gradient(150deg, color-mix(in srgb, var(--cs-accent-solid) 70%, white), var(--cs-accent-solid));
@@ -276,7 +275,7 @@ $ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   background: none;
   color: var(--cs-text-primary);
   font-size: var(--cs-text-headline);
-  font-weight: 680;
+  font-weight: 700;
   letter-spacing: -0.02em;
   transition:
     background var(--cs-motion-normal),

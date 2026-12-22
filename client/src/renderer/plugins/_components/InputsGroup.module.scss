@@ -165,7 +165,7 @@
   font: inherit;
   font-size: var(--cs-text-small);
   cursor: pointer;
-  transition: background 120ms, color 120ms;
+  transition: background var(--cs-motion-fast), color var(--cs-motion-fast);
 
   &[aria-checked="true"] {
     background: var(--cs-surface);
@@ -324,7 +324,7 @@
   background: var(--cs-surface-overlay);
   border: 1px solid var(--cs-border-strong);
   border-radius: var(--cs-radius-md);
-  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18), 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--cs-shadow-md);
 }
 
 /* Two thumbs on one track: two range inputs laid over each other, each taking the pointer only on its thumb. */

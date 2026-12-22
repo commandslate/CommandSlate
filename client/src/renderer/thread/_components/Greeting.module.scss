@@ -41,11 +41,9 @@
   height: 112px;
   margin-bottom: var(--cs-space-md);
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--cs-radius-xxl);
   background: linear-gradient(var(--sky-top), var(--sky-foot) 75%);
-  box-shadow:
-    0 0 0 1px var(--cs-border),
-    0 14px 32px -14px color-mix(in srgb, var(--sky-top) 70%, transparent);
+  box-shadow: 0 0 0 1px var(--cs-border);
 
   /* The title bar, plain as the mark's is. */
   &::before {

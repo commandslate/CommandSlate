@@ -10,7 +10,7 @@
   background: var(--cs-surface-overlay);
   border: 1px solid var(--cs-border-strong);
   border-radius: var(--cs-radius-md);
-  box-shadow: 0 6px 14px rgb(0 0 0 / 0.2), 0 1px 3px rgb(0 0 0 / 0.12);
+  box-shadow: var(--cs-shadow-md);
 }
 
 .cite {

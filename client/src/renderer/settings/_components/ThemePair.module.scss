@@ -32,7 +32,7 @@
   padding: var(--cs-space-md);
   background: var(--cs-surface);
   border: 1px solid var(--cs-border);
-  transition: flex-grow 140ms ease-out;
+  transition: flex-grow var(--cs-motion-normal) ease-out;
 
   &:first-child {
     border-radius: var(--cs-radius-sm) 0 0 var(--cs-radius-sm);

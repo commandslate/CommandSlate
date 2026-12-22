@@ -244,8 +244,8 @@
   cursor: pointer;
   transform: translateY(-50%);
   transition:
-    background-color 120ms ease-out,
-    color 120ms ease-out;
+    background-color var(--cs-motion-fast) ease-out,
+    color var(--cs-motion-fast) ease-out;
 
   &:hover {
     background: var(--cs-hover);
@@ -258,7 +258,7 @@
   }
 
   svg {
-    transition: transform 160ms ease-out;
+    transition: transform var(--cs-motion-normal) ease-out;
   }
 
   &[aria-expanded="false"] svg {
@@ -303,7 +303,7 @@
   min-width: 15px;
   height: 14px;
   padding: 0 3px;
-  border-radius: 7px;
+  border-radius: var(--cs-radius-md);
   font-size: var(--cs-text-micro);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

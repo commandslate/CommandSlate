@@ -7,7 +7,7 @@
   border-radius: var(--cs-radius-sm);
   background: var(--cs-surface-overlay);
   border: 1px solid var(--cs-border-strong);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--cs-shadow-md);
   color: var(--cs-text-primary);
   font-size: var(--cs-text-small);
   line-height: 1.35;

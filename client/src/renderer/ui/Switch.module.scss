@@ -10,7 +10,7 @@ $inset: 3px;
   height: $height;
   border-radius: var(--cs-radius-pill);
   background: var(--cs-border-strong);
-  transition: background 120ms;
+  transition: background var(--cs-motion-fast);
 
   &[aria-checked="true"] {
     background: var(--cs-accent-solid);
@@ -30,7 +30,7 @@ $inset: 3px;
   height: $knob;
   border-radius: 50%;
   background: var(--cs-on-accent);
-  transition: transform 120ms;
+  transition: transform var(--cs-motion-fast);
 
   .switch[aria-checked="true"] & {
     transform: translateX($width - $height);

@@ -79,16 +79,16 @@
   background: var(--cs-surface-overlay);
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-xl);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--cs-shadow-md);
   cursor: pointer;
   transition:
-    border-color 120ms ease,
-    transform 120ms ease,
-    box-shadow 120ms ease;
+    border-color var(--cs-motion-fast) ease,
+    transform var(--cs-motion-fast) ease,
+    box-shadow var(--cs-motion-fast) ease;
 
   &:hover {
     border-color: var(--cs-border-strong);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    box-shadow: var(--cs-shadow-lg);
     transform: translateY(-1px);
   }
 
@@ -139,8 +139,8 @@
   right: var(--cs-space-xl);
   color: var(--cs-text-tertiary);
   transition:
-    color 120ms ease,
-    transform 120ms ease;
+    color var(--cs-motion-fast) ease,
+    transform var(--cs-motion-fast) ease;
 }
 
 /* What a space holds, at a glance, under the choices. */

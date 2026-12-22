@@ -145,7 +145,7 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 .bar {
   transform-box: fill-box;
   transform-origin: bottom;
-  transition: opacity 140ms ease;
+  transition: opacity var(--cs-motion-normal) ease;
   animation: grow 520ms $ease-out both;
 
   &[data-down] {
@@ -164,8 +164,8 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 .slice {
   transition:
-    opacity 140ms ease,
-    transform 180ms $ease-out;
+    opacity var(--cs-motion-normal) ease,
+    transform var(--cs-motion-slow) $ease-out;
   animation: bloom 520ms $ease-out both;
 
   /* The slice pointed at stands a touch proud of the ring. */
@@ -214,8 +214,8 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 .total {
   fill: var(--cs-text-primary);
-  font-size: 26px;
-  font-weight: 650;
+  font-size: var(--cs-text-headline);
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -238,7 +238,7 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   border-radius: var(--cs-radius-sm);
   background: color-mix(in srgb, var(--cs-surface-overlay) 88%, transparent);
   backdrop-filter: blur(8px);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+  box-shadow: var(--cs-shadow-md);
   font-size: var(--cs-text-tiny);
   pointer-events: none;
 }

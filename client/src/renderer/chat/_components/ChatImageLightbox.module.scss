@@ -11,7 +11,7 @@ $ink: #fff;
   z-index: var(--cs-layer-lightbox);
   background: rgb(0 0 0 / 86%);
   outline: none;
-  animation: fade 120ms ease-out;
+  animation: fade var(--cs-motion-fast) ease-out;
 }
 
 @keyframes fade {

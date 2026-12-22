@@ -89,7 +89,7 @@
   &[aria-selected="true"] {
     background: var(--cs-surface-raised);
     color: var(--cs-text-primary);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+    box-shadow: var(--cs-shadow-sm);
   }
 }
 

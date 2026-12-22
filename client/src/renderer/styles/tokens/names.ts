@@ -28,7 +28,7 @@ export const LAYER_TOKENS = [
 ] as const;
 export type LayerToken = (typeof LAYER_TOKENS)[number];
 
-/** The tokens every page has whatever the theme: spacing, corners, type, sizes, motion, stacking and the chart colours. */
+/** The tokens every page has whatever the theme: spacing, corners, type, sizes, motion, elevation, stacking and the chart colours. */
 export const ROOT_TOKENS = [
   "space-xs",
   "space-sm",
@@ -48,6 +48,7 @@ export const ROOT_TOKENS = [
   "text-small",
   "text-base",
   "text-large",
+  "text-reading",
   "text-lead",
   "text-subhead",
   "text-headline",
@@ -63,6 +64,9 @@ export const ROOT_TOKENS = [
   "motion-fast",
   "motion-normal",
   "motion-slow",
+  "shadow-sm",
+  "shadow-md",
+  "shadow-lg",
   ...LAYER_TOKENS,
   "chart-1",
   "chart-2",
