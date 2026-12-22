@@ -2,7 +2,7 @@
 // opens: threads with no project, as a chat app lists its chats. A head with
 // New thread at its far right, then the rows. Never named a space or a
 // project, and no folder shows: each thread's scratch is its own.
-import { MessageSquare, SquarePen } from "lucide-react";
+import { SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { l10n } from "../../l10n.ts";
@@ -18,9 +18,6 @@ export function ThreadsSection(props: {
   return (
     <section className={styles.section} data-threads-section>
       <div className={styles.head}>
-        <span className={styles.mark} aria-hidden>
-          <MessageSquare size={15} />
-        </span>
         <span className={styles.name}>{l10n.projectless.heading}</span>
         <IconButton className={styles.tool} title={l10n.projectless.newThreadHint} aria-label={l10n.projectless.newThread} data-action="threads-section-new" onClick={props.onNew}>
           <SquarePen size={14} />

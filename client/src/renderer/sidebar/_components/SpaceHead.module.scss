@@ -1,8 +1,8 @@
 @use "../../styles/mixins" as *;
 
-/* A 32px row inset 6px, as the rows under it are: its tile at 16px, its name
-   at 44px, where the rows under it put their marks. A title over its rows,
-   washed only while pointed at. The add and the … sit at the far right. */
+/* A 32px row inset 6px, as the rows under it are, its name at 16px. A title
+   over its rows, washed only while pointed at. The add and the … sit at the
+   far right. */
 .head {
   @include bar(32px);
   width: calc(100% - 12px);

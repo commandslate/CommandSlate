@@ -19,13 +19,30 @@
   display: flex;
 }
 
-/* The list, straight on the window's ground (App.module.scss). */
+/* The list, straight on the window's ground (App.module.scss). One hairline runs up beside the
+   rail, round the corner and along the top, fading out before the view's own card. */
 .card {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
+  border-top-left-radius: var(--cs-radius-xl);
+  overflow: clip;
+
+  /* Over the stuck head (.stickyHead), which would cover it. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 1px solid var(--cs-border);
+    border-width: 1px 0 0 1px;
+    border-top-left-radius: inherit;
+    mask-image: linear-gradient(to right, #000 40%, transparent 95%);
+    pointer-events: none;
+  }
 }
 
 /* With no project yet, the plugin pages stay put above the threads, which scroll under the rule. */
