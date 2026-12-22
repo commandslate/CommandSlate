@@ -9,6 +9,7 @@ import { Greeting } from "./Greeting.tsx";
 const meta = {
   title: "Thread/Greeting",
   component: Greeting,
+  args: { christmas: false },
   decorators: [
     (Story) => (
       <div style={{ height: 520 }}>
@@ -39,3 +40,5 @@ export const MorningInProject: Story = {
 
 /** After noon. */
 export const Afternoon: Story = { args: { hour: 14 } };
+
+export const Christmas: Story = { args: { hour: 20, christmas: true } };

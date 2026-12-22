@@ -29,6 +29,9 @@
   --snow: #fff0df;
   --shade: #d3bada;
   --pine: #39375c;
+  --water: #b27891;
+  --grass: #ee966c;
+  --glint: #ffe3a1;
 
   inline-size: min(176px, 100%);
   margin-block-end: var(--cs-space-md);
@@ -39,6 +42,9 @@
     --snow: #f5fcff;
     --shade: #a4d6ed;
     --pine: #12516a;
+    --water: #29adc2;
+    --grass: #86c587;
+    --glint: #faffdf;
   }
 
   &[data-sky="evening"] {
@@ -47,6 +53,9 @@
     --snow: #cbdeff;
     --shade: #809bd6;
     --pine: #14254b;
+    --water: #4560aa;
+    --grass: #437392;
+    --glint: #c8ecff;
   }
 }
 
@@ -121,6 +130,26 @@
 @keyframes snow {
   50% { transform: translate(6px, 32px); }
   to { transform: translateY(64px); }
+}
+
+/* Chromium supports SVG transforms and the reduced motion query. */
+@media (prefers-reduced-motion: no-preference) {
+  .boat {
+    animation: bob 3s ease-in-out infinite alternate;
+  }
+
+  .shimmer,
+  .lights {
+    animation: shimmer 2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes bob {
+  to { transform: translate(-2px, 1.5px); }
+}
+
+@keyframes shimmer {
+  to { opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
