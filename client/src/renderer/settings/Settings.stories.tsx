@@ -55,6 +55,10 @@ type Story = StoryObj<typeof meta>;
 /** The bar, the rail in its sections, and General; pick any category in the rail. */
 export const General: Story = {};
 
+export const Sidebar: Story = on("sidebar");
+
+/** Where a thread's Edit row layout lands: Sidebar at Thread rows, its editor open. A link saved with the old page's id lands there too. */
+export const EditRowLayout: Story = on("sidebar#threadRows");
 export const Notifications: Story = on("notifications");
 export const Chat: Story = on("chat");
 export const Terminal: Story = on("terminal");

@@ -181,7 +181,7 @@ export const l10n = {
   threadClearBuildHint: (n: number) => `node_modules, target, dist… in its ${n === 1 ? "worktree" : `${n} worktrees`}; closes the session first`,
   threadClearBuildNoWorktrees: "It works in the repos themselves, which are never cleared",
   threadBuildCleared: (title: string, size: string, n: number) => `Freed ${size} from ${title}'s ${n === 1 ? "worktree" : `${n} worktrees`}.`,
-  /** Opens Settings > Interface at Thread rows, where every row's layout is set. */
+  /** Opens Settings > Sidebar at Thread rows, where every row's layout is set. */
   threadEditRowLayout: "Edit row layout…",
   threadDelete: "Delete",
   threadOpenFolder: (name: string) => `Open ${name}`,
@@ -516,7 +516,7 @@ export const l10n = {
   },
   /** The line above a row's title: its first repo, then how many more. */
   rowRepoMore: (repo: string, more: number) => `${repo} +${more}`,
-  /** A row's optional parts (Settings > Interface > Thread rows). */
+  /** A row's optional parts (Settings > Sidebar > Thread rows). */
   rowLastActive: "Last active",
   /** How long ago a thread was last active, from a short time: "10m ago". */
   rowAgo: (short: string) => `${short} ago`,
@@ -970,6 +970,7 @@ export const l10n = {
   noMessages: "No messages yet",
   thought: "Thought",
   /** The composer's placeholder: an invitation while the chat is empty, a reply once it is going, each with what the box takes. Short, so it is not cut off. */
+  clearSnow: "Drag to brush away snow, or press Enter to clear it all",
   composerHint: "What should we build? / for commands · @ to add a repo · drop in files",
   composerReplyHint: "Reply · / for commands · @ to add a repo · drop in files",
   /** The same two where an `@` offers the space's other threads too. */
@@ -3043,6 +3044,7 @@ export const l10n = {
     work: "Agents and tools",
     help: "Help",
     general: "Interface",
+    sidebar: "Sidebar",
     chat: "Chat",
     terminal: "Terminal",
     keyboard: "Keyboard",
@@ -3625,24 +3627,26 @@ export const l10n = {
   // Settings.
   prefs: {
     about: "About",
-    // Appearance
-    sidebar: "Sidebar",
-    sidebarNote: "Which views get a row in the sidebar. A hidden one still opens from its shortcut or menu.",
+    // Sidebar
+    sidebarViews: "Views",
+    sidebarNote: "Which views get a row. A hidden one still opens from its shortcut or menu.",
     sidebarTeam: "Bots",
     /** A plugin's page row: which plugin it comes from, and that turning it on turns the plugin on when it is off. */
     sidebarPluginPage: (plugin: string, on: boolean) => (on ? `From the ${plugin} plugin.` : `From the ${plugin} plugin, which is off. Turning this on turns it on.`),
     /** The thread rows editor: which parts a row shows, and on which line. */
     threadRows: {
       title: "Thread rows",
-      note: "What each thread shows in the list, on up to two lines. A part with nothing to say is left out.",
+      note: "How each thread looks in the list.",
       preview: "How the rows look now",
-      layout: "Start from",
+      layout: "Layout",
+      /** The layout of a row whose parts the operator moved. */
+      custom: "Custom",
+      arrange: "Arrange the parts",
       presets: { standard: "Standard", oneLine: "One line", twoLines: "Simple", detailed: "Detailed" },
       density: "Density",
-      densityAbout: "Compact fits more threads on screen.",
       densities: { compact: "Compact", comfortable: "Comfortable", roomy: "Roomy" },
       fill: "Background",
-      fillAbout: "What each row stands on. Toned tints a row that needs you, is ready or is merged.",
+      fillAbout: "Toned tints a row that needs you, is ready or is merged.",
       fills: { tone: "Toned", soft: "Soft", card: "Cards", none: "None" },
       /** The editor: the row drawn large, each line with its two sides. */
       blueprint: "The row's lines",
@@ -3651,7 +3655,7 @@ export const l10n = {
       newLine: "Drop here for a line of its own",
       off: "Not on the row",
       offEmpty: "Every part is on the row.",
-      hint: "Drag a part onto a side of a line, between two lines for a line of its own, or off the row. Or focus it and use the arrow keys: left and right move it along its line and across to the other side, up and down change its line, and Delete takes it off.",
+      hint: "Drag a part onto a line, between lines, or off the row. Or focus it and use the arrow keys; Delete takes it off.",
       parts: {
         provider: "Provider",
         title: "Title",
@@ -3694,11 +3698,11 @@ export const l10n = {
     },
     subThreadRows: {
       title: "Sub-thread rows",
-      note: "The threads under a coordinator or a bot, indented beneath it. The same parts as a thread row, on up to two lines.",
+      note: "The threads under a coordinator or a bot. They share the density and background above.",
       preview: "How the sub-threads look now",
       presets: { simple: "Simple", minimal: "Title only", oneLine: "One line", detailed: "Detailed" },
       detail: "More lines",
-      detailAbout: "When the lines past the title's show. On the open one keeps each sub-thread to a line until you open it.",
+      detailAbout: "When the lines under the title show.",
       details: { open: "On the open one", always: "On every one" },
     },
     turnCard: {

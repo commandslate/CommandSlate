@@ -3,6 +3,7 @@ import { createContext, useContext, useId, useState, type ReactNode } from "reac
 
 import { l10n } from "../../l10n.ts";
 import { Button } from "../../ui/Button.tsx";
+import { cx } from "../../ui/cx.ts";
 import { matchesSearch } from "../_lib/model.ts";
 import styles from "./SettingRow.module.scss";
 
@@ -117,9 +118,10 @@ export function ScopeTag() {
  * say it, with any action for the whole group beside it. [workspace] marks
  * every setting in it as saved with the open space. [flat] drops the box
  * round the rows, for a dialog: its rows sit on the heading's left edge,
- * between hairlines.
+ * between hairlines. [note] is a line about the whole group, under its
+ * heading. [compact] draws short rows, each one's words on one line.
  */
-export function SettingGroup(props: { title?: string; action?: ReactNode; workspace?: boolean; flat?: boolean; children: ReactNode }) {
+export function SettingGroup(props: { title?: string; action?: ReactNode; note?: string; workspace?: boolean; flat?: boolean; compact?: boolean; children: ReactNode }) {
   const title = (props.title || props.workspace) && (
     <div className={styles.titleLine}>
       {props.title && <h3 className={styles.title}>{props.title}</h3>}
@@ -127,7 +129,7 @@ export function SettingGroup(props: { title?: string; action?: ReactNode; worksp
     </div>
   );
   return (
-    <section className={props.flat ? `${styles.group} ${styles.flat}` : styles.group}>
+    <section className={cx(styles.group, props.flat && styles.flat, props.compact && styles.compact)}>
       {props.action ? (
         <div className={styles.heading}>
           {title}
@@ -136,6 +138,7 @@ export function SettingGroup(props: { title?: string; action?: ReactNode; worksp
       ) : (
         title
       )}
+      {props.note && <div className={styles.note}>{props.note}</div>}
       <GroupTitle.Provider value={props.title}>
         <div className={styles.rows}>{props.children}</div>
       </GroupTitle.Provider>
@@ -147,8 +150,9 @@ export function SettingGroup(props: { title?: string; action?: ReactNode; worksp
  * The settings few people change, folded away at the bottom of a section.
  * Closed until opened, except while searching, so a match inside shows.
  * [changed] dots the fold when something inside differs from its default.
+ * [title] names a fold that is not a section's Advanced.
  */
-export function SettingAdvanced(props: { children: ReactNode; changed?: boolean; open?: boolean }) {
+export function SettingAdvanced(props: { children: ReactNode; title?: string; changed?: boolean; open?: boolean }) {
   const searching = useContext(SettingsSearchContext) !== null;
   const [open, setOpen] = useState(props.open ?? false);
   const shown = open || searching;
@@ -157,7 +161,7 @@ export function SettingAdvanced(props: { children: ReactNode; changed?: boolean;
     <div className={styles.advanced} data-advanced>
       <button type="button" className={styles.fold} aria-expanded={shown} aria-controls={body} data-action="advanced" disabled={searching} onClick={() => setOpen(!open)}>
         <ChevronRight size={14} className={styles.chevron} />
-        {l10n.settingsAdvanced}
+        {props.title ?? l10n.settingsAdvanced}
         {props.changed && !shown && <ChangedDot />}
       </button>
       {shown && (

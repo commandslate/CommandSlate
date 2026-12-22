@@ -230,7 +230,7 @@ export function Chat(props: {
   };
 
   return (
-    <div className={styles.chat} data-full-width={fullWidth || undefined} ref={chat} onKeyDown={onKeyDown}>
+    <div className={styles.chat} data-part="chat" data-full-width={fullWidth || undefined} ref={chat} onKeyDown={onKeyDown}>
       {finding && (
         // Keyed apart from the tray beside it, which is keyed by the chat too.
         <FindBarSlot

@@ -36,6 +36,34 @@
   }
 }
 
+/* Chromium supports touch-action. Only the ledge above the field takes input. */
+.snow {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline: var(--cs-space-sm);
+  block-size: 20px;
+  cursor: grab;
+  touch-action: none;
+
+  &:active { cursor: grabbing; }
+
+  /* Snow lies on a new thread only: it clears as the first message takes the greeting's place. */
+  [data-part="chat"]:not(:has([data-part="thread-greeting"])) & {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 400ms ease-out, visibility 0s 400ms;
+  }
+
+  canvas {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: -38px;
+    inline-size: 100%;
+    block-size: calc(96px + var(--snowfall, 0) * var(--fall-distance, 0px));
+    pointer-events: none;
+  }
+}
+
 /* The passages cited into the message, over its files and text. */
 .quotes {
   /* Many quotes scroll here, so the box under them stays in reach. */

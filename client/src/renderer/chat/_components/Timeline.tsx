@@ -657,7 +657,7 @@ export function Timeline(props: {
   const since = turnStartedAt(messages);
   const lastTurn = props.turns?.[props.turns.length - 1];
   return (
-    <div className={styles.frame}>
+    <div className={styles.frame} data-part="timeline">
       <div
         className={styles.scroll}
         ref={scroller}

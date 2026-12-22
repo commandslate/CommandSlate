@@ -6,10 +6,7 @@ import { endPreview, previewKnob, useGlassKnobs } from "../../backdrop/_lib/knob
 import { l10n } from "../../l10n.ts";
 import { BACKDROP_OFF, SCENE_LOOKS } from "../../lib/backdrops.ts";
 import { importBackdrop, pickBackdrop, pickTheme, removeBackdrop, useLooks, useShownLook } from "../../lib/looks.ts";
-import { pluginPageKey } from "../../lib/pluginPages.ts";
-import { SIDEBAR_ROWS, useHiddenPluginPages, useSetting, useSidebarRows, type SidebarRow } from "../../lib/settings.ts";
-import { usePlugins } from "../../plugins/_lib/plugins.ts";
-import { setPluginPageShown } from "../../plugins/_lib/switches.ts";
+import { useSetting } from "../../lib/settings.ts";
 import { defaultIsDark, holdsRetiredTheme, pinnedTheme, SCENE_THEMES, sideOf, THEME_PAIRS, VISIONS, wornBuiltIn, type ThemePair as Pair, type ThemeSide, type Vision } from "../../lib/theme.ts";
 import { pickFiles, setSetting, setSettings, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -22,49 +19,13 @@ import { useDefaultOf, useSave } from "../_lib/useSave.ts";
 import styles from "./AppearanceSection.module.scss";
 import { SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 import { ThemePair } from "./ThemePair.tsx";
-import { SubThreadRowsGroup } from "./SubThreadRowsGroup.tsx";
-import { ThreadRowsGroup } from "./ThreadRowsGroup.tsx";
-
-const ROW_NAMES: Record<SidebarRow, string> = {
-  team: l10n.prefs.sidebarTeam,
-};
-
-/**
- * A row for each installed plugin's page that has one in the thread list:
- * shown while its plugin is on and the page is not hidden. Turning one on turns
- * its plugin on too; turning it off hides the row and leaves the plugin running.
- */
-function PluginPageRows() {
-  const installed = usePlugins((s) => s.installed);
-  const hidden = useHiddenPluginPages();
-  const [refused, setRefused] = useState<string | null>(null);
-  const pages = (installed ?? []).flatMap((p) => (p.manifest.contributes?.pages ?? []).filter((page) => page.sidebar !== false).map((page) => ({ p, page })));
-  return (
-    <>
-      {pages.map(({ p, page }) => {
-        const plugin = p.manifest.id;
-        const shown = p.enabled && !hidden.includes(pluginPageKey(plugin, page.id));
-        const set = (on: boolean) => {
-          setRefused(null);
-          setPluginPageShown(plugin, page.id, on, p.enabled).catch((e: Error) => setRefused(e.message));
-        };
-        return (
-          <SettingRow key={`${plugin}/${page.id}`} name={page.title} about={l10n.prefs.sidebarPluginPage(p.manifest.name, p.enabled)}>
-            <Switch on={shown} label={page.title} data-setting={`pluginPages.${plugin}/${page.id}`} onChange={set} />
-          </SettingRow>
-        );
-      })}
-      {refused && <Refusal>{refused}</Refusal>}
-    </>
-  );
-}
 
 /** Settings, folder, split, terminal, search, forum, deploy and delete, drawn in the pack. */
 const ICON_PREVIEW = [Settings, Folder, Split, SquareTerminal, Search, MessagesSquare, Rocket, Trash2];
 
 type Pack = "material" | "lucide" | "phosphor";
 
-/** Language, sidebar rows, theme and the rest of how the app looks. */
+/** Language, theme and the rest of how the app looks. */
 export function AppearanceSection() {
   const stored = useStore((s) => s.settings);
   const { themes: saved } = useLooks();
@@ -93,27 +54,11 @@ export function AppearanceSection() {
   const pack = useSetting("iconPack") as Pack;
   const menuStyle = useSetting("menuStyle") === "system" ? "system" : "themed";
   const language = useSetting("language");
-  const rows = useSidebarRows();
   const { refused, save } = useSave();
   const defaultOf = useDefaultOf(save);
 
-  const setRow = (row: SidebarRow, on: boolean) => {
-    const next = SIDEBAR_ROWS.filter((each) => (each === row ? on : rows.includes(each)));
-    save("sidebarRows", next);
-  };
-
   return (
     <>
-      <SettingGroup title={l10n.prefs.sidebar}>
-        <SettingBlock about={l10n.prefs.sidebarNote} />
-        {SIDEBAR_ROWS.map((row) => (
-          <SettingRow key={row} name={ROW_NAMES[row]}>
-            <Switch on={rows.includes(row)} label={ROW_NAMES[row]} data-setting={`sidebarRows.${row}`} onChange={(on) => setRow(row, on)} />
-          </SettingRow>
-        ))}
-        <PluginPageRows />
-      </SettingGroup>
-
       <SettingGroup title={l10n.prefs.language}>
         <SettingRow name={l10n.prefs.languageTitle} about={l10n.prefs.languageSubtitle} {...defaultOf("language")}>
           <Select
@@ -186,14 +131,6 @@ export function AppearanceSection() {
       </SettingGroup>
 
       <BackdropGroup onRefused={setPickRefused} />
-
-      {/* Thread menus deep-link here: `general#threadRows`. */}
-      <div data-settings-part="threadRows">
-        <ThreadRowsGroup />
-      </div>
-      <div data-settings-part="subThreadRows">
-        <SubThreadRowsGroup />
-      </div>
 
       <SettingGroup title={l10n.prefs.icons}>
         <SettingRow name={l10n.prefs.iconPack} about={l10n.prefs.iconPackSubtitle} words="icon pack material phosphor lucide" {...defaultOf("iconPack")}>

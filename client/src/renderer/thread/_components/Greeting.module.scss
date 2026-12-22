@@ -1,181 +1,40 @@
-/* Low in the empty chat, so it reads with the composer under it, not lost at the top. */
 .greeting {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: safe center;
+  min-block-size: 100%;
+  margin-block: auto;
   gap: var(--cs-space-sm);
-  padding-top: 14vh;
+  padding-inline: var(--cs-space-xl);
   text-align: center;
   animation: rise 360ms ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .hello {
-  font-size: var(--cs-text-display);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  color: var(--cs-text-primary);
+  font-size: var(--cs-text-subhead);
+  color: var(--cs-text-tertiary);
 }
 
+/* The question leads: it is what the composer answers. A long project name breaks into even lines. */
 .ask {
-  font-size: var(--cs-text-subhead);
-  color: var(--cs-text-secondary);
+  max-width: 560px;
+  font-size: var(--cs-text-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--cs-text-primary);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(6px);
-  }
-}
-
-/* The brand's pane, so its sky and slate keep their own colours in every theme. */
-.pane {
-  --sky-top: #3d5a8c;
-  --sky-foot: #f3b48a;
-  --orb: #ffe0a3;
-  --orb-y: 58px;
-
-  position: relative;
-  width: 176px;
-  height: 112px;
-  margin-bottom: var(--cs-space-md);
-  overflow: hidden;
-  border-radius: var(--cs-radius-xxl);
-  background: linear-gradient(var(--sky-top), var(--sky-foot) 75%);
-  box-shadow: 0 0 0 1px var(--cs-border);
-
-  /* The title bar, plain as the mark's is. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 1;
-    height: 14px;
-    background: #2b3036;
-    border-bottom: 1px solid rgb(0 0 0 / 40%);
-  }
-
-  svg {
-    display: block;
-  }
-
-  &[data-sky="afternoon"] {
-    --sky-top: #3f86c9;
-    --sky-foot: #b9dcf0;
-    --orb: #fff1c4;
-    --orb-y: 40px;
-  }
-
-  &[data-sky="evening"] {
-    --sky-top: #10142b;
-    --sky-foot: #3a3f73;
-    --orb: #e8ecf6;
-    --orb-y: 42px;
-  }
-}
-
-.orb {
-  fill: var(--orb);
-  transform: translate(118px, var(--orb-y));
-  animation: orb-up 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.halo {
-  filter: blur(7px);
-  opacity: 0.35;
-  animation: breathe 5s ease-in-out infinite alternate;
-}
-
-.star {
-  fill: #fff;
-  opacity: 0.85;
-  animation: twinkle 2.6s ease-in-out infinite alternate;
-
-  &:nth-child(2n) {
-    animation-delay: -1.1s;
-  }
-
-  &:nth-child(3n) {
-    animation-delay: -1.9s;
-  }
-}
-
-.cloud {
-  fill: #fff;
-  opacity: 0.6;
-  animation: drift 14s ease-in-out infinite alternate;
-
-  & + & {
-    opacity: 0.4;
-    animation-duration: 20s;
-    animation-direction: alternate-reverse;
-  }
-}
-
-.far {
-  fill: #4a525d;
-}
-
-.near {
-  fill: #1b1d20;
-}
-
-.edge {
-  stroke: #d3dae1;
-  stroke-opacity: 0.6;
-}
-
-.chevron {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.cursor {
-  fill: #fff;
-  animation: blink 1.2s step-end infinite;
-}
-
-@keyframes orb-up {
-  from {
-    transform: translate(118px, 100px);
-  }
-}
-
-@keyframes breathe {
-  to {
-    opacity: 0.6;
-  }
-}
-
-@keyframes twinkle {
-  to {
-    opacity: 0.25;
-  }
-}
-
-@keyframes drift {
-  from {
-    transform: translateX(-6px);
-  }
-
-  to {
-    transform: translateX(8px);
-  }
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .greeting,
-  .greeting * {
-    animation: none;
   }
 }

@@ -238,7 +238,7 @@ export const ListWithAnotherComputer: Story = {
   },
 };
 
-/** Laid out in Settings > Appearance: the state and model over the title, the repo, branch and PR under it, packed tight. */
+/** Laid out in Settings > Sidebar: the state and model over the title, the repo, branch and PR under it, packed tight. */
 export const CustomLayout: Story = {
   ...List,
   parameters: mocked({ store: sidebarStore({ settings: { threadRows: { lines: ROW_PRESETS.detailed, density: "compact" } } }) }),

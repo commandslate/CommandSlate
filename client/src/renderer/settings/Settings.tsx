@@ -6,12 +6,13 @@
 // deep link to `<page>#<part>` scrolls to one. Settings are read and written
 // through the engine. A search shows the rows that answer it, with their
 // controls, under the category each is in.
-import { AudioLines, Bell, Bot, ChevronRight, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, Plug, Puzzle, RotateCcw, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Bell, Bot, ChevronRight, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 
 import { diagnostics } from "../diagnostics/diagnostics.ts";
 import { l10n } from "../l10n.ts";
 import { useLooks } from "../lib/looks.ts";
+import { usePlugins } from "../plugins/_lib/plugins.ts";
 import { ask, CAPABILITIES, loadSpaceSharing, reshareSpace, showSettings, useStore } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { Confirm } from "../ui/Confirm.tsx";
@@ -30,6 +31,7 @@ import { PluginsSection } from "./_components/PluginsSection.tsx";
 import { NotificationsSection } from "./_components/NotificationsSection.tsx";
 import { PrivacySection } from "./_components/PrivacySection.tsx";
 import { SettingsSearchContext } from "./_components/SettingRow.tsx";
+import { SidebarSection } from "./_components/SidebarSection.tsx";
 import { TerminalSection } from "./_components/TerminalSection.tsx";
 import { VoiceSection } from "./_components/VoiceSection.tsx";
 import { changedAppKeys, changedWorkspaceKeys, matchesSearch, resetValues, searchWords, settingsTarget, type WorkspaceKey } from "./_lib/model.ts";
@@ -74,15 +76,34 @@ const ALL_CATEGORIES: Category[] = [
       p.backdrop,
       p.backdropClarity,
       p.backdropTint,
-      p.sidebar,
-      p.threadRows.title,
       p.menuStyle,
-      "interface general appearance theme dark light language sidebar colour color blind icons",
+      "interface general appearance theme dark light language colour color blind icons",
       "menu menus native system macos themed right click context dropdown popup",
-      "thread row rows layout lines density compact customise customize background fill toned tone soft card cards",
       "scene motion transparency opacity see-through frost clear blur tint dim dark shade scrim overlay backdrop",
     ],
-    appKeys: ["language", "themeId", "themeMode", "colorVision", "iconPack", "menuStyle", "backdropClarity", "backdropTint", "sidebarRows", "threadRows"],
+    appKeys: ["language", "themeId", "themeMode", "colorVision", "iconPack", "menuStyle", "backdropClarity", "backdropTint"],
+    workspaceKeys: [],
+  },
+  {
+    id: "sidebar",
+    name: r.sidebar,
+    group: r.workbench,
+    icon: PanelLeft,
+    section: SidebarSection,
+    words: [
+      p.sidebarViews,
+      p.sidebarTeam,
+      p.threadRows.title,
+      p.threadRows.layout,
+      p.threadRows.density,
+      p.threadRows.fill,
+      p.subThreadRows.title,
+      p.subThreadRows.detail,
+      ...Object.values(p.threadRows.parts),
+      "sidebar thread list views pages plugins show hide",
+      "thread row rows layout lines density compact customise customize background fill toned tone soft card cards",
+    ],
+    appKeys: ["sidebarRows", "hiddenPluginPages", "threadRows", "subThreadRows", "threadRowFill"],
     workspaceKeys: [],
   },
   {
@@ -342,9 +363,12 @@ export function Settings() {
 
   // A saved theme is found by its name.
   const { themes } = useLooks();
+  // So is a plugin's page, whose row Sidebar lists.
+  const installed = usePlugins((s) => s.installed);
+  const pages = (installed ?? []).flatMap((each) => [each.manifest.name, ...(each.manifest.contributes?.pages ?? []).map((page) => page.title)]);
   const words = searchWords(query);
   const searching = words.length > 0;
-  const found = matching(words, CATEGORIES, { general: themes.map((t) => t.name) });
+  const found = matching(words, CATEGORIES, { general: themes.map((t) => t.name), sidebar: pages });
   // Every category found during this search stays mounted until it ends, so typing on does not repeat a section's reads.
   const [kept, setKept] = useState<readonly string[]>([]);
   const foundIds = found.map((category) => category.id).join(" ");
