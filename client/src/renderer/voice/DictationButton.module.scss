@@ -92,7 +92,9 @@ $height: 30px;
   align-items: center;
   color: var(--cs-text-tertiary);
 
-  &:hover {
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--cs-hover);
     color: var(--cs-text-primary);
   }
 }

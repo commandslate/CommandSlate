@@ -71,12 +71,11 @@ const AGENTS: ClaudeAgentsReply = {
 const meta = {
   title: "Chat/PlusMenu",
   component: PlusMenu,
-  args: { className: "", onFiles: fn(), research: false, onResearch: fn(), diagram: false, onDiagram: fn(), agents: true },
+  args: { onFiles: fn(), research: false, onResearch: fn(), diagram: false, onDiagram: fn(), agents: true },
   argTypes: {
     research: { control: "boolean" },
     diagram: { control: "boolean" },
     agents: { control: "boolean" },
-    className: { table: { disable: true } },
   },
   parameters: mocked({
     store: hubStore(),
