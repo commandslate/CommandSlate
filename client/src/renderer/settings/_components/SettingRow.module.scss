@@ -20,6 +20,13 @@
   color: var(--cs-text-tertiary);
 }
 
+/* What the whole group is for: part of the heading, so close under it. */
+.note {
+  margin-top: calc(var(--cs-space-xs) - var(--cs-space-md));
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
 /* A heading with an action for the whole group: the action at the right. */
 .heading {
   display: flex;
@@ -110,6 +117,35 @@
 /* Beside its control, the narrowest the words go before the control wraps under them. */
 .row > .words {
   flex-basis: 220px;
+}
+
+/* Short rows, for a list of simple controls: a setting's words run on after its name. */
+.compact {
+  .row {
+    padding-block: var(--cs-space-sm);
+  }
+
+  .row > .words {
+    flex-basis: 140px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--cs-space-md);
+  }
+
+  .about {
+    margin-top: 0;
+    color: var(--cs-text-tertiary);
+  }
+}
+
+/* A fold inside a group's card is its last row. */
+.rows > .advanced {
+  padding: var(--cs-space-md) var(--cs-space-lg);
+
+  .block {
+    padding: 0 0 var(--cs-space-sm);
+  }
 }
 
 .name {

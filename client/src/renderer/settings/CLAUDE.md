@@ -12,8 +12,10 @@ section.
   `SettingRow` (words left, control right) and `SettingBlock` (a wide
   control below its words) take `changed` and `onReset` for the dot and
   the quiet Reset. `SettingGroup` takes `workspace` to tag its settings as
-  the space's, and `flat` to drop the box round its rows in a dialog (Space
-  settings). `SettingAdvanced` is the fold at the bottom of a section.
+  the space's, `flat` to drop the box round its rows in a dialog (Space
+  settings), `compact` for short rows and `note` for a line under its
+  heading. `SettingAdvanced` is the fold at the bottom of a section, or of a
+  group's card with a `title` of its own.
   `SettingPart` is one part of a page made of several, and a deep-link
   target. `SettingsSearchContext` and `useSearchMark` mark each row a
   search hit or miss.
@@ -43,8 +45,11 @@ section.
 
 ## Categories and sections (`_components/`)
 
-- Workbench: General (`GeneralSection`: `AppearanceSection` with
-  `ThreadRowsGroup`), Notifications (`NotificationsSection`), Chat
+- Workbench: General (named Interface; `GeneralSection`:
+  `AppearanceSection`), Sidebar (`SidebarSection`: the views with a row,
+  then `ThreadRowsGroup` and `SubThreadRowsGroup`, each a preview beside its
+  pickers with the parts editor folded under them), Notifications
+  (`NotificationsSection`), Chat
   (`ChatSection` with `TurnCardGroup` and `ChatDiffsGroup`), Terminal (font
   and cursor, then the runs agents start), Keyboard, Voice (Kokoro, or the
   read-aloud engine under Advanced off macOS).

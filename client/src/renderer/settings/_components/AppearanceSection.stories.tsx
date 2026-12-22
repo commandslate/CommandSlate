@@ -36,12 +36,11 @@ export const PinnedTheme: Story = { parameters: mocked({ store: { settings: { th
 /** The same theme's light side: the other half, and Dark mode off. */
 export const PinnedLightSide: Story = { parameters: mocked({ store: { settings: { themeId: "netrunner-light" } } }), globals: { theme: "netrunner-light" } };
 
-/** Every sidebar row on, a colour-vision mode, the Phosphor pack and English: the changed rows have their dot and Reset. */
+/** A colour-vision mode,the Phosphor pack and English: the changed rows have their dot and Reset. */
 export const Customised: Story = {
   parameters: mocked({
     store: {
       settings: {
-        sidebarRows: ["team"],
         colorVision: "deuteranopia",
         iconPack: "phosphor",
         language: "en",
@@ -49,9 +48,6 @@ export const Customised: Story = {
     },
   }),
 };
-
-/** Every sidebar row off. */
-export const NoSidebarRows: Story = { parameters: mocked({ store: { settings: { sidebarRows: [] } } }) };
 
 /** The colour-vision select, open on its modes. */
 export const ColorVisionOpen: Story = {

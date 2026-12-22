@@ -25,7 +25,7 @@ import styles from "./SubThreadRow.module.scss";
 
 /**
  * A sub-thread under its coordinator's or its bot's row, indented, laid
- * out as Settings > Appearance > Sub-thread rows says (rowLayout.ts).
+ * out as Settings > Sidebar > Sub-thread rows says (rowLayout.ts).
  * Unless changed, one line: its provider's mark and its title. Open, it
  * takes a second line: what it says of itself and its branch. Everything
  * else is on the same hover card and menu a thread row has. Memoised as a

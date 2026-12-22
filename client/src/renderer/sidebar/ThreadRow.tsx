@@ -31,7 +31,7 @@ import { branchLine, repoLine } from "./threadGroups.ts";
 import styles from "./ThreadRow.module.scss";
 
 /**
- * A thread in the list, laid out as Settings > Appearance says (rowLayout.ts); unless changed, one line:
+ * A thread in the list, laid out as Settings > Sidebar says (rowLayout.ts); unless changed, one line:
  * its provider's mark, its title, a moon while it sleeps, its CI dot and
  * its diff, then what it says of itself (RowEnd). A coloured edge says what needs the operator, or work
  * ready or merged. A fork names the thread it came from on a line under

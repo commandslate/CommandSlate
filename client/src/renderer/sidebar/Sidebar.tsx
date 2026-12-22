@@ -2,7 +2,7 @@
 // the title bar. Under it the space rail holds every space as a tile, and
 // beside the rail is the list of the one on screen alone: its head, held at the
 // top while its rows pass under it, its plugin pages, its teammates and its
-// threads, as Settings > Appearance > Thread rows lays them out (or, from the
+// threads, as Settings > Sidebar > Thread rows lays them out (or, from the
 // rail's first tile, the threads with no project). Then the plugins its agents
 // placed there, and under the scroll the Archive, a fold of its own. Then a
 // foot with worktrees and the terminal panel's toggle on the left and Settings
@@ -212,7 +212,7 @@ export function Sidebar() {
   const mac = useStore((s) => s.machine?.platform === "darwin");
   const showArchived = useStore((s) => s.showArchived);
   const showsTeam = useSidebarRows().includes("team");
-  // One step for every row's spacing (Sidebar.module.scss), from Settings > Appearance > Thread rows.
+  // One step for every row's spacing (Sidebar.module.scss), from Settings > Sidebar > Thread rows.
   const density = useRowLayout().density;
   // By name, so opening one (which the engine lists first) does not move the list under the pointer.
   // Then in the order dragged into, a space added since after those.

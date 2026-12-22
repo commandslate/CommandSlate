@@ -179,8 +179,8 @@ export function ThreadMenu(props: {
           {l10n.threadGroup.newSection}
         </MenuItem>
       )}
-      {/* How every row is laid out, not this thread's alone: Settings > Appearance > Thread rows. */}
-      <MenuItem icon={<LayoutList size={ICON} />} data-action="edit-row-layout" onClick={() => showSettings(true, "general#threadRows")}>
+      {/* How every row is laid out, not this thread's alone: Settings > Sidebar > Thread rows. */}
+      <MenuItem icon={<LayoutList size={ICON} />} data-action="edit-row-layout" onClick={() => showSettings(true, "sidebar#threadRows")}>
         {l10n.threadEditRowLayout}
       </MenuItem>
       {canPin && (

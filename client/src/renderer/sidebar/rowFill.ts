@@ -1,5 +1,5 @@
 // Whether a thread row stands on a fill of its own, and which. Stored as the
-// `threadRowFill` setting, picked in Settings > Appearance > Thread rows.
+// `threadRowFill` setting, picked in Settings > Sidebar > Thread rows.
 import { useStore } from "../store.ts";
 
 /**

@@ -19,6 +19,15 @@
   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cs-space-xl));
   /* The timeline keeps the row being read in place itself, from measured heights. */
   overflow-anchor: none;
+
+  /* Electron supports :has() (Chromium 105+). Keep message spacing unchanged. */
+  &:has(> .column > [data-part="thread-greeting"]) {
+    padding-block: var(--cs-space-xl);
+
+    > .column {
+      min-block-size: 100%;
+    }
+  }
 }
 
 /* A chat reads as a column, however wide the view is. */

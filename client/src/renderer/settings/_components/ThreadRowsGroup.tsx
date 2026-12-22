@@ -3,16 +3,16 @@ import { useMemo } from "react";
 import { l10n } from "../../l10n.ts";
 import { TicketChips } from "../../plugins/_components/ThreadBadges.tsx";
 import { RowLines, type RowFacts } from "../../sidebar/_components/RowLines.tsx";
-import { MAX_LINES, presetLayout, presetOf, ROW_DENSITIES, ROW_ITEMS, ROW_PRESET_NAMES, storedRowLayout, useRowLayout, type RowDensity, type RowLayout } from "../../sidebar/rowLayout.ts";
-import { useRowFill, type RowFill } from "../../sidebar/rowFill.ts";
+import { DEFAULT_ROW_LAYOUT, MAX_LINES, presetLayout, presetOf, ROW_DENSITIES, ROW_ITEMS, ROW_PRESET_NAMES, storedRowLayout, useRowLayout, type RowDensity, type RowLayout, type RowPreset } from "../../sidebar/rowLayout.ts";
+import { DEFAULT_ROW_FILL, useRowFill, type RowFill } from "../../sidebar/rowFill.ts";
 import type { RowTone } from "../../sidebar/rowStatus.ts";
 import rowStyles from "../../sidebar/ThreadRow.module.scss";
-import { Button } from "../../ui/Button.tsx";
+import { useStore } from "../../store.ts";
 import { Select } from "../../ui/Select.tsx";
 import { Refusal } from "../../ui/Text.tsx";
 import { useSave } from "../_lib/useSave.ts";
 import { PartsEditor } from "./PartsEditor.tsx";
-import { SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
+import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 import styles from "./ThreadRowsGroup.module.scss";
 
 const MINUTE = 60_000;
@@ -79,8 +79,9 @@ export function samples(now: number): { tone?: RowTone; current?: boolean; facts
 }
 
 /**
- * Settings > Appearance > Thread rows: three sample threads drawn as the
- * list draws them, over the row drawn large as its own editor. Each line of
+ * Settings > Sidebar > Thread rows: three sample threads drawn as the
+ * list draws them, beside the pickers for their layout, density and
+ * background. Folded under them is the row drawn large as its own editor: each line of
  * that row has a start side and an end side; a part is carried onto a side,
  * between two lines to make a line of its own, or off the row, and the
  * arrow keys do the same for the part in focus. Every change is stored as
@@ -94,30 +95,53 @@ export function ThreadRowsGroup() {
   const shown = useMemo(() => samples(Date.now()), []);
   const words = l10n.prefs.threadRows;
   const write = (next: RowLayout) => save("threadRows", storedRowLayout(next));
+  const pick = (name: RowPreset) => write(presetLayout(name, layout.density));
+  // A thread menu's Edit row layout asks for the editor, so it opens unfolded.
+  const editing = useStore((s) => s.settingsPage === "sidebar#threadRows");
 
   return (
     <SettingGroup
-      title={l10n.prefs.threadRows.title}
-      action={
-        <span className={styles.presets} role="group" aria-label={l10n.prefs.threadRows.layout}>
-          <span className={styles.presetsLabel}>{l10n.prefs.threadRows.layout}</span>
-          {ROW_PRESET_NAMES.map((name) => (
-            <Button key={name} variant="subtle" aria-pressed={preset === name} data-row-preset={name} onClick={() => write(presetLayout(name, layout.density))}>
-              {l10n.prefs.threadRows.presets[name]}
-            </Button>
-          ))}
-        </span>
-      }
+      title={words.title}
+      note={words.note}
+      compact
     >
-      <SettingBlock about={l10n.prefs.threadRows.note}>
-        <div className={styles.stage}>
-          <div className={styles.preview} role="img" aria-label={l10n.prefs.threadRows.preview} data-row-preview>
-            {shown.map((sample) => (
-              <div key={sample.facts.title} className={rowStyles.row} data-tone={sample.tone} data-density={layout.density} data-fill={fill} aria-current={sample.current}>
-                <RowLines layout={layout} facts={sample.facts} />
-              </div>
-            ))}
-          </div>
+      <div className={styles.stage}>
+        <div className={styles.preview} role="img" aria-label={words.preview} data-row-preview>
+          {shown.map((sample) => (
+            <div key={sample.facts.title} className={rowStyles.row} data-tone={sample.tone} data-density={layout.density} data-fill={fill} aria-current={sample.current}>
+              <RowLines layout={layout} facts={sample.facts} />
+            </div>
+          ))}
+        </div>
+        <div className={styles.controls}>
+          <SettingRow name={words.layout} changed={preset !== "standard"} onReset={() => pick("standard")}>
+            <Select<RowPreset | "custom">
+              label={words.layout}
+              value={preset ?? "custom"}
+              options={[...ROW_PRESET_NAMES.map((value) => ({ value, label: words.presets[value] })), ...(preset ? [] : [{ value: "custom" as const, label: words.custom }])]}
+              onChange={(picked) => picked !== "custom" && pick(picked)}
+            />
+          </SettingRow>
+          <SettingRow name={words.density} changed={layout.density !== DEFAULT_ROW_LAYOUT.density} onReset={() => write({ lines: layout.lines, density: DEFAULT_ROW_LAYOUT.density })}>
+            <Select<RowDensity>
+              label={words.density}
+              value={layout.density}
+              options={ROW_DENSITIES.map((value) => ({ value, label: words.densities[value] }))}
+              onChange={(density) => write({ lines: layout.lines, density })}
+            />
+          </SettingRow>
+          <SettingRow name={words.fill} about={words.fillAbout} changed={fill !== DEFAULT_ROW_FILL} onReset={() => save("threadRowFill", null)}>
+            <Select<RowFill>
+              label={words.fill}
+              value={fill}
+              options={FILL_ORDER.map((value) => ({ value, label: words.fills[value] }))}
+              onChange={(next) => save("threadRowFill", next)}
+            />
+          </SettingRow>
+        </div>
+      </div>
+      <SettingAdvanced title={words.arrange} open={editing}>
+        <SettingBlock about={words.hint} words={Object.values(words.parts).join(" ")}>
           <PartsEditor
             lines={layout.lines}
             parts={ROW_ITEMS}
@@ -128,25 +152,8 @@ export function ThreadRowsGroup() {
             words={words}
             onChange={(lines) => write({ lines, density: layout.density })}
           />
-        </div>
-        <div className={styles.hint}>{l10n.prefs.threadRows.hint}</div>
-      </SettingBlock>
-      <SettingRow name={l10n.prefs.threadRows.density} about={l10n.prefs.threadRows.densityAbout}>
-        <Select<RowDensity>
-          label={l10n.prefs.threadRows.density}
-          value={layout.density}
-          options={ROW_DENSITIES.map((value) => ({ value, label: l10n.prefs.threadRows.densities[value] }))}
-          onChange={(density) => write({ lines: layout.lines, density })}
-        />
-      </SettingRow>
-      <SettingRow name={l10n.prefs.threadRows.fill} about={l10n.prefs.threadRows.fillAbout}>
-        <Select<RowFill>
-          label={l10n.prefs.threadRows.fill}
-          value={fill}
-          options={FILL_ORDER.map((value) => ({ value, label: l10n.prefs.threadRows.fills[value] }))}
-          onChange={(next) => save("threadRowFill", next)}
-        />
-      </SettingRow>
+        </SettingBlock>
+      </SettingAdvanced>
       {refused && <Refusal>{refused}</Refusal>}
     </SettingGroup>
   );
