@@ -366,3 +366,54 @@ $soft-chip: color-mix(in srgb, var(--cs-text-primary) 6%, transparent);
 @mixin clear-window-controls($pad) {
   padding-right: calc(#{$pad} + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
 }
+
+/* The composer's status line: its height, the corner its end pieces round to
+   (the box's own, inside its border), and how far its pieces' edges lean, on
+   the slope of the mark's slate. */
+$rail-height: 34px;
+$rail-corner: calc(var(--cs-radius-xl) - 1px);
+$rail-cut: 12px;
+
+/* One piece of the status line, as tall as it, with its `$start` and `$end`
+   edges cut on the line's one slope. A piece overlaps the one before it by
+   $rail-cut, so their edges meet. */
+@mixin rail-piece($start: true, $end: true) {
+  height: $rail-height;
+  clip-path: polygon(
+    #{if($start, $rail-cut, 0)} 0,
+    100% 0,
+    #{if($end, calc(100% - $rail-cut), 100%)} 100%,
+    0 100%
+  );
+}
+
+/* A piece that is pressed. Focus is a bar along its foot: the cut would clip a ring. */
+@mixin rail-button {
+  border-radius: 0;
+  transition: background-color var(--cs-motion-fast) ease;
+
+  &:focus-visible {
+    outline: 0;
+    box-shadow: inset 0 -3px 0 var(--cs-focus-ring);
+  }
+}
+
+/* The button that leads the status line: + or the paperclip. */
+@mixin rail-lead {
+  @include rail-piece($start: false);
+  @include rail-button;
+  flex: none;
+  width: 42px;
+  padding-inline-end: var(--cs-space-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-end-start-radius: $rail-corner;
+  background: color-mix(in srgb, var(--cs-text-primary) 10%, var(--cs-surface-raised));
+  color: var(--cs-text-primary);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--cs-text-primary) 18%, var(--cs-surface-raised));
+  }
+}

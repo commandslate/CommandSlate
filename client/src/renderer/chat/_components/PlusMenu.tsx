@@ -17,7 +17,6 @@ import { Switch } from "../../ui/Switch.tsx";
 import styles from "./PlusMenu.module.scss";
 
 export function PlusMenu(props: {
-  className: string;
   onFiles: () => void;
   research: boolean;
   onResearch: (on: boolean) => void;
@@ -49,54 +48,52 @@ export function PlusMenu(props: {
 
   return (
     <>
-      <div className={props.className}>
-        <Menu
-          up
-          trigger={(shown, toggle) => (
-            <button
-              className={styles.trigger}
-              title={l10n.plus.trigger}
-              aria-expanded={shown}
-              data-action="plus"
-              onClick={() => {
-                if (!shown) load();
-                toggle();
-              }}
-            >
-              <Plus size={17} />
-            </button>
-          )}
-        >
-          {(close) => (
-            <div data-panel="plus-menu">
-              <MenuItem icon={<Paperclip size={14} />} data-action="plus-files" onClick={() => (close(), props.onFiles())}>
-                {l10n.plus.chooseFiles}
+      <Menu
+        up
+        trigger={(shown, toggle) => (
+          <button
+            className={styles.trigger}
+            title={l10n.plus.trigger}
+            aria-expanded={shown}
+            data-action="plus"
+            onClick={() => {
+              if (!shown) load();
+              toggle();
+            }}
+          >
+            <Plus size={17} />
+          </button>
+        )}
+      >
+        {(close) => (
+          <div data-panel="plus-menu">
+            <MenuItem icon={<Paperclip size={14} />} data-action="plus-files" onClick={() => (close(), props.onFiles())}>
+              {l10n.plus.chooseFiles}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem icon={<FlaskConical size={14} />} checked={props.research} data-action="plus-research" onClick={() => (close(), props.onResearch(!props.research))}>
+              {l10n.plus.researchMode}
+            </MenuItem>
+            <MenuItem icon={<Workflow size={14} />} checked={props.diagram} data-action="plus-diagram" onClick={() => (close(), props.onDiagram(!props.diagram))}>
+              {l10n.plus.diagramMode}
+            </MenuItem>
+            <MenuSeparator />
+            <div className={styles.heading}>{l10n.plus.connectors}</div>
+            {connectors.map((connector) => (
+              <ConnectorRow key={connector.id} connector={connector} listed={listed} onChange={(on) => void toggle(connector, on)} />
+            ))}
+            <MenuSeparator />
+            {props.agents && (
+              <MenuItem icon={<Bot size={14} />} data-action="plus-agents" onClick={() => (close(), setOpen("agents"))}>
+                {l10n.plus.agents}
               </MenuItem>
-              <MenuSeparator />
-              <MenuItem icon={<FlaskConical size={14} />} checked={props.research} data-action="plus-research" onClick={() => (close(), props.onResearch(!props.research))}>
-                {l10n.plus.researchMode}
-              </MenuItem>
-              <MenuItem icon={<Workflow size={14} />} checked={props.diagram} data-action="plus-diagram" onClick={() => (close(), props.onDiagram(!props.diagram))}>
-                {l10n.plus.diagramMode}
-              </MenuItem>
-              <MenuSeparator />
-              <div className={styles.heading}>{l10n.plus.connectors}</div>
-              {connectors.map((connector) => (
-                <ConnectorRow key={connector.id} connector={connector} listed={listed} onChange={(on) => void toggle(connector, on)} />
-              ))}
-              <MenuSeparator />
-              {props.agents && (
-                <MenuItem icon={<Bot size={14} />} data-action="plus-agents" onClick={() => (close(), setOpen("agents"))}>
-                  {l10n.plus.agents}
-                </MenuItem>
-              )}
-              <MenuItem icon={<Server size={14} />} data-action="plus-mcp" onClick={() => (close(), setOpen("mcp"))}>
-                {l10n.plus.mcpServers}
-              </MenuItem>
-            </div>
-          )}
-        </Menu>
-      </div>
+            )}
+            <MenuItem icon={<Server size={14} />} data-action="plus-mcp" onClick={() => (close(), setOpen("mcp"))}>
+              {l10n.plus.mcpServers}
+            </MenuItem>
+          </div>
+        )}
+      </Menu>
       {open === "agents" && <AgentManager onClose={() => setOpen(null)} />}
       {open === "mcp" && <McpManager onClose={() => setOpen(null)} />}
     </>

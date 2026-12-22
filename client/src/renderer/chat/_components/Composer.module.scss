@@ -2,7 +2,7 @@
 
 .band {
   flex: none;
-  /* Clear of the window's bottom edge, so the card under the box does not sit on it. */
+  /* Clear of the window's bottom edge, so the box does not sit on it. */
   padding: 0 var(--chat-gutter, var(--cs-space-xl)) var(--cs-space-xl);
 }
 
@@ -16,12 +16,11 @@
   /* The `@` list hangs from it, and it covers the goal bar's foot. */
   position: relative;
   z-index: 1;
-  padding: var(--cs-space-md);
-  /* A light deck's raised grey (tinted on a light side) reads heavy under
-     the timeline: there the box is the input's own white, edged and lifted
-     by a soft shade. A dark deck keeps its raised step. */
-  background: light-dark(var(--cs-input-bg), var(--cs-surface-raised));
-  border: 1px solid light-dark(var(--cs-border-strong), var(--cs-border));
+  /* Where the text starts: what goes with it starts there too. */
+  --text-start: var(--cs-space-xl);
+  /* The input's own ground, so the raised status line under the text reads as its base. */
+  background: var(--cs-input-bg);
+  border: 1px solid var(--cs-border-strong);
   border-radius: var(--cs-radius-xl);
   box-shadow:
     0 1px 2px light-dark(rgb(0 0 0 / 0.04), transparent),
@@ -42,7 +41,7 @@
   /* Many quotes scroll here, so the box under them stays in reach. */
   max-height: 232px;
   overflow-y: auto;
-  padding: 0 0 var(--cs-space-md);
+  padding: var(--cs-space-lg) var(--cs-space-lg) 0;
 }
 
 /* What goes with the message, over the text: the modes, the threads it
@@ -54,74 +53,54 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--cs-space-sm);
-  padding: 0 0 var(--cs-space-md) var(--cs-space-sm);
+  padding: var(--cs-space-lg) var(--cs-space-lg) 0 var(--text-start);
 
   > ul {
     display: contents;
   }
 }
 
-/* At rest one row: the field between the buttons. Open, the field takes the
-   whole width over a rail the buttons sit on. The insets and the field's
-   least height spring between the two. */
+/* The text, and the buttons on its last line. */
 .line {
-  --lead: 0px;
-  /* The mic and its device arrow, then send. */
-  --voice: 48px;
-  /* Room for plugins' buttons before the mic, set by the composer: 30px each. */
-  --plugins: 0px;
-  --trail: calc(30px + var(--voice) + var(--plugins) + var(--cs-space-md));
-  --rail: calc(30px + var(--cs-space-md));
-  --spring: 300ms cubic-bezier(0.22, 1.25, 0.36, 1);
-  position: relative;
-  padding: 0 var(--trail) 0 calc(var(--lead) + var(--cs-space-sm));
-  transition: padding var(--spring);
-
-  &[data-attach="true"] {
-    --lead: 30px;
-  }
-
-  /* The Listening pill is wider than the mic it stands in for. */
-  &[data-dictating="true"] {
-    --voice: 136px;
-  }
-
-  &[data-open="true"] {
-    padding: 0 0 var(--rail) var(--cs-space-sm);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    --spring: 0s;
-  }
+  display: flex;
+  align-items: flex-end;
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-lg);
+  padding-inline-start: var(--text-start);
 }
 
 /* As tall as the text in it, up to where it scrolls instead. */
 .field {
   position: relative;
+  flex: 1;
+  min-width: 0;
   min-height: 30px;
   max-height: 200px;
   overflow: hidden;
-  transition: min-height var(--spring);
-
-  [data-open="true"] > & {
-    min-height: 80px;
-  }
 }
 
 .mirror {
   visibility: hidden;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  font-size: var(--cs-text-large);
-  line-height: 20px;
-  padding: 5px 0;
+  font-size: var(--cs-text-reading);
+  line-height: 22px;
+  padding: 4px 0;
 }
 
-.attach,
+/* Plugins' buttons, then dictation, ending in line with the send button's arrow under them. */
+.tools {
+  margin-inline-end: var(--cs-space-xs);
+}
+
+.tools,
+.pluginButtons {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
 .pluginButton {
-  position: absolute;
-  left: 0;
-  bottom: 0;
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -136,41 +115,11 @@
   }
 }
 
-/* Dictation, just inside the send button. */
-.voice {
-  position: absolute;
-  right: calc(30px + var(--cs-space-xs));
-  bottom: 0;
-  display: flex;
-  align-items: center;
-}
-
-/* Plugins' buttons, before the mic; each drawn as the paperclip is. */
-.pluginButtons {
-  position: absolute;
-  right: calc(30px + var(--cs-space-xs) + var(--voice));
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  transition: right var(--spring);
-}
-
-.pluginButton {
-  position: static;
-}
-
 /* A plugin's slash command at work: one quiet line over the text. */
 .pluginWait {
-  padding: 0 0 var(--cs-space-sm) var(--cs-space-sm);
+  padding: var(--cs-space-lg) var(--cs-space-lg) 0 var(--text-start);
   font-size: var(--cs-text-small);
   color: var(--cs-text-tertiary);
-}
-
-/* Where the + menu sits, the paperclip's place. */
-.plus {
-  position: absolute;
-  left: 0;
-  bottom: 0;
 }
 
 .input {
@@ -185,9 +134,9 @@
   outline: 0;
   color: var(--cs-text-primary);
   font: inherit;
-  font-size: var(--cs-text-large);
-  line-height: 20px;
-  padding: 5px 0;
+  font-size: var(--cs-text-reading);
+  line-height: 22px;
+  padding: 4px 0;
   /* Still scrolls past the field's max height, just without a bar. */
   scrollbar-width: none;
 
@@ -210,18 +159,50 @@
   }
 }
 
-.send {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+/* The status line along the box's foot. Its end pieces round their own
+   corners: clipping the box would cut the lists that hang from it. */
+.rail {
+  /* The send button drops its word by this width. */
+  container-type: inline-size;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: var(--cs-accent-solid);
+  height: $rail-height;
+  background: var(--cs-surface-raised);
+  border-radius: 0 0 $rail-corner $rail-corner;
+  box-shadow: 0 -1px 0 var(--cs-border);
+}
+
+.attach {
+  @include rail-lead;
+}
+
+/* The line's end, as tall as it and cut on the same slope. */
+.send {
+  --fill: var(--cs-accent-solid);
+  @include rail-piece($end: false);
+  @include rail-button;
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline: calc(#{$rail-cut} + var(--cs-space-lg)) var(--cs-space-xl);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-end-end-radius: $rail-corner;
+  font-size: var(--cs-text-small);
+  font-weight: 600;
+  background: var(--fill);
   color: var(--cs-on-accent);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fill) 82%, var(--cs-text-primary));
+  }
+
+  /* In the word's own colour and lifted off the edge: the ring's colour is too near the fill's, and the box's edge is lit too. */
+  &:focus-visible {
+    box-shadow:
+      inset 0 -3px 0 var(--fill),
+      inset 0 -5px 0 currentColor;
+  }
 
   &:disabled {
     background: var(--cs-disabled-bg);
@@ -229,50 +210,66 @@
   }
 }
 
-/* Takes the send button's place while the agent is on a turn and the box is empty. */
-.stop {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--cs-text-primary);
+/* In the send button's place while the agent is on a turn and the box is empty. */
+.send.stop {
+  --fill: var(--cs-text-primary);
   color: var(--cs-input-bg);
 
   &:hover {
-    opacity: 0.85;
+    background: color-mix(in srgb, var(--fill) 82%, var(--cs-input-bg));
   }
 }
 
-/* The line under the box: repos, the model picker, a refusal. A card of its
-   own, inset from the box's sides and tucked under its bottom edge, so only
-   its rounded bottom shows: the box sits on it as on a tray. */
+@container (max-width: 420px) {
+  .sendWord {
+    display: none;
+  }
+}
+
+/* The line's facts: repos, the model picker, a refusal. */
 .foot {
   /* Its chips' `@container` rules measure the foot: they drop their words, then fold into its overflow, as it narrows. */
   container-type: inline-size;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--cs-space-lg);
-  min-height: 26px;
-  margin: calc(-1 * var(--cs-radius-xl)) var(--cs-space-lg) 0;
-  padding: calc(var(--cs-radius-xl) + var(--cs-space-xs)) var(--cs-space-md) var(--cs-space-xs);
-  /* Sunk below the box: a step toward the window's own ground, with the
-     box's edge casting a soft shade on it, so the two read as layers. */
-  background: color-mix(in srgb, var(--cs-surface-raised) 55%, var(--cs-bg));
-  border: 1px solid var(--cs-border);
-  border-top: 0;
-  border-radius: 0 0 var(--cs-radius-lg) var(--cs-radius-lg);
-  box-shadow: inset 0 calc(var(--cs-radius-xl) + 6px) 10px -10px rgb(0 0 0 / 0.28);
+  /* Its last chip runs under the send button's cut, so their edges meet. */
+  margin-inline-end: -$rail-cut;
   font-size: var(--cs-text-small);
   color: var(--cs-text-secondary);
 
-  /* Nothing under the box: no empty card either. */
-  &:empty {
-    display: none;
+  /* With no button leading the line, the first chip has none to run under. */
+  &:first-child {
+    padding-inline-start: $rail-cut;
+  }
+
+  /* Every chip fills the line's height, cut as its ends are, so what it
+     lights on hover meets the pieces either side. Its menu is drawn on the
+     page, so nothing of it is clipped. */
+  [data-menu-anchor],
+  > :has(> button) {
+    @include rail-piece;
+    display: flex;
+    margin-inline-start: -$rail-cut;
+  }
+
+  [data-menu-anchor] > button,
+  > :has(> button) > button {
+    @include rail-piece;
+    @include rail-button;
+    padding: 0 calc(#{$rail-cut} + var(--cs-space-xs));
+
+    &:hover,
+    &[aria-expanded="true"] {
+      /* A step under the lead button's own tone, so the edge between them still shows. */
+      background: var(--cs-hover);
+    }
+  }
+
+  /* Words between the chips: a wake, a refusal. */
+  > :not(:has(> button), :empty) {
+    margin-inline: $rail-cut;
   }
 
   /* A menu's chip keeps its width unless its words can be cut: the wake word
@@ -287,15 +284,15 @@
   }
 }
 
-/* Under the foot, outside its card: the computer a thread runs on, so the
+/* Under the box: the computer a thread runs on, so the
    bar keeps its room for the repos, shipping and model as it narrows. */
 .under {
-  /* Its own container, so the chip keeps its words when the foot drops theirs. */
+  /* Its own container, so the chip keeps its words when the status line drops theirs. */
   container-type: inline-size;
   display: flex;
   align-items: center;
   gap: var(--cs-space-md);
-  margin: var(--cs-space-xs) var(--cs-space-lg) calc(-1 * var(--cs-space-md));
+  margin: var(--cs-space-sm) var(--cs-space-sm) calc(-1 * var(--cs-space-md));
   padding: 0 var(--cs-space-xs);
 
   &:empty {
