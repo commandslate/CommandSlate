@@ -12,12 +12,13 @@
 // still at their place and size. Taken at 2x (2880 x 1800) on any display.
 // Writes hero.png, coordinate.png and
 // workflows.png to e2e/.out/stills/, to copy into the website.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
 import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, pickModel, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_THIRD_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { ORBITAL_ICON } from "../../.storybook/samples/projectIcons.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -169,8 +170,14 @@ test("website stills", async () => {
     await expect(page.getByText("No folders yet", { exact: true })).toBeVisible();
     // The deck at a third of the window, so the Browser and the work beside the chat read at a glance.
     await page.evaluate(({ sidebar, dock }) => localStorage.setItem("cs.sizes", JSON.stringify({ ...JSON.parse(localStorage.getItem("cs.sizes") ?? "{}"), dock, sidebar })), { sidebar: STILLS_SIDEBAR_WIDTH, dock: STILLS_THIRD_DOCK_WIDTH });
+    // The graph open under Source control, for coordinate.
+    await page.evaluate(() => localStorage.setItem("cs.scGraph", JSON.stringify({ collapsed: false, fraction: 0.58 })));
+    // The space's own icon, kept where the engine keeps one (workspace_icon.rs): read by the reload.
+    const kept = join(scratch.data, "workspaces");
+    for (const dir of readdirSync(kept)) if (dir.startsWith("default-space")) writeFileSync(join(kept, dir, "icon.svg"), ORBITAL_ICON);
     await page.reload();
     await expect(page.getByText("No folders yet", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await shows(page.locator("aside [data-action=rail-space] [data-icon]"), 15_000);
 
     // The demo repos, each with a first commit to cut worktrees from.
     const projects: [string, Record<string, string>, string][] = [
@@ -189,13 +196,16 @@ test("website stills", async () => {
       seed(repo, files, message);
     }
     // A first run with no space opens on a new chat with no project (App.tsx). Never written in, it would sit
-    // atop the sidebar as "New thread" in every still: deleted through its row's menu, as a person would.
+    // under the rail's Threads tile: deleted through its row's menu, as a person would.
     for (const empty of slate.threadsOnDisk().filter((t) => t.provisionalTitle === true && t.lastActiveAt === t.createdAt)) {
+      await page.locator("[data-action=rail-threads]").click();
       await page.locator(`[data-thread="${empty.id}"]`).filter({ visible: true }).first().click({ button: "right" });
       await page.locator("[data-action=delete-thread]").click();
       await page.locator("[role=dialog] [data-action=confirm]").click();
       await expect.poll(() => slate.threadsOnDisk().some((t) => t.id === empty.id), { timeout: 15_000 }).toBe(false);
     }
+    // Back to the space from the Threads tile.
+    await page.locator("aside [data-action=rail-space]").first().click();
 
     const working = page.locator("[data-part=turn-status][data-working]");
     /**
@@ -389,8 +399,6 @@ test("website stills", async () => {
     // coordinate: the coordinator's report with its sub-threads nested under it, and Source control with the graph open.
     await open(lead);
     await deckShow("git", "Source control");
-    const graph = page.locator("button[aria-expanded=false]").filter({ hasText: /graph/i });
-    if (await graph.count()) await graph.first().click();
     await page.waitForTimeout(3_000);
     console.log("sub-threads:", await sub.count());
     await still("coordinate");
