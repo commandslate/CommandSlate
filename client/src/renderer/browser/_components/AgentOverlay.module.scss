@@ -137,9 +137,7 @@
   background: var(--cs-surface-overlay);
   border: 1px solid color-mix(in srgb, var(--agent) 45%, var(--cs-border));
   border-radius: var(--cs-radius-pill);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 24%),
-    0 8px 24px rgb(0 0 0 / 28%);
+  box-shadow: var(--cs-shadow-md);
   color: var(--cs-text-primary);
   font-size: var(--cs-text-small);
   line-height: 16px;
@@ -237,7 +235,7 @@
   background: var(--cs-surface-overlay);
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-pill);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 22%);
+  box-shadow: var(--cs-shadow-md);
   color: var(--cs-text-secondary);
   font-size: var(--cs-text-small);
   pointer-events: auto;

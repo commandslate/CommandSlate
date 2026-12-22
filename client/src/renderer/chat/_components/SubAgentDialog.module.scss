@@ -53,7 +53,7 @@
   padding: var(--cs-space-md) var(--cs-space-md);
   border-radius: var(--cs-radius-md);
   text-align: left;
-  transition: background 120ms;
+  transition: background var(--cs-motion-fast);
 
   &:hover {
     background: var(--cs-hover);

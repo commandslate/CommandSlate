@@ -7,7 +7,7 @@
   gap: var(--cs-space-lg);
   min-height: 52px;
   padding: var(--cs-space-md) var(--cs-space-lg);
-  transition: background 120ms;
+  transition: background var(--cs-motion-fast);
 
   &[data-clickable] {
     cursor: pointer;

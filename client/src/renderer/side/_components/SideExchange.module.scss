@@ -65,7 +65,7 @@
   align-items: center;
   gap: var(--cs-space-sm);
   opacity: 0.45;
-  transition: opacity 120ms;
+  transition: opacity var(--cs-motion-fast);
 
   .exchange:hover &,
   .exchange:focus-within & {

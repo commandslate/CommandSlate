@@ -10,7 +10,7 @@
   flex-direction: column;
   border-block-start: 1px solid var(--cs-border);
   padding-block: var(--cs-space-xs);
-  transition: background-color 200ms ease-out;
+  transition: background-color var(--cs-motion-slow) ease-out;
 
   > section {
     display: flex;
@@ -62,7 +62,7 @@
 /* One chevron that turns: right while folded, down while open. */
 .chevron {
   rotate: -90deg;
-  transition: rotate 180ms ease-out;
+  transition: rotate var(--cs-motion-slow) ease-out;
 
   [aria-expanded="true"] & {
     rotate: 0deg;
@@ -81,7 +81,7 @@
   opacity: 1;
   translate: 0 0;
   transition:
-    opacity 180ms ease-out,
+    opacity var(--cs-motion-slow) ease-out,
     translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 
   @starting-style {
@@ -108,7 +108,7 @@
   background: var(--cs-surface);
   border: 1px solid var(--cs-border);
   color: var(--cs-text-tertiary);
-  transition: border-color 120ms ease-out;
+  transition: border-color var(--cs-motion-fast) ease-out;
 
   &:focus-within {
     border-color: var(--cs-border-strong);
@@ -196,7 +196,7 @@
   translate: 0 -50%;
   color: var(--cs-text-tertiary);
   opacity: 0;
-  transition: opacity 120ms ease-out;
+  transition: opacity var(--cs-motion-fast) ease-out;
 
   .head:hover &,
   &:focus-visible {

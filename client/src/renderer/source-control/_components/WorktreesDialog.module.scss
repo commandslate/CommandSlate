@@ -125,7 +125,7 @@
   min-height: 52px;
   padding-block: var(--cs-space-sm);
   padding-inline: var(--cs-space-lg);
-  transition: background-color 120ms ease;
+  transition: background-color var(--cs-motion-fast) ease;
 
   & + & {
     border-block-start: 1px solid var(--cs-border);
@@ -148,7 +148,7 @@
   gap: 2px;
   min-inline-size: 64px;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--cs-motion-fast) ease;
 }
 
 /* Shown on the row under the pointer or keyboard, on a ticked one, and always for a refusal, a record to clear or an archived worktree's Restore. */

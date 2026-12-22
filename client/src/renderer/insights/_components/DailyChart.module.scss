@@ -14,7 +14,7 @@
 }
 
 .tick {
-  font-size: 10.5px;
+  font-size: var(--cs-text-stamped);
   fill: var(--cs-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
@@ -43,7 +43,7 @@
   border-radius: var(--cs-radius-md);
   border: 1px solid var(--cs-border);
   background: var(--cs-surface-overlay);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  box-shadow: var(--cs-shadow-md);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

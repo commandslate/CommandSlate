@@ -3,7 +3,7 @@
 .count {
   min-width: 16px;
   padding: 0 var(--cs-space-xs);
-  border-radius: 8px;
+  border-radius: var(--cs-radius-md);
   background: var(--cs-hover-strong);
   font-size: var(--cs-text-caption);
   line-height: 16px;

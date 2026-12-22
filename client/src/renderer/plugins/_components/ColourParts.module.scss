@@ -21,8 +21,8 @@
   font: inherit;
   cursor: pointer;
   transition:
-    border-color 120ms ease,
-    background 120ms ease;
+    border-color var(--cs-motion-fast) ease,
+    background var(--cs-motion-fast) ease;
 
   &:hover,
   &[data-over] {

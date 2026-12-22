@@ -33,7 +33,7 @@
   background: var(--cs-surface-overlay);
   /* Round, with a tighter corner at the foot by the actions: a pill radius bulges on a long brief. */
   border-radius: var(--cs-radius-xxl) var(--cs-radius-xxl) var(--cs-radius-sm) var(--cs-radius-xxl);
-  font-size: 15px;
+  font-size: var(--cs-text-reading);
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

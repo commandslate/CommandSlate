@@ -157,7 +157,7 @@
   flex-direction: column;
   gap: 3.2%;
   padding: 2% 1.4%;
-  border-radius: 6px;
+  border-radius: var(--cs-radius-sm);
   background: var(--cs-panel-list);
 }
 
@@ -196,7 +196,7 @@
   flex-direction: column;
   gap: 3%;
   padding: 2.4% 3%;
-  border-radius: 6px;
+  border-radius: var(--cs-radius-sm);
   background: var(--cs-panel-chat);
   border: 1px solid var(--cs-border);
 }
@@ -205,7 +205,7 @@
   align-self: flex-end;
   width: 42%;
   height: 7%;
-  border-radius: 999px;
+  border-radius: var(--cs-radius-pill);
   background: var(--cs-surface-raised);
   border: 1px solid var(--cs-border);
 }
@@ -232,7 +232,7 @@
   gap: 3%;
   height: 14%;
   padding: 0 4%;
-  border-radius: 5px;
+  border-radius: var(--cs-radius-xs);
   background: light-dark(color-mix(in srgb, var(--cs-bg) 55%, var(--cs-surface)), var(--cs-bg-deep));
   border: 1px solid var(--cs-border);
 
@@ -250,7 +250,7 @@
   margin-top: auto;
   height: 12%;
   padding: 0 2%;
-  border-radius: 8px;
+  border-radius: var(--cs-radius-md);
   background: light-dark(var(--cs-input-bg), var(--cs-surface-raised));
   border: 1px solid var(--cs-border-strong);
 
@@ -268,7 +268,7 @@
   flex-direction: column;
   gap: 4%;
   padding: 2.4% 2.2%;
-  border-radius: 6px;
+  border-radius: var(--cs-radius-sm);
   background: var(--cs-term-bg);
   border: 1px solid var(--cs-border);
 }
@@ -299,7 +299,7 @@
 }
 
 .title {
-  font-size: 34px;
+  font-size: var(--cs-text-display);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: #fff;

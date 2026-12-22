@@ -215,7 +215,7 @@ $tab-size: 32px;
   width: 3px;
   height: 22px;
   border-radius: 2px;
-  transition: background 120ms;
+  transition: background var(--cs-motion-fast);
 }
 
 .short {
@@ -389,7 +389,7 @@ $tab-size: 32px;
   font-size: var(--cs-text-tiny);
   font-weight: 600;
   color: var(--cs-text-secondary);
-  transition: background 120ms, border-color 120ms;
+  transition: background var(--cs-motion-fast), border-color var(--cs-motion-fast);
 
   &:hover {
     background: var(--cs-hover);

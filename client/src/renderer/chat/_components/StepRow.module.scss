@@ -40,7 +40,7 @@
 .chevron {
   flex: none;
   color: var(--cs-text-tertiary);
-  transition: transform 120ms;
+  transition: transform var(--cs-motion-fast);
 
   [aria-expanded="true"] > & {
     transform: rotate(90deg);

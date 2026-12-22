@@ -14,8 +14,8 @@
   color: var(--cs-text-secondary);
 
   transition:
-    background-color 120ms ease-out,
-    color 120ms ease-out;
+    background-color var(--cs-motion-fast) ease-out,
+    color var(--cs-motion-fast) ease-out;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;

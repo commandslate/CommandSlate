@@ -257,7 +257,7 @@ $indent: calc(var(--cs-space-md) + 14px + var(--cs-space-sm));
   flex: none;
   padding: 0 var(--cs-space-sm);
   border: 1px solid var(--cs-border);
-  border-radius: 999px;
+  border-radius: var(--cs-radius-pill);
   font-size: var(--cs-text-micro);
   line-height: 16px;
   white-space: nowrap;

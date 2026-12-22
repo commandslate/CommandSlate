@@ -300,7 +300,7 @@
 .carried {
   border-color: var(--cs-accent-solid);
   background: var(--cs-surface-raised);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  box-shadow: var(--cs-shadow-md);
 }
 
 .dragging {

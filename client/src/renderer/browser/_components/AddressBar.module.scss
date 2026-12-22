@@ -16,7 +16,7 @@
   padding: 0 var(--cs-space-lg);
   background: var(--cs-input-bg);
   border: 1px solid var(--cs-border);
-  border-radius: 13px;
+  border-radius: var(--cs-radius-pill);
   outline: 0;
   color: var(--cs-text-primary);
   font: inherit;

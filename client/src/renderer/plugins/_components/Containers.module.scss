@@ -59,7 +59,7 @@
   color: var(--cs-text-tertiary);
 
   @media (prefers-reduced-motion: no-preference) {
-    transition: transform 120ms;
+    transition: transform var(--cs-motion-fast);
   }
 }
 

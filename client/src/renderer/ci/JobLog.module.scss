@@ -10,7 +10,7 @@
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-md);
   background: var(--cs-term-bg);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--cs-bg-deep) 40%, transparent);
+  box-shadow: var(--cs-shadow-sm);
   animation: log-in var(--cs-motion-slow) ease-out;
 
   @media (prefers-reduced-motion: reduce) {
@@ -240,7 +240,7 @@
 
   [data-tone="strong"] {
     color: var(--cs-text-primary);
-    font-weight: 550;
+    font-weight: 500;
   }
 
   [data-tone="accent"] {
@@ -248,7 +248,7 @@
   }
 
   [data-bold] {
-    font-weight: 650;
+    font-weight: 600;
   }
 
   @for $i from 0 through 15 {

@@ -18,6 +18,8 @@
   --cs-text-small: 12px;
   --cs-text-base: 13px;
   --cs-text-large: 14px;
+  /* The size of text read at length: a chat's messages. */
+  --cs-text-reading: 15px;
   --cs-text-lead: 16px;
   --cs-text-subhead: 18px;
   --cs-text-headline: 24px;
@@ -33,6 +35,14 @@
   --cs-motion-fast: 110ms;
   --cs-motion-normal: 150ms;
   --cs-motion-slow: 180ms;
+  /* Elevation, by how far a part stands off the page: sm a thumb or chip
+     lifted off its track, md what floats over a panel (a menu, a tooltip, a
+     hover card), lg what stands over the window (a dialog, a flyover).
+     Stepped for light and dark surfaces by the theme's color-scheme. A
+     module takes its drop shadow from these, never its own. */
+  --cs-shadow-sm: 0 1px 2px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 30%));
+  --cs-shadow-md: 0 8px 24px -4px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 40%)), 0 2px 6px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 24%));
+  --cs-shadow-lg: 0 24px 60px -12px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 55%)), 0 8px 20px -8px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 35%));
   /* The stacking layers, lowest first (names.ts says what each holds). A
      module sets z-index from these, never a bare number of 20 or more. */
   --cs-layer-dropdown: 20;

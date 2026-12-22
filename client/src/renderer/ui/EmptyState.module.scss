@@ -36,7 +36,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: var(--cs-radius-xxl);
   background: linear-gradient(180deg, color-mix(in srgb, var(--cs-accent-solid) 16%, var(--cs-surface-raised)), var(--cs-surface-raised));
   border: 1px solid color-mix(in srgb, var(--cs-accent-solid) 22%, var(--cs-border));
   box-shadow:
@@ -57,7 +57,7 @@
 .headline {
   font-size: var(--cs-text-subhead);
   color: var(--cs-text-primary);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 

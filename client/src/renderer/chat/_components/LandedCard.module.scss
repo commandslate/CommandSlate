@@ -121,7 +121,7 @@
   @include mono;
   flex: none;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--cs-radius-pill);
   background: var(--cs-hover);
   color: var(--cs-text-secondary);
 }

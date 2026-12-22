@@ -13,7 +13,7 @@
   border: 1px solid transparent;
   border-radius: var(--cs-radius-md);
   gap: var(--cs-space-md);
-  transition: background-color 120ms ease-out;
+  transition: background-color var(--cs-motion-fast) ease-out;
 
   &:hover {
     background: var(--cs-hover);

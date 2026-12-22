@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--row-lines);
-  transition: background-color 120ms ease-out;
+  transition: background-color var(--cs-motion-fast) ease-out;
 
   &:hover {
     background: var(--cs-hover);
@@ -71,7 +71,7 @@
   background: var(--cs-surface-overlay);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 120ms ease-out;
+  transition: opacity var(--cs-motion-fast) ease-out;
 
   :is(:hover, :focus-within) > & {
     opacity: 1;

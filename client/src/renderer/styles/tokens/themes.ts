@@ -25,6 +25,7 @@ export const ROOT: Readonly<Record<RootToken, string>> = {
   "text-small": "12px",
   "text-base": "13px",
   "text-large": "14px",
+  "text-reading": "15px",
   "text-lead": "16px",
   "text-subhead": "18px",
   "text-headline": "24px",
@@ -40,6 +41,9 @@ export const ROOT: Readonly<Record<RootToken, string>> = {
   "motion-fast": "110ms",
   "motion-normal": "150ms",
   "motion-slow": "180ms",
+  "shadow-sm": "0 1px 2px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 30%))",
+  "shadow-md": "0 8px 24px -4px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 40%)), 0 2px 6px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 24%))",
+  "shadow-lg": "0 24px 60px -12px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 55%)), 0 8px 20px -8px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 35%))",
   "layer-dropdown": "20",
   "layer-flyover": "30",
   "layer-toast": "35",
@@ -62,6 +66,9 @@ export const ROOT: Readonly<Record<RootToken, string>> = {
 
 /** A note tokens.css writes above a root token, for the run it starts. */
 export const ROOT_NOTES: Readonly<Partial<Record<RootToken, string>>> = {
+  "text-reading": "The size of text read at length: a chat's messages.",
+  "shadow-sm":
+    "Elevation, by how far a part stands off the page: sm a thumb or chip lifted off its track, md what floats over a panel (a menu, a tooltip, a hover card), lg what stands over the window (a dialog, a flyover). Stepped for light and dark surfaces by the theme's color-scheme. A module takes its drop shadow from these, never its own.",
   "layer-dropdown":
     "The stacking layers, lowest first (names.ts says what each holds). A module sets z-index from these, never a bare number of 20 or more.",
   "chart-1": "A chart's series, in this fixed order (never cycled): the order keeps neighbours apart for colour-blind readers. Each hue is stepped for the light and the dark surfaces, picked by the theme's own color-scheme, so a custom theme gets the right set too. Validated as a set (lightness band, chroma floor, adjacent colour-blind and normal-vision distance) on #ffffff and on the dark themes' surfaces; the light aqua, yellow and magenta sit under 3:1 there, which the table view every chart has answers.",

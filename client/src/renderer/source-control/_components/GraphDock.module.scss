@@ -24,14 +24,14 @@
     height: 3px;
     background: var(--cs-accent);
     opacity: 0;
-    transition: opacity 120ms;
+    transition: opacity var(--cs-motion-fast);
     pointer-events: none;
   }
 
   /* Revealed on hover and kept mounted, so the header never jumps. */
   .refresh {
     opacity: 0;
-    transition: opacity 120ms;
+    transition: opacity var(--cs-motion-fast);
   }
 
   &:hover .refresh,

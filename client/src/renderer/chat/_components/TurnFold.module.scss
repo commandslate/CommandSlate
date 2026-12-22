@@ -47,7 +47,7 @@
 
 .chevron {
   flex: none;
-  transition: transform 120ms;
+  transition: transform var(--cs-motion-fast);
 
   [aria-expanded="true"] > & {
     transform: rotate(90deg);

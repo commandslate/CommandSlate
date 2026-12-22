@@ -41,7 +41,7 @@
   height: 112px;
   margin-bottom: var(--cs-space-md);
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--cs-radius-xxl);
   background: linear-gradient(var(--sky-top), var(--sky-foot) 75%);
   box-shadow:
     0 0 0 1px var(--cs-border),

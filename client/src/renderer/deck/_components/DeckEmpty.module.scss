@@ -58,7 +58,7 @@
   border-radius: var(--cs-radius-md);
   text-align: left;
   font-size: var(--cs-text-base);
-  transition: background 120ms, color 120ms;
+  transition: background var(--cs-motion-fast), color var(--cs-motion-fast);
 
   &:hover,
   &:focus-visible {
