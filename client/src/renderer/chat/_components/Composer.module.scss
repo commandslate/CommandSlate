@@ -47,6 +47,13 @@
 
   &:active { cursor: grabbing; }
 
+  /* Snow lies on a new thread only: it clears as the first message takes the greeting's place. */
+  [data-part="chat"]:not(:has([data-part="thread-greeting"])) & {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 400ms ease-out, visibility 0s 400ms;
+  }
+
   canvas {
     position: absolute;
     inset-inline-start: 0;

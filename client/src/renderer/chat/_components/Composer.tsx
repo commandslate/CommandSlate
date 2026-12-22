@@ -534,7 +534,8 @@ export const Composer = memo(function Composer(props: {
       <div className={styles.column}>
         <QueuedMessages ref={queueBox} messages={props.queued ?? []} onRemove={(index) => props.onUnqueue?.(index)} onEditEnd={() => area.current?.focus()} {...props.queueActions} />
         <div className={styles.box} data-drag-over={dragOver} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
-          <ComposerSnow />
+          {/* Keyed by the chat, so a new thread's snow does not fade out over the thread opened after it. */}
+          <ComposerSnow key={props.chatKey} />
           {slash !== null && (
             <SlashList
               rows={commands.map((c) => ({ id: c.name, name: `/${c.name}`, hint: c.hint, description: c.description, source: c.source }))}
