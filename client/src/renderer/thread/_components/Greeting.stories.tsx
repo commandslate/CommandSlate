@@ -4,8 +4,7 @@ import { expect } from "storybook/test";
 import { Greeting } from "./Greeting.tsx";
 
 /**
- * An empty thread's welcome over its composer: the time of day, then what to
- * make, naming the project when the thread has one.
+ * The greeting shows the time of day and the optional project name.
  */
 const meta = {
   title: "Thread/Greeting",
@@ -25,17 +24,16 @@ type Story = StoryObj<typeof meta>;
 export const Evening: Story = {
   args: { hour: 20 },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement).toHaveTextContent("Good evening");
-    await expect(canvasElement).toHaveTextContent("What do you want to make?");
+    await expect(canvasElement).toHaveTextContent(/^Good evening$/);
   },
 };
 
 /** A project's thread, in the morning: the project is named. */
 export const MorningInProject: Story = {
   args: { hour: 9, project: "Acme" },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement).toHaveTextContent("Good morning");
-    await expect(canvasElement).toHaveTextContent("What do you want to make in Acme?");
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Good morning")).toBeVisible();
+    await expect(canvas.getByText("Acme")).toBeVisible();
   },
 };
 

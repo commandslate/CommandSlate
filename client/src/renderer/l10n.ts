@@ -2053,13 +2053,11 @@ export const l10n = {
   /** A thread made empty from the thread list, which asks what to work on and is named from the answer. */
   emptyThread: {
     title: "New thread",
-    /** An empty thread's welcome: the time of day, then what to make (in its project, if it has one). */
+    /** The composer already asks what to build. */
     greeting: {
       morning: "Good morning",
       afternoon: "Good afternoon",
       evening: "Good evening",
-      ask: "What do you want to make?",
-      askIn: (project: string) => `What do you want to make in ${project}?`,
     },
     failed: (why: string) => `Could not make a new thread: ${why}`,
   },

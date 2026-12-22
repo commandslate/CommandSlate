@@ -90,7 +90,7 @@ export function Greeting(props: { project?: string; hour?: number }) {
     <div className={styles.greeting} data-part="thread-greeting">
       <SnowGlobe part={part} />
       <div className={styles.hello}>{words[part]}</div>
-      <div className={styles.ask}>{props.project ? words.askIn(props.project) : words.ask}</div>
+      {props.project && <div className={styles.project}>{props.project}</div>}
     </div>
   );
 }
