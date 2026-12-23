@@ -11,6 +11,13 @@
   font-size: var(--cs-text-tiny);
   line-height: 1.3;
   color: var(--cs-text-tertiary);
+  /* On a narrow line the name is cut, never drawn over what is beside it. */
+  max-width: 100%;
+
+  > svg,
+  > .dot {
+    flex: none;
+  }
 
   &:hover,
   &[aria-expanded="true"] {

@@ -239,20 +239,10 @@
     font-size: var(--cs-text-small);
   }
 
-  /* Words between the chips: a wake, a refusal. */
+  /* Words between the chips, a wake or a refusal: they give way first, then the chips' own words are cut. */
   > :not(:has(> button), button, :empty) {
+    flex-shrink: 100;
     margin-inline: var(--cs-space-md);
-  }
-
-  /* A menu's chip keeps its width unless its words can be cut: the wake word
-     gives way first (WakeWord.module.scss), then the host, repo and model
-     chips truncate, barely, so none draws over the next. */
-  > [data-menu-anchor] {
-    flex-shrink: 0;
-  }
-
-  > [data-menu-anchor]:has(> [data-action="repo-strip"], > [data-action="model"]) {
-    flex-shrink: 0.01;
   }
 }
 
