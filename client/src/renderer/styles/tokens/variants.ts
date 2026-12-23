@@ -63,7 +63,7 @@ export function lightSide(light: ThemeSpec, cut: LightCut): ThemeSpec {
   };
 }
 
-// A theme's dark side, cut from Carbon the same way: its greys take the
+// A theme's dark side, cut from a deep Carbon the same way: its greys take the
 // theme's hue, its accent the theme's own, and the status colours and the
 // terminal's sixteen stay as Carbon tuned them.
 
