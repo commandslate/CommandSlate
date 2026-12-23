@@ -118,31 +118,6 @@
   color: var(--cs-warning-text);
 }
 
-.progress {
-  height: 4px;
-  margin-top: var(--cs-space-sm);
-  border-radius: var(--cs-radius-pill);
-  background: var(--cs-border-strong);
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background: var(--cs-accent-solid);
-  transition: width var(--cs-motion-fast) linear;
-}
-
-.indeterminate {
-  width: 30%;
-  animation: sweep 1.2s ease-in-out infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    width: 100%;
-    opacity: 0.5;
-  }
-}
-
 /* The licence once, at the top of the voices dialog's list. */
 .listLicence {
   margin-bottom: var(--cs-space-sm);
@@ -171,13 +146,4 @@
   height: 100%;
   background: var(--cs-accent-solid);
   transition: width 60ms linear;
-}
-
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
 }

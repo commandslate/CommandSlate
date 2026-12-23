@@ -1815,6 +1815,8 @@ impl Engine {
             | "harnessAccountAction"
             | "cliUpdates"
             | "updateCli"
+            | "localModels"
+            | "localModelAction"
             | "outsideAgents"
             | "outsideAgentAction"
             | "hostOutsideAgents"
@@ -2245,7 +2247,7 @@ impl Engine {
             "resources" => self.resources(cid, m, rid).await,
             "harnessUsage" => self.harness_usage(cid, m, rid).await,
             "insights" => self.insights(cid, m, rid).await,
-            "harnessAuth" | "cliUpdates" | "updateCli" => self.settings_tools(cid, kind, m, rid).await,
+            "harnessAuth" | "cliUpdates" | "updateCli" | "localModels" | "localModelAction" => self.settings_tools(cid, kind, m, rid).await,
             "harnessAccounts" | "harnessAccountAction" => self.harness_accounts(cid, kind, m, rid).await,
             "outsideAgents" | "outsideAgentAction" | "cliPath" | "cliPathAction" => self.outside_tools(cid, kind, m, rid).await,
             "hostOutsideAgents" => self.host_outside(cid, m, rid).await,

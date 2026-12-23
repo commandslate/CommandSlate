@@ -258,6 +258,7 @@ const ALL_CATEGORIES: Category[] = [
     section: ConnectionsSection,
     words: [
       l10n.settingsParts.integrations,
+      l10n.settingsParts.localModels,
       l10n.settingsParts.gitHosts,
       l10n.settingsParts.outsideAgents,
       p.harnessSignIn,
@@ -271,6 +272,7 @@ const ALL_CATEGORIES: Category[] = [
       "integrations harness sign in login claude codex grok antigravity agy gemini google cli update mcp servers",
       "accounts account add switch rename remove sign-in signed out",
       "git hosts github gitlab gitea git gh glab gt install check now name email",
+      "local models ollama hugging face huggingface download gguf offline slate llm",
       "outside agents mcp endpoint url approved revoke token level slatectl command line terminal path install",
     ],
     appKeys: ["agentCliAutoUpdate"],
@@ -376,6 +378,12 @@ export function Settings() {
   useEffect(() => setKept((was) => (searching ? [...new Set([...was, ...foundIds.split(" ").filter(Boolean)])] : [])), [searching, foundIds]);
   const mounted = CATEGORIES.filter((category) => found.includes(category) || kept.includes(category.id));
   const close = () => showSettings(false);
+  // A pressed button that goes away or is disabled leaves the focus on the body, outside the dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && e.target === document.body && showSettings(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const open = (category: Category) => {
     setPart(null);
     if (!searching) return setPicked(category);

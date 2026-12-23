@@ -29,9 +29,16 @@ const TIMEOUT: Duration = Duration::from_secs(4);
 /// How many are in the main list; a hosted API can have hundreds.
 const MAIN: usize = 12;
 
+/// The last list, and when it was read.
+static READ: Mutex<Option<(Instant, &'static [Model])>> = Mutex::new(None);
+
+/// Has the next ask read the list again: a model came or went.
+pub(crate) fn forget() {
+    *READ.locked() = None;
+}
+
 /// The models `slate models` lists; none while its server is not there.
 pub(super) fn models() -> &'static [Model] {
-    static READ: Mutex<Option<(Instant, &'static [Model])>> = Mutex::new(None);
     let mut read = READ.locked();
     if let Some((at, models)) = *read {
         if at.elapsed() < KEEP {

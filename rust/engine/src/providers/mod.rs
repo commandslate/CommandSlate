@@ -20,6 +20,8 @@ mod codex;
 mod grok;
 mod slate;
 
+pub(crate) use slate::forget as forget_slate_models;
+
 /// Every provider, in the order a picker lists them.
 pub const ALL: [&Provider; 5] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY, &slate::SLATE];
 

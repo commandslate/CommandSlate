@@ -58,8 +58,9 @@ section.
   under Advanced; `PromptSetting` for the prompts), Git (Writing first:
   `WriterPicker` tiles for who writes commit messages and pull request
   text; sync under Advanced), Connections (`ConnectionsSection`:
-  `IntegrationsSection`, `GitHostsSection` and `OutsideAgentsSection` as
-  parts; the agent CLI updater heads `IntegrationsSection`; `GitHostsSection`
+  `IntegrationsSection`, `LocalModelsSection` (the models Ollama runs for
+  Slate: installed, downloading, suggested), `GitHostsSection` and
+  `OutsideAgentsSection` as parts; the agent CLI updater heads `IntegrationsSection`; `GitHostsSection`
   is a card for git (install, then name and email) and one per host CLI
   with its install and sign-in steps and Check now), Plugins (`PluginsSection`: plugins are called plugins
   wherever the operator reads it; the code keeps "plugin").

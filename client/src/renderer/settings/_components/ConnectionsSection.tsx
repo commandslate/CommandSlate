@@ -6,6 +6,7 @@ import { Select } from "../../ui/Select.tsx";
 import { AgentAccounts } from "./AgentAccounts.tsx";
 import { GitHostsSection } from "./GitHostsSection.tsx";
 import { IntegrationsSection } from "./IntegrationsSection.tsx";
+import { LocalModelsSection } from "./LocalModelsSection.tsx";
 import { OutsideAgentsSection } from "./OutsideAgentsSection.tsx";
 import { SettingGroup, SettingPart, SettingRow } from "./SettingRow.tsx";
 
@@ -13,10 +14,10 @@ const LOCAL = "local";
 
 /**
  * Settings > Connections: what CommandSlate connects to. Agent accounts and
- * MCP, the Git hosts' CLIs, and the outside agents that reach in, each a part a deep link
+ * MCP, the models that run here, the Git hosts' CLIs, and the outside agents that reach in, each a part a deep link
  * (`connections#outsideAgents`) lands on. With a paired computer connected
  * (env1) a picker at the top shows that computer's agent and git sign-ins
- * in this one's place: a thread run there uses those, not the ones here.
+ * and models in this one's place: a thread run there uses those, not the ones here.
  */
 export function ConnectionsSection() {
   const environments = useStore((s) => s.environments);
@@ -49,6 +50,9 @@ export function ConnectionsSection() {
           <SettingPart id="integrations" title={l10n.settingsParts.integrations}>
             <AgentAccounts key={host.id} environmentId={host.id} />
           </SettingPart>
+          <SettingPart id="localModels" title={l10n.settingsParts.localModels}>
+            <LocalModelsSection key={host.id} environmentId={host.id} computer={host.name} />
+          </SettingPart>
           <SettingPart id="gitHosts" title={l10n.settingsParts.gitHosts}>
             <GitHostsSection key={host.id} environmentId={host.id} />
           </SettingPart>
@@ -57,6 +61,9 @@ export function ConnectionsSection() {
         <>
           <SettingPart id="integrations" title={l10n.settingsParts.integrations}>
             <IntegrationsSection />
+          </SettingPart>
+          <SettingPart id="localModels" title={l10n.settingsParts.localModels}>
+            <LocalModelsSection />
           </SettingPart>
           <SettingPart id="gitHosts" title={l10n.settingsParts.gitHosts}>
             <GitHostsSection />

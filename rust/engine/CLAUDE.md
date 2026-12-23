@@ -987,6 +987,11 @@ over a protocol, never through FFI.
   `pane-tuning.json` as `PaneTuningStore` does, refused as `threadsBusy`
   while an app window has the workspace open. A pick takes effect when the
   chat is next started, by the app or by `run1`.
+- `lmod1` (`src/local_models.rs`): the models Ollama runs on this computer,
+  which Slate uses. `localModels` answers whether Ollama runs, what is
+  installed (and whether it can call tools), what suits the memory, and the
+  downloads; `localModelAction` pulls, cancels, deletes or starts Ollama. A
+  download goes on in the engine with the page closed.
 - `name1` (`src/thread_namer.rs`): `nameThread` is the app's thread namer:
   one quick call (`src/quick_model.rs`,
   `_quickModelRun`: the asked `provider` when it is installed and has a

@@ -3,7 +3,7 @@
 // model list beside it, its reasoning levels in a column to the left, and the
 // extra along the foot. The engine stores the pick; the agent takes it up when
 // it next starts.
-import { ChevronDown, ChevronUp, ChevronsUpDown, Network, Search, Star, TriangleAlert, Zap } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsUpDown, Download, Network, Search, Star, TriangleAlert, Zap } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 
 import type { Provider } from "../../engine/wire.ts";
@@ -16,7 +16,7 @@ import { favouriteKey, toggleFavourite, useFavourites } from "./favourites.ts";
 import styles from "./ModelPicker.module.scss";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 import { boostWords, describePick, effortIsHeavy, effortName, modelName, useEveryAgentRuns, useProvider, type Model, type Tuning, type TuningPick } from "./providers.ts";
-import { useStore } from "../store.ts";
+import { POPPED_WINDOW, showSettings, useStore } from "../store.ts";
 import { MAX_ATTEMPTS } from "../attempts/_lib/attempts.ts";
 
 const FAVOURITES = "favourites";
@@ -140,6 +140,8 @@ function Panel(props: {
     }
   };
 
+  // Slate runs the models downloaded here; Settings is only in the main window.
+  const localModels = !onFavourites && shown.id === "slate" && !POPPED_WINDOW;
   const boostOn = boost !== undefined && tuning.boost === boost;
   const heavy = tuning.effort !== undefined && effortIsHeavy(tuning.effort);
   return (
@@ -199,7 +201,7 @@ function Panel(props: {
             )}
             {rows.length === 0 && (
               <div className={styles.none}>
-                {asked !== "" ? l10n.modelPickerNoMatches : onFavourites ? l10n.modelPickerNoFavourites : l10n.modelPickerNoMatches}
+                {asked !== "" ? l10n.modelPickerNoMatches : onFavourites ? l10n.modelPickerNoFavourites : localModels ? l10n.localModels.menuEmpty : l10n.modelPickerNoMatches}
               </div>
             )}
             {rows.map((row, index) => {
@@ -253,6 +255,12 @@ function Panel(props: {
               <button className={styles.fold} data-action="more-models" onClick={() => (setShowMore(!showMore), setHighlight(0))}>
                 <span>{canFold ? l10n.modelPickerShowLess : l10n.modelPickerShowMore(folded)}</span>
                 <ChevronsUpDown size={14} />
+              </button>
+            )}
+            {localModels && asked === "" && (
+              <button className={styles.fold} data-action="local-models" onClick={() => (props.close(), showSettings(true, "connections#localModels"))}>
+                <span>{l10n.localModels.fromMenu}</span>
+                <Download size={14} />
               </button>
             )}
           </div>
