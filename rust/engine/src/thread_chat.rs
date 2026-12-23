@@ -62,6 +62,10 @@ fn permission_mode(workspace_dir: &Path, thread_id: &str) -> &'static str {
 /// Where the harness asks: its own pipe, which `tool_approvals` answers.
 const PERMISSION_PROMPT: &str = "stdio";
 
+/// Why a chat does not start when `slateAgent` is on and its CLI is not here, as the operator reads it.
+pub const SLATE_AGENT_MISSING: &str =
+    "slate-agent is not installed on this computer. Install it, or turn off \"Start Claude Code with a smaller prompt\" in Settings > Agents > Advanced.";
+
 /// CommandSlateMCP's `--ask-hook` on the thread's pane,
 /// each part quoted for the shell Claude Code runs a hook in.
 fn ask_hook_command(relay: &crate::chat_mcp::ServerLaunch, target: &ChatTarget) -> String {
@@ -894,7 +898,7 @@ pub fn launch(
     let (provider, mut executable) = installed(&target.provider)?;
     if prefs.slate_agent {
         // It takes Claude Code's own arguments and becomes `claude`, so the rest of the launch is the same.
-        let found = providers::find_cli("slate-agent").ok_or("Slate Agent is not installed on this machine. Turn it off in Settings > Agents")?;
+        let found = providers::find_cli("slate-agent").ok_or(SLATE_AGENT_MISSING)?;
         executable = found.to_string_lossy().into_owned();
     }
     fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
@@ -1940,7 +1944,7 @@ mod tests {
         let lean = crate::settings::ClaudePrefs { slate_agent: true, ..Default::default() };
         match (super::launch(&data, &home, &target, &lean, &Wired::default()), providers::find_cli("slate-agent")) {
             (Ok(on), Some(exe)) => assert_eq!((on.executable, on.args), (exe.to_string_lossy().into_owned(), launch.args.clone())),
-            (Err(why), None) => assert!(why.contains("Slate Agent is not installed"), "{why}"),
+            (Err(why), None) => assert_eq!(why, SLATE_AGENT_MISSING),
             (on, exe) => panic!("{:?} with {exe:?}", on.map(|l| l.executable)),
         }
         let thread_dir = target.thread_dir.to_string_lossy().into_owned();
