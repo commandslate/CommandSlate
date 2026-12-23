@@ -27,6 +27,7 @@ import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, pickModel, shows, Slate, stillsAgent, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { ATLAS_ICON, FIELD_NOTES_ICON, LEDGER_ICON, ORBITAL_ICON, STARFALL_ICON } from "../../.storybook/samples/projectIcons.ts";
 import { FILES as ORRERY, LIGHTS } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -64,8 +65,8 @@ type Step =
 /** A repo from its first files and its story. */
 type RepoPlan = { name: string; files: Files; story: Step[] };
 
-/** A space: its folder, its display name, its repos. */
-type SpacePlan = { folder: string; label: string; repos: RepoPlan[] };
+/** A space: its folder, its display name, its logo, its repos. */
+type SpacePlan = { folder: string; label: string; logo: string; repos: RepoPlan[] };
 
 /** A small story for a repo that is not the hub's: a feature merged, a fix, a tag, one branch still open. */
 function everyday(slug: string, feature: string, fix: string, open: string, version: string): Step[] {
@@ -143,6 +144,7 @@ const SPACES: SpacePlan[] = [
   {
     folder: "orbital",
     label: "Orbital Labs",
+    logo: ORBITAL_ICON,
     repos: [
       MISSION_CONTROL,
       { name: "orrery", files: ORRERY, story: everyday("orrery", "transfer-windows", "leap days in longitudeAt", "outer-planets", "v0.3.0") },
@@ -153,6 +155,7 @@ const SPACES: SpacePlan[] = [
   {
     folder: "starfall",
     label: "Starfall",
+    logo: STARFALL_ICON,
     repos: [
       plain("starfall-server", "The game server: lobbies, matches and the boss waves.", everyday("starfall-server", "boss-waves", "lobby leak on disconnect", "ranked-queue", "v0.9.0")),
       plain("starfall-client", "The browser client, canvas and WebAudio.", everyday("starfall-client", "parallax-stars", "audio pop on pause", "gamepad-support", "v0.9.0")),
@@ -162,6 +165,7 @@ const SPACES: SpacePlan[] = [
   {
     folder: "ledger",
     label: "Ledger",
+    logo: LEDGER_ICON,
     repos: [
       plain("ledger-api", "Accounts, transfers and the audit trail.", everyday("ledger-api", "idempotent-transfers", "rounding on currency conversion", "webhooks", "v3.2.0")),
       plain("ledger-web", "The dashboard.", everyday("ledger-web", "monthly-statements", "date picker in Safari", "dark-charts", "v3.2.0")),
@@ -172,6 +176,7 @@ const SPACES: SpacePlan[] = [
   {
     folder: "field-notes",
     label: "Field Notes",
+    logo: FIELD_NOTES_ICON,
     repos: [
       plain("notes-app", "Notes that sync, offline first.", everyday("notes-app", "markdown-tables", "cursor jump on paste", "shared-notebooks", "v1.6.0")),
       plain("sync-service", "The sync server behind notes-app.", everyday("sync-service", "delta-sync", "conflict on clock skew", "end-to-end-keys", "v1.6.0")),
@@ -180,6 +185,7 @@ const SPACES: SpacePlan[] = [
   {
     folder: "atlas",
     label: "Atlas Maps",
+    logo: ATLAS_ICON,
     repos: [
       plain("tiles", "Vector tile builder.", everyday("tiles", "contour-lines", "seams at tile edges", "3d-buildings", "v0.7.0")),
       plain("atlas-web", "The map viewer.", everyday("atlas-web", "route-planner", "zoom snapping on trackpads", "offline-maps", "v0.7.0")),
@@ -270,7 +276,10 @@ test("spaces stills", async () => {
   expect(existsSync(SPACES_ROOT), `${SPACES_ROOT} is in use; move it aside to take the spaces stills`).toBe(false);
   const scratch = { ...makeScratch(), spaces: SPACES_ROOT };
   mkdirSync(SPACES_ROOT);
-  for (const space of SPACES) for (const repo of space.repos) build(join(scratch.spaces, space.folder, repo.name), repo);
+  // Its logo in the first repo: New space finds it there and makes it the space's icon.
+  for (const space of SPACES)
+    for (const [n, repo] of space.repos.entries())
+      build(join(scratch.spaces, space.folder, repo.name), n === 0 ? { ...repo, files: { ...repo.files, "logo.svg": space.logo } } : repo);
   // Named accounts keep every email out of the pictures; the theme is Default, in dark.
   nameStillsAccounts(scratch.data);
   const settings = join(scratch.data, "settings.json");
@@ -330,24 +339,34 @@ test("spaces stills", async () => {
     await page.reload();
     await expect(page.getByText("No folders yet", { exact: true })).toBeVisible({ timeout: 30_000 });
 
+    // The space onboarding made is removed before the first still, so the rail holds only the five.
+    const removeSpare = async () => {
+      const spare = page.locator(`aside [data-action=rail-space]${SPACES.map((s) => `:not([aria-label^="${s.label}"])`).join("")}`);
+      while ((await spare.count()) > 0) {
+        await spare.first().click({ button: "right" });
+        await page.locator("[data-panel=space-menu] [data-action=remove-workspace]").click();
+        await page.getByRole("dialog").getByRole("button", { name: /^Remove/ }).last().click();
+        await expect(spare).toHaveCount(0, { timeout: 15_000 });
+      }
+    };
+
     // Each space through New space (its folder, then a name), the hub's last so it is the one shown; the dialog is pictured on the hub's.
     for (const space of [...SPACES.slice(1), SPACES[0]!]) {
+      if (space === SPACES[0]) await removeSpare();
       await newSpace(space);
       await shows(page.locator("[role=dialog] [data-space-repos] [data-repo]").first(), 30_000);
-      if (space === SPACES[0]) await still("picker");
+      if (space === SPACES[0]) {
+        // Off the button the last click left it on, whose tip would show.
+        await page.mouse.move(1, 899);
+        await still("picker");
+      }
       await createNewSpace(page);
       await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
       await expect(currentSpace).toContainText(space.label, { timeout: 30_000 });
+      // Its logo found, so no still shows a letter tile.
+      await shows(tileOf(space.label).locator("[data-icon]"), 30_000);
     }
 
-    // The space onboarding made is removed, so the rail holds only the five.
-    const spare = page.locator(`aside [data-action=rail-space]${SPACES.map((s) => `:not([aria-label^="${s.label}"])`).join("")}`);
-    while ((await spare.count()) > 0) {
-      await spare.first().click({ button: "right" });
-      await page.locator("[data-panel=space-menu] [data-action=remove-workspace]").click();
-      await page.getByRole("dialog").getByRole("button", { name: /^Remove/ }).last().click();
-      await expect(spare).toHaveCount(0, { timeout: 15_000 });
-    }
     await expect(currentSpace).toContainText(SPACES[0]!.label);
     // A first run with no space opens on a new chat with no project (App.tsx). Never written in, it is
     // deleted through its row's menu on the Threads tile, as a person would.
