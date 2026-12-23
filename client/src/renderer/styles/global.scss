@@ -25,6 +25,11 @@ body {
   cursor: default;
 }
 
+/* The thread list's ground: a step lighter than the window's own (`--cs-panel-list`), so it stands apart from the space rail. */
+[data-theme] {
+  --cs-list-ground: light-dark(color-mix(in srgb, white 50%, var(--cs-panel-list)), color-mix(in srgb, white 3%, var(--cs-panel-list)));
+}
+
 /* While a backdrop plays (BackdropLayer marks <html> and sets the two glass
    alphas) the frame is glass over the scene, and the panels' floors are the
    deck's tones at the core's alpha (`glassCore`), or a page's (`glassPage`). */
@@ -34,6 +39,8 @@ html[data-backdrop] {
   --cs-glass-page-surface: color-mix(in srgb, var(--cs-surface) calc(var(--cs-glass-page) * 100%), transparent);
   /* The list's tone as a tint on the floor. */
   --cs-glass-list: color-mix(in srgb, var(--cs-panel-list) 12%, transparent);
+  /* The list's step up from the rail, as a wash on that tint. */
+  --cs-glass-list-lift: light-dark(rgb(255 255 255 / 25%), rgb(255 255 255 / 4%));
 
   body {
     background: transparent;

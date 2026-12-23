@@ -19,7 +19,7 @@
   display: flex;
 }
 
-/* The list, straight on the window's ground (App.module.scss). One hairline runs along its
+/* The list, on a ground a step lighter than the rail's. One hairline runs along its
    foot, up beside the rail and along the top, straight into the view's own card. */
 .card {
   flex: 1;
@@ -32,6 +32,11 @@
   border-start-start-radius: var(--cs-radius-xl);
   border-end-start-radius: var(--cs-radius-xl);
   overflow: clip;
+  background: var(--cs-list-ground);
+
+  @include over-backdrop {
+    background: var(--cs-glass-list-lift);
+  }
 
   /* Over the stuck head (.stickyHead), which would cover it. */
   &::before {
@@ -134,7 +139,7 @@
 
   @container scroll-state(stuck: top) {
     > * {
-      background: var(--cs-panel-list);
+      background: var(--cs-list-ground);
 
       @include over-backdrop {
         background: var(--cs-glass-list);
