@@ -390,6 +390,17 @@ fn installed(id: &str) -> Result<(&'static providers::Provider, String), String>
     Ok((provider, executable.to_string_lossy().into_owned()))
 }
 
+/// What a Claude chat starts: [claude], or `slate-agent` when `slateAgent` is
+/// on. It takes Claude Code's own arguments and becomes `claude`, so the rest
+/// of the launch is the same.
+pub fn claude_executable(claude: String, prefs: &crate::settings::ClaudePrefs) -> Result<String, String> {
+    if !prefs.slate_agent {
+        return Ok(claude);
+    }
+    let found = providers::find_cli("slate-agent").ok_or(SLATE_AGENT_MISSING)?;
+    Ok(found.to_string_lossy().into_owned())
+}
+
 /// What a thread's Codex or Grok chat runs in: its first folder, as a Chat
 /// only thread's agent runs in its first worktree; the thread's own
 /// directory when it has none. The rest are the other folders it may write.
@@ -895,12 +906,8 @@ pub fn launch(
     wired: &Wired,
 ) -> Result<Launch, String> {
     let hide_attribution = prefs.hide_attribution;
-    let (provider, mut executable) = installed(&target.provider)?;
-    if prefs.slate_agent {
-        // It takes Claude Code's own arguments and becomes `claude`, so the rest of the launch is the same.
-        let found = providers::find_cli("slate-agent").ok_or(SLATE_AGENT_MISSING)?;
-        executable = found.to_string_lossy().into_owned();
-    }
+    let (provider, claude) = installed(&target.provider)?;
+    let executable = claude_executable(claude, prefs)?;
     fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
     // Where it works, as the brief and the other providers say: a thread with no project in its scratch folder.
     let own = own_directory(workspace_dir, target);

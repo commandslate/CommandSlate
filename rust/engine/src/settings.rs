@@ -89,7 +89,7 @@ const KEYS: [(&str, Kind); 59] = [
     // Unread: idle conversations are always compacted.
     ("compactIdleConversations", Kind::Bool),
     ("loadClaudeAiConnectors", Kind::Bool),
-    // Threads' Claude chats start through `slate-agent`: Claude Code with a smaller prompt.
+    // Claude chats, threads' and teammates', start through `slate-agent`: Claude Code with a smaller prompt.
     ("slateAgent", Kind::Bool),
     ("sessionDaemon", Kind::Bool),
     // Unread: the daemon's agents always run at background priority on macOS.
