@@ -1,0 +1,10 @@
+[package]
+name = "slate-agent"
+version = "0.1.0"
+edition = "2024"
+description = "Slate, a small coding agent for any OpenAI-compatible model, and Claude Code with a smaller prompt"
+publish = false
+
+[dependencies]
+serde_json = "1.0.157"
+ureq = "3.6"

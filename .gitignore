@@ -45,6 +45,7 @@ config.toml
 # CommandSlate local project settings (per-machine, not shared)
 .commandslate.json
 /rust/kokoro-synth/target/
+/rust/slate/target/
 
 # Local secrets.
 .env

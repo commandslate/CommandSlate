@@ -10,5 +10,8 @@ rust/git-probe
 prompts
 protocol
 docs/plugins
+# The agents packaged beside it; an AppImage keeps them in the engine's own folder, named by this id.
+rust/slate
+tool/build_slate.sh
 tool/build_engine.sh
 tool/engine_build_id.sh

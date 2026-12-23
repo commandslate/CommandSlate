@@ -3904,7 +3904,7 @@ export const l10n = {
     loadClaudeAiConnectors: "Use my claude.ai connectors",
     loadClaudeAiConnectorsSubtitle: "Costs tokens on every turn. Applies to new agents.",
     slateAgent: "Start Claude Code with a smaller prompt",
-    slateAgentSubtitle: "Uses fewer tokens with your own Claude sign-in. Needs slate-agent on this computer. Ultracode workflows are off. Applies to new agents.",
+    slateAgentSubtitle: "Uses fewer tokens with your own Claude sign-in. Ultracode workflows are off. Applies to new agents.",
     // Permissions
     whileAway: "While you are away",
     unapprovedTools: "When the director needs an approval",

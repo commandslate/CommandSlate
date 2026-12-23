@@ -233,11 +233,17 @@ pub fn describe_all() -> Value {
     json!({"type": "providers", "providers": providers})
 }
 
-/// Where the CLI [binary] is on this machine, the first of [search_dirs] that has it.
+/// Where the CLI [binary] is on this machine: beside the engine, where the app
+/// ships its own (`slate`, `slate-agent`), else the first of [search_dirs] that has it.
 pub(crate) fn find_cli(binary: &str) -> Option<PathBuf> {
     let names: Vec<String> =
         if cfg!(windows) { ["exe", "cmd", "bat"].iter().map(|ext| format!("{binary}.{ext}")).collect() } else { vec![binary.to_string()] };
-    search_dirs().iter().flat_map(|dir| names.iter().map(move |name| dir.join(name))).find(|path| path.is_file())
+    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
+    beside
+        .into_iter()
+        .chain(search_dirs())
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)).collect::<Vec<_>>())
+        .find(|path| path.is_file())
 }
 
 /// PATH, then the folders the CLIs' own installers use, which a process
