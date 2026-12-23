@@ -18,20 +18,20 @@
   z-index: 1;
   /* Where the text starts: what goes with it starts there too. */
   --text-start: var(--cs-space-xl);
-  /* The input's own ground, so the raised status line under the text reads as its base. */
-  background: var(--cs-input-bg);
+  /* A light deck's raised grey reads heavy under the timeline, so there the box is the input's own white. */
+  background: light-dark(var(--cs-input-bg), var(--cs-surface-raised));
   border: 1px solid var(--cs-border-strong);
-  border-radius: var(--cs-radius-xl);
-  box-shadow:
-    0 1px 2px light-dark(rgb(0 0 0 / 0.04), transparent),
-    0 4px 14px light-dark(rgb(0 0 0 / 0.05), transparent);
+  border-radius: var(--cs-radius-pill);
+  box-shadow: 0 4px 16px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.2));
+  transition: border-color var(--cs-motion-fast) ease;
 
-  &:focus-within,
-  &[data-drag-over="true"] {
-    border-color: var(--cs-focus-ring);
+  /* Softer than a control's ring: the box has the focus most of the time. */
+  &:focus-within {
+    border-color: color-mix(in srgb, var(--cs-focus-ring) 30%,var(--cs-border-strong));
   }
 
   &[data-drag-over="true"] {
+    border-color: var(--cs-focus-ring);
     background: var(--cs-accent-subtle);
   }
 }
@@ -40,7 +40,8 @@
 .snow {
   position: absolute;
   inset-block-end: 100%;
-  inset-inline: var(--cs-space-sm);
+  /* Along the box's flat edge, clear of its round corners. */
+  inset-inline: var(--cs-radius-pill);
   block-size: 20px;
   cursor: grab;
   touch-action: none;
@@ -88,21 +89,11 @@
   }
 }
 
-/* The text, and the buttons on its last line. */
-.line {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--cs-space-lg);
-  padding: var(--cs-space-lg);
-  padding-inline-start: var(--text-start);
-}
-
 /* As tall as the text in it, up to where it scrolls instead. */
 .field {
   position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 30px;
+  margin: var(--cs-space-lg) var(--text-start) var(--cs-space-sm);
+  min-height: 44px;
   max-height: 200px;
   overflow: hidden;
 }
@@ -116,11 +107,7 @@
   padding: 4px 0;
 }
 
-/* Plugins' buttons, then dictation, ending in line with the send button's arrow under them. */
-.tools {
-  margin-inline-end: var(--cs-space-xs);
-}
-
+/* Plugins' buttons, then dictation, beside the send button. */
 .tools,
 .pluginButtons {
   flex: none;
@@ -128,19 +115,9 @@
   align-items: center;
 }
 
+.attach,
 .pluginButton {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--cs-text-secondary);
-
-  &:hover {
-    background: var(--cs-hover);
-    color: var(--cs-text-primary);
-  }
+  @include composer-button;
 }
 
 /* A plugin's slash command at work: one quiet line over the text. */
@@ -187,54 +164,43 @@
   }
 }
 
-/* The status line along the box's foot. Its end pieces round their own
-   corners: clipping the box would cut the lists that hang from it. */
-.rail {
-  /* The send button drops its word by this width. */
-  container-type: inline-size;
+/* The controls under the text: what is added at the start, the chat's chips, then dictation and send at the end. */
+.controls {
   display: flex;
   align-items: center;
-  height: $rail-height;
-  background: var(--cs-surface-raised);
-  border-radius: 0 0 $rail-corner $rail-corner;
-  box-shadow: 0 -1px 0 var(--cs-border);
+  gap: var(--cs-space-sm);
+  padding: 0 var(--cs-space-md) var(--cs-space-md);
 }
 
-.attach {
-  @include rail-lead;
-}
-
-/* The line's end, as tall as it and cut on the same slope. */
+/* An outline while there is nothing to send, filled once there is. */
 .send {
   --fill: var(--cs-accent-solid);
-  @include rail-piece($end: false);
-  @include rail-button;
   flex: none;
-  margin-inline-start: auto;
-  padding-inline: calc(#{$rail-cut} + var(--cs-space-lg)) var(--cs-space-xl);
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1px solid transparent;
+  border-radius: 50%;
   display: flex;
   align-items: center;
-  gap: 6px;
-  border-end-end-radius: $rail-corner;
-  font-size: var(--cs-text-small);
-  font-weight: 600;
+  justify-content: center;
   background: var(--fill);
   color: var(--cs-on-accent);
+  transition: background-color var(--cs-motion-fast) ease;
 
   &:hover:not(:disabled) {
     background: color-mix(in srgb, var(--fill) 82%, var(--cs-text-primary));
   }
 
-  /* In the word's own colour and lifted off the edge: the ring's colour is too near the fill's, and the box's edge is lit too. */
+  /* Off the fill, whose colour is too near the ring's. */
   &:focus-visible {
-    box-shadow:
-      inset 0 -3px 0 var(--fill),
-      inset 0 -5px 0 currentColor;
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 2px;
   }
 
   &:disabled {
-    background: var(--cs-disabled-bg);
-    color: var(--cs-text-disabled);
+    background: none;
+    border-color: var(--cs-border-strong);
+    color: var(--cs-text-tertiary);
   }
 }
 
@@ -248,56 +214,34 @@
   }
 }
 
-@container (max-width: 420px) {
-  .sendWord {
-    display: none;
-  }
-}
-
-/* The line's facts: repos, the model picker, a refusal. */
+/* The chat's own chips: the model picker, the account, access, a refusal. */
 .foot {
-  /* Its chips' `@container` rules measure the foot: they drop their words, then fold into its overflow, as it narrows. */
+  /* Its chips' `@container` rules measure the foot: they drop their words as it narrows. */
   container-type: inline-size;
   flex: 1;
+}
+
+.foot,
+.under {
   min-width: 0;
   display: flex;
   align-items: center;
-  /* Its last chip runs under the send button's cut, so their edges meet. */
-  margin-inline-end: -$rail-cut;
+  gap: var(--cs-space-xs);
   font-size: var(--cs-text-small);
   color: var(--cs-text-secondary);
 
-  /* With no button leading the line, the first chip has none to run under. */
-  &:first-child {
-    padding-inline-start: $rail-cut;
-  }
-
-  /* Every chip fills the line's height, cut as its ends are, so what it
-     lights on hover meets the pieces either side. Its menu is drawn on the
-     page, so nothing of it is clipped. */
-  [data-menu-anchor],
-  > :has(> button) {
-    @include rail-piece;
-    display: flex;
-    margin-inline-start: -$rail-cut;
-  }
-
+  /* One height and one shape for every chip, whichever surface it comes from. */
   [data-menu-anchor] > button,
   > :has(> button) > button {
-    @include rail-piece;
-    @include rail-button;
-    padding: 0 calc(#{$rail-cut} + var(--cs-space-xs));
-
-    &:hover,
-    &[aria-expanded="true"] {
-      /* A step under the lead button's own tone, so the edge between them still shows. */
-      background: var(--cs-hover);
-    }
+    height: var(--cs-button-height);
+    padding: 0 var(--cs-space-md);
+    border-radius: var(--cs-radius-md);
+    font-size: var(--cs-text-small);
   }
 
   /* Words between the chips: a wake, a refusal. */
-  > :not(:has(> button), :empty) {
-    margin-inline: $rail-cut;
+  > :not(:has(> button), button, :empty) {
+    margin-inline: var(--cs-space-md);
   }
 
   /* A menu's chip keeps its width unless its words can be cut: the wake word
@@ -312,16 +256,12 @@
   }
 }
 
-/* Under the box: the computer a thread runs on, so the
-   bar keeps its room for the repos, shipping and model as it narrows. */
+/* Under the box, quiet: a thread's repos, its computer and its state, so the
+   box keeps its room for the model and account. */
 .under {
-  /* Its own container, so the chip keeps its words when the status line drops theirs. */
+  /* Its own container, so its chips keep their words when the box's drop theirs. */
   container-type: inline-size;
-  display: flex;
-  align-items: center;
-  gap: var(--cs-space-md);
-  margin: var(--cs-space-sm) var(--cs-space-sm) calc(-1 * var(--cs-space-md));
-  padding: 0 var(--cs-space-xs);
+  margin: var(--cs-space-sm) var(--cs-space-md) calc(-1 * var(--cs-space-md));
 
   &:empty {
     display: none;

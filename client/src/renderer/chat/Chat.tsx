@@ -108,9 +108,9 @@ export function Chat(props: {
   skills?: SkillOption[];
   /** What the commands this window carried out said back. */
   cards?: CommandCard[];
-  /** The line under the composer. */
+  /** The chat's chips on the composer's row of controls. */
   foot?: ReactNode;
-  /** The quiet line under that one: the computer a thread runs on. */
+  /** The quiet line under the composer: a thread's repos, its computer and its state. */
   under?: ReactNode;
   /** The chat's finished turns the messages reach, and how many it has had, for its usage line. */
   turns?: ChatTurnEnd[];

@@ -264,25 +264,7 @@ export function ThreadView() {
     () =>
       threadId === undefined ? null : (
         <>
-          {/* Shown even with no repos (Add folder, or "0 repos" on an older engine): it is where a thread gets them. */}
-          <RepoStrip
-            threadId={threadId}
-            checkouts={checkouts}
-            noRepos={noRepos}
-            // An empty thread offers the space's repos only when it has some: Add folder covers the rest.
-            onEditRepos={canAddRepos && (!noRepos || !chooseFolder || spaceHasRepos) ? () => setEditingRepos(true) : undefined}
-            onChooseFolder={chooseFolder}
-          />
-          {sendError ? (
-            <span className={styles.footRefusal} title={sendErrorTitle ?? sendError}>
-              <Refusal>{sendError}</Refusal>
-            </span>
-          ) : canWake ? (
-            hasChat && <WakeWord wake={wake} />
-          ) : (
-            hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>
-          )}
-          <Spacer />
+          <ModelPicker access start tuning={tuning} onPick={pick} />
           {/* The account its chat runs on, beside the model it runs. */}
           {chatProvider && (
             <ThreadAccountChip
@@ -292,14 +274,40 @@ export function ThreadView() {
               idle={chatThreadId === threadId && live && !working}
             />
           )}
-          <ModelPicker access tuning={tuning} onPick={pick} />
         </>
       ),
-    [threadId, checkouts, noRepos, spaceHasRepos, canAddRepos, chooseFolder, sendError, sendErrorTitle, canWake, hasChat, live, wake, canRun, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
+    [threadId, live, tuning, pick, chatProvider, chatThreadId, usageLimit, working],
   );
 
-  // The computer it runs on sits under the bar, which keeps its room for the repos, shipping and model.
-  const under = useMemo(() => (threadId === undefined ? null : <HostChip threadId={threadId} />), [threadId]);
+  // Where it works and how it stands sit under the box, which keeps its room for the model and account.
+  const under = useMemo(
+    () =>
+      threadId === undefined ? null : (
+        <>
+          {/* Shown even with no repos (Add folder, or "0 repos" on an older engine): it is where a thread gets them. */}
+          <RepoStrip
+            threadId={threadId}
+            checkouts={checkouts}
+            noRepos={noRepos}
+            // An empty thread offers the space's repos only when it has some: Add folder covers the rest.
+            onEditRepos={canAddRepos && (!noRepos || !chooseFolder || spaceHasRepos) ? () => setEditingRepos(true) : undefined}
+            onChooseFolder={chooseFolder}
+          />
+          <HostChip threadId={threadId} />
+          <Spacer />
+          {sendError ? (
+            <span className={styles.footRefusal} title={sendErrorTitle ?? sendError}>
+              <Refusal>{sendError}</Refusal>
+            </span>
+          ) : canWake ? (
+            hasChat && <WakeWord wake={wake} />
+          ) : (
+            hasChat && !live && !canRun && <span>{l10n.chatAsleep}</span>
+          )}
+        </>
+      ),
+    [threadId, checkouts, noRepos, spaceHasRepos, canAddRepos, chooseFolder, sendError, sendErrorTitle, canWake, hasChat, live, wake, canRun],
+  );
 
   // Any sign-in the thread's agent needs sits right over the composer, as does a remote thread's computer being away.
   const needs = useMemo(

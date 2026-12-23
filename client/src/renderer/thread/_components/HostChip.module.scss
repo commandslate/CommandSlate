@@ -1,6 +1,6 @@
 @use "../../styles/mixins" as *;
 
-/* As the repo chip in the bar over it; the name gives way when the line is tight. */
+/* As the repo chip beside it;the name gives way when the line is tight. */
 .chip {
   flex: 0 1 auto;
   min-width: 0;

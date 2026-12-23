@@ -340,6 +340,8 @@ export function ModelPicker(props: {
   barred?: (agent: Provider) => string | undefined;
   noBoost?: boolean;
   field?: boolean;
+  /** The chip starts its row, so the panel lines up with its left edge. */
+  start?: boolean;
   label?: string;
   also?: readonly Tuning[];
   onAlso?: (also: Tuning[]) => void;
@@ -360,7 +362,7 @@ export function ModelPicker(props: {
     <>
       <Menu
         up
-        right
+        right={!props.start}
         bare
         trigger={(open, toggle) => (
           <button
