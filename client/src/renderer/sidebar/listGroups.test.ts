@@ -5,7 +5,8 @@ import type { Teammate, ThreadGroup, ThreadRecord } from "../../engine/wire.ts";
 import { groupDropIndex, groupedRows, groupOf, groupStep, movesInto } from "./listGroups.ts";
 import { spaceRows, type MateThread, type ThreadState } from "./spaceList.ts";
 
-const thread = (id: string, extra: Partial<ThreadRecord> = {}): ThreadRecord => ({ id, title: id, createdAt: "2026-01-01", ...extra }) as ThreadRecord;
+/** A thread with its branch cut, unless [extra] says otherwise. */
+const thread = (id: string, extra: Partial<ThreadRecord> = {}): ThreadRecord => ({ id, title: id, createdAt: "2026-01-01", worktrees: [{ folder: "/r", path: "/w", branch: id, provenance: "created" }], ...extra }) as ThreadRecord;
 const group = (id: string, threadIds: string[] = []): ThreadGroup => ({ id, name: id, threadIds });
 
 /** A space's own thread rows, in the list's order, as the sidebar takes them. */
@@ -19,16 +20,17 @@ test("with no groups the list is drawn as it always was", () => {
   assert.equal(groupedRows(rowsOf([thread("a"), thread("b")]), []), null);
 });
 
-test("pinned threads stay on top, then the groups in their order, then the ungrouped rest", () => {
+test("new and pinned threads stay on top, then the groups in their order, then the ungrouped rest", () => {
   const rows = rowsOf([
     thread("old", { lastActiveAt: "2026-02-01" }),
     thread("new", { lastActiveAt: "2026-03-01" }),
     thread("pin", { pinned: true }),
+    thread("fresh", { worktrees: [] }),
     thread("later", { lastActiveAt: "2026-04-01" }),
     thread("now", { lastActiveAt: "2026-05-01" }),
   ]);
   const laid = groupedRows(rows, [group("current", ["old", "now"]), group("upcoming", ["later"]), group("empty")])!;
-  assert.deepEqual(ids(laid.pinned), ["pin"]);
+  assert.deepEqual(ids(laid.lead), ["fresh", "pin"]);
   assert.deepEqual(
     laid.groups.map((g) => [g.group.id, ids(g.rows)]),
     [
@@ -43,7 +45,7 @@ test("pinned threads stay on top, then the groups in their order, then the ungro
 test("a pinned thread in a group is drawn in its group, and a thread is in one group only", () => {
   const rows = rowsOf([thread("pin", { pinned: true }), thread("a")]);
   const laid = groupedRows(rows, [group("one", ["pin", "a"]), group("two", ["a"])])!;
-  assert.deepEqual(laid.pinned, []);
+  assert.deepEqual(laid.lead, []);
   assert.deepEqual(ids(laid.groups[0]!.rows), ["pin", "a"]);
   assert.deepEqual(laid.groups[1]!.rows, []);
   assert.equal(groupOf([group("one", ["a"]), group("two", ["a"])], "a")?.id, "one");

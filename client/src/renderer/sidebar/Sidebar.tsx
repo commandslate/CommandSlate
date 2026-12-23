@@ -357,7 +357,7 @@ export function Sidebar() {
   const teamOpen = (section: Section) => !teamFolded.has(section.space.workspaceDir);
   // The open space's thread rows (a bot's threads are never among them: they ride under the bot); each draws its sub-threads under it at any depth, its roll-up counting them.
   const matching = useMemo(() => (here?.rows ?? []).filter((row): row is MateThread => row.kind === "thread" && passes(row, "all")), [here]);
-  // With groups of its own: the pinned rows, each group, then the ungrouped rest.
+  // With groups of its own: the new and pinned rows, each group, then the ungrouped rest.
   const hereGroups = groupsOf(onScreenDir);
   const hereLaid = useMemo(() => groupedRows(matching, hereGroups), [matching, hereGroups]);
   const hereLoose = hereLaid ? hereLaid.rest : matching;
@@ -365,7 +365,7 @@ export function Sidebar() {
   // The open space's rows in the order drawn, so a Shift range reads the screen.
   useEffect(() => {
     const order: string[] = [];
-    const above = hereLaid ? [...hereLaid.pinned, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
+    const above = hereLaid ? [...hereLaid.lead, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
     for (const row of [...above, ...hereLoose]) order.push(...rowThreadIds(row));
     if (showArchived) archived.forEach((t) => order.push(t.id, ...subtreeOf(t.id, subThreads).map((s) => s.id)));
     setDrawnOrder(order);
@@ -663,12 +663,12 @@ export function Sidebar() {
         }}
       />
     );
-  // With groups: the pinned rows, each group, a new one's name field, and while a grouped thread is dragged the
+  // With groups: the new and pinned rows, each group, a new one's name field, and while a grouped thread is dragged the
   // place that takes it out of its group. The ungrouped rest follows, as the list always drew it.
   const groupedHead = (dir: string, laid: GroupedRows | null) =>
     laid ? (
       <>
-        {laid.pinned.map((row) => rowWithSubs(row))}
+        {laid.lead.map((row) => rowWithSubs(row))}
         <div className={styles.groups} data-thread-groups>
           {laid.groups.map((section) => groupFold(dir, section, laid.groups.map((g) => g.group)))}
           {nameField(dir)}
