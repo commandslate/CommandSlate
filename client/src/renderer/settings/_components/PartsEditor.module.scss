@@ -25,6 +25,11 @@
   display: flex;
   align-items: stretch;
   gap: var(--cs-space-sm);
+
+  /* A line being carried stays in its place, faded, until it is dropped. */
+  &[data-dragged] {
+    opacity: 0.4;
+  }
 }
 
 .side {
@@ -74,6 +79,56 @@
 .empty {
   font-size: var(--cs-text-small);
   color: var(--cs-text-tertiary);
+}
+
+/* Carries its whole line, or moves it with the arrow keys while focused. */
+.handle {
+  @include no-drag;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--cs-radius-sm);
+  background: none;
+  color: var(--cs-text-tertiary);
+  cursor: grab;
+
+  &:hover {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cs-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.remove {
+  flex: none;
+  align-self: center;
+
+  &.kept {
+    visibility: hidden;
+  }
+}
+
+/* Under the last line, as wide as the lines: a click adds an empty one, a part dropped on it gets one. */
+.add {
+  justify-content: center;
+  border: 1px dashed var(--cs-border-strong);
+
+  &[data-over] {
+    border-color: var(--cs-focus-ring);
+    background: var(--cs-accent-subtle);
+  }
 }
 
 /* A line and the gaps laid over the space above it and, for the last, under it. */

@@ -5,7 +5,6 @@ import { RowLines } from "../../sidebar/_components/RowLines.tsx";
 import { useRowFill } from "../../sidebar/rowFill.ts";
 import {
   DEFAULT_SUB_ROW_LAYOUT,
-  MAX_LINES,
   ROW_ITEMS,
   storedSubRowLayout,
   SUB_ROW_DETAILS,
@@ -87,7 +86,6 @@ export function SubThreadRowsGroup() {
             lines={layout.lines}
             parts={ROW_ITEMS}
             required="title"
-            maxLines={MAX_LINES}
             names={common.parts}
             about={common.partAbout}
             words={common}
