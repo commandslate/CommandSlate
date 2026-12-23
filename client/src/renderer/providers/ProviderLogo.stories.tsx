@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { mocked } from "../../../.storybook/mocks/index.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 
-const IDS = ["claude", "codex", "grok", "antigravity", "unknown-agent"];
+const IDS = ["claude", "codex", "grok", "antigravity", "slate", "unknown-agent"];
 
 // The mark follows the theme the store's settings pick, not the toolbar's, so each story seeds both.
 const light = { globals: { theme: "light" }, parameters: mocked({ store: (s) => ({ settings: { ...s.settings, themeMode: "light" } }) }) };
