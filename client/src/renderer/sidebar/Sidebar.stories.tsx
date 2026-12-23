@@ -442,7 +442,7 @@ export const GroupsNewThreadInGroup: Story = {
 /**
  * Acme with two groups: the pinned thread stays on top, then Current (the
  * thread on a turn and the one that needs you) and Upcoming in the
- * operator's order, then the ungrouped threads as before.
+ * operator's order, its thread with no branch first, then the ungrouped threads as before.
  */
 export const GroupsInTheList: Story = {
   decorators: [groupsOpen],
@@ -451,7 +451,7 @@ export const GroupsInTheList: Story = {
     const order = [...canvasElement.querySelectorAll("[data-space-top] [data-thread-group]")].map((g) => g.getAttribute("data-thread-group"));
     await expect(order).toEqual(["g-current", "g-upcoming"]);
     await expect(groupRows(canvasElement, "g-current")).toEqual(["t-rate-limit", "t-retry"]);
-    await expect(groupRows(canvasElement, "g-upcoming")).toEqual(["t-long", "t-idle"]);
+    await expect(groupRows(canvasElement, "g-upcoming")).toEqual(["t-idle", "t-long"]);
     const body = canvasElement.querySelector("[data-space-top] [data-space-section]")!;
     const first = body.querySelector("[data-thread]");
     await expect(first?.getAttribute("data-thread")).toBe("t-docs");

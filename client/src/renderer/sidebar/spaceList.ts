@@ -3,7 +3,7 @@
 import type { Teammate, ThreadRecord } from "../../engine/wire.ts";
 import { askedIn } from "../attempts/_lib/attempts.ts";
 import { mateWaits } from "./rowStatus.ts";
-import { nestThreads } from "./threadGroups.ts";
+import { isNewThread, nestThreads } from "./threadGroups.ts";
 
 /** Where a thread stands, by its light. */
 export type ThreadState = "needsYou" | "working" | "recent";
@@ -136,7 +136,8 @@ export const flatSubs = (subs: SubNode[]): ThreadRecord[] => subs.flatMap((node)
 
 /**
  * A space's rows: its teammates first, as the engine lists them, then its
- * open top-level threads: those on a turn on top, pinned or not, then the
+ * open top-level threads: the new ones on top (isNewThread; not a teammate's,
+ * whose list is capped), then those on a turn, pinned or not, then the
  * pinned ones, then by state (needs you, the rest), newest first within
  * each; a thread with a sub-thread
  * that needs the operator ranks as needing them. Archived threads are left
@@ -156,9 +157,10 @@ export function spaceRows(threads: ThreadRecord[], team: Teammate[], stateOf: (t
       return { kind: "thread" as const, thread, state: stateOf(thread), subs, rollup: rollupOf(subs), ...byOf(thread) };
     });
   const rank = (row: (typeof rows)[number]) => (waits(row) ? RANK.needsYou : RANK[row.state]);
-  // A thread on a turn goes over even the pinned ones, so what is running is always at the top.
+  const isNew = (row: (typeof rows)[number]) => !row.by && isNewThread(row.thread);
+  // A thread on a turn goes over even the pinned ones, so what is running is always near the top.
   const tier = (row: (typeof rows)[number]) => (row.state === "working" ? 0 : row.thread.pinned ? 1 : 2);
-  rows.sort((a, b) => tier(a) - tier(b) || rank(a) - rank(b) || when(b.thread).localeCompare(when(a.thread)));
+  rows.sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || tier(a) - tier(b) || rank(a) - rank(b) || when(b.thread).localeCompare(when(a.thread)));
   return [...team.map((mate) => ({ kind: "teammate" as const, mate })), ...foldAttempts(rows)];
 }
 
