@@ -1047,7 +1047,8 @@ over a protocol, never through FFI.
   `buildClaudeHeadlessLaunch` does (stream-json in the thread's directory,
   `--add-dir` for the thread's folders that exist, the thread's model pick,
   `acceptEdits`, `--resume` from `director-chat-sessions.json`, no Claude
-  attribution unless `hideClaudeAttribution` is off), as a pipe
+  attribution unless `hideClaudeAttribution` is off; through the
+  `slate-agent` CLI, which becomes `claude`, when `slateAgent` is on), as a pipe
   session under the chat's own key, so the app, the link and
   `readThreadChat` find it where they look. It records the turn as a `user`
   turn and writes it to stdin. A turn's `attachments` are copied into the

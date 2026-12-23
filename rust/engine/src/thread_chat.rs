@@ -891,7 +891,12 @@ pub fn launch(
     wired: &Wired,
 ) -> Result<Launch, String> {
     let hide_attribution = prefs.hide_attribution;
-    let (provider, executable) = installed(&target.provider)?;
+    let (provider, mut executable) = installed(&target.provider)?;
+    if prefs.slate_agent {
+        // It takes Claude Code's own arguments and becomes `claude`, so the rest of the launch is the same.
+        let found = providers::find_cli("slate-agent").ok_or("Slate Agent is not installed on this machine. Turn it off in Settings > Agents")?;
+        executable = found.to_string_lossy().into_owned();
+    }
     fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
     // Where it works, as the brief and the other providers say: a thread with no project in its scratch folder.
     let own = own_directory(workspace_dir, target);
@@ -1931,6 +1936,13 @@ mod tests {
         let launch = launch(&data, &home, &target, &crate::settings::ClaudePrefs::default(), &Wired::default()).unwrap();
         assert_eq!(launch.cwd, scratch.to_string_lossy(), "where with_own_files and a move look for what it made");
         assert!(scratch.is_dir());
+        // Slate Agent takes the same launch, or says it is missing; it never falls back unsaid.
+        let lean = crate::settings::ClaudePrefs { slate_agent: true, ..Default::default() };
+        match (super::launch(&data, &home, &target, &lean, &Wired::default()), providers::find_cli("slate-agent")) {
+            (Ok(on), Some(exe)) => assert_eq!((on.executable, on.args), (exe.to_string_lossy().into_owned(), launch.args.clone())),
+            (Err(why), None) => assert!(why.contains("Slate Agent is not installed"), "{why}"),
+            (on, exe) => panic!("{:?} with {exe:?}", on.map(|l| l.executable)),
+        }
         let thread_dir = target.thread_dir.to_string_lossy().into_owned();
         let add_dir = launch.args.iter().position(|a| a == "--add-dir").unwrap();
         assert!(launch.args[add_dir..].contains(&thread_dir), "its own folder stays readable: {:?}", launch.args);
