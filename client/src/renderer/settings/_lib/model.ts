@@ -108,6 +108,7 @@ export const PAGE_ALIASES: Readonly<Record<string, string>> = {
   integrations: "connections#integrations",
   plugins: "plugins",
   "connections#plugins": "plugins",
+  "connections#localModels": "localModels",
   outsideAgents: "connections#outsideAgents",
   diagnostics: "privacy#diagnostics",
 };

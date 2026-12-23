@@ -1,4 +1,4 @@
-# Format for every crate under rust/ (engine, git-probe, kokoro-synth).
+# Format for every crate under rust/ (engine, git-probe, kokoro-synth, slate).
 # Chosen as the closest fit to the hand-wrapped code it replaced.
 # CI runs `cargo fmt --check` in each crate (.github/workflows/checks.yml, check-rust-fmt).
 max_width = 150

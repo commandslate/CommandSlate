@@ -52,6 +52,7 @@ pub mod link_thread_plan;
 pub mod link_thread_turns;
 pub mod link_thread_work;
 pub mod link_thread_writes;
+pub mod local_models;
 pub mod mcp_discovery;
 pub mod mcp_servers;
 pub mod overlap;

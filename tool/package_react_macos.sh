@@ -46,6 +46,7 @@ fi
 # extraResources picks it up (Contents/Resources/cs-engine, where main.ts looks first).
 rm -rf "$client_dir/resources" "$client_dir/release"
 bash "$repo_root/tool/build_engine.sh" "$client_dir/resources/cs-engine"
+bash "$repo_root/tool/build_slate.sh" "$client_dir/resources"
 
 # Voice's runtimes, where main/voice/paths.ts looks first in a packaged app:
 # Contents/Resources/kokoro/kokoro-synth and Contents/Resources/whisper/.
@@ -70,9 +71,9 @@ spctl --assess --type execute -vv "$app"
 engine="$app/Contents/Resources/cs-engine"
 [[ -x "$engine" ]] || { echo "react: no cs-engine in the app" >&2; exit 1; }
 codesign --verify --strict "$engine"
-for voice in kokoro/kokoro-synth whisper/whisper-cli whisper/whisper-server apple-speech/apple-speech; do
-  [[ -x "$app/Contents/Resources/$voice" ]] || { echo "react: no $voice in the app" >&2; exit 1; }
-  codesign --verify --strict "$app/Contents/Resources/$voice"
+for sidecar in slate slate-agent kokoro/kokoro-synth whisper/whisper-cli whisper/whisper-server apple-speech/apple-speech; do
+  [[ -x "$app/Contents/Resources/$sidecar" ]] || { echo "react: no $sidecar in the app" >&2; exit 1; }
+  codesign --verify --strict "$app/Contents/Resources/$sidecar"
 done
 [[ -f "$app/Contents/Resources/bundled-plugins/issues/plugin.json" ]] || { echo "react: no bundled-plugins/issues/plugin.json in the app" >&2; exit 1; }
 dmg="$client_dir/release/$react_stem-$react_version-arm64.dmg"

@@ -710,6 +710,11 @@
       "description": "harnessAccounts and harnessAccountAction: the bottom bar's account switcher, each harness's account slots under harness-accounts/, their sign-ins, duplicate merging and the chats still on another account. A chat the engine starts runs on the slot its thread resolves to."
     },
     {
+      "value": "lmod1",
+      "x-rust": "CAP_LOCAL_MODELS",
+      "description": "Models that run on the engine's own computer through Ollama: localModels lists what is installed, what suits its memory and the downloads under way, and localModelAction downloads, cancels, deletes, or starts Ollama."
+    },
+    {
       "value": "cliup1",
       "x-rust": "CAP_CLI_UPDATES",
       "description": "The agent CLI updater: each harness CLI checked once a day while agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a network failure), updated only when none of its chats is on a turn, and its idle chats restarted on the new version (cliUpdates); updateCli is Update now."
@@ -2869,6 +2874,38 @@
       },
       "required": ["threadId", "title", "status"]
     },
+    "LocalModel": {
+      "type": "object",
+      "description": "A model installed on the engine's computer. tools: it can call tools, which an agent needs.",
+      "properties": {
+        "name": { "type": "string" },
+        "bytes": { "type": "integer" },
+        "parameters": { "type": ["string", "null"] },
+        "tools": { "type": "boolean" }
+      },
+      "required": ["name", "bytes", "tools"]
+    },
+    "SuggestedModel": {
+      "type": "object",
+      "description": "A model worth downloading, and how it fits the computer's memory: good, tight beside other apps, or tooBig.",
+      "properties": {
+        "name": { "type": "string" },
+        "bytes": { "type": "integer" },
+        "fit": { "type": "string", "enum": ["good", "tight", "tooBig"] }
+      },
+      "required": ["name", "bytes", "fit"]
+    },
+    "ModelPull": {
+      "type": "object",
+      "description": "A model's download: bytes received of the total known so far (0 before any is), or why it failed.",
+      "properties": {
+        "name": { "type": "string" },
+        "received": { "type": "integer" },
+        "total": { "type": "integer" },
+        "error": { "type": ["string", "null"] }
+      },
+      "required": ["name", "received", "total", "error"]
+    },
     "OutsideAgent": {
       "type": "object",
       "description": "An approved outside agent as Settings > Outside agents shows it, without its token hash.",
@@ -4529,6 +4566,20 @@
       "required": ["action"]
     },
     {
+      "type": "localModels",
+      "description": "The models on the engine's computer (lmod1). Replies localModels.",
+      "properties": {}
+    },
+    {
+      "type": "localModelAction",
+      "description": "Acts on the engine's computer's models (lmod1): pull downloads model (an Ollama name, or a page of ollama.com or huggingface.co) in the background, cancel stops its download or puts its failure away, delete removes it, start starts Ollama. Replies localModels.",
+      "properties": {
+        "action": { "type": "string", "enum": ["pull", "cancel", "delete", "start"] },
+        "model": { "type": "string" }
+      },
+      "required": ["action"]
+    },
+    {
       "type": "cliUpdates",
       "description": "The agent CLI updater's state for each harness (cliup1). Replies cliUpdates.",
       "properties": {}
@@ -5707,6 +5758,19 @@
         "moved": { "type": "object", "description": "moveThread's outcome: threadId, providerId, slotId, midTurn (the chat was mid-turn, so it moves on its next start, and the note went into its chat) and restarted (its idle chat was started again on the new account)." }
       },
       "required": ["revision", "providers"]
+    },
+    {
+      "type": "localModels",
+      "description": "The answer to localModels and localModelAction: whether Ollama runs, is stopped or is not installed; whether Slate, the agent that runs the models, is ready, missing, or set to a service elsewhere; the computer's memory; the installed models; the ones suggested, best first, with how each fits the memory; and the downloads under way or failed.",
+      "properties": {
+        "state": { "type": "string", "enum": ["running", "stopped", "missing"] },
+        "agent": { "type": "string", "enum": ["ready", "missing", "elsewhere"] },
+        "memoryBytes": { "type": "integer" },
+        "installed": { "type": "array", "items": { "$ref": "#/$defs/LocalModel" } },
+        "suggested": { "type": "array", "items": { "$ref": "#/$defs/SuggestedModel" } },
+        "pulls": { "type": "array", "items": { "$ref": "#/$defs/ModelPull" } }
+      },
+      "required": ["state", "agent", "memoryBytes", "installed", "suggested", "pulls"]
     },
     {
       "type": "cliUpdates",

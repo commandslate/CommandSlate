@@ -205,6 +205,7 @@ export const CAPABILITIES = [
   "wake1",
   "hauth1",
   "hacct1",
+  "lmod1",
   "cliup1",
   "out1",
   "out2",
@@ -3427,6 +3428,38 @@ export type HomeThread = {
    */
   note?: string;
   startedAt?: string;
+};
+
+/**
+ * A model installed on the engine's computer. tools: it can call tools, which
+ * an agent needs.
+ */
+export type LocalModel = {
+  name: string;
+  bytes: number;
+  parameters?: string | null;
+  tools: boolean;
+};
+
+/**
+ * A model worth downloading, and how it fits the computer's memory: good, tight
+ * beside other apps, or tooBig.
+ */
+export type SuggestedModel = {
+  name: string;
+  bytes: number;
+  fit: "good" | "tight" | "tooBig";
+};
+
+/**
+ * A model's download: bytes received of the total known so far (0 before any
+ * is), or why it failed.
+ */
+export type ModelPull = {
+  name: string;
+  received: number;
+  total: number;
+  error: string | null;
 };
 
 /**
@@ -6760,6 +6793,33 @@ export type HarnessAccountActionRequest = {
 };
 
 /**
+ * The models on the engine's computer (lmod1). Replies localModels.
+ */
+export type LocalModelsRequest = {
+  type: "localModels";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+};
+
+/**
+ * Acts on the engine's computer's models (lmod1): pull downloads model (an
+ * Ollama name, or a page of ollama.com or huggingface.co) in the background,
+ * cancel stops its download or puts its failure away, delete removes it, start
+ * starts Ollama. Replies localModels.
+ */
+export type LocalModelActionRequest = {
+  type: "localModelAction";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  action: "pull" | "cancel" | "delete" | "start";
+  model?: string;
+};
+
+/**
  * The agent CLI updater's state for each harness (cliup1). Replies cliUpdates.
  */
 export type CliUpdatesRequest = {
@@ -8952,6 +9012,8 @@ export type Request =
   | HarnessAuthRequest
   | HarnessAccountsRequest
   | HarnessAccountActionRequest
+  | LocalModelsRequest
+  | LocalModelActionRequest
   | CliUpdatesRequest
   | UpdateCliRequest
   | OutsideAgentsRequest
@@ -9383,6 +9445,27 @@ export type HarnessAccountsReply = {
    * and restarted (its idle chat was started again on the new account).
    */
   moved?: Record<string, unknown>;
+};
+
+/**
+ * The answer to localModels and localModelAction: whether Ollama runs, is
+ * stopped or is not installed; whether Slate, the agent that runs the models,
+ * is ready, missing, or set to a service elsewhere; the computer's memory; the
+ * installed models; the ones suggested, best first, with how each fits the
+ * memory; and the downloads under way or failed.
+ */
+export type LocalModelsReply = {
+  type: "localModels";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  state: "running" | "stopped" | "missing";
+  agent: "ready" | "missing" | "elsewhere";
+  memoryBytes: number;
+  installed: LocalModel[];
+  suggested: SuggestedModel[];
+  pulls: ModelPull[];
 };
 
 /**
@@ -12623,6 +12706,7 @@ export type Reply =
   | HarnessUsageReply
   | HarnessAuthReply
   | HarnessAccountsReply
+  | LocalModelsReply
   | CliUpdatesReply
   | OutsideAgentsReply
   | OutsideHostedReply

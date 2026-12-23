@@ -35,6 +35,7 @@ rm -rf "$resources" "$client_dir/release"
 # cs-engine, gated on deps and a real run by its own script, at
 # resources/cs-engine (main.ts's engineExecutable looks there first).
 bash "$repo_root/tool/build_engine.sh" "$resources/cs-engine"
+bash "$repo_root/tool/build_slate.sh" "$resources"
 # Voice's runtimes, where main/voice/paths.ts looks first: resources/kokoro/
 # and resources/whisper/. The models download on first use.
 bash "$repo_root/tool/build_kokoro_synth.sh" --required
@@ -59,7 +60,7 @@ export CS_DEB_DEPENDS
 echo "react: Depends -> $CS_DEB_DEPENDS"
 "${builder[@]}" --prepackaged "$unpacked"
 
-for f in cs-engine kokoro/kokoro-synth whisper/whisper-cli whisper/whisper-server; do
+for f in cs-engine slate slate-agent kokoro/kokoro-synth whisper/whisper-cli whisper/whisper-server; do
   [[ -x "$unpacked/resources/$f" ]] || { echo "react: no $f in the app's resources" >&2; exit 1; }
 done
 [[ -f "$unpacked/resources/bundled-plugins/issues/plugin.json" ]] || { echo "react: no bundled-plugins/issues/plugin.json in the app's resources" >&2; exit 1; }

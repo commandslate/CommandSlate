@@ -27,14 +27,17 @@ pub fn quick_model(provider: &Provider) -> Option<&'static str> {
         return Some(providers::antigravity::QUICK_MODEL);
     }
     let quick = Regex::new(r"(?i)haiku|mini|fast|flash").unwrap();
-    if let Some(m) = provider.models.iter().find(|m| quick.is_match(m.id)) {
+    if let Some(m) = provider.models().iter().find(|m| quick.is_match(m.id)) {
         return Some(m.id);
+    }
+    if provider.id == "slate" {
+        return provider.models().first().map(|m| m.id);
     }
     if provider.id == "grok" {
         return None;
     }
     // The catalogue lists each harness's models most capable first.
-    provider.models.iter().rev().find(|m| m.primary).or(provider.models.last()).map(|m| m.id)
+    provider.models().iter().rev().find(|m| m.primary).or(provider.models().last()).map(|m| m.id)
 }
 
 /// The harness a quick call runs on, its CLI, its model and, when the
@@ -58,14 +61,14 @@ impl Pick {
 }
 
 /// The quick model's pick: [asked] first, then the fallbacks. Grok needs a
-/// model named; the others fall back to their own.
+/// model named, and so does Slate; the others fall back to their own.
 pub fn pick(asked: Option<&str>) -> Option<Pick> {
     let order = asked.into_iter().chain(FALLBACKS);
     for id in order {
         let Some(provider) = providers::ALL.iter().copied().find(|p| p.id == id) else { continue };
         let Some(cli) = provider.resolve() else { continue };
         let model = quick_model(provider);
-        if id == "grok" && model.is_none() {
+        if matches!(id, "grok" | "slate") && model.is_none() {
             continue;
         }
         return Some(Pick { provider, cli, model: model.map(String::from), effort: None, env: Vec::new() });
@@ -220,11 +223,12 @@ mod tests {
     fn each_harness_has_a_quick_model_but_grok_needs_one_listed() {
         for provider in providers::ALL {
             let model = quick_model(provider);
-            if provider.id != "grok" {
+            // Slate's are whatever its config has on this machine.
+            if !matches!(provider.id, "grok" | "slate") {
                 assert!(model.is_some(), "{} has no quick model", provider.id);
             }
             if let Some(id) = model {
-                assert!(provider.models.iter().any(|m| m.id == id));
+                assert!(provider.models().iter().any(|m| m.id == id));
             }
         }
     }

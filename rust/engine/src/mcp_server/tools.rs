@@ -126,9 +126,10 @@ fn names_for_role(ctx: &Ctx) -> Vec<&'static str> {
 
 /// Whether this pane gets CommandSlate's `update_plan`: Codex has no plan tool
 /// of its own, and Claude Code turns its `TodoWrite` and task tools off in some
-/// sessions (remote, unattended), so it gets it as a fallback. Grok keeps its own.
+/// sessions (remote, unattended), so it gets it as a fallback. Slate has none
+/// either. Grok keeps its own.
 fn plans_here(ctx: &Ctx) -> bool {
-    matches!(ctx.harness(), Some("codex" | "claude"))
+    matches!(ctx.harness(), Some("codex" | "claude" | "slate"))
 }
 
 /// What the listing hides from [names_for_role]'s list.

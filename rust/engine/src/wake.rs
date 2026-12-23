@@ -364,6 +364,10 @@ pub fn settings(all: &serde_json::Value) -> (bool, Duration) {
 
 /// A failed launch's reason as a kind the client words, and the words.
 pub fn reason(why: &str, provider_name: &str) -> (&'static str, String) {
+    // The agent's own CLI may be there: this one names what is missing and the switch that asks for it.
+    if why == crate::thread_chat::SLATE_AGENT_MISSING {
+        return ("cliMissing", why.to_string());
+    }
     let lower = why.to_lowercase();
     if lower.contains("is not installed") || lower.contains("notfound") || lower.contains("no such file") {
         return ("cliMissing", format!("{provider_name} isn't installed on this computer."));
@@ -584,6 +588,8 @@ mod tests {
     fn launch_failures_read_in_plain_words() {
         assert_eq!(reason("Claude Code is not installed on this machine", "Claude Code").0, "cliMissing");
         assert_eq!(reason("could not start /x/codex (NotFound)", "Codex").0, "cliMissing");
+        let missing = crate::thread_chat::SLATE_AGENT_MISSING;
+        assert_eq!(reason(missing, "Claude Code"), ("cliMissing", missing.to_string()), "never blamed on Claude Code");
         assert_eq!(reason("Please run /login", "Claude Code").0, "signIn");
         assert_eq!(reason("no account slot", "Grok").0, "noAccount");
         assert_eq!(reason("the engine is shutting down", "Grok").0, "stopping");

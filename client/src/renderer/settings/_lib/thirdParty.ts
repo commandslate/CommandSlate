@@ -40,6 +40,7 @@ export const COMPONENTS: Component[] = [
   // The licence beside the font in ui/icons/fonts.
   { name: "Material Icons", licence: "CC-BY-4.0", copyright: "Google LLC" },
   { name: "Material Icon Theme", licence: "MIT", copyright: "Copyright (c) 2025 Material Extensions" },
+  { name: "Lobe Icons", licence: "MIT", copyright: "Copyright (c) 2023 LobeHub" },
   { name: "gitoxide (gix)", licence: "MIT OR Apache-2.0", version: "0.89.0", copyright: "Copyright (c) Sebastian Thiel and the gitoxide contributors" },
   { name: "ONNX Runtime", licence: "MIT", copyright: "Copyright (c) Microsoft Corporation" },
   { name: "misaki-rs", licence: "MIT", version: "0.3.0", copyright: "Copyright (c) misaki-rs contributors" },

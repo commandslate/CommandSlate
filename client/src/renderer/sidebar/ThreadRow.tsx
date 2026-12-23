@@ -25,9 +25,9 @@ import { PluginRowActions } from "../plugins/_components/PluginMenuItems.tsx";
 import type { AttemptsTone } from "./attemptsSay.ts";
 import { markClick, useMarked } from "./marks.ts";
 import { useRowFill } from "./rowFill.ts";
-import { useRowLayout } from "./rowLayout.ts";
+import { presetLayout, useRowLayout } from "./rowLayout.ts";
 import { overlapMark, overlapSays, rowSays, rowTone, rowWord, setupState, type RowWake } from "./rowStatus.ts";
-import { branchLine, repoLine } from "./threadGroups.ts";
+import { branchLine, isNewThread, repoLine } from "./threadGroups.ts";
 import styles from "./ThreadRow.module.scss";
 
 /**
@@ -35,7 +35,8 @@ import styles from "./ThreadRow.module.scss";
  * its provider's mark, its title, a moon while it sleeps, its CI dot and
  * its diff, then what it says of itself (RowEnd). A coloured edge says what needs the operator, or work
  * ready or merged. A fork names the thread it came from on a line under
- * its lines; what the mods put on it is the Ticket part. What the
+ * its lines. A new thread (isNewThread) is always one line, whatever it
+ * says beside its title. What the mods put on it is the Ticket part. What the
  * edge means and its repos are on the hover card, with the rest, and in the
  * row's spoken name. A busy row shimmers its title; one that needs the
  * operator has a wider edge and a filled dot at its end, the loudest signal.
@@ -105,7 +106,10 @@ export const ThreadRow = memo(function ThreadRow(props: {
   const status = useMemo(() => rowWord(listed?.status, thread.workedMs, listed?.watching), [listed, thread.workedMs]);
   // One folder is every row's repo, so naming it says nothing.
   const manyFolders = useStore((s) => (workspaceByDir(s.workspaces, s.workspaceDir)?.folders.length ?? 0) > 1);
-  const layout = useRowLayout();
+  const chosen = useRowLayout();
+  // Until a branch is cut there is little to say, so it takes one line whatever the settings' layout.
+  const isNew = isNewThread(thread);
+  const layout = isNew ? presetLayout("oneLine", chosen.density) : chosen;
   // What the mods put on it, drawn by the layout's Ticket part.
   const badges = useThreadBadges(thread.id);
   const fill = useRowFill();
@@ -186,6 +190,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
         data-tone={tone}
         data-density={layout.density}
         data-fill={fill}
+        data-new={isNew || undefined}
         data-offline={remoteHost?.offline ? "true" : undefined}
         draggable
         onDragStart={(e) => {

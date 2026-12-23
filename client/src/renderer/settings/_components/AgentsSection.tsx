@@ -103,17 +103,22 @@ export function AgentsGroups() {
   );
 }
 
-/** The claude.ai connectors, folded away: few people want them, and each turn pays for them. */
+/** What Claude Code is started with, folded away: the claude.ai connectors, which each turn pays for, and Slate Agent. */
 function AgentsAdvanced() {
   const connectors = useSetting("loadClaudeAiConnectors");
+  const slateAgent = useSetting("slateAgent");
   const { refused, save } = useSave();
   const defaultOf = useDefaultOf(save);
   const reset = defaultOf("loadClaudeAiConnectors");
+  const slateReset = defaultOf("slateAgent");
   return (
-    <SettingAdvanced changed={reset.changed}>
+    <SettingAdvanced changed={reset.changed || slateReset.changed}>
       <SettingGroup>
         <SettingRow name={l10n.prefs.loadClaudeAiConnectors} about={l10n.prefs.loadClaudeAiConnectorsSubtitle} words="claude.ai connectors mcp tokens" {...reset}>
           <Switch on={connectors} label={l10n.prefs.loadClaudeAiConnectors} data-setting="loadClaudeAiConnectors" onChange={(on) => save("loadClaudeAiConnectors", on)} />
+        </SettingRow>
+        <SettingRow name={l10n.prefs.slateAgent} about={l10n.prefs.slateAgentSubtitle} words="slate-agent lean tokens prompt" {...slateReset}>
+          <Switch on={slateAgent} label={l10n.prefs.slateAgent} data-setting="slateAgent" onChange={(on) => save("slateAgent", on)} />
         </SettingRow>
         {refused && <Refusal>{refused}</Refusal>}
       </SettingGroup>

@@ -1,0 +1,1 @@
+You made files in {{scratch}} and this thread has no project. If they are something to keep and change (an app, a site, a tool), call `create_project` with a name you propose: it asks the operator. On "added", copy the work into the project and commit it there. If they are only a document, a picture or notes, leave them there.

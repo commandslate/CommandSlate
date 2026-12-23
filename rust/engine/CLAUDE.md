@@ -975,9 +975,11 @@ over a protocol, never through FFI.
   run's `permissions.json`. The engine never asks the OS; the client with a
   window does and reports the outcome.
 - `prov1` (`src/providers/`): the harnesses as data, one file each
-  (`claude.rs`, `codex.rs`, `grok.rs`): id, name, CLI, how its chat takes a
-  turn, its models, reasoning levels, defaults and extra, as `ModelCatalog`
-  and `ModelChoice` hold them. **Adding a provider is a new file with a
+  (`claude.rs`, `codex.rs`, `grok.rs`, `antigravity.rs`, `slate.rs`): id,
+  name, CLI, how its chat takes a turn, its models, reasoning levels, defaults
+  and extra, as `ModelCatalog` and `ModelChoice` hold them. Slate is our own
+  agent (the `slate` CLI, on any OpenAI-compatible model): it speaks Claude
+  Code's stream-json, and `Provider::models()` asks `slate models` for its list. **Adding a provider is a new file with a
   `Provider` const and its line in `providers::ALL`**; `CHAT_PROVIDERS`, the
   stdin-turn check and the replies all read that list. `providers` describes
   them (with whether the CLI is installed); `threadTuning` and
@@ -985,6 +987,11 @@ over a protocol, never through FFI.
   `pane-tuning.json` as `PaneTuningStore` does, refused as `threadsBusy`
   while an app window has the workspace open. A pick takes effect when the
   chat is next started, by the app or by `run1`.
+- `lmod1` (`src/local_models.rs`): the models Ollama runs on this computer,
+  which Slate uses. `localModels` answers whether Ollama runs, what is
+  installed (and whether it can call tools), what suits the memory, and the
+  downloads; `localModelAction` pulls, cancels, deletes or starts Ollama. A
+  download goes on in the engine with the page closed.
 - `name1` (`src/thread_namer.rs`): `nameThread` is the app's thread namer:
   one quick call (`src/quick_model.rs`,
   `_quickModelRun`: the asked `provider` when it is installed and has a
@@ -1047,7 +1054,8 @@ over a protocol, never through FFI.
   `buildClaudeHeadlessLaunch` does (stream-json in the thread's directory,
   `--add-dir` for the thread's folders that exist, the thread's model pick,
   `acceptEdits`, `--resume` from `director-chat-sessions.json`, no Claude
-  attribution unless `hideClaudeAttribution` is off), as a pipe
+  attribution unless `hideClaudeAttribution` is off; through the
+  `slate-agent` CLI, which becomes `claude`, when `slateAgent` is on), as a pipe
   session under the chat's own key, so the app, the link and
   `readThreadChat` find it where they look. It records the turn as a `user`
   turn and writes it to stdin. A turn's `attachments` are copied into the

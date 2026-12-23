@@ -75,7 +75,7 @@ impl Env {
                 if !ready(id) {
                     return Vec::new();
                 }
-                crate::providers::get(id).map(|p| p.models.iter().take(HARNESS_MODELS_MAX).map(|m| m.id.to_string()).collect()).unwrap_or_default()
+                crate::providers::get(id).map(|p| p.models().iter().take(HARNESS_MODELS_MAX).map(|m| m.id.to_string()).collect()).unwrap_or_default()
             }),
             occupied: Box::new(worktrees::occupied),
         }

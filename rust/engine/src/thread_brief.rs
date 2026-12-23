@@ -38,6 +38,9 @@ fn source(key: &str) -> &'static str {
         "chat-only/files" => prompt!("chat-only/files"),
         "chat-only/files_claude" => prompt!("chat-only/files_claude"),
         "chat-only/closing" => prompt!("chat-only/closing"),
+        "chat-only/finish_title" => prompt!("chat-only/finish_title"),
+        "chat-only/finish_project" => prompt!("chat-only/finish_project"),
+        "chat-only/finish_commit" => prompt!("chat-only/finish_commit"),
         "chat-only/branch_rule_unnamed" => prompt!("chat-only/branch_rule_unnamed"),
         "chat-only/branch_unnamed_commit" => prompt!("chat-only/branch_unnamed_commit"),
         "chat-only/title_rule_unnamed" => prompt!("chat-only/title_rule_unnamed"),
@@ -297,6 +300,10 @@ fn sub_agent_rule(input: &Input, per_repo: bool) -> String {
     // A coordinator's pieces are sub-threads: no budget rule invites sub-agents beside them.
     if matches!(input.coordination, Some(Coordination::Coordinator { .. })) {
         return render("chat-only/sub_agent_rule_coordinator", &[]);
+    }
+    // Slate has no sub-agents to start.
+    if input.provider_id == "slate" {
+        return render("chat-only/sub_agent_rule_none", &[]);
     }
     if per_repo {
         let hint = match input.provider_id.as_str() {

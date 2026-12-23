@@ -246,7 +246,12 @@ export const CustomLayout: Story = {
 
 /** A fork: the thread it was forked from on a line under its title, by that thread's title now. */
 export const Fork: Story = {
-  args: { thread: { ...THREAD_IDLE, provider: "claude", id: "t-rate-limit-fork", title: "Rate limit the public API (fork)", forkedFrom: { threadId: THREAD_WORKING.id, title: "Rate limit the API" } } },
+  args: { thread: { ...THREAD_WORKING, id: "t-rate-limit-fork", title: "Rate limit the public API (fork)", forkedFrom: { threadId: THREAD_WORKING.id, title: "Rate limit the API" } } },
+};
+
+/** No branch cut yet: one line whatever the layout, what would go under the title after it. */
+export const NewThread: Story = {
+  args: { thread: { id: "t-new", title: "New thread", provider: "claude", forkedFrom: { threadId: THREAD_WORKING.id, title: "Rate limit the API" } } },
 };
 
 /** A coordinator: the roll-up says what its sub-threads, drawn under it, are doing, in the waiting light while one needs you. */
