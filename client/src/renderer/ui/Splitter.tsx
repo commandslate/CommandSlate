@@ -47,7 +47,7 @@ export function Splitter(props: {
   seam?: boolean;
   /** The grab band lies over the start of the panel after the seam, its light on that edge, rather than centred on the seam. */
   edge?: boolean;
-  /** The panel after the seam is a rounded card under a title row; the light traces the card's rounded edge. */
+  /** The panel after the seam is a card under a title row, met with no gap; the light covers the card's edge alone. */
   card?: boolean;
   /** A short hairline on the seam in the title row above the card, so the handle can be seen before a hover. */
   grip?: boolean;
