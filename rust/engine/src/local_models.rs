@@ -18,10 +18,12 @@ const OLLAMA: &str = "http://127.0.0.1:11434";
 const ANSWER: Duration = Duration::from_secs(5);
 
 /// The coding models offered, best first: name, bytes to download. Sizes are the Ollama library's.
-const SUGGESTED: [(&str, u64); 6] = [
-    ("qwen3-coder-next", 51_741_611_333),
+// shortcut: a fixed list goes stale as models come out, fetch it from the site when it changes between releases
+const SUGGESTED: [(&str, u64); 7] = [
+    ("qwen4:35b-a3b", 36_981_025_185),
+    ("flint-1.1:40b-a2b", 24_166_852_839),
+    ("qwen3.8:27b", 17_741_871_939),
     ("qwen3.6:35b", 22_621_314_161),
-    ("qwen3-coder:30b", 18_556_700_222),
     ("gpt-oss:20b", 13_793_441_427),
     ("qwen3.5:9b", 6_550_825_373),
     ("qwen3.5:4b", 3_324_173_757),
@@ -319,8 +321,8 @@ mod tests {
     fn a_model_fits_by_the_memory_it_needs() {
         let gb = 1u64 << 30;
         let of = |memory: u64| SUGGESTED.map(|(_, bytes)| fit(bytes, memory * gb));
-        assert_eq!(of(48), ["tooBig", "good", "good", "good", "good", "good"]);
-        assert_eq!(of(16), ["tooBig", "tooBig", "tooBig", "tooBig", "good", "good"]);
+        assert_eq!(of(48), ["tooBig", "good", "good", "good", "good", "good", "good"]);
+        assert_eq!(of(16), ["tooBig", "tooBig", "tooBig", "tooBig", "tooBig", "good", "good"]);
     }
 
     /// An Ollama that answers each request with what [route] gives for its first line.
