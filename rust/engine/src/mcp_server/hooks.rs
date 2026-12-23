@@ -12,6 +12,9 @@
 //       commands: a dev server is denied with the `slatectl` line instead
 //   --branch-hook --board-dir <dir> --pane-id <id> PreToolUse on Bash: a
 //       `git commit` is denied while the thread's branch is its working name
+//   --finish-hook --board-dir <dir> --pane-id <id> Stop, on Slate: the turn
+//       goes on while the thread has no name, its new work has no project, or
+//       its changes are not committed
 //
 // FAIL-OPEN BY CONTRACT: every one exits 0, and any failure of its own lets
 // the call through (an allow from the ask hook, nothing from the others).
@@ -21,18 +24,19 @@
 use std::io::Read;
 use std::path::Path;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Map, Value};
 
 use super::arg_value;
-use super::context::Ctx;
+use super::context::{normalize_folder_path, Ctx};
 use crate::protocol::dart_json;
+use crate::thread_brief::render;
 
 mod dev_server;
 
 /// The flags that pick a hook mode.
-pub const MODES: [&str; 5] = ["--ask-hook", "--tool-hook", "--server-hook", "--turn-hook", "--branch-hook"];
+pub const MODES: [&str; 6] = ["--ask-hook", "--tool-hook", "--server-hook", "--turn-hook", "--branch-hook", "--finish-hook"];
 
 /// Runs hook [mode] with the command line [args]. Always 0.
 pub fn run(mode: &str, args: &[String]) -> i32 {
@@ -45,6 +49,9 @@ pub fn run(mode: &str, args: &[String]) -> i32 {
         }
         "--branch-hook" => {
             let _ = branch_hook(args);
+        }
+        "--finish-hook" => {
+            let _ = finish_hook(args);
         }
         _ => {}
     }
@@ -369,7 +376,7 @@ fn branch_hook(args: &[String]) -> Option<()> {
     }
     let workspace = Path::new(dir).parent()?.parent()?;
     let branch = crate::worktrees::thread_unnamed_branch(workspace, &thread_id)?;
-    print_line(&deny(&crate::thread_brief::render("chat-only/branch_unnamed_commit", &[("branch", &branch)])));
+    print_line(&deny(&render("chat-only/branch_unnamed_commit", &[("branch", &branch)])));
     Some(())
 }
 
@@ -397,6 +404,87 @@ fn commits(command: &str) -> bool {
         }
         false
     })
+}
+
+// ---- the finish check
+
+/// Keeps a turn going while something is [open_steps]. Slate's payload says
+/// when the turn began, in milliseconds.
+fn finish_hook(args: &[String]) -> Option<()> {
+    let dir = arg_value(args, "--board-dir")?;
+    let thread_id = pane_id(args).filter(|p| !p.is_empty())?;
+    let raw = read_stdin(Duration::from_secs(5)).ok()?;
+    let payload: Value = serde_json::from_str(&raw).ok()?;
+    let began = UNIX_EPOCH + Duration::from_millis(payload.get("turn_started_ms")?.as_u64()?);
+    let steps = open_steps(Path::new(dir), &thread_id, began)?;
+    if !steps.is_empty() {
+        print_line(&json!({"decision": "block", "reason": steps.join("\n")}));
+    }
+    Some(())
+}
+
+/// What a turn that began at [began] has still to do in the thread kept in
+/// [dir], two levels under its workspace. Only files changed since then
+/// count, so the operator's own uncommitted work is never asked for.
+fn open_steps(dir: &Path, thread_id: &str, began: SystemTime) -> Option<Vec<String>> {
+    let workspace = dir.parent()?.parent()?;
+    let record = crate::threads::read_threads(workspace).ok()?.into_iter().rev().find(|r| r["id"] == thread_id)?;
+    let list = |key: &str| record[key].as_array().cloned().unwrap_or_default();
+    let mut steps = Vec::new();
+    if record[crate::threads::PROVISIONAL_TITLE] == true {
+        steps.push(render("chat-only/finish_title", &[]));
+    }
+    let folders = list("folders");
+    if folders.is_empty() {
+        let scratch = crate::threads_home::scratch_of(workspace, thread_id).unwrap_or_else(|| dir.join("scratch"));
+        let refused = crate::repo_requests::project_refused(&dir.join("panes").join(thread_id));
+        if !refused && changed_under(&scratch, began) {
+            steps.push(render("chat-only/finish_project", &[("scratch", &scratch.to_string_lossy())]));
+        }
+    }
+    let worktrees = list("worktrees");
+    for folder in folders.iter().filter_map(Value::as_str) {
+        let own = worktrees.iter().find(|w| w["folder"].as_str().is_some_and(|f| normalize_folder_path(f) == normalize_folder_path(folder)));
+        let path = own.and_then(|w| w["path"].as_str()).unwrap_or(folder);
+        let files = uncommitted(path, began);
+        if !files.is_empty() {
+            steps.push(render("chat-only/finish_commit", &[("path", path), ("files", &files.join(", "))]));
+        }
+    }
+    Some(steps)
+}
+
+fn changed_since(path: &Path, began: SystemTime) -> bool {
+    std::fs::symlink_metadata(path).and_then(|m| m.modified()).is_ok_and(|at| at >= began)
+}
+
+/// Whether a file under [dir] changed since [began]; hidden folders and
+/// installed packages are not looked in.
+fn changed_under(dir: &Path, began: SystemTime) -> bool {
+    std::fs::read_dir(dir).into_iter().flatten().flatten().any(|entry| {
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with('.') || name == "node_modules" {
+            return false;
+        }
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => changed_under(&entry.path(), began),
+            Ok(_) => changed_since(&entry.path(), began),
+            Err(_) => false,
+        }
+    })
+}
+
+/// The first few files of the repo at [path] changed since [began] and not
+/// committed.
+fn uncommitted(path: &str, began: SystemTime) -> Vec<String> {
+    // shortcut: a file only deleted has no time to read, so it is not listed; compare with the turn's first status if that is missed.
+    let status = crate::worktrees::git(path, &["status", "--porcelain", "-z", "--untracked-files=all"], Some(Duration::from_secs(8)));
+    if !status.ok {
+        return Vec::new();
+    }
+    // `-z` paths are from the repo's root, which is where a thread's repo is.
+    let named = status.stdout.split('\0').filter_map(|line| line.get(3..));
+    named.filter(|file| changed_since(&Path::new(path).join(file), began)).take(5).map(String::from).collect()
 }
 
 // ---- the dev server guard
@@ -428,7 +516,54 @@ fn app_attached(root: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::commits;
+    use super::{commits, open_steps};
+    use std::fs;
+    use std::path::Path;
+    use std::time::{Duration, SystemTime};
+
+    use serde_json::{json, Map};
+
+    #[test]
+    fn a_turn_is_not_over_while_its_work_has_no_name_project_or_commit() {
+        let root = std::env::temp_dir().join(format!("cs-finish-hook-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let (ws, repo) = (root.join("workspaces/demo"), root.join("app"));
+        fs::create_dir_all(&ws).unwrap();
+        fs::create_dir_all(&repo).unwrap();
+        let open = |id: &str, began: SystemTime| open_steps(&ws.join("threads").join(id), id, began).unwrap();
+        let before = SystemTime::now() - Duration::from_secs(60);
+        let after = SystemTime::now() + Duration::from_secs(60);
+
+        let stamp = Map::from_iter([(crate::threads::PROVISIONAL_TITLE.to_string(), json!(true))]);
+        let made = crate::threads::create_thread(&ws, "make a calendar", Some("slate"), &[], false, false, false, &stamp).unwrap();
+        let id = made["id"].as_str().unwrap();
+        let dir = ws.join("threads").join(id);
+        fs::create_dir_all(dir.join("scratch")).unwrap();
+        fs::write(dir.join("scratch/index.html"), "x").unwrap();
+        let steps = open(id, before);
+        assert!(steps.len() == 2 && steps[0].contains("name_thread") && steps[1].contains("create_project"), "{steps:?}");
+        assert_eq!(open(id, after).len(), 1, "files of an earlier turn are not asked about");
+        let pane = dir.join("panes").join(id);
+        fs::create_dir_all(&pane).unwrap();
+        fs::write(pane.join("repo_request.json"), r#"{"requestId":"a","newProject":true}"#).unwrap();
+        fs::write(pane.join("repo_request_result.json"), r#"{"requestId":"a","status":"declined"}"#).unwrap();
+        assert_eq!(open(id, before).len(), 1, "a no is not asked again");
+
+        let git = |args: &[&str]| assert!(crate::worktrees::git(&repo.to_string_lossy(), args, None).ok, "{args:?}");
+        git(&["init", "-q"]);
+        fs::write(repo.join("a b.txt"), "x").unwrap();
+        let folders = [repo.to_string_lossy().into_owned()];
+        let made = crate::threads::create_thread(&ws, "App", Some("slate"), &folders, false, false, false, &Map::new()).unwrap();
+        let id = made["id"].as_str().unwrap();
+        let steps = open(id, before);
+        assert!(steps.len() == 1 && steps[0].contains("a b.txt"), "{steps:?}");
+        assert!(open(id, after).is_empty(), "the operator's own changes are left alone");
+        git(&["add", "."]);
+        git(&["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x"]);
+        assert!(open(id, before).is_empty());
+        assert!(!Path::new(&ws.join("nowhere")).exists() && open_steps(&ws.join("threads/none"), "none", before).is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn only_a_git_commit_is_a_commit() {

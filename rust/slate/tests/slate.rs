@@ -235,3 +235,37 @@ fn stops_and_summarises() {
     let told = all[4]["messages"][1]["content"].as_str().unwrap();
     assert!(told.contains("They want x.") && told.contains("third"));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_turn_ends_when_its_work_is_finished() {
+    let home = scratch("finish");
+    let look = json!({"command": "true"});
+    let (base, bodies) = model(vec![
+        Answer::Text("Hello."),
+        Answer::Call("Bash", look.clone()),
+        Answer::Text("I made it."),
+        Answer::Call("Bash", json!({"command": "touch named"})),
+        Answer::Text(""),
+        Answer::Text("Named it."),
+        Answer::Call("Bash", look),
+        Answer::Text("Cannot."),
+        Answer::Text("Still cannot."),
+    ]);
+    let check = r#"cat > input; test -e named || echo '{"decision":"block","reason":"Name the thread."}'"#;
+    let settings = json!({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": check}]}]}}).to_string();
+    let mut slate = Slate::start(&home, &base, &["--permission-mode", "bypassPermissions", "--settings", &settings]);
+    slate.say("hi");
+    assert_eq!(slate.result()["result"], "Hello.", "a talk is not checked");
+    slate.say("make it");
+    assert_eq!(slate.result()["result"], "Named it.");
+    let input: Value = serde_json::from_str(&fs::read_to_string(home.join("work/input")).unwrap()).unwrap();
+    assert!(input["hook_event_name"] == "Stop" && input["turn_started_ms"].as_u64() > Some(1_600_000_000_000));
+    let asked: Vec<Value> = bodies.try_iter().map(|b| b["messages"].as_array().unwrap().last().unwrap()["content"].clone()).collect();
+    assert!(asked[3].as_str().unwrap().ends_with("- Name the thread."), "{asked:?}");
+    assert!(asked[5].as_str().unwrap().contains("reply was empty"), "{asked:?}");
+
+    fs::remove_file(home.join("work/named")).unwrap();
+    slate.say("again");
+    assert_eq!(slate.result()["result"], "Still cannot.", "the same thing is asked once");
+}

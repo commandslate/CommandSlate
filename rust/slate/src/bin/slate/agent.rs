@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
@@ -23,6 +23,9 @@ const WINDOW: u64 = 128_000;
 const FULL: f64 = 0.8;
 /// The same call with the same result, so many times in a row, ends the turn.
 const REPEATS: usize = 5;
+/// How often one turn is sent on for what it left undone.
+const FINISH_CHECKS: usize = 3;
+const FINISH: &str = "[An automatic check, not the user] Before you finish, this is still open:";
 /// Characters of one project's AGENTS.md or CLAUDE.md.
 const NOTES_MAX: usize = 20_000;
 
@@ -60,6 +63,12 @@ pub struct Agent {
     /// Asks over the pipe; without it, what needs asking is refused.
     pub asks: bool,
     pub hooks: Vec<Value>,
+    /// Run before a turn that used tools ends; each may keep it going.
+    pub stop_hooks: Vec<Value>,
+    /// The steps of the plan last shown that are not completed.
+    pub open_plan: Vec<String>,
+    /// A tool said to end the turn: CommandSlate starts the agent again.
+    pub leaving: bool,
     pub mcp_timeout: Duration,
     pub wire: Wire,
     pub input: Input,
@@ -67,10 +76,22 @@ pub struct Agent {
     pub filled: (u64, usize),
 }
 
-/// The definitions the model gets: its own tools, and two that reach every
-/// MCP tool, so a server with a hundred does not cost their schemas each time.
+/// CommandSlate's tools for the steps most threads take. The model gets these
+/// in full: a small one does not look up a tool it knows only by name.
+const EVERYDAY: [&str; 7] = ["name_thread", "name_branch", "create_project", "add_repo_to_thread", "update_plan", "ask_operator", "show_in_chat"];
+
+/// The definitions the model gets: its own tools, the everyday ones, and two
+/// that reach every other MCP tool, so a server with a hundred does not cost
+/// their schemas each time.
 pub fn tool_definitions(servers: &[Arc<Server>]) -> Vec<Value> {
     let mut all = definitions();
+    for name in EVERYDAY {
+        if let Some(tool) = servers.iter().flat_map(|s| &s.tools).find(|t| t["name"] == name) {
+            all.push(json!({"type": "function", "function": {
+                "name": name, "description": tool["description"], "parameters": tool["inputSchema"],
+            }}));
+        }
+    }
     if servers.iter().any(|s| !s.tools.is_empty()) {
         all.push(json!({"type": "function", "function": {
             "name": "find_tools",
@@ -94,14 +115,15 @@ pub fn tool_definitions(servers: &[Arc<Server>]) -> Vec<Value> {
 /// The tool and the arguments a `call_tool` means. Some models write the
 /// arguments as text, or put the whole call inside `arguments`.
 fn asked_for(mut call: Value) -> (String, Value) {
-    let input = match call["arguments"].take() {
+    let key = if call["arguments"].is_null() { "parameters" } else { "arguments" };
+    let input = match call[key].take() {
         Value::String(text) => serde_json::from_str(&text).unwrap_or(json!({})),
         Value::Null => json!({}),
         input => input,
     };
     match call["name"].as_str() {
         Some(name) => (name.into(), input),
-        None if input["name"].is_string() && input["arguments"].is_object() => asked_for(input),
+        None if input["name"].is_string() && (input["arguments"].is_object() || input["parameters"].is_object()) => asked_for(input),
         None => (String::new(), input),
     }
 }
@@ -122,7 +144,7 @@ pub fn system_prompt(tools: &Tools, servers: &[Arc<Server>], brief: Option<&str>
         out.push_str(&format!("- Also yours to work in: {}\n", root.display()));
     }
     for server in servers.iter().filter(|s| !s.tools.is_empty()) {
-        let names: Vec<&str> = server.tools.iter().filter_map(|t| t["name"].as_str()).collect();
+        let names: Vec<&str> = server.tools.iter().filter_map(|t| t["name"].as_str()).filter(|n| !EVERYDAY.contains(n)).collect();
         out.push_str(&format!("\n# Extra tools from {}, through find_tools and call_tool\n{}\n", server.name, names.join(", ")));
     }
     if let Some(brief) = brief {
@@ -226,6 +248,7 @@ impl Agent {
         self.session.push(json!({"role": "user", "content": text}));
         let mut used = Usage::default();
         let mut steps = 0;
+        (self.open_plan, self.leaving) = (Vec::new(), false);
         let end = self.work(stop, &mut used, &mut steps);
         if matches!(end, Err(End::Stopped)) {
             // Said before the stop, so it is not a turn of its own.
@@ -292,7 +315,9 @@ impl Agent {
     }
 
     fn work(&mut self, stop: &Stop, total: &mut Usage, steps: &mut usize) -> Result<String, End> {
+        let began = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
         let mut last = (String::new(), String::new(), 0);
+        let (mut said, mut told) = (String::new(), Vec::new());
         loop {
             while let Some(text) = self.input.joined(stop) {
                 self.session.push(json!({"role": "user", "content": text}));
@@ -319,7 +344,20 @@ impl Agent {
                 if self.input.waits(stop) {
                     continue;
                 }
-                return Ok(reply.text);
+                let silent = reply.text.trim().is_empty();
+                if !silent {
+                    said = reply.text;
+                }
+                // One reply and no tool: a talk, with nothing to finish.
+                let left = if silent || *steps > 1 { self.unfinished(silent, began, stop) } else { None };
+                match left.filter(|left| told.len() < FINISH_CHECKS && !told.contains(left)) {
+                    Some(left) => {
+                        self.session.push(json!({"role": "user", "content": format!("{FINISH}\n{left}")}));
+                        told.push(left);
+                        continue;
+                    }
+                    None => return Ok(said),
+                }
             }
             for (call, (name, args)) in calls.iter().zip(&reply.calls) {
                 if stop.hit() {
@@ -327,6 +365,7 @@ impl Agent {
                 }
                 let done = self.run(call, stop);
                 self.finish(call, &done);
+                self.note(call, &done);
                 let same = (format!("{name} {args}"), done.text);
                 last = if (&last.0, &last.1) == (&same.0, &same.1) { (same.0, same.1, last.2 + 1) } else { (same.0, same.1, 1) };
                 if last.2 >= REPEATS {
@@ -340,6 +379,62 @@ impl Agent {
                 return Err(End::Stopped);
             }
         }
+    }
+
+    /// What a call leaves for the check at the turn's end.
+    fn note(&mut self, call: &Call, done: &Done) {
+        let Some((_, tool)) = call.server.as_ref().filter(|_| !done.failed) else {
+            return;
+        };
+        if tool == "update_plan" {
+            let steps = call.input["plan"].as_array().into_iter().flatten();
+            self.open_plan = steps.filter(|s| s["status"] != "completed").filter_map(|s| s["step"].as_str().map(String::from)).collect();
+        }
+        self.leaving |= serde_json::from_str::<Value>(&done.text).is_ok_and(|said| said["next"] == "relaunch");
+    }
+
+    /// What the turn has still to do before it may end.
+    fn unfinished(&self, silent: bool, began: u64, stop: &Stop) -> Option<String> {
+        if self.leaving {
+            return None;
+        }
+        let mut left = Vec::new();
+        if !self.open_plan.is_empty() {
+            left.push(format!("Your plan has open steps: {}. Do them, then call `update_plan`.", self.open_plan.join("; ")));
+        }
+        let input = json!({
+            "hook_event_name": "Stop",
+            "session_id": self.session.id,
+            "cwd": self.tools.cwd,
+            "turn_started_ms": began,
+        });
+        for hook in self.stop_hooks.iter().flat_map(|entry| entry["hooks"].as_array().into_iter().flatten()) {
+            let (code, said, answer) = self.run_hook(hook, &input, stop);
+            if code == Some(2) {
+                left.push(said);
+            } else if answer["decision"] == "block" {
+                left.extend(answer["reason"].as_str().map(String::from));
+            }
+        }
+        if silent {
+            left.push("Your last reply was empty. Go on with the task, or tell the user the outcome.".into());
+        }
+        (!left.is_empty()).then(|| left.iter().map(|l| format!("- {}", l.trim().replace('\n', "\n- "))).collect::<Vec<_>>().join("\n"))
+    }
+
+    /// Runs one hook's command on [input]: its exit code, its output, and
+    /// the JSON on its last line that has some.
+    fn run_hook(&self, hook: &Value, input: &Value, stop: &Stop) -> (Option<i32>, String, Value) {
+        let Some(command) = hook["command"].as_str() else {
+            return (None, String::new(), Value::Null);
+        };
+        let file = std::env::temp_dir().join(format!("slate-hook-{}", random_hex()));
+        let timeout = Duration::from_secs(hook["timeout"].as_u64().unwrap_or(60));
+        let ended = shell(command, &self.tools.cwd, &input.to_string(), &file, timeout, stop);
+        let said = fs::read_to_string(&file).unwrap_or_default();
+        let _ = fs::remove_file(&file);
+        let answer = said.lines().rev().find_map(|l| serde_json::from_str::<Value>(l).ok());
+        (ended.ok(), said, answer.unwrap_or(Value::Null))
     }
 
     /// Tokens the next request takes: counted at the last reply, and about
@@ -456,7 +551,7 @@ impl Agent {
                 return call;
             }
         }
-        let own = self.definitions.iter().any(|d| d["function"]["name"] == name);
+        let own = !EVERYDAY.contains(&name) && self.definitions.iter().any(|d| d["function"]["name"] == name);
         if own && name != "call_tool" {
             return call;
         }
@@ -582,9 +677,6 @@ impl Agent {
                 continue;
             }
             for hook in entry["hooks"].as_array().into_iter().flatten() {
-                let Some(command) = hook["command"].as_str() else {
-                    continue;
-                };
                 let input = json!({
                     "hook_event_name": "PreToolUse",
                     "session_id": self.session.id,
@@ -592,16 +684,11 @@ impl Agent {
                     "tool_name": call.name,
                     "tool_input": call.input,
                 });
-                let file = std::env::temp_dir().join(format!("slate-hook-{}", random_hex()));
-                let timeout = Duration::from_secs(hook["timeout"].as_u64().unwrap_or(60));
-                let ended = shell(command, &self.tools.cwd, &input.to_string(), &file, timeout, stop);
-                let said = fs::read_to_string(&file).unwrap_or_default();
-                let _ = fs::remove_file(&file);
-                if ended == Ok(2) {
+                let (code, said, answer) = self.run_hook(hook, &input, stop);
+                if code == Some(2) {
                     return Some(said);
                 }
-                let answer = said.lines().rev().find_map(|l| serde_json::from_str::<Value>(l).ok());
-                let answer = answer.map_or(Value::Null, |mut a| a["hookSpecificOutput"].take());
+                let answer = &answer["hookSpecificOutput"];
                 if answer["permissionDecision"] == "deny" {
                     let why = answer["permissionDecisionReason"].as_str();
                     return Some(why.unwrap_or("A hook refused this call.").into());
@@ -744,6 +831,7 @@ mod tests {
             json!({"name": "name_branch", "arguments": {"name": "fix/a"}}),
             json!({"name": "name_branch", "arguments": "{\"name\":\"fix/a\"}"}),
             json!({"arguments": {"name": "name_branch", "arguments": {"name": "fix/a"}}}),
+            json!({"arguments": {"name": "name_branch", "parameters": {"name": "fix/a"}}}),
         ] {
             assert_eq!(asked_for(call), right);
         }

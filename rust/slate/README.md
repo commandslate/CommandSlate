@@ -50,7 +50,12 @@ With Ollama, the window is the one the model was loaded with
 
 - **Four tools:** `Bash`, `Read`, `Edit`, `Write`. MCP servers are reached
   through `find_tools` and `call_tool`, so a server with a hundred tools costs
-  a list of names and not a hundred schemas.
+  a list of names and not a hundred schemas. The few CommandSlate tools that
+  most threads use are given in full.
+- **Finish check:** a turn that used tools ends only when its plan has no open
+  step and no `Stop` hook has more to ask. CommandSlate's hook asks for the
+  thread's name, a project for new work, and a commit. The same thing is asked
+  once, and a turn is sent on 3 times at most.
 - **Approvals:** `default` asks for every change and command, `acceptEdits`
   changes files in its own folders unasked, `bypassPermissions` never asks.
   Files outside its folders, through links too, and in `.git` always count as

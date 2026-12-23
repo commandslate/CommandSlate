@@ -76,6 +76,13 @@ impl Request {
     }
 }
 
+/// Whether the last request was for a new project and none was made of it
+/// (the operator said no, or did not answer).
+pub fn project_refused(pane: &Path) -> bool {
+    read(&pane.join(REQUEST)).is_some_and(|r| r.get("newProject") == Some(&Value::Bool(true)))
+        && read(&pane.join(RESULT)).is_some_and(|r| text(&r, "status") != Some("added"))
+}
+
 /// The request the pane's agent is waiting on; None when there is none, it
 /// has its result, or its window has closed. A date that cannot be read is a
 /// closed window, so a stale file never holds the chat.

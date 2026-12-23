@@ -83,6 +83,7 @@ fn hook_command(relay: &crate::chat_mcp::ServerLaunch, target: &ChatTarget, mode
 /// approval is intercepted, go to the operator's dialog, or are denied while
 /// questions are off (the hook outlasts the question's own timeout); and
 /// while the thread's branch is a working name, `--branch-hook` on Bash.
+/// Slate's turns end through `--finish-hook` too.
 fn ask_hooks(workspace_dir: &Path, relay: &crate::chat_mcp::ServerLaunch, target: &ChatTarget) -> Value {
     let command = ask_hook_command(relay, target);
     let seconds = crate::chat_mcp::tool_seconds(workspace_dir);
@@ -103,7 +104,11 @@ fn ask_hooks(workspace_dir: &Path, relay: &crate::chat_mcp::ServerLaunch, target
             "hooks": [{"type": "command", "command": hook_command(relay, target, "--branch-hook"), "timeout": 10}],
         }));
     }
-    json!({"PreToolUse": pre})
+    let mut hooks = json!({"PreToolUse": pre});
+    if target.provider == "slate" {
+        hooks["Stop"] = json!([{"hooks": [{"type": "command", "command": hook_command(relay, target, "--finish-hook"), "timeout": 15}]}]);
+    }
+    hooks
 }
 
 /// The launch settings: hidden attribution (no co-author line on a
