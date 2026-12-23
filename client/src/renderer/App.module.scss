@@ -27,6 +27,12 @@
   &:not([data-sidebar]) {
     padding-left: $card-gap;
   }
+
+  /* Docked, the list and the view meet on one straight line, so the view's card is square on that side. */
+  &[data-sidebar] [data-card="view"] {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
 }
 
 .behind {
