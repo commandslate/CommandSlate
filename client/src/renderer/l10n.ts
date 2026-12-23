@@ -3044,6 +3044,7 @@ export const l10n = {
     agents: "Agents",
     git: "Git and Worktrees",
     environments: "Environments",
+    localModels: "Local models",
     connections: "Connections",
     plugins: "Plugins",
     notifications: "Notifications",
@@ -3059,16 +3060,17 @@ export const l10n = {
     permissions: "Permissions",
     integrations: "Agent accounts and MCP",
     gitHosts: "Git hosts",
-    localModels: "Local models",
     outsideAgents: "Outside agents",
     plugins: "Plugins",
     privacy: "Privacy",
     diagnostics: "Diagnostics",
   },
-  // Settings > Connections > Local models.
+  // Settings > Local models.
   localModels: {
     intro: "Models that run on this computer: free, private, and no account. The Slate agent uses them; pick one in the model menu.",
     introOn: (computer: string) => `Models that run on ${computer}. The Slate agent uses them in threads there.`,
+    computerAbout: "Whose models to show. A thread uses the ones on the computer it runs on.",
+    computerOnHost: (host: string) => `These are the models on ${host}. A download here is saved on ${host}.`,
     needsOllama: "Ollama runs the models",
     needsOllamaAbout: "Install it, open it once, then come back here.",
     getOllama: "Get Ollama",

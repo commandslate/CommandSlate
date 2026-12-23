@@ -1,4 +1,4 @@
-// Settings > Connections > Local models (lmod1): the models Ollama runs on
+// Settings > Local models (lmod1): the models Ollama runs on
 // this computer, or on a paired one, for the Slate agent. What is installed,
 // what fits the computer's memory, and downloads, which the engine runs, so
 // they carry on with the page closed.
@@ -17,6 +17,7 @@ import { IconButton } from "../../ui/IconButton.tsx";
 import { Progress } from "../../ui/Progress.tsx";
 import { Note, Refusal } from "../../ui/Text.tsx";
 import styles from "./LocalModelsSection.module.scss";
+import { PerComputer } from "./PerComputer.tsx";
 import { SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 
 const t = l10n.localModels;
@@ -62,7 +63,15 @@ function useLocalModels(environmentId?: string) {
   return { value, refused, act, tell };
 }
 
-export function LocalModelsSection(props: { environmentId?: string; computer?: string }) {
+export function LocalModelsSection() {
+  return (
+    <PerComputer about={t.computerAbout} aboutHost={t.computerOnHost}>
+      {(host) => <ComputerModels environmentId={host?.id} computer={host?.name} />}
+    </PerComputer>
+  );
+}
+
+function ComputerModels(props: { environmentId?: string; computer?: string }) {
   const { value, refused, act, tell } = useLocalModels(props.environmentId);
   const [removing, setRemoving] = useState<{ name: string; bytes: number } | null>(null);
   const [starting, setStarting] = useState(false);

@@ -6,7 +6,7 @@
 // deep link to `<page>#<part>` scrolls to one. Settings are read and written
 // through the engine. A search shows the rows that answer it, with their
 // controls, under the category each is in.
-import { AudioLines, Bell, Bot, ChevronRight, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Bell, Bot, ChevronRight, Cpu, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 
 import { diagnostics } from "../diagnostics/diagnostics.ts";
@@ -28,6 +28,7 @@ import { GeneralSection } from "./_components/GeneralSection.tsx";
 import { GitSection } from "./_components/GitSection.tsx";
 import { KeyboardSection } from "./_components/KeyboardSection.tsx";
 import { PluginsSection } from "./_components/PluginsSection.tsx";
+import { LocalModelsSection } from "./_components/LocalModelsSection.tsx";
 import { NotificationsSection } from "./_components/NotificationsSection.tsx";
 import { PrivacySection } from "./_components/PrivacySection.tsx";
 import { SettingsSearchContext } from "./_components/SettingRow.tsx";
@@ -251,6 +252,16 @@ const ALL_CATEGORIES: Category[] = [
     workspaceKeys: ["show_on_paired_computers"],
   },
   {
+    id: "localModels",
+    name: r.localModels,
+    group: r.work,
+    icon: Cpu,
+    section: LocalModelsSection,
+    words: ["local models ollama hugging face huggingface download gguf offline slate llm"],
+    appKeys: [],
+    workspaceKeys: [],
+  },
+  {
     id: "connections",
     name: r.connections,
     group: r.work,
@@ -258,7 +269,6 @@ const ALL_CATEGORIES: Category[] = [
     section: ConnectionsSection,
     words: [
       l10n.settingsParts.integrations,
-      l10n.settingsParts.localModels,
       l10n.settingsParts.gitHosts,
       l10n.settingsParts.outsideAgents,
       p.harnessSignIn,
@@ -272,7 +282,6 @@ const ALL_CATEGORIES: Category[] = [
       "integrations harness sign in login claude codex grok antigravity agy gemini google cli update mcp servers",
       "accounts account add switch rename remove sign-in signed out",
       "git hosts github gitlab gitea git gh glab gt install check now name email",
-      "local models ollama hugging face huggingface download gguf offline slate llm",
       "outside agents mcp endpoint url approved revoke token level slatectl command line terminal path install",
     ],
     appKeys: ["agentCliAutoUpdate"],

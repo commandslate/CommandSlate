@@ -17,6 +17,15 @@
   scrollbar-width: none;
 }
 
+/* Under the scrolling tiles, level with the foot of the list beside it. */
+.foot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  block-size: 48px;
+  margin-block-end: $card-gap;
+}
+
 /* A tile's row, the rail's full width, so a drop has no dead edge. */
 .slot {
   display: flex;

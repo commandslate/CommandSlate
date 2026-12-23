@@ -258,7 +258,7 @@ function Panel(props: {
               </button>
             )}
             {localModels && asked === "" && (
-              <button className={styles.fold} data-action="local-models" onClick={() => (props.close(), showSettings(true, "connections#localModels"))}>
+              <button className={styles.fold} data-action="local-models" onClick={() => (props.close(), showSettings(true, "localModels"))}>
                 <span>{l10n.localModels.fromMenu}</span>
                 <Download size={14} />
               </button>
