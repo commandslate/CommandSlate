@@ -1,5 +1,5 @@
 // The review still (e2e/stills/staged.spec.ts): Northwind's space, one of four
-// the developer keeps, each with its own icon but the dotfiles. The thread
+// the developer keeps, each with its own icon. The thread
 // adding per-tenant rate limits to the gateway has its pull request back from
 // review: two teammates asked for changes on lines of the diff and coverage
 // posted its table. The agent read what they said, fixed it, ran the tests
@@ -12,6 +12,7 @@ import type { State, ThreadWork } from "../../src/renderer/store.ts";
 import type { BridgeMock } from "../mocks/index.ts";
 import { SAMPLE_MACHINE } from "../mocks/index.ts";
 import { READY, RESOURCES } from "../mocks/sampleBoard.ts";
+import { DOTFILES_ICON, FIELDNOTES_ICON, HARBOR_ICON, iconUrl, NORTHWIND_ICON } from "./projectIcons.ts";
 import { PROVIDERS } from "./sidebar.tsx";
 import { STILLS_SETTINGS } from "./stage.ts";
 
@@ -24,28 +25,13 @@ const iso = (millis: number) => new Date(ago(millis)).toISOString();
 
 // ------------------------------------------------------------ the spaces
 
-const svg = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`)}`;
-
-/** Northwind: a compass needle on deep blue. */
-const NORTHWIND_ICON = svg(
-  '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fde"/><stop offset="1" stop-color="#173a8a"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#g)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5"/><path d="M32 12 38 32H26z" fill="#fff"/><path d="M32 52 26 32h12z" fill="#fff" fill-opacity=".45"/>',
-);
-/** Fieldnotes: a leaf on green, the developer's own app. */
-const FIELDNOTES_ICON = svg(
-  '<rect width="64" height="64" rx="15" fill="#1f8a5b"/><path d="M18 46c0-17 11-28 30-30-1 19-12 30-29 30z" fill="#e9f7ef"/><path d="M20 44 40 24" stroke="#1f8a5b" stroke-width="3" stroke-linecap="round"/>',
-);
-/** Harbor Labs: a client's waves on coral. */
-const HARBOR_ICON = svg(
-  '<rect width="64" height="64" rx="15" fill="#e8613c"/><path d="M12 30c5-5 10-5 15 0s10 5 15 0 10-5 10-5M12 41c5-5 10-5 15 0s10 5 15 0 10-5 10-5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>',
-);
-
 const HOME = "/Users/sample/Developer/Workspaces";
 const workspaceDir = (name: string) => `/Users/sample/.commandslate/workspaces/${name}`;
 const ROOT = `${HOME}/northwind`;
 const REPOS = ["gateway", "billing-api", "notify-worker", "web-app", "mobile-app", "infra"] as const;
 const dir = (repo: string) => `${ROOT}/${repo}`;
 
-const NORTHWIND: Workspace = { name: "northwind", label: "Northwind", workspaceDir: workspaceDir("northwind"), root: ROOT, folders: REPOS.map(dir), lastOpened: iso(0), icon: NORTHWIND_ICON };
+const NORTHWIND: Workspace = { name: "northwind", label: "Northwind", workspaceDir: workspaceDir("northwind"), root: ROOT, folders: REPOS.map(dir), lastOpened: iso(0), icon: iconUrl(NORTHWIND_ICON) };
 const FIELDNOTES: Workspace = {
   name: "fieldnotes",
   label: "Fieldnotes",
@@ -53,7 +39,7 @@ const FIELDNOTES: Workspace = {
   root: `${HOME}/fieldnotes`,
   folders: [`${HOME}/fieldnotes/fieldnotes-ios`, `${HOME}/fieldnotes/fieldnotes-sync`],
   lastOpened: iso(5 * HOUR),
-  icon: FIELDNOTES_ICON,
+  icon: iconUrl(FIELDNOTES_ICON),
 };
 const HARBOR: Workspace = {
   name: "harbor-labs",
@@ -62,9 +48,9 @@ const HARBOR: Workspace = {
   root: `${HOME}/harbor-labs`,
   folders: [`${HOME}/harbor-labs/booking-web`, `${HOME}/harbor-labs/booking-api`],
   lastOpened: iso(28 * HOUR),
-  icon: HARBOR_ICON,
+  icon: iconUrl(HARBOR_ICON),
 };
-const DOTFILES: Workspace = { name: "dotfiles", label: "dotfiles", workspaceDir: workspaceDir("dotfiles"), root: `${HOME}/dotfiles`, folders: [`${HOME}/dotfiles`], lastOpened: iso(80 * HOUR) };
+const DOTFILES: Workspace = { name: "dotfiles", label: "dotfiles", workspaceDir: workspaceDir("dotfiles"), root: `${HOME}/dotfiles`, folders: [`${HOME}/dotfiles`], lastOpened: iso(80 * HOUR), icon: iconUrl(DOTFILES_ICON) };
 
 // ------------------------------------------------------------ the threads
 

@@ -17,7 +17,7 @@ branch and worktree, across every repo you ship. Review every diff, then say
 
 [Website](https://commandslate.ai) · [Downloads](#downloads) · [Why CommandSlate](#why-commandslate) · [Shipping](#shipping-your-way) · [Quick start](#quick-start) · [Privacy](#privacy) · [Open source](#open-source) · [Development](#development) · [Changelog](CHANGELOG.md)
 
-<img src="assets/screenshots/ship-flow.jpg" alt="A thread ships a change across two repos: the agent's summary on the left, a pipelines panel with every check passed on the right" width="900">
+<img src="assets/screenshots/hero.jpg" alt="CommandSlate with a space's threads in the sidebar, an agent's chat in the middle, and the page it built beside its diff on the right" width="900">
 
 </div>
 
