@@ -14,7 +14,7 @@ import { Spacer } from "../ui/Text.tsx";
 import { AccessToggle, ConfirmFullAccess, useAccessServed } from "./AccessPicker.tsx";
 import { favouriteKey, toggleFavourite, useFavourites } from "./favourites.ts";
 import styles from "./ModelPicker.module.scss";
-import { ProviderLogo } from "./ProviderLogo.tsx";
+import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 import { boostWords, describePick, effortIsHeavy, effortName, modelName, useEveryAgentRuns, useProvider, type Model, type Tuning, type TuningPick } from "./providers.ts";
 import { POPPED_WINDOW, showSettings, useStore } from "../store.ts";
 import { MAX_ATTEMPTS } from "../attempts/_lib/attempts.ts";
@@ -224,7 +224,7 @@ function Panel(props: {
                   onClick={(event) => pickModel(row, event.shiftKey)}
                 >
                   <span className={cx(styles.bar, (picked || attempt >= 0) && styles.barOn)} />
-                  {onFavourites && <ProviderLogo id={agent.id} size={14} />}
+                  {(onFavourites || agent.id === "slate") && <ModelLogo agent={agent.id} model={m.id} size={14} />}
                   <span className={styles.words}>
                     <span className={cx(styles.name, (picked || attempt >= 0) && styles.picked)}>{m.name}</span>
                     {m.description && <span className={styles.description}>{m.description}</span>}
@@ -384,11 +384,11 @@ export function ModelPicker(props: {
             {many ? (
               <span className={styles.chipStack}>
                 {[tuning, ...also].map((t, i) => (
-                  <ProviderLogo key={i} id={t.provider} size={13} />
+                  <ModelLogo key={i} agent={t.provider} model={t.model} size={13} />
                 ))}
               </span>
             ) : (
-              <ProviderLogo id={provider.id} size={props.field ? 14 : 13} />
+              <ModelLogo agent={provider.id} model={tuning.model} size={props.field ? 14 : 13} />
             )}
             {many ? (
               <span className={styles.chipModel}>{l10n.attempts.chip(1 + also.length)}</span>

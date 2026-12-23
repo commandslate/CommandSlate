@@ -9,6 +9,7 @@ import type { LocalModelActionRequest, LocalModelsReply, ModelPull } from "../..
 import { l10n } from "../../l10n.ts";
 import { formatBytes } from "../../lib/bytes.ts";
 import { ask, loadProviders } from "../../store.ts";
+import { ModelLogo } from "../../providers/ProviderLogo.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Confirm } from "../../ui/Confirm.tsx";
 import { Field } from "../../ui/Field.tsx";
@@ -134,6 +135,7 @@ function Models(props: { value: LocalModelsReply; act: Act; onRemove: (model: { 
           {value.installed.map((m) => (
             <SettingRow
               key={m.name}
+              logo={<ModelLogo agent="slate" model={m.name} size={20} />}
               name={m.name}
               about={[m.parameters && t.parameters(m.parameters), formatBytes(m.bytes), !m.tools && t.noTools].filter(Boolean).join(" · ")}
               words="local model ollama"
@@ -149,6 +151,7 @@ function Models(props: { value: LocalModelsReply; act: Act; onRemove: (model: { 
         {suggested.map((m) => (
           <SettingRow
             key={m.name}
+            logo={<ModelLogo agent="slate" model={m.name} size={20} />}
             name={m.name}
             about={[formatBytes(m.bytes), m.name === best && t.best, m.fit === "tight" && t.tight].filter(Boolean).join(" · ")}
             words="local model ollama download"
@@ -195,7 +198,7 @@ function PullRow(props: { pull: ModelPull; act: Act }) {
     </>
   );
   return (
-    <SettingRow name={pull.name} about={about} words="download">
+    <SettingRow logo={<ModelLogo agent="slate" model={pull.name} size={20} />} name={pull.name} about={about} words="download">
       {pull.error && (
         <Button data-action="retry-model" onClick={() => void act("pull", pull.name)}>
           <RotateCw size={14} />

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { mocked } from "../../../.storybook/mocks/index.ts";
-import { ProviderLogo } from "./ProviderLogo.tsx";
+import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 
 const IDS = ["claude", "codex", "grok", "antigravity", "unknown-agent"];
 
@@ -63,3 +63,16 @@ export const AllOnLight: Story = {
   parameters: { ...light.parameters, controls: { disable: true } },
   render: () => <div style={{ display: "grid", gap: 12 }}>{[13, 15, 24, 48].map(all)}</div>,
 };
+
+const models = (
+  <div style={{ display: "flex", gap: 16 }}>
+    {["qwen3", "gpt-oss", "llama3", "gemma3", "phi4", "mistral", "deepseek-r1", "smollm2", "granite4", "nemotron", "command-r", "glm-5", "kimi-k2", "minimax-m2", "other"].map((model) => (
+      <ModelLogo key={model} agent="slate" model={model} size={20} />
+    ))}
+  </div>
+);
+
+/** Local models wear their maker's mark. */
+export const ModelsOnDark: Story = { ...dark, render: () => models };
+
+export const ModelsOnLight: Story = { ...light, render: () => models };

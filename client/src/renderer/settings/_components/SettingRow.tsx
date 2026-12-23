@@ -65,12 +65,13 @@ function Name(props: { name: string; changed?: boolean }) {
 
 /**
  * One setting: what it is and what it does on the left, its control on the
- * right. [words] are more names a search finds it by.
+ * right. [words] are more names a search finds it by; [logo] is a mark before them.
  */
-export function SettingRow(props: { name: string; about?: ReactNode; children: ReactNode; disabled?: boolean; words?: string } & Changed) {
+export function SettingRow(props: { name: string; about?: ReactNode; children: ReactNode; disabled?: boolean; words?: string; logo?: ReactNode } & Changed) {
   const mark = useSearchMark([props.name, typeof props.about === "string" ? props.about : undefined, props.words]);
   return (
     <div className={styles.row} aria-disabled={props.disabled} data-search={mark}>
+      {props.logo}
       <div className={styles.words}>
         <Name name={props.name} changed={props.changed} />
         {props.about && <div className={styles.about}>{props.about}</div>}

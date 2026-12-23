@@ -575,6 +575,9 @@ SPDX-License-Identifier: OFL-1.1
 - **Material Icon Theme** (MIT). The file-type marks on file chips.
   Copyright (c) 2025 Material Extensions.
   Source: https://github.com/material-extensions/vscode-material-icon-theme
+- **Lobe Icons** (MIT). The marks of the makers of local models. Copyright (c) 2023 LobeHub.
+  Each mark is its owner's trademark, used to name the model.
+  Source: https://github.com/lobehub/lobe-icons
 - **Material Icons** (CC BY 4.0, as the licence bundled beside the font
   reads). The Material icon pack in the desktop client. Google LLC.
   Source: https://github.com/google/material-design-icons
