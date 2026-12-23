@@ -29,6 +29,22 @@ $card-gap: 6px;
   overflow: hidden;
 }
 
+/* A panel-card in the deck, whose groups join into one: rounded at the deck's
+   outer end corners alone. Deck.module.scss sets these where a group meets
+   another, and ThreadPanel.module.scss where the deck meets the chat. */
+@mixin deck-card {
+  @include panel-card;
+  margin-inline-end: var(--deck-gap-end, #{$card-gap});
+  margin-block-end: var(--deck-gap-foot, #{$card-gap});
+  border-inline-start-width: var(--deck-line-start, 1px);
+  border-inline-end-width: var(--deck-line-end, 1px);
+  border-block-end-width: var(--deck-line-foot, 1px);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: var(--deck-radius-top, var(--cs-radius-xl));
+  border-end-end-radius: var(--deck-radius-foot, var(--cs-radius-xl));
+}
+
 @mixin truncate {
   overflow: hidden;
   text-overflow: ellipsis;

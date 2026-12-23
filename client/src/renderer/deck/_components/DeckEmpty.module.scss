@@ -29,7 +29,7 @@
 
 /* A plain list, no card or glow, held in the panel's middle. */
 .body {
-  @include panel-card;
+  @include deck-card;
   @include scroll-y;
   background: var(--cs-panel-chat);
   padding: var(--cs-space-xl);

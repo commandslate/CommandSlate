@@ -1,3 +1,5 @@
+@use "../styles/mixins" as *;
+
 .deck {
   position: relative;
   width: 100%;
@@ -26,6 +28,45 @@
   min-width: 0;
   min-height: 0;
   display: flex;
+}
+
+/* The groups join into one card (deck-card): where two meet, the seam draws
+   the one line, and neither has a gap, a border or a rounded corner. The
+   variables inherit, so a split inside a split keeps only the outer edges. */
+.across > .part:not(:first-child) {
+  --deck-line-start: 0px;
+}
+
+.across > .part:not(:last-child) {
+  --deck-gap-end: 0px;
+  --deck-line-end: 0px;
+  --deck-radius-top: 0px;
+  --deck-radius-foot: 0px;
+}
+
+.down > .part:not(:first-child) {
+  --deck-radius-top: 0px;
+  --deck-seam-top: 0px;
+}
+
+.down > .part:not(:last-child) {
+  --deck-gap-foot: 0px;
+  --deck-line-foot: 0px;
+  --deck-radius-foot: 0px;
+}
+
+/* Between columns on the deck's top edge the line starts under their title rows; lower down it runs the whole way. */
+.deck .split.across > [role="separator"] {
+  background: linear-gradient(transparent var(--deck-seam-top, #{$title-bar}), var(--cs-border) var(--deck-seam-top, #{$title-bar})) no-repeat;
+  margin-block-end: var(--deck-gap-foot, #{$card-gap});
+
+  &::after {
+    top: var(--deck-seam-top, #{$title-bar});
+  }
+}
+
+.down > [role="separator"] {
+  margin-inline-end: var(--deck-gap-end, #{$card-gap});
 }
 
 /* Over the groups' own zones, so a drop near the deck's edge reaches the deck. */

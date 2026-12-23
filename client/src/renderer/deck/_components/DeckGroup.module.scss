@@ -25,6 +25,12 @@
      A strip along the deck's top edge, side by side or first in a stack, still drags the window. */
   &[data-split] {
     @include no-drag;
+    /* Inside the deck's card, so it takes the card's fill and side borders. */
+    margin-inline-end: var(--deck-gap-end, #{$card-gap});
+    border: 0 solid var(--cs-border);
+    border-inline-start-width: var(--deck-line-start, 1px);
+    border-inline-end-width: var(--deck-line-end, 1px);
+    background: var(--cs-panel-chat);
   }
 
   button {
@@ -97,7 +103,7 @@
 }
 
 .body {
-  @include panel-card;
+  @include deck-card;
   background: var(--cs-panel-chat);
 }
 
