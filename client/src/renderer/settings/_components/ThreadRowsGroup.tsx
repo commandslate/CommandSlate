@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { l10n } from "../../l10n.ts";
 import { TicketChips } from "../../plugins/_components/ThreadBadges.tsx";
 import { RowLines, type RowFacts } from "../../sidebar/_components/RowLines.tsx";
-import { DEFAULT_ROW_LAYOUT, MAX_LINES, presetLayout, presetOf, ROW_DENSITIES, ROW_ITEMS, ROW_PRESET_NAMES, storedRowLayout, useRowLayout, type RowDensity, type RowLayout, type RowPreset } from "../../sidebar/rowLayout.ts";
+import { DEFAULT_ROW_LAYOUT, presetLayout, presetOf, ROW_DENSITIES, ROW_ITEMS, ROW_PRESET_NAMES, storedRowLayout, useRowLayout, type RowDensity, type RowLayout, type RowPreset } from "../../sidebar/rowLayout.ts";
 import { DEFAULT_ROW_FILL, useRowFill, type RowFill } from "../../sidebar/rowFill.ts";
 import type { RowTone } from "../../sidebar/rowStatus.ts";
 import rowStyles from "../../sidebar/ThreadRow.module.scss";
@@ -146,7 +146,6 @@ export function ThreadRowsGroup() {
             lines={layout.lines}
             parts={ROW_ITEMS}
             required="title"
-            maxLines={MAX_LINES}
             names={words.parts}
             about={words.partAbout}
             words={words}

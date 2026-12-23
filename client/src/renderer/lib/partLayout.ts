@@ -28,9 +28,9 @@ export function partsOff<P extends string>(all: readonly P[], lines: PartLine<P>
 /**
  * Stored lines as lines that can be drawn: parts not in [all] are dropped, a
  * part named twice counts once, empty lines go, and no more than [maxLines]
- * are kept. Null when what is stored is not lines, or none is left.
+ * are kept (all of them when not given). Null when what is stored is not lines, or none is left.
  */
-export function storedLines<P extends string>(raw: unknown, all: readonly P[], maxLines: number): PartLine<P>[] | null {
+export function storedLines<P extends string>(raw: unknown, all: readonly P[], maxLines = Infinity): PartLine<P>[] | null {
   if (!Array.isArray(raw)) return null;
   const seen = new Set<P>();
   const side = (each: unknown): P[] => (Array.isArray(each) ? each.filter((part): part is P => all.includes(part as P)).filter((part) => !seen.has(part) && seen.add(part)) : []);
@@ -56,14 +56,16 @@ export type PartTarget = PartPlace | { newLine: number; side: Side };
 /**
  * [lines] with [part] taken from [from] (nowhere when it is off the layout)
  * and put at [to], or taken off when there is no [to]. [to] counts lines and
- * places as they are before the part is taken out; a line left empty goes.
+ * places as they are before the part is taken out; the line it leaves empty
+ * goes, and one that was empty already stays, for the editor's added lines.
  * Asked to take the [required] part off, or for more than [maxLines], the
  * lines come back as they were.
  */
-export function movedPart<P extends string>(lines: PartLine<P>[], part: P, from: PartPlace | null, to: PartTarget | null, rules: { required: P; maxLines: number }): PartLine<P>[] {
+export function movedPart<P extends string>(lines: PartLine<P>[], part: P, from: PartPlace | null, to: PartTarget | null, rules: { required: P; maxLines?: number }): PartLine<P>[] {
   if (!to && part === rules.required) return lines;
   const next = copiedLines(lines);
-  if (from) next[from.line]![from.side].splice(from.at, 1);
+  const left = from && next[from.line]!;
+  if (from) left![from.side].splice(from.at, 1);
   if (to && "newLine" in to) {
     next.splice(to.newLine, 0, { start: [], end: [], [to.side]: [part] });
   } else if (to) {
@@ -71,6 +73,14 @@ export function movedPart<P extends string>(lines: PartLine<P>[], part: P, from:
     const earlier = from && from.line === to.line && from.side === to.side && from.at < to.at ? 1 : 0;
     next[to.line]![to.side].splice(Math.max(0, to.at - earlier), 0, part);
   }
-  const kept = next.filter((line) => lineParts(line).length > 0);
-  return kept.length > rules.maxLines ? lines : kept;
+  const kept = next.filter((line) => line !== left || lineParts(line).length > 0);
+  return kept.length > (rules.maxLines ?? Infinity) ? lines : kept;
+}
+
+/** [lines] with the line at [from] put in before line [before], counted as they are before it is taken out. */
+export function movedLine<P extends string>(lines: PartLine<P>[], from: number, before: number): PartLine<P>[] {
+  const next = [...lines];
+  const [line] = next.splice(from, 1);
+  next.splice(before > from ? before - 1 : before, 0, line!);
+  return next;
 }

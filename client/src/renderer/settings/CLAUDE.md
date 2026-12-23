@@ -20,8 +20,10 @@ section.
   target. `SettingsSearchContext` and `useSearchMark` mark each row a
   search hit or miss.
 - `_components/PartsEditor.tsx`: the drag-and-arrow-key editor for a layout
-  of parts on lines (`lib/partLayout.ts`). `ThreadRowsGroup` and
-  `TurnCardGroup` are each a preview over one.
+  of parts on lines (`lib/partLayout.ts`), whose lines are added, removed and
+  dragged by a handle too. An added line is stored once it holds a part.
+  `ThreadRowsGroup`, `SubThreadRowsGroup` (any number of lines) and
+  `TurnCardGroup` (three at most) are each a preview over one.
 - `_lib/useSave.ts`: `useSave` stores app settings (`save` for one,
   `saveAll` for several in one write) and keeps the engine's refusal to show
   beside them. `useDefaultOf(save)` gives a row its `changed` and `onReset`.

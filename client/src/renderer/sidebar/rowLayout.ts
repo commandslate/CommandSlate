@@ -21,10 +21,7 @@ export type RowLine = PartLine<RowItem>;
 export const ROW_DENSITIES = ["compact", "comfortable", "roomy"] as const;
 export type RowDensity = (typeof ROW_DENSITIES)[number];
 
-/** A row is two lines at most: the title's, and one of facts. */
-export const MAX_LINES = 2;
-
-/** Every line holds at least one part, each part is on the row once at most, and the title is always on it. */
+/** As many lines as the operator adds. Every line holds at least one part, each part is on the row once at most, and the title is always on it. */
 export type RowLayout = { lines: RowLine[]; density: RowDensity };
 
 /**
@@ -50,6 +47,12 @@ export const ROW_PRESETS = {
     { start: ["provider", "title"], end: ["ci", "diff"] },
     { start: ["state", "branch"], end: ["model", "ticket", "request", "agentState"] },
   ],
+  // The work on the second line, the agent on the third, so each has more room.
+  detailedExtended: [
+    { start: ["provider", "title"], end: ["ci", "diff"] },
+    { start: ["branch"], end: ["ticket", "request"] },
+    { start: ["state", "model"], end: ["active", "agentState"] },
+  ],
 } as const satisfies Record<string, FixedLines<RowItem>>;
 export type RowPreset = keyof typeof ROW_PRESETS;
 export const ROW_PRESET_NAMES = Object.keys(ROW_PRESETS) as RowPreset[];
@@ -70,9 +73,9 @@ function renamedParts(raw: unknown): unknown {
   return raw.map((line) => (line && typeof line === "object" ? { ...line, start: side(line.start), end: side(line.end) } : line));
 }
 
-/** [lines] with the ticket on a line of its own under them, or at the last line's end when there is no room for one. */
+/** [lines] with the ticket on a second line of its own, or at the last line's end when there is one already, so an old row grows no taller. */
 function withTicket(lines: RowLine[]): RowLine[] {
-  if (lines.length < MAX_LINES) return [...lines, { start: ["ticket"], end: [] }];
+  if (lines.length < 2) return [...lines, { start: ["ticket"], end: [] }];
   return lines.map((line, i) => (i === lines.length - 1 ? { ...line, end: ["ticket", ...line.end] } : line));
 }
 
@@ -86,7 +89,7 @@ export function rowLayoutOf(stored: unknown): RowLayout {
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return DEFAULT_ROW_LAYOUT;
   const { lines: rawLines, density: rawDensity, v } = stored as { lines?: unknown; density?: unknown; v?: unknown };
   const density = ROW_DENSITIES.find((d) => d === rawDensity) ?? DEFAULT_ROW_LAYOUT.density;
-  const lines = storedLines(renamedParts(rawLines), ROW_ITEMS, MAX_LINES);
+  const lines = storedLines(renamedParts(rawLines), ROW_ITEMS);
   if (!lines) return { lines: DEFAULT_ROW_LAYOUT.lines, density };
   if (!lines.some((line) => lineParts(line).includes("title"))) lines[0]!.start.unshift("title");
   const placed = v === ROW_LAYOUT_VERSION || lines.some((line) => lineParts(line).includes("ticket"));
@@ -125,8 +128,7 @@ export type SubRowDetail = (typeof SUB_ROW_DETAILS)[number];
 
 /**
  * How a sub-thread row is laid out, under a coordinator or a bot: the same
- * parts on up to two lines as a thread row, and when the lines past the
- * title's show. Its density is the list's own. Stored as `subThreadRows`.
+ * parts as a thread row, and when the lines past the title's show. Its density is the list's own. Stored as `subThreadRows`.
  */
 export type SubRowLayout = { lines: RowLine[]; detail: SubRowDetail };
 
@@ -153,7 +155,7 @@ export function subRowLayoutOf(stored: unknown): SubRowLayout {
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return DEFAULT_SUB_ROW_LAYOUT;
   const { lines: rawLines, detail: rawDetail } = stored as { lines?: unknown; detail?: unknown };
   const detail = SUB_ROW_DETAILS.find((d) => d === rawDetail) ?? DEFAULT_SUB_ROW_LAYOUT.detail;
-  const lines = storedLines(renamedParts(rawLines), ROW_ITEMS, MAX_LINES);
+  const lines = storedLines(renamedParts(rawLines), ROW_ITEMS);
   if (!lines) return { lines: DEFAULT_SUB_ROW_LAYOUT.lines, detail };
   if (!lines.some((line) => lineParts(line).includes("title"))) lines[0]!.start.unshift("title");
   return { lines, detail };

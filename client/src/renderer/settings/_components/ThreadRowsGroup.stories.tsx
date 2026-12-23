@@ -25,8 +25,11 @@ export const Default: Story = {};
 
 export const TwoLines: Story = { parameters: mocked({ store: { settings: { threadRows: { lines: ROW_PRESETS.twoLines, density: "comfortable" } } } }) };
 
-/** The most: the title with its figures, then the state, branch, model, ticket and PR under it. */
+/** The most on two lines: the title with its figures, then the state, branch, model, ticket and PR under it. */
 export const Detailed: Story = { parameters: mocked({ store: { settings: { threadRows: { lines: ROW_PRESETS.detailed, density: "comfortable" } } } }) };
+
+/** Three lines: the title with its figures, the work under it, then the agent. */
+export const DetailedExtended: Story = { parameters: mocked({ store: { settings: { threadRows: { lines: ROW_PRESETS.detailedExtended, density: "comfortable" } } } }) };
 
 /** The operator's own: status under the title, figures at the end, rows packed tight. */
 export const CustomCompact: Story = {
