@@ -8,7 +8,7 @@
 // foot with worktrees and the terminal panel's toggle on the left and Settings
 // on the right, the update arrow before it while an update waits.
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, FolderTree, LayoutList, PanelBottom, Settings, SquarePen, UserPlus } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type DragEvent } from "react";
 
 import type { Teammate, ThreadGroup, ThreadRecord } from "../../engine/wire.ts";
 import { l10n } from "../l10n.ts";
@@ -50,7 +50,7 @@ import {
   type Workspace,
 } from "../store.ts";
 import { IconButton } from "../ui/IconButton.tsx";
-import { MenuItem } from "../ui/Menu.tsx";
+import { ContextMenu, MenuItem } from "../ui/Menu.tsx";
 import { Panel } from "../ui/Panel.tsx";
 import { SurfaceMark } from "../ui/SurfaceMark.tsx";
 import { Note } from "../ui/Text.tsx";
@@ -81,14 +81,13 @@ import { SidebarTop } from "./_components/SidebarTop.tsx";
 import { SpaceHead, type SpaceActions } from "./_components/SpaceHead.tsx";
 import { SpaceRail } from "./_components/SpaceRail.tsx";
 import { clearMarks, markedIds, setDrawnOrder } from "./marks.ts";
+import { NewSection } from "./newSection.ts";
 import {
   idleThreads,
   passes,
   reordered,
   rowThreadIds,
-  SPACE_THREADS_SHOWN,
   spaceRows,
-  spaceShown,
   spacesInOrder,
   spaceStepped,
   spaceWaitCount,
@@ -106,12 +105,8 @@ import { SubThreads } from "./SubThreadRow.tsx";
 import { TeammateRow } from "./TeammateRow.tsx";
 import { ThreadRow } from "./ThreadRow.tsx";
 
-/** The spaces whose thread lists are opened out to every thread, by folder. */
-const SPACES_EXPANDED = "cs.spacesExpanded";
 /** The order the operator dragged the spaces into, by folder; unset, by name. */
 const SPACE_ORDER = "cs.spaceOrder";
-/** The spaces whose own threads are folded under their Threads bar, by folder. */
-const THREADS_FOLDED = "cs.threadsFolded";
 /** Whether the open space's bots are folded under their bar. */
 const TEAM_FOLDED = "cs.teamFolded";
 /** The bots whose threads are folded under their row, by id. */
@@ -256,26 +251,6 @@ export function Sidebar() {
   };
   const withHome = useMemo(() => (home ? [...spaces, home] : spaces), [spaces, home]);
   const data = useSpaceData(withHome, showsTeam);
-  // The spaces whose thread lists are opened out past their first few.
-  const [expandedSpaces, setExpandedSpaces] = useState<ReadonlySet<string>>(() => new Set(keptList(SPACES_EXPANDED)));
-  const expandSpace = (dir: string, open: boolean) =>
-    setExpandedSpaces((was) => {
-      const next = new Set(was);
-      if (open) next.add(dir);
-      else next.delete(dir);
-      localStorage.setItem(SPACES_EXPANDED, JSON.stringify([...next]));
-      return next;
-    });
-  const capOf = (dir: string | undefined) => (dir !== undefined && expandedSpaces.has(dir) ? Infinity : SPACE_THREADS_SHOWN);
-  const [threadsFolded, setThreadsFolded] = useState<ReadonlySet<string>>(() => new Set(keptList(THREADS_FOLDED)));
-  const foldThreads = (dir: string, fold?: boolean) =>
-    setThreadsFolded((was) => {
-      if (fold !== undefined && was.has(dir) === fold) return was;
-      const next = new Set(was);
-      if (!next.delete(dir)) next.add(dir);
-      localStorage.setItem(THREADS_FOLDED, JSON.stringify([...next]));
-      return next;
-    });
   // The operator's own groups of threads (tgrp1), each space's from the engine; none until one is made.
   const canGroup = useStore(hasThreadGroups);
   const allGroups = useStore((s) => s.threadGroups);
@@ -285,13 +260,11 @@ export function Sidebar() {
   // New thread makes an empty one at once and opens it on what to work on; in a group's menu, in that group.
   const startNew = (dir: string, groupId?: string) => {
     enter(dir);
-    foldThreads(dir, false);
     void startEmptyThread(dir, groupId);
   };
-  // New group opens the space and its threads, and asks for the name in place.
+  // New section opens the space, and asks for the name in place.
   const startNewGroup = (dir: string) => {
     enter(dir);
-    foldThreads(dir, false);
     setNaming(dir);
   };
   const [foldedGroups, setFoldedGroups] = useState<ReadonlySet<string>>(() => new Set(keptList(GROUPS_FOLDED)));
@@ -307,37 +280,6 @@ export function Sidebar() {
   const [groupDrop, setGroupDrop] = useState<{ id: string; after: boolean } | null>(null);
   // The group whose threads Archive all threads asks about.
   const [archivingGroup, setArchivingGroup] = useState<{ dir: string; name: string; threads: ThreadRecord[] } | null>(null);
-  // A space's own threads under their Threads bar: how many, what waits there, and the rows while open.
-  const threadsFold = (section: Section, children: ReactNode) => {
-    const dir = section.space.workspaceDir;
-    const own = section.rows.filter((row): row is MateThread => row.kind === "thread" && !row.by);
-    if (own.length === 0) return children;
-    return (
-      <TeamFold
-        of="threads"
-        open={!threadsFolded.has(dir)}
-        count={own.length}
-        waiting={spaceWaitCount(own)}
-        onToggle={() => foldThreads(dir)}
-        add={{ title: l10n.spaceMenu.newThread, run: () => startNew(dir) }}
-        menu={[
-          <MenuItem key="new" icon={<SquarePen size={14} />} data-action="threads-new-thread" onClick={() => startNew(dir)}>
-            {l10n.spaceMenu.newThread}
-          </MenuItem>,
-          canGroup && (
-            <MenuItem key="group" icon={<LayoutList size={14} />} data-action="threads-new-group" onClick={() => startNewGroup(dir)}>
-              {l10n.threadGroup.newGroup}
-            </MenuItem>
-          ),
-          <MenuItem key="fold" icon={threadsFolded.has(dir) ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />} data-action="threads-fold-toggle" onClick={() => foldThreads(dir)}>
-            {threadsFolded.has(dir) ? l10n.threadsUnfold : l10n.threadsFold}
-          </MenuItem>,
-        ]}
-      >
-        {children}
-      </TeamFold>
-    );
-  };
   // Each space's Bots bar folds alone, kept by space folder.
   const [teamFolded, setTeamFolded] = useState<ReadonlySet<string>>(() => new Set(keptList(TEAM_FOLDED)));
   const saveTeamFolded = (dir: string, next: boolean) =>
@@ -406,29 +348,28 @@ export function Sidebar() {
     return homeData ? spaceRows(homeData.threads, [], homeData.stateOf).filter((row): row is MateThread => row.kind === "thread") : [];
   }, [homeDir, data]);
   const here = sections.find((s) => s.space.workspaceDir === onScreenDir);
+  // Every right-click in the open space's list offers New section; one on nothing with a menu of its own opens [menuAt]'s.
+  const newSection = canGroup && here ? () => startNewGroup(here.space.workspaceDir) : undefined;
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   // The Threads page: the home on screen, or nothing yet.
   const showsHome = canMove && !here;
   // Folded, only a space's Bots bar is left.
   const teamOpen = (section: Section) => !teamFolded.has(section.space.workspaceDir);
   // The open space's thread rows (a bot's threads are never among them: they ride under the bot); each draws its sub-threads under it at any depth, its roll-up counting them.
   const matching = useMemo(() => (here?.rows ?? []).filter((row): row is MateThread => row.kind === "thread" && passes(row, "all")), [here]);
-  // Its first few as every space shows them (spaceShown).
-  const openThread = view === "thread" ? (threadId ?? undefined) : undefined;
-  const hereCap = capOf(onScreenDir);
-  // With groups of its own: the pinned rows, each group, then the ungrouped rest, which alone the cap applies to.
+  // With groups of its own: the pinned rows, each group, then the ungrouped rest.
   const hereGroups = groupsOf(onScreenDir);
   const hereLaid = useMemo(() => groupedRows(matching, hereGroups), [matching, hereGroups]);
   const hereLoose = hereLaid ? hereLaid.rest : matching;
-  const { shown, more: hereMore } = useMemo(() => spaceShown(hereLoose, hereCap, openThread), [hereLoose, hereCap, openThread]);
 
   // The open space's rows in the order drawn, so a Shift range reads the screen.
   useEffect(() => {
     const order: string[] = [];
     const above = hereLaid ? [...hereLaid.pinned, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
-    for (const row of [...above, ...shown]) order.push(...rowThreadIds(row));
+    for (const row of [...above, ...hereLoose]) order.push(...rowThreadIds(row));
     if (showArchived) archived.forEach((t) => order.push(t.id, ...subtreeOf(t.id, subThreads).map((s) => s.id)));
     setDrawnOrder(order);
-  }, [shown, hereLaid, foldedGroups, archived, subThreads, showArchived]);
+  }, [hereLoose, hereLaid, foldedGroups, archived, subThreads, showArchived]);
   // Delete or Backspace closes the marked rows behind one confirmation; Escape drops the marks.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -555,7 +496,7 @@ export function Sidebar() {
     // A teammate needs you, or one of the threads it started (or a sub-thread under one) does.
     const mateNeedsYou = (mate: Teammate) => mateWaits(mate) || (mateThreads.get(mate.id) ?? []).some(waits);
     return (
-      <div data-space-team={section.space.name}>
+      <div className={styles.team} data-space-team={section.space.name}>
         <TeamFold
           open={teamOpen(section)}
           count={sectionMates.length}
@@ -566,6 +507,11 @@ export function Sidebar() {
             canWriteTeam && showsTeam && (
               <MenuItem key="new" icon={<UserPlus size={14} />} data-action="team-new-teammate" onClick={() => (enter(dir), newTeammate())}>
                 {l10n.spaceMenu.newTeammate}
+              </MenuItem>
+            ),
+            newSection && (
+              <MenuItem key="section" icon={<LayoutList size={14} />} data-action="new-section" onClick={newSection}>
+                {l10n.threadGroup.newSection}
               </MenuItem>
             ),
             <MenuItem
@@ -638,16 +584,6 @@ export function Sidebar() {
       </div>
     );
   };
-  // Under a space's threads: how many more there are past its first few, which opens the list out; opened out, Show less.
-  const moreLine = (dir: string, more: number, total: number) => {
-    const open = expandedSpaces.has(dir);
-    if (open ? total <= SPACE_THREADS_SHOWN : more === 0) return null;
-    return (
-      <button className={styles.more} aria-expanded={open} data-action={open ? "space-threads-less" : "space-threads-more"} onClick={() => expandSpace(dir, !open)}>
-        {open ? l10n.spaceThreadsLess : l10n.spaceThreadsMore(more)}
-      </button>
-    );
-  };
   const threadCount = here ? here.rows.filter((row) => row.kind === "thread").length : 0;
   // A thread row with its sub-threads under it; [dir] as threadRow takes it.
   const rowWithSubs = (row: MateThread, dir?: string) => (
@@ -716,7 +652,7 @@ export function Sidebar() {
       </GroupFold>
     );
   };
-  // New group's name, typed where its bar will stand: under the groups there are, else at the top of the threads.
+  // New section's name, typed where its bar will stand: under the groups there are, else at the top of the threads.
   const nameField = (dir: string) =>
     naming === dir && (
       <GroupNameField
@@ -752,13 +688,7 @@ export function Sidebar() {
       {threadsError && <Note>{threadsError}</Note>}
       {threadCount === 0 && !threadsError && <div className={styles.noThreads}>{l10n.spaceNoThreads}</div>}
       {groupedHead(here.space.workspaceDir, hereLaid)}
-      {shown.map((row) => (
-        <Fragment key={row.thread.id}>
-          {threadRow(row)}
-          <SubThreads parent={row.thread.id} subs={row.subs} />
-        </Fragment>
-      ))}
-      {moreLine(here.space.workspaceDir, hereMore, hereLoose.length)}
+      {hereLoose.map((row) => rowWithSubs(row))}
     </div>
   );
   // A thread that can be archived is being dragged: the Archive's bar shows to take it.
@@ -773,7 +703,7 @@ export function Sidebar() {
         <PluginNavRows space={section.space.name} spaceDir={section.space.workspaceDir} />
       </div>
       {teamOf(section)}
-      {threadsFold(section, body)}
+      {body}
     </section>
   );
   const railSpaces = sections.map(({ space, rows }) => ({
@@ -784,9 +714,31 @@ export function Sidebar() {
   }));
 
   return (
+    <NewSection value={newSection}>
     <Panel as="aside" className={styles.sidebar} data-density={density}>
       <SidebarTop />
-      <div className={styles.columns}>
+      <div
+        className={styles.columns}
+        onContextMenu={(e) => {
+          const at = e.target as HTMLElement;
+          // Not a row's own menu, a text field's, or a dialog's or open menu's, which bubble here from outside.
+          if (!here || e.defaultPrevented || !e.currentTarget.contains(at) || at.closest("input, textarea")) return;
+          e.preventDefault();
+          setMenuAt({ x: e.clientX, y: e.clientY });
+        }}
+      >
+        {menuAt && here && (
+          <ContextMenu at={menuAt} onClose={() => setMenuAt(null)} data-panel="list-menu">
+            <MenuItem icon={<SquarePen size={14} />} data-action="list-new-thread" onClick={() => startNew(here.space.workspaceDir)}>
+              {l10n.spaceMenu.newThread}
+            </MenuItem>
+            {newSection && (
+              <MenuItem icon={<LayoutList size={14} />} data-action="new-section" onClick={newSection}>
+                {l10n.threadGroup.newSection}
+              </MenuItem>
+            )}
+          </ContextMenu>
+        )}
         <SpaceRail
           spaces={railSpaces}
           current={onScreenDir}
@@ -872,6 +824,7 @@ export function Sidebar() {
         </div>
       </div>
     </Panel>
+    </NewSection>
   );
 }
 

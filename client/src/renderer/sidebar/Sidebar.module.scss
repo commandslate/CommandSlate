@@ -113,26 +113,12 @@
   color: var(--cs-text-tertiary);
 }
 
-/* Under a space's threads: how many more there are, which opens its list out; quiet, at the rows' text inset. */
-.more {
+/* A hairline under the bots, so the space's own threads after them don't read as theirs. */
+.team:has(+ .spaceBody [data-thread])::after {
+  content: "";
   display: block;
-  width: calc(100% - 2 * var(--cs-row-inset, 6px));
-  margin: 2px var(--cs-row-inset, 6px) 0;
-  padding: 4px var(--cs-space-md) 4px 10px;
-  border-radius: var(--cs-radius-md);
-  font-size: var(--cs-text-small);
-  color: var(--cs-text-tertiary);
-  text-align: left;
-
-  &:hover {
-    background: var(--cs-hover);
-    color: var(--cs-text-primary);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
-  }
+  margin: 0 var(--cs-row-inset, 6px);
+  border-top: 1px solid var(--cs-border);
 }
 
 /* A space's head stays at the scroll's top while its rows pass under it, on
@@ -157,18 +143,14 @@
 }
 
 /* The open space's rows, full width as the Thread rows settings lay them out. */
-/* In by the fold bars' label inset (TeamFold's .bar, 10px), so a thread's card starts where a bot's face and the bars' names do. */
 .spaceBody {
-  padding: var(--cs-space-xs) 0 0 10px;
+  padding-top: var(--cs-space-xs);
 }
-
 
 /* A teammate with its threads, one block to drag by. A teammate dragged over
    it draws a 2px accent line where it would land, on the rows' inset. */
-/* In as a space's threads are (.spaceBody), so bots and threads share a left edge. */
 .mateSlot {
   position: relative;
-  padding-left: 10px;
 
   &[data-drop]::after {
     content: "";

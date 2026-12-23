@@ -57,8 +57,8 @@ export const rowUnits = (row: MateThread): AttemptRow[] => [...(row.attempts ?? 
  * where the first of them stood: the task's state is the loudest of its
  * attempts' (needs you, then working), and its roll-up counts every attempt
  * past the one its state stands for, with their sub-threads, so a task
- * counts in the list, its waits and the "show more" cap as one row that
- * holds every attempt's news. The attempts keep the order they were started
+ * counts in the list and its waits as one row that holds every attempt's
+ * news. The attempts keep the order they were started
  * in. A task with one attempt left open is drawn as an ordinary row. A task
  * asked for in a thread that has a row here goes into that row (`asked`).
  */
@@ -227,20 +227,6 @@ export function threadsByMate(rows: SpaceRow[]): Map<string, MateThread[]> {
 export function mateShown(rows: MateThread[], cap: number, folded = false): { shown: MateThread[]; more: number } {
   const shown = rows.filter((row, at) => (!folded && at < cap) || waits(row));
   return { shown, more: folded ? 0 : rows.length - shown.length };
-}
-
-/** How many of a space's top-level threads show under its head until its list is opened out. */
-export const SPACE_THREADS_SHOWN = 5;
-
-/**
- * Which of a space's thread [rows] show under its head: the first [cap] in
- * the list's order, then any past it that is pinned, waits on the operator
- * (or has a sub-thread that does), is on a turn, or is [current], so the cap
- * never hides one of those. Each brings its whole subtree.
- */
-export function spaceShown(rows: MateThread[], cap: number, current?: string): { shown: MateThread[]; more: number } {
-  const shown = rows.filter((row, at) => at < cap || row.thread.pinned || waits(row) || row.state === "working" || row.rollup.working > 0 || rowUnits(row).some((a) => a.thread.id === current));
-  return { shown, more: rows.length - shown.length };
 }
 
 /**

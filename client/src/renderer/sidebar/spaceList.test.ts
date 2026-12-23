@@ -12,7 +12,6 @@ import {
   rowId,
   rowThreadIds,
   spaceRows,
-  spaceShown,
   spacesInOrder,
   threadsByMate,
   waitingCount,
@@ -162,21 +161,6 @@ test("past the cap, a bot's thread that waits on you still shows", () => {
   );
   const mine = threadsByMate(rows).get("juno")!;
   assert.deepEqual(mateShown(mine, 3), { shown: mine, more: 0 });
-});
-
-test("a space shows its first threads, and past the cap only the pinned, waiting, working and open ones", () => {
-  const states: Record<string, ThreadState> = { waits: "needsYou", runs: "working" };
-  const recent = ["r1", "r2", "r3", "r4"].map((id, at) => thread(id, { lastActiveAt: `2026-0${9 - at}-01` }));
-  const rows = spaceRows([thread("pinned", { pinned: true }), thread("waits"), thread("runs"), ...recent, thread("open", { lastActiveAt: "2026-01-01" })], [], (t) => states[t.id] ?? "recent").filter(
-    (row): row is MateThread => row.kind === "thread",
-  );
-  const { shown, more } = spaceShown(rows, 4, "open");
-  assert.deepEqual(
-    shown.map((r) => r.thread.id),
-    ["runs", "pinned", "waits", "r1", "open"],
-  );
-  assert.equal(more, 3);
-  assert.deepEqual(spaceShown(rows, Infinity), { shown: rows, more: 0 });
 });
 
 test("the filters keep needs-you, working and pinned threads, and leave teammates out of them", () => {

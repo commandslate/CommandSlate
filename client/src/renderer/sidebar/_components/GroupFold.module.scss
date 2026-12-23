@@ -31,7 +31,7 @@
   }
 }
 
-/* A 24px bar, as quiet as the Threads and Bots bars, the chevron leading so it reads as a heading over its rows. */
+/* A 24px bar, as quiet as the Bots bar, the chevron leading so it reads as a heading over its rows. */
 .bar {
   @include row;
   width: calc(100% - 2 * var(--cs-row-inset, 6px));

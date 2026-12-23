@@ -5,7 +5,7 @@ import { Archive, ArchiveRestore, BrushCleaning, CirclePause, CornerUpLeft, Exte
 
 import type { ThreadRecord } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import {
   archiveThread,
@@ -27,6 +27,7 @@ import {
   viewThreadChanges,
 } from "../../store.ts";
 import { MoveItems } from "../../thread/_components/MoveItems.tsx";
+import { NewSection } from "../newSection.ts";
 import { MoveToProject } from "./MoveToProject.tsx";
 import { ContextMenu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import { threadTarget, usePluginMenuItems } from "../../plugins/_components/PluginMenuItems.tsx";
@@ -53,6 +54,7 @@ export function ThreadMenu(props: {
 }) {
   const { thread, workspaceDir } = props;
   const onScreen = props.onScreen ?? true;
+  const newSection = useContext(NewSection);
   // Each item asks the engine the thread runs on: a remote thread's host, which may be older or newer than this one.
   const canMergeBack = useStore((s) => capsOf(s, thread.id).includes("side1")) && !!thread.forkedFrom && !!props.onMergeBack;
   const canPin = useStore((s) => capsOf(s, thread.id).includes("thr2"));
@@ -172,6 +174,11 @@ export function ThreadMenu(props: {
         </MenuItem>
       )}
       <MenuSeparator />
+      {newSection && (
+        <MenuItem icon={<LayoutList size={ICON} />} data-action="new-section" onClick={newSection}>
+          {l10n.threadGroup.newSection}
+        </MenuItem>
+      )}
       {/* How every row is laid out, not this thread's alone: Settings > Sidebar > Thread rows. */}
       <MenuItem icon={<LayoutList size={ICON} />} data-action="edit-row-layout" onClick={() => showSettings(true, "sidebar#threadRows")}>
         {l10n.threadEditRowLayout}

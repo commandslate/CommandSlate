@@ -237,11 +237,7 @@ test("website stills", async () => {
     };
     /** Opens a top-level thread from the sidebar. */
     const open = async (id: string) => {
-      const row = page.locator(`[data-thread="${id}"]:not([data-sub-thread])`).filter({ visible: true }).first();
-      // A space shows its first few threads and folds the rest under "Show N more threads".
-      const more = page.locator("[data-action=space-threads-more]").filter({ visible: true });
-      if (!(await row.isVisible()) && (await more.count())) await more.first().click();
-      await row.click();
+      await page.locator(`[data-thread="${id}"]:not([data-sub-thread])`).filter({ visible: true }).first().click();
       await page.waitForTimeout(1_500);
     };
     /** Until the open thread has answered with its closing table and stayed quiet a while: a turn can end and the next start on a report. */

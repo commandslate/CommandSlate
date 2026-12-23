@@ -326,7 +326,7 @@ export const BothThemes: Story = { parameters: { layout: "fullscreen" }, globals
 /* The operator's own thread groups (tgrp1). */
 
 /** Every group story starts with no group folded, whatever another story kept. */
-const groupsOpen: Decorator = (Story) => (localStorage.removeItem("cs.threadGroupsFolded"), localStorage.removeItem("cs.threadsFolded"), Story());
+const groupsOpen: Decorator = (Story) => (localStorage.removeItem("cs.threadGroupsFolded"), Story());
 
 /** Acme with [groups] on an engine that keeps them, its writes answered in memory. */
 const withGroups = (groups: typeof SAMPLE_GROUPS) =>
@@ -341,12 +341,12 @@ const looseRows = (canvas: HTMLElement) =>
 /** The thread ids group [id] draws, in order. */
 const groupRows = (canvas: HTMLElement, id: string) => [...canvas.querySelectorAll(`[data-thread-group="${id}"] [data-thread]`)].map((r) => r.getAttribute("data-thread"));
 
-/** Opens the Threads bar's right-click menu in the space on screen. */
-async function threadsMenu(canvas: HTMLElement): Promise<HTMLElement> {
-  const bar = canvas.querySelector<HTMLElement>('[data-space-top] [data-action="threads-fold"]')!;
-  const box = bar.getBoundingClientRect();
-  fireEvent.contextMenu(bar, { clientX: box.left + 20, clientY: box.top + 10 });
-  return waitFor(() => document.querySelector<HTMLElement>('[data-panel="threads-fold-menu"]') ?? Promise.reject(new Error("no menu")));
+/** Opens the right-click menu of the space on screen, from its head. */
+async function spaceMenu(canvas: HTMLElement): Promise<HTMLElement> {
+  const head = canvas.querySelector<HTMLElement>("[data-space-top] [data-space]")!;
+  const box = head.getBoundingClientRect();
+  fireEvent.contextMenu(head, { clientX: box.left + 20, clientY: box.top + 10 });
+  return waitFor(() => document.querySelector<HTMLElement>('[data-panel="space-menu"]') ?? Promise.reject(new Error("no menu")));
 }
 
 /** Drags thread [id]'s row in the space on screen and lets it go on [target], as a pointer would. */
@@ -366,22 +366,22 @@ async function dragThread(canvas: HTMLElement, id: string, target: () => Element
 
 /**
  * An engine that keeps groups, with none made yet: the list is drawn exactly
- * as without them. The only new thing is New group, under New thread in the
- * Threads bar's right-click and the space's menu.
+ * as without them. The only new thing is New section, under New thread in the
+ * space's menu and in every right-click in the list.
  */
 export const GroupsNoneYet: Story = {
   decorators: [groupsOpen],
   parameters: withGroups([]),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector("[data-thread-groups], [data-thread-group], [data-group-naming]")).toBeNull();
-    const menu = await threadsMenu(canvasElement);
+    const menu = await spaceMenu(canvasElement);
     const actions = [...menu.querySelectorAll("[data-action]")].map((i) => i.getAttribute("data-action"));
-    await expect(actions.slice(0, 2)).toEqual(["threads-new-thread", "threads-new-group"]);
+    await expect(actions.slice(1, 3)).toEqual(["space-new-thread", "space-new-group"]);
   },
 };
 
 /**
- * New group from the Threads bar: a name field where the group's bar will
+ * New section from the space's menu: a name field where the group's bar will
  * stand. Escape cancels; "Upcoming" and Enter makes the group, empty, open
  * and saying how a thread gets in.
  */
@@ -390,16 +390,36 @@ export const GroupsNewGroup: Story = {
   parameters: withGroups([]),
   play: async ({ canvasElement }) => {
     const field = () => canvasElement.querySelector<HTMLInputElement>('[data-field="thread-group-name"]');
-    await userEvent.click((await threadsMenu(canvasElement)).querySelector<HTMLElement>('[data-action="threads-new-group"]')!);
+    await userEvent.click((await spaceMenu(canvasElement)).querySelector<HTMLElement>('[data-action="space-new-group"]')!);
     await waitFor(() => expect(field()).toHaveFocus());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(field()).toBeNull());
-    await userEvent.click((await threadsMenu(canvasElement)).querySelector<HTMLElement>('[data-action="threads-new-group"]')!);
+    await userEvent.click((await spaceMenu(canvasElement)).querySelector<HTMLElement>('[data-action="space-new-group"]')!);
     await waitFor(() => expect(field()).toHaveFocus());
     await userEvent.keyboard("Upcoming{Enter}");
     const made = await waitFor(() => canvasElement.querySelector('[data-group-name="Upcoming"]') ?? Promise.reject(new Error("no group")));
     await expect(made.getAttribute("data-group-fold")).toBe("open");
     await expect(made.textContent).toContain(l10n.threadGroup.empty);
+  },
+};
+
+/** A right-click offers New section wherever it lands: on a thread, a bot, a section's bar, the Bots bar and the empty list. */
+export const NewSectionAnywhere: Story = {
+  decorators: [groupsOpen],
+  parameters: withGroups(SAMPLE_GROUPS),
+  play: async ({ canvasElement }) => {
+    const places = ['[data-space-top] [data-thread="t-shared-types"]', "[data-teammate]", '[data-action="thread-group-fold"]', '[data-action="team-fold"]', '[data-zone="list"]'];
+    for (const place of places) {
+      const target = canvasElement.querySelector<HTMLElement>(place)!;
+      const box = target.getBoundingClientRect();
+      fireEvent.contextMenu(target, { clientX: box.left + 20, clientY: box.top + 10 });
+      const item = await waitFor(() => document.querySelector<HTMLElement>('[data-action="new-section"]') ?? Promise.reject(new Error(`no New section on ${place}`)));
+      await expect(document.querySelectorAll('[data-action="new-section"]')).toHaveLength(1);
+      await userEvent.click(item);
+      await waitFor(() => expect(canvasElement.querySelector('[data-field="thread-group-name"]')).toHaveFocus());
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(canvasElement.querySelector("[data-group-naming]")).toBeNull());
+    }
   },
 };
 

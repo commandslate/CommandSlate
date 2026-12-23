@@ -28,8 +28,7 @@ export function groupOf(groups: readonly ThreadGroup[], threadId: string): Threa
  * [rows] (a space's own top-level thread rows, in the list's order; a
  * teammate's are never among them, so they are never grouped) laid out with
  * [groups]: the ungrouped pinned rows stay on top, then each group with its
- * rows in the list's order, then the ungrouped rest, which alone the "show
- * more" cap applies to. Sub-threads ride under their row, so they go with it.
+ * rows in the list's order, then the ungrouped rest. Sub-threads ride under their row, so they go with it.
  * A group id naming no row here is drawn empty. None for no groups: the list
  * is drawn as it always was.
  */

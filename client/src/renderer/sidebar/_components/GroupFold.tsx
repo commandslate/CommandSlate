@@ -1,16 +1,18 @@
-// One of the operator's own groups in a space's thread list (tgrp1), such as
-// "Upcoming" or "Current": a quiet bar like the Threads and Bots folds with
+// One of the operator's own groups in a space's thread list (tgrp1), a
+// "section" on screen, such as "Upcoming" or "Current": a quiet bar like the Bots fold with
 // its name, how many threads it holds, the chevron, and folded, what of them
 // works and what waits on the operator. Open, its rows under it. A thread
 // dragged onto it moves into it (the whole fold lights); its bar is dragged to
 // reorder the groups. A right-click on the bar offers New thread (made in the
-// group), Rename, Move up, Move down, Archive all threads and Delete group.
-import { Archive, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, SquarePen, Trash2 } from "lucide-react";
-import { useState, type DragEvent, type ReactNode } from "react";
+// group), New section, Rename, Move up, Move down, Archive all threads and
+// Delete section.
+import { Archive, ArrowDown, ArrowUp, ChevronDown, ChevronRight, LayoutList, Pencil, SquarePen, Trash2 } from "lucide-react";
+import { useContext, useState, type DragEvent, type ReactNode } from "react";
 
 import type { ThreadGroup } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
 import { ContextMenu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
+import { NewSection } from "../newSection.ts";
 import { DropZone } from "./DropZone.tsx";
 import { GroupNameField } from "./GroupNameField.tsx";
 import styles from "./GroupFold.module.scss";
@@ -50,6 +52,7 @@ export function GroupFold(props: {
   const { group } = props;
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const newSection = useContext(NewSection);
   const words = l10n.threadGroup;
   const drag = props.threadDrag;
   return (
@@ -102,6 +105,11 @@ export function GroupFold(props: {
               <MenuItem icon={<SquarePen size={14} />} data-action="thread-group-new-thread" onClick={() => (setMenuAt(null), props.onNewThread())}>
                 {words.newThread}
               </MenuItem>
+              {newSection && (
+                <MenuItem icon={<LayoutList size={14} />} data-action="new-section" onClick={() => (setMenuAt(null), newSection())}>
+                  {words.newSection}
+                </MenuItem>
+              )}
               <MenuSeparator />
               <MenuItem icon={<Pencil size={14} />} data-action="rename-thread-group" onClick={() => (setMenuAt(null), setRenaming(true))}>
                 {words.rename}

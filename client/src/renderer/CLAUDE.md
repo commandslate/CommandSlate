@@ -42,7 +42,7 @@ Stories sit beside their component as `*.stories.tsx`.
 - `sidebar/`: the thread list, its rows, multi-select and drag-out. The
   operator's own thread groups in a space's list (`tgrp1`) are laid out by
   `listGroups.ts` (pinned, then the groups in order, then the ungrouped
-  threads, which alone the "show more" cap counts) and drawn by
+  threads) and drawn by
   `_components/GroupFold.tsx`; with no group made, the list is drawn
   exactly as without them. A thread whose agent watches background work
   between turns (watch1) is working: the store reads every `threadList`

@@ -1,5 +1,5 @@
-import { BrushCleaning, ExternalLink, MessageSquare, Pencil, Square, Trash2, Undo2 } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { BrushCleaning, ExternalLink, LayoutList, MessageSquare, Pencil, Square, Trash2, Undo2 } from "lucide-react";
+import { useContext, useState, type CSSProperties } from "react";
 
 import type { Teammate } from "../../engine/wire.ts";
 import { l10n } from "../l10n.ts";
@@ -15,6 +15,7 @@ import { cx } from "../ui/cx.ts";
 import { Dot, type DotState } from "../ui/Dot.tsx";
 import { ContextMenu, MenuItem, MenuSeparator } from "../ui/Menu.tsx";
 import { usePluginMenuItems } from "../plugins/_components/PluginMenuItems.tsx";
+import { NewSection } from "./newSection.ts";
 import { mateWaits } from "./rowStatus.ts";
 import { useDragOut } from "./useDragOut.ts";
 import styles from "./TeammateRow.module.scss";
@@ -45,6 +46,7 @@ export function TeammateRow(props: {
   const popped = useStore((s) => teammatePopped(s, mate.id));
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [removing, setRemoving] = useState(false);
+  const newSection = useContext(NewSection);
   const pluginItems = usePluginMenuItems("teammate", menuAt ? { kind: "teammate", id: mate.id, name: mate.name } : null);
   const canWrite = useStore((s) => s.status?.capabilities?.includes("teamw1") ?? false);
   const dragOut = useDragOut({ teammate: mate.id });
@@ -145,6 +147,11 @@ export function TeammateRow(props: {
               onClick={props.closeIdle.run}
             >
               {l10n.spaceMenu.closeIdle(props.closeIdle.count)}
+            </MenuItem>
+          )}
+          {newSection && (
+            <MenuItem icon={<LayoutList size={ICON} />} data-action="new-section" onClick={newSection}>
+              {l10n.threadGroup.newSection}
             </MenuItem>
           )}
           {canWrite && (
