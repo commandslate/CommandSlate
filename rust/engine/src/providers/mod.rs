@@ -18,9 +18,10 @@ pub mod antigravity;
 mod claude;
 mod codex;
 mod grok;
+mod slate;
 
 /// Every provider, in the order a picker lists them.
-pub const ALL: [&Provider; 4] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY];
+pub const ALL: [&Provider; 5] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY, &slate::SLATE];
 
 /// [ALL]'s ids, in the same order.
 pub const IDS: [&str; ALL.len()] = {
@@ -106,8 +107,8 @@ pub struct Provider {
     pub turns: Turns,
     /// What Send now does mid-turn.
     pub steer: Steer,
-    /// In picker order.
-    pub models: &'static [Model],
+    /// In picker order. Read through [Provider::models]: Slate's are not known here.
+    models: &'static [Model],
     /// Reasoning levels, lowest first; empty when the harness has none.
     pub efforts: &'static [&'static str],
     /// The model it starts on unasked. The list's first is the flagship,
@@ -121,10 +122,20 @@ pub struct Provider {
 }
 
 impl Provider {
+    /// Its models, in picker order.
+    pub fn models(&self) -> &'static [Model] {
+        if self.id == slate::SLATE.id {
+            slate::models()
+        } else {
+            self.models
+        }
+    }
+
     /// The everyday model when listed, else the
     /// first that is not a flagship, else the first.
     pub fn default_model(&self) -> Option<&'static str> {
-        let listed = |id: &&str| self.models.iter().any(|m| m.id == *id);
+        let models = self.models();
+        let listed = |id: &&str| models.iter().any(|m| m.id == *id);
         if let Some(everyday) = self.everyday.filter(listed) {
             return Some(everyday);
         }
@@ -132,7 +143,7 @@ impl Provider {
             let lower = id.to_lowercase();
             self.flagships.iter().any(|f| lower.contains(f))
         };
-        self.models.iter().find(|m| !flagship(m.id)).or(self.models.first()).map(|m| m.id)
+        models.iter().find(|m| !flagship(m.id)).or(models.first()).map(|m| m.id)
     }
 
     /// Medium when offered, else the lowest.
@@ -153,7 +164,7 @@ impl Provider {
     /// As the wire's `Provider`.
     pub fn describe(&self) -> Value {
         let models: Vec<Value> = self
-            .models
+            .models()
             .iter()
             .map(|m| {
                 let mut model = Map::new();
@@ -381,7 +392,7 @@ mod tests {
         assert_eq!(get("antigravity").unwrap().default_model(), Some("gemini-4-hydrogen"));
         assert_eq!(get("claude").unwrap().default_effort(), Some("medium"));
         assert_eq!(get("antigravity").unwrap().default_effort(), Some("medium"));
-        assert_eq!(IDS, ["claude", "codex", "grok", "antigravity"]);
+        assert_eq!(IDS, ["claude", "codex", "grok", "antigravity", "slate"]);
     }
 
     #[test]

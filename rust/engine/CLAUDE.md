@@ -975,9 +975,11 @@ over a protocol, never through FFI.
   run's `permissions.json`. The engine never asks the OS; the client with a
   window does and reports the outcome.
 - `prov1` (`src/providers/`): the harnesses as data, one file each
-  (`claude.rs`, `codex.rs`, `grok.rs`): id, name, CLI, how its chat takes a
-  turn, its models, reasoning levels, defaults and extra, as `ModelCatalog`
-  and `ModelChoice` hold them. **Adding a provider is a new file with a
+  (`claude.rs`, `codex.rs`, `grok.rs`, `antigravity.rs`, `slate.rs`): id,
+  name, CLI, how its chat takes a turn, its models, reasoning levels, defaults
+  and extra, as `ModelCatalog` and `ModelChoice` hold them. Slate is our own
+  agent (the `slate` CLI, on any OpenAI-compatible model): it speaks Claude
+  Code's stream-json, and `Provider::models()` asks `slate models` for its list. **Adding a provider is a new file with a
   `Provider` const and its line in `providers::ALL`**; `CHAT_PROVIDERS`, the
   stdin-turn check and the replies all read that list. `providers` describes
   them (with whether the CLI is installed); `threadTuning` and

@@ -53,7 +53,8 @@ fn engine_notice(line: &str) -> Option<Vec<ChatEvent>> {
 
 fn harness_parser(provider: &str) -> Option<ChatLineParser> {
     match provider {
-        "claude" => {
+        // Slate speaks Claude Code's stream-json.
+        "claude" | "slate" => {
             let mut tasks = claude::TaskTracker::new();
             Some(Box::new(move |l| claude::parse_line(l, Some(&mut tasks))))
         }

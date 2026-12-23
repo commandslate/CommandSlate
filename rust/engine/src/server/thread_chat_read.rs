@@ -388,7 +388,7 @@ impl Engine {
         if let Some(rewind) = rewind {
             reply["rewind"] = rewind.to_json();
         }
-        if matches!(target.provider.as_str(), "claude" | "antigravity") {
+        if matches!(target.provider.as_str(), "claude" | "antigravity" | "slate") {
             // What a probe read ahead of an Antigravity chat's turn stands until that turn reports.
             let probed = self.probed_commands(target);
             let commands = probed.as_deref().unwrap_or(cache.slash_commands());

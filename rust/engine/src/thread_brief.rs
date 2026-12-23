@@ -298,6 +298,10 @@ fn sub_agent_rule(input: &Input, per_repo: bool) -> String {
     if matches!(input.coordination, Some(Coordination::Coordinator { .. })) {
         return render("chat-only/sub_agent_rule_coordinator", &[]);
     }
+    // Slate has no sub-agents to start.
+    if input.provider_id == "slate" {
+        return render("chat-only/sub_agent_rule_none", &[]);
+    }
     if per_repo {
         let hint = match input.provider_id.as_str() {
             "codex" => render("repo-sub-agents/spawn_hint_codex", &[]),

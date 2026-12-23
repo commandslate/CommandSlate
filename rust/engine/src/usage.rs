@@ -121,6 +121,8 @@ fn cli_home(variable: &str, folder: &str) -> Option<PathBuf> {
 fn signed_in(provider: &str, account: &Account) -> bool {
     match provider {
         "codex" | "grok" => account.home.as_ref().is_some_and(|h| h.join("auth.json").is_file()),
+        // Its models are the operator's own: no plan, no limits.
+        "slate" => false,
         _ => true,
     }
 }

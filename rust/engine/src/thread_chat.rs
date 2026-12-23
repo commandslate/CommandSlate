@@ -906,8 +906,10 @@ pub fn launch(
     wired: &Wired,
 ) -> Result<Launch, String> {
     let hide_attribution = prefs.hide_attribution;
-    let (provider, claude) = installed(&target.provider)?;
-    let executable = claude_executable(claude, prefs)?;
+    let (provider, own_cli) = installed(&target.provider)?;
+    // Slate takes the same arguments; the operator's Claude Code settings are not its.
+    let claude = provider.id == "claude";
+    let executable = if claude { claude_executable(own_cli, prefs)? } else { own_cli };
     fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
     // Where it works, as the brief and the other providers say: a thread with no project in its scratch folder.
     let own = own_directory(workspace_dir, target);
@@ -934,7 +936,7 @@ pub fn launch(
     if let Some((pointer, _)) = &wired.brief {
         args.extend(["--append-system-prompt".into(), pointer.clone()]);
     }
-    let mut env = prefs.env();
+    let mut env = if claude { prefs.env() } else { Vec::new() };
     if wired.server.is_some() || !wired.own.is_empty() {
         let config = crate::chat_mcp::claude_config(target, wired.server.as_ref(), &wired.own)?;
         args.extend(["--mcp-config".into(), config]);
@@ -949,10 +951,10 @@ pub fn launch(
         args.extend(["--settings".into(), settings]);
     }
     let session = stored_session(workspace_dir, target);
-    if let Some(session) = &session {
+    if let Some(session) = session.as_ref().filter(|_| claude) {
         carry_claude_session(data_root, &target.thread_dir, &own, session);
     }
-    let account = crate::harness_account_hub::launch_account(data_root, "claude", workspace_dir, &target.thread_id, session.as_deref());
+    let account = crate::harness_account_hub::launch_account(data_root, provider.id, workspace_dir, &target.thread_id, session.as_deref());
     env.extend(account.env);
     // A conversation no account home has any more starts anew, unannounced.
     if let Some(session) = account.resume {
@@ -1312,10 +1314,10 @@ fn alarming(provider: &str, line: &str) -> bool {
     })
 }
 
-/// Whether [line] is Claude's error `result` for a `--resume` of a
+/// Whether [line] is Claude's or Slate's error `result` for a `--resume` of a
 /// conversation it no longer has ("No conversation found with session ID").
 fn lost_conversation(provider: &str, line: &str) -> bool {
-    if provider != "claude" || !line.contains("is_error") {
+    if !matches!(provider, "claude" | "slate") || !line.contains("is_error") {
         return false;
     }
     let Ok(parsed) = serde_json::from_str::<Value>(line) else {
@@ -1863,7 +1865,8 @@ mod tests {
     fn a_resume_of_a_gone_conversation_is_recognised_and_nothing_else() {
         let gone = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found with session ID: 0000-dead"],"session_id":"0000-dead"}"#;
         assert!(lost_conversation("claude", gone));
-        assert!(!lost_conversation("codex", gone), "Claude's wording only");
+        assert!(lost_conversation("slate", gone), "Slate words it as Claude does");
+        assert!(!lost_conversation("codex", gone), "their wording only");
         let other = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["Overloaded"]}"#;
         assert!(!lost_conversation("claude", other));
         let fine = r#"{"type":"result","subtype":"success","is_error":false,"result":"No conversation found with session ID: x"}"#;
