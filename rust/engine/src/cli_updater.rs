@@ -286,6 +286,9 @@ fn run(exe: &Path, args: &[&str], timeout: Duration) -> Run {
     Run { exit_code, output, timed_out, start_error }
 }
 
+/// The CLIs with an update command of their own. Slate has none.
+const UPDATED: [&str; 4] = ["claude", "codex", "grok", "antigravity"];
+
 /// The update phases' wire names.
 #[derive(Clone, Debug, Default)]
 pub struct Status {
@@ -527,7 +530,7 @@ impl Updater {
     /// The `cliUpdates` reply.
     pub fn reply(&self) -> Value {
         let statuses = self.statuses.locked();
-        let list: Vec<Value> = crate::providers::IDS.iter().map(|id| statuses.get(*id).cloned().unwrap_or_default().json(id)).collect();
+        let list: Vec<Value> = UPDATED.iter().map(|id| statuses.get(*id).cloned().unwrap_or_default().json(id)).collect();
         json!({
             "type": "cliUpdates",
             "enabled": self.enabled(),
@@ -556,8 +559,7 @@ impl Updater {
             return;
         }
         let now = now_ms();
-        let due: Vec<&str> =
-            crate::providers::IDS.iter().copied().filter(|id| self.schedule.locked().get(*id).is_none_or(|due| due.next_ms <= now)).collect();
+        let due: Vec<&str> = UPDATED.iter().copied().filter(|id| self.schedule.locked().get(*id).is_none_or(|due| due.next_ms <= now)).collect();
         std::thread::scope(|scope| {
             for id in due {
                 scope.spawn(move || self.check_and_update(id, false));
@@ -567,7 +569,7 @@ impl Updater {
 
     /// "Update now": checks and updates [id], waiting for its chats to go idle.
     pub fn update_now(self: &Arc<Self>, id: &str) {
-        if !crate::providers::IDS.contains(&id) {
+        if !UPDATED.contains(&id) {
             return;
         }
         let (me, id) = (self.clone(), id.to_string());

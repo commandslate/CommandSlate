@@ -21,6 +21,9 @@ export function branchLine(thread: ThreadRecord): string {
   return branches.length === 1 ? branches[0]! : l10n.rowRepoMore(branches[0]!, branches.length - 1);
 }
 
+/** Whether [thread] is a new thread to the list: open, with no branch cut yet. It leads the list, on one line. */
+export const isNewThread = (thread: ThreadRecord): boolean => !thread.archivedAt && branchLine(thread) === "";
+
 /** A repo's own colour for its dot: the same folder is the same colour in every row. */
 export function repoHue(folder: string): string {
   let hash = 0;

@@ -57,6 +57,8 @@ const DEFAULTS = {
   worktreesLayout: "comfortable",
   hideClaudeAttribution: true,
   loadClaudeAiConnectors: false,
+  /** Claude chats, threads' and teammates', start through the `slate-agent` CLI. */
+  slateAgent: false,
   sessionDaemon: true,
   autoSuspend: true,
   autoSuspendGraceMinutes: AUTO_SUSPEND_GRACE_DEFAULT,

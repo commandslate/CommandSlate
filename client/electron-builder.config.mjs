@@ -52,6 +52,9 @@ export default {
   extraResources: [
     // main.ts's engineExecutable, which also serves the agents' tools.
     { from: "resources/cs-engine", to: "cs-engine" },
+    // Our own agents, beside the engine that starts them (rust/slate).
+    { from: "resources/slate", to: "slate" },
+    { from: "resources/slate-agent", to: "slate-agent" },
     // Read-aloud's sidecar and dictation's runtime (main/voice/paths.ts).
     { from: "resources/kokoro", to: "kokoro" },
     { from: "resources/whisper", to: "whisper" },

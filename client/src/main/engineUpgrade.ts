@@ -22,7 +22,7 @@
 // feed's, and an engine or bundle without one is upgraded as above.
 import { execFile, execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type { EngineUpdate } from "../shared/bridge.ts";
 
@@ -112,12 +112,15 @@ const safe = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, "_");
  */
 export const engineFolder = (version: string, buildId: string | null) => (buildId ? `build-${safe(buildId)}` : safe(version));
 
+/** Our own agents' programs, which the engine looks for beside itself. */
+const SHIPPED_AGENTS = ["slate", "slate-agent"];
+
 /** Where the engine of [folder] ([engineFolder]) is kept in [dataDir]. */
 export const engineHome = (dataDir: string, folder: string) => join(dataDir, "engine", folder);
 
 /**
  * The engine to run: [bundled] itself, or in an AppImage a copy in the data
- * root, which outlives the AppImage's mount (the agents' tool server and its
+ * root with the agents shipped beside it ([SHIPPED_AGENTS]), which outlives the AppImage's mount (the agents' tool server and its
  * hooks are this same file). [bundled] when the copy cannot be made.
  * [folder] is [engineFolder]'s.
  */
@@ -126,15 +129,17 @@ export function stableEngine(bundled: string, dataDir: string, folder: string, e
   const home = engineHome(dataDir, folder);
   try {
     mkdirSync(home, { recursive: true });
-    const to = join(home, basename(bundled));
-    if (!existsSync(to) || statSync(to).size !== statSync(bundled).size) {
-      // Copied whole under another name first: a half-written engine is never run.
+    const agents = SHIPPED_AGENTS.map((name) => join(dirname(bundled), name)).filter((path) => existsSync(path));
+    for (const from of [...agents, bundled]) {
+      const to = join(home, basename(from));
+      if (existsSync(to) && statSync(to).size === statSync(from).size) continue;
+      // Copied whole under another name first: a half-written program is never run.
       const part = `${to}.part`;
-      copyFileSync(bundled, part);
+      copyFileSync(from, part);
       chmodSync(part, 0o755);
       renameSync(part, to);
     }
-    return to;
+    return join(home, basename(bundled));
   } catch (e) {
     console.warn(`[engine] could not copy the engine out of the AppImage: ${(e as Error).message}`);
     return bundled;

@@ -1,13 +1,14 @@
 // The space rail: the sidebar's left edge, a column of tiles that says which
 // space the list beside it shows. Threads (no project) comes first, then every
-// space in the operator's order, then New project. A tall pill marks the one
+// space in the operator's order, then New project, with Settings at the foot, under the update arrow while an update waits. A tall pill marks the one
 // on screen; each shows its working light and, unless it is on screen, what waits on the
 // operator there. A right-click gives a space's menu, a drag reorders the
 // spaces, and a thread let go on a tile moves there.
-import { MessageSquare, Plus } from "lucide-react";
+import { MessageSquare, Plus, Settings } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import { l10n } from "../../l10n.ts";
+import { UpdateArrow } from "../../shell/_components/UpdateArrow.tsx";
 import type { Workspace } from "../../store.ts";
 import { Dot } from "../../ui/Dot.tsx";
 import { WorkspaceTile } from "../../workspaces/_components/WorkspaceTile.tsx";
@@ -33,6 +34,7 @@ export function SpaceRail(props: {
   /** [moved] let go just before [target], or just after it. */
   onReorder: (moved: string, target: string, after: boolean) => void;
   onNew: () => void;
+  onSettings: () => void;
   /** The thread being dragged, why it cannot move, and what moves it to the tile at [to]; no [to] is Threads. */
   moving: MoveDrag | null;
   refusal: string | null;
@@ -121,6 +123,12 @@ export function SpaceRail(props: {
             <Plus size={20} />
           </button>
         </div>
+      </div>
+      <div className={styles.foot}>
+        <UpdateArrow />
+        <button className={styles.add} title={l10n.settings} aria-label={l10n.settings} data-action="settings" onClick={props.onSettings}>
+          <Settings size={20} />
+        </button>
       </div>
       {menu && <SpaceContextMenu workspace={menu.space.workspace} actions={menu.space.actions} at={menu.at} onClose={() => setMenu(null)} />}
     </nav>

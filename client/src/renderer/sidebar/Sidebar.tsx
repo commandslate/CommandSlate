@@ -5,9 +5,8 @@
 // threads, as Settings > Sidebar > Thread rows lays them out (or, from the
 // rail's first tile, the threads with no project). Then the plugins its agents
 // placed there, and under the scroll the Archive, a fold of its own. Then a
-// foot with worktrees and the terminal panel's toggle on the left and Settings
-// on the right, the update arrow before it while an update waits.
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, FolderTree, LayoutList, PanelBottom, Settings, SquarePen, UserPlus } from "lucide-react";
+// foot with worktrees and the terminal panel's toggle.
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, FolderTree, LayoutList, PanelBottom, SquarePen, UserPlus } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type DragEvent } from "react";
 
 import type { Teammate, ThreadGroup, ThreadRecord } from "../../engine/wire.ts";
@@ -57,7 +56,6 @@ import { Note } from "../ui/Text.tsx";
 import { PluginNavRows } from "../plugins/_components/PluginNavRows.tsx";
 import { showable, useUserPlugins } from "../plugins/_lib/userPlugins.ts";
 import { formatBytes } from "../lib/bytes.ts";
-import { UpdateArrow } from "../shell/_components/UpdateArrow.tsx";
 import { useWorktreeUsage } from "../source-control/worktreeUsage.ts";
 import { CleanUpSpaceDialog } from "../workspaces/CleanUpSpaceDialog.tsx";
 import { RemoveWorkspaceDialog } from "../workspaces/RemoveWorkspaceDialog.tsx";
@@ -357,7 +355,7 @@ export function Sidebar() {
   const teamOpen = (section: Section) => !teamFolded.has(section.space.workspaceDir);
   // The open space's thread rows (a bot's threads are never among them: they ride under the bot); each draws its sub-threads under it at any depth, its roll-up counting them.
   const matching = useMemo(() => (here?.rows ?? []).filter((row): row is MateThread => row.kind === "thread" && passes(row, "all")), [here]);
-  // With groups of its own: the pinned rows, each group, then the ungrouped rest.
+  // With groups of its own: the new and pinned rows, each group, then the ungrouped rest.
   const hereGroups = groupsOf(onScreenDir);
   const hereLaid = useMemo(() => groupedRows(matching, hereGroups), [matching, hereGroups]);
   const hereLoose = hereLaid ? hereLaid.rest : matching;
@@ -365,7 +363,7 @@ export function Sidebar() {
   // The open space's rows in the order drawn, so a Shift range reads the screen.
   useEffect(() => {
     const order: string[] = [];
-    const above = hereLaid ? [...hereLaid.pinned, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
+    const above = hereLaid ? [...hereLaid.lead, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
     for (const row of [...above, ...hereLoose]) order.push(...rowThreadIds(row));
     if (showArchived) archived.forEach((t) => order.push(t.id, ...subtreeOf(t.id, subThreads).map((s) => s.id)));
     setDrawnOrder(order);
@@ -663,12 +661,12 @@ export function Sidebar() {
         }}
       />
     );
-  // With groups: the pinned rows, each group, a new one's name field, and while a grouped thread is dragged the
+  // With groups: the new and pinned rows, each group, a new one's name field, and while a grouped thread is dragged the
   // place that takes it out of its group. The ungrouped rest follows, as the list always drew it.
   const groupedHead = (dir: string, laid: GroupedRows | null) =>
     laid ? (
       <>
-        {laid.pinned.map((row) => rowWithSubs(row))}
+        {laid.lead.map((row) => rowWithSubs(row))}
         <div className={styles.groups} data-thread-groups>
           {laid.groups.map((section) => groupFold(dir, section, laid.groups.map((g) => g.group)))}
           {nameField(dir)}
@@ -756,6 +754,7 @@ export function Sidebar() {
           }
           onReorder={moveSpace}
           onNew={() => openPalette("newSpace")}
+          onSettings={() => showSettings(true)}
           moving={moving}
           refusal={refusal}
           onMove={(drag, to) => {
@@ -814,12 +813,6 @@ export function Sidebar() {
                 <SurfaceMark surface="insights" size={17} />
               </IconButton>
             )}
-            <div className={styles.footEnd}>
-              <UpdateArrow />
-              <IconButton title={l10n.settings} data-action="settings" onClick={() => showSettings(true)}>
-                <Settings size={17} />
-              </IconButton>
-            </div>
           </div>
         </div>
       </div>

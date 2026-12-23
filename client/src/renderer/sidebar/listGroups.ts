@@ -1,10 +1,11 @@
 // The operator's own groups of threads in a space's list (tgrp1): how a
-// space's thread rows split between the pinned ones, each group in the
+// space's thread rows split between the new and pinned ones, each group in the
 // operator's order and the ungrouped rest. Pure, so the rules are tested
 // apart from React. With no group, nothing here applies and the list is
 // drawn exactly as before.
 import type { ThreadGroup } from "../../engine/wire.ts";
 import { reordered, waitingCount, type MateThread } from "./spaceList.ts";
+import { isNewThread } from "./threadGroups.ts";
 
 /** One group as the list draws it: its rows in the list's order, and what of them works or waits. */
 export type GroupSection = {
@@ -16,8 +17,8 @@ export type GroupSection = {
   waiting: number;
 };
 
-/** A space's thread rows with groups: pinned first, then each group, then the ungrouped rest. */
-export type GroupedRows = { pinned: MateThread[]; groups: GroupSection[]; rest: MateThread[] };
+/** A space's thread rows with groups: new and pinned ones first, then each group, then the ungrouped rest. */
+export type GroupedRows = { lead: MateThread[]; groups: GroupSection[]; rest: MateThread[] };
 
 /** The group [threadId] is in among [groups], if any; the first one holding it wins. */
 export function groupOf(groups: readonly ThreadGroup[], threadId: string): ThreadGroup | undefined {
@@ -27,7 +28,7 @@ export function groupOf(groups: readonly ThreadGroup[], threadId: string): Threa
 /**
  * [rows] (a space's own top-level thread rows, in the list's order; a
  * teammate's are never among them, so they are never grouped) laid out with
- * [groups]: the ungrouped pinned rows stay on top, then each group with its
+ * [groups]: the ungrouped new and pinned rows stay on top, then each group with its
  * rows in the list's order, then the ungrouped rest. Sub-threads ride under their row, so they go with it.
  * A group id naming no row here is drawn empty. None for no groups: the list
  * is drawn as it always was.
@@ -46,7 +47,8 @@ export function groupedRows(rows: readonly MateThread[], groups: readonly Thread
     };
   });
   const loose = rows.filter((row) => !home.has(row.thread.id));
-  return { pinned: loose.filter((row) => row.thread.pinned), groups: sections, rest: loose.filter((row) => !row.thread.pinned) };
+  const leads = (row: MateThread) => !!row.thread.pinned || isNewThread(row.thread);
+  return { lead: loose.filter(leads), groups: sections, rest: loose.filter((row) => !leads(row)) };
 }
 
 /** Where group [moved] lands in [groups]' order when let go before [target], or after it when [after]; none when it would not move. */

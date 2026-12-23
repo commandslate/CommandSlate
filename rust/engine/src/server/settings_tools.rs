@@ -1,5 +1,6 @@
 // Settings > Integrations on the engine's wire: the harness sign-ins
-// (hauth1) and the agent CLI updater (cliup1) over this engine's chats. Each
+// (hauth1), the agent CLI updater (cliup1) over this engine's chats and the
+// models on this computer (lmod1). Each
 // reads or starts its work off the runtime's threads; the long work goes on
 // in the background and a client polls the reply's revision.
 
@@ -171,6 +172,13 @@ impl Engine {
                     }
                     updater.update_now(id);
                     Ok(updater.reply())
+                }
+                ("localModels", _) => Ok(crate::local_models::here().reply()),
+                ("localModelAction", _) => {
+                    let text = |key: &str| m.get(key).and_then(Value::as_str).unwrap_or_default();
+                    let models = crate::local_models::here();
+                    models.act(text("action"), text("model"))?;
+                    Ok(models.reply())
                 }
                 (other, _) => Err(format!("unknown settings tool {other}")),
             }

@@ -1,4 +1,4 @@
-// The thread list foot's update arrow, before Settings: shown while an update
+// The space rail's update arrow, above Settings: shown while an update
 // waits for the operator, which is every update with "Install updates when
 // CommandSlate starts" off. Pressing it shows the update's details first.
 // While the update downloads and installs, a ring in its place fills with the
@@ -37,7 +37,7 @@ function Arrow() {
   const label = l10n.update.arrow(version);
   return (
     <IconButton className={styles.arrow} title={label} aria-label={label} data-action="update" onClick={() => window.commandslate.installUpdate()}>
-      <CircleArrowUp size={17} />
+      <CircleArrowUp size={20} />
     </IconButton>
   );
 }
@@ -69,7 +69,7 @@ export function UpdateProgress(props: { download: UpdateDownload }) {
         </svg>
         <ArrowDown className={styles.glyph} size={10} strokeWidth={2.5} aria-hidden />
       </span>
-      {percent !== null && <span className={styles.percent}>{percent}%</span>}
+      {percent !== null && <span>{percent}%</span>}
     </div>
   );
 }

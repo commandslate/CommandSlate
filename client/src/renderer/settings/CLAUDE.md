@@ -57,9 +57,11 @@ section.
   `ThreadsSection` and `PermissionsSection` as parts, claude.ai connectors
   under Advanced; `PromptSetting` for the prompts), Git (Writing first:
   `WriterPicker` tiles for who writes commit messages and pull request
-  text; sync under Advanced), Connections (`ConnectionsSection`:
-  `IntegrationsSection`, `GitHostsSection` and `OutsideAgentsSection` as
-  parts; the agent CLI updater heads `IntegrationsSection`; `GitHostsSection`
+  text; sync under Advanced), Local models (`LocalModelsSection`: the
+  models Ollama runs for Slate: installed, downloading, suggested),
+  Connections (`ConnectionsSection`: `IntegrationsSection`,
+  `GitHostsSection` and `OutsideAgentsSection` as parts; `PerComputer`
+  puts the paired computer picker over it and over Local models; the agent CLI updater heads `IntegrationsSection`; `GitHostsSection`
   is a card for git (install, then name and email) and one per host CLI
   with its install and sign-in steps and Check now), Plugins (`PluginsSection`: plugins are called plugins
   wherever the operator reads it; the code keeps "plugin").

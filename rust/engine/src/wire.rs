@@ -741,6 +741,11 @@ pub const CAP_HARNESS_AUTH: &str = "hauth1";
 /// starts runs on the slot its thread resolves to.
 pub const CAP_HARNESS_ACCOUNTS: &str = "hacct1";
 
+/// Models that run on the engine's own computer through Ollama: localModels
+/// lists what is installed, what suits its memory and the downloads under way,
+/// and localModelAction downloads, cancels, deletes, or starts Ollama.
+pub const CAP_LOCAL_MODELS: &str = "lmod1";
+
 /// The agent CLI updater: each harness CLI checked once a day while
 /// agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a
 /// network failure), updated only when none of its chats is on a turn, and its
@@ -909,7 +914,7 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 145] = [
+pub const CAPABILITIES: [&str; 146] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1031,6 +1036,7 @@ pub const CAPABILITIES: [&str; 145] = [
     CAP_WAKE,
     CAP_HARNESS_AUTH,
     CAP_HARNESS_ACCOUNTS,
+    CAP_LOCAL_MODELS,
     CAP_CLI_UPDATES,
     CAP_OUTSIDE_AGENTS,
     CAP_OUTSIDE_ENDPOINT,
@@ -2164,6 +2170,15 @@ pub mod request {
     /// refused as badRequest for an unknown harness, slot or action.
     pub const HARNESS_ACCOUNT_ACTION: &str = "harnessAccountAction";
 
+    /// The models on the engine's computer (lmod1). Replies localModels.
+    pub const LOCAL_MODELS: &str = "localModels";
+
+    /// Acts on the engine's computer's models (lmod1): pull downloads model (an
+    /// Ollama name, or a page of ollama.com or huggingface.co) in the
+    /// background, cancel stops its download or puts its failure away, delete
+    /// removes it, start starts Ollama. Replies localModels.
+    pub const LOCAL_MODEL_ACTION: &str = "localModelAction";
+
     /// The agent CLI updater's state for each harness (cliup1). Replies
     /// cliUpdates.
     pub const CLI_UPDATES: &str = "cliUpdates";
@@ -2846,6 +2861,13 @@ pub mod reply {
     /// kind with its arguments, worded by the client. No credential and no
     /// pasted code is ever in it.
     pub const HARNESS_ACCOUNTS: &str = "harnessAccounts";
+
+    /// The answer to localModels and localModelAction: whether Ollama runs, is
+    /// stopped or is not installed; whether Slate, the agent that runs the
+    /// models, is ready, missing, or set to a service elsewhere; the computer's
+    /// memory; the installed models; the ones suggested, best first, with how
+    /// each fits the memory; and the downloads under way or failed.
+    pub const LOCAL_MODELS: &str = "localModels";
 
     /// The answer to cliUpdates and updateCli: whether agentCliAutoUpdate is
     /// on, whether an update waits for the CLI's chats to close (Windows) or

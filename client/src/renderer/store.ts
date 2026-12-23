@@ -3438,7 +3438,7 @@ async function refreshWorkspace(): Promise<void> {
   }
 }
 
-async function loadProviders(): Promise<void> {
+export async function loadProviders(): Promise<void> {
   // An engine from before prov1 has no list; the picker then stays away.
   if (!state.status?.capabilities?.includes("prov1")) return set({ providers: [] });
   try {

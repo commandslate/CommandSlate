@@ -76,7 +76,7 @@ jobs:
         with:
           filters: |
             client: ['client/**', 'rust/engine/**', 'protocol/**', 'prompts/**', '.github/**', 'tool/**']
-            engine: ['rust/engine/**', 'protocol/**', 'prompts/**', '.github/**', 'tool/**']
+            engine: ['rust/engine/**', 'rust/slate/**', 'protocol/**', 'prompts/**', '.github/**', 'tool/**']
             rust: ['rust/**', '.github/**', 'tool/**']
 
   check-client:
@@ -128,6 +128,7 @@ jobs:
           # git::tests::refuses_a_write reads the workspace in-process, which a container owned by another
           # user cannot do; it passes on a developer machine.
           cd rust/engine && cargo test -- --skip git::tests::refuses_a_write
+          cd ../slate && cargo test --locked
 
   check-rust-fmt:
     needs: [ci-image, changes]
@@ -141,4 +142,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          for crate in engine git-probe kokoro-synth; do (cd "rust/$crate" && cargo fmt --check) || exit 1; done
+          for crate in engine git-probe kokoro-synth slate; do (cd "rust/$crate" && cargo fmt --check) || exit 1; done

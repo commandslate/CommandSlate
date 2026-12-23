@@ -68,6 +68,7 @@ export const Voice: Story = on("voice");
 /** A page with some of the space's settings says so beside its heading; their groups carry the tag too. */
 export const Agents: Story = on("agents");
 export const Git: Story = on("git");
+export const LocalModels: Story = on("localModels");
 export const Connections: Story = on("connections");
 export const Plugins: Story = on("plugins");
 export const Privacy: Story = on("privacy");
