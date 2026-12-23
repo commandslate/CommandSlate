@@ -25,17 +25,13 @@
    line, from the card's top down, so the title row above stays unbroken,
    and a short grip line on the seam in the title row. */
 .joined.docked {
+  --deck-line-start: 0px;
+
   > main [data-card="view"] {
     margin-right: 0;
     border-right: 0;
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
-  }
-
-  [data-card="deck"] {
-    border-left: 0;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
   }
 
   > [role="separator"] {

@@ -35,6 +35,22 @@ export const WithDeck: Story = {};
 /** The deck at a width of its own. */
 export const WideDeck: Story = { parameters: mocked({ store: { sizes: { sidebar: 296, dock: 720, terminal: 300, terminalList: 200, runTools: 300 } } }) };
 
+/** Two groups stacked beside the chat: one card, rounded at its right corners alone. */
+export const StackedDeck: Story = {
+  parameters: mocked({
+    store: {
+      deck: {
+        kind: "split",
+        across: false,
+        children: [
+          { kind: "group", id: "g1", tabs: ["files"], active: "files" },
+          { kind: "group", id: "g2", tabs: ["browser"], active: "browser" },
+        ],
+      },
+    },
+  }),
+};
+
 /** The deck maximised: it takes the chat's room as well. */
 export const DeckMaximized: Story = { parameters: mocked({ store: { deckMax: true } }) };
 
