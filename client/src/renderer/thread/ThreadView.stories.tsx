@@ -185,12 +185,12 @@ const MACBOOK_AIR: EnvironmentStatus = {
 const onAir = (env: EnvironmentStatus) =>
   mocked({ store: { environments: [env], remoteThreadHosts: { "t-rate": { environmentId: env.id, workspaceDir: "/Users/sample/Library/Application Support/commandslate/workspaces/acme-1", hostName: env.name } } } });
 
-/** Runs on another computer: its name and connection sit on their own line under the composer's bar. */
+/** Runs on another computer: its name and connection sit under the composer, beside the repos. */
 export const OnAnotherComputer: Story = { parameters: onAir(MACBOOK_AIR) };
 
 /**
- * The whole bar on a thread on another computer: repos, shipping, the
- * account and the model in the bar, and the computer on its line under it.
+ * Every chip on a thread on another computer: the model and the account in
+ * the composer's box, the repos and the computer on the line under it.
  */
 export const OnAnotherComputerFullBar: Story = {
   parameters: (() => {

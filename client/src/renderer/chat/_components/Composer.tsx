@@ -54,7 +54,8 @@ export function mentionRow(t: ThreadOption): MentionThread {
 export type SendExtras = { research?: boolean; diagram?: boolean; other?: boolean; threadRefs?: ThreadRef[] };
 
 /**
- * The box a message is typed into, with a line of facts under it.
+ * The box a message is typed into: the text, a row of controls under it, and
+ * a quiet line of facts under the box.
  * Enter sends and Shift+Enter breaks the line. What is typed and not sent
  * is kept per chat. Up, in an empty box, brings back the last message sent.
  * While the agent is on a turn an empty box offers Stop, and a message sent
@@ -132,8 +133,9 @@ export const Composer = memo(function Composer(props: {
   takesCaret?: boolean;
   /** The thread or teammate the chat is on, as plugins name it: their commands and buttons come with it. */
   pluginTarget?: CardTarget;
+  /** The chat's chips on the row of controls: the model, the account. */
   foot?: ReactNode;
-  /** A quiet line under the foot, for what need not crowd it: the computer a thread runs on. */
+  /** A quiet line under the box, for what need not crowd it: a thread's repos, its computer and its state. */
   under?: ReactNode;
 }) {
   const { chatKey } = props;
@@ -599,41 +601,25 @@ export const Composer = memo(function Composer(props: {
               {l10n.plugins.points.slashWaiting(asking)}
             </div>
           )}
-          <div className={styles.line}>
-            <div className={styles.field}>
-              <div className={styles.mirror} aria-hidden>
-                {/* A last empty line still takes its height. */}
-                {`${text}​`}
-              </div>
-              <textarea
-                ref={area}
-                className={styles.input}
-                rows={1}
-                placeholder={props.placeholder}
-                value={text}
-                data-action="compose"
-                onChange={(e) => typed(e.target.value, e.target.selectionStart)}
-                onKeyDown={onKeyDown}
-                onPaste={onPaste}
-                onBlur={() => (setMention(null), setSlash(null), setArgument(null), setSkill(null))}
-              />
+          <div className={styles.field}>
+            <div className={styles.mirror} aria-hidden>
+              {/* A last empty line still takes its height. */}
+              {`${text}​`}
             </div>
-            <div className={styles.tools}>
-              {props.pluginTarget && (
-                <PluginComposerButtons
-                  buttons={plugins.buttons}
-                  target={props.pluginTarget}
-                  composer={plugins.composer}
-                  draft={() => current.current.text}
-                  className={styles.pluginButtons}
-                  buttonClassName={styles.pluginButton}
-                />
-              )}
-              <DictationButton session={dictation} onTranscript={dictated} />
-              <MicrophoneMenuButton />
-            </div>
+            <textarea
+              ref={area}
+              className={styles.input}
+              rows={1}
+              placeholder={props.placeholder}
+              value={text}
+              data-action="compose"
+              onChange={(e) => typed(e.target.value, e.target.selectionStart)}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
+              onBlur={() => (setMention(null), setSlash(null), setArgument(null), setSkill(null))}
+            />
           </div>
-          <div className={styles.rail}>
+          <div className={styles.controls}>
             {props.attach && props.plus && (
               <PlusMenu
                 onFiles={() => void browse()}
@@ -650,14 +636,26 @@ export const Composer = memo(function Composer(props: {
               </button>
             )}
             <div className={styles.foot}>{props.foot}</div>
+            <div className={styles.tools}>
+              {props.pluginTarget && (
+                <PluginComposerButtons
+                  buttons={plugins.buttons}
+                  target={props.pluginTarget}
+                  composer={plugins.composer}
+                  draft={() => current.current.text}
+                  className={styles.pluginButtons}
+                  buttonClassName={styles.pluginButton}
+                />
+              )}
+              <DictationButton session={dictation} onTranscript={dictated} />
+              <MicrophoneMenuButton />
+            </div>
             {props.working && props.onStop && empty ? (
-              <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} data-action="stop" onClick={props.onStop}>
-                <span className={styles.sendWord}>{l10n.stopTurn}</span>
+              <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} aria-label={l10n.stopTurn} data-action="stop" onClick={props.onStop}>
                 <Square size={12} fill="currentColor" />
               </button>
             ) : (
-              <button className={styles.send} title={sendTitle} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
-                <span className={styles.sendWord}>{l10n.send}</span>
+              <button className={styles.send} title={sendTitle} aria-label={l10n.send} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
                 <ArrowUp size={16} />
               </button>
             )}

@@ -48,7 +48,7 @@ import { Button } from "../ui/Button.tsx";
 import { Confirm } from "../ui/Confirm.tsx";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
-import { Refusal, Spacer } from "../ui/Text.tsx";
+import { Refusal } from "../ui/Text.tsx";
 import { holdsReadOnly } from "./_lib/draft.ts";
 import { ChatSwitch } from "./_components/ChatSwitch.tsx";
 import { Face } from "./_components/Face.tsx";
@@ -148,13 +148,20 @@ export function TeamView() {
   const foot = useMemo(
     () => (
       <>
-        {canBar && (
-          <IconButton title={l10n.teamClearChat} aria-label={l10n.teamClearChat} data-action="clear-chat" onClick={() => setClearing(true)}>
-            <Eraser size={14} />
-          </IconButton>
+        {canBar && pick ? (
+          <>
+            <ModelPicker noBoost start oneAgent={!everyHarness} tuning={tuning} onPick={pick} />
+            {askedReadOnly && (
+              <span className={styles.readOnlyNote} role="img" aria-label={askedReadOnly} title={askedReadOnly} data-note="harness-read-only">
+                <TriangleAlert size={13} />
+              </span>
+            )}
+          </>
+        ) : (
+          <span>{speaker}</span>
         )}
-        {sendError ? <Refusal>{sendError}</Refusal> : canWake && hasChat && <WakeWord wake={wake} />}
-        <Spacer />
+        {/* The account its chat runs on, moved as a thread's is, beside the model it runs. */}
+        {mateId && harness && <ThreadAccountChip threadId={mateChatId(mateId)} provider={harness} idle={live && !(chat?.working ?? false)} />}
         {canAccess && hasChat && (
           <AccessSwitch
             full={full}
@@ -164,20 +171,12 @@ export function TeamView() {
             confirmTitle={l10n.teamAccessFullConfirmTitle(mateName)}
           />
         )}
-        {/* The account its chat runs on, moved as a thread's is, beside the model it runs. */}
-        {mateId && harness && <ThreadAccountChip threadId={mateChatId(mateId)} provider={harness} idle={live && !(chat?.working ?? false)} />}
-        {canBar && pick ? (
-          <>
-            {askedReadOnly && (
-              <span className={styles.readOnlyNote} role="img" aria-label={askedReadOnly} title={askedReadOnly} data-note="harness-read-only">
-                <TriangleAlert size={13} />
-              </span>
-            )}
-            <ModelPicker noBoost oneAgent={!everyHarness} tuning={tuning} onPick={pick} />
-          </>
-        ) : (
-          <span>{speaker}</span>
+        {canBar && (
+          <IconButton title={l10n.teamClearChat} aria-label={l10n.teamClearChat} data-action="clear-chat" onClick={() => setClearing(true)}>
+            <Eraser size={14} />
+          </IconButton>
         )}
+        {sendError ? <Refusal>{sendError}</Refusal> : canWake && hasChat && <WakeWord wake={wake} />}
       </>
     ),
     [canBar, sendError, canWake, hasChat, live, wake, speaker, askedReadOnly, everyHarness, tuning, pick, canAccess, full, mateName, mateId, harness, chat?.working],
