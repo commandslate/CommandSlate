@@ -5,9 +5,8 @@
 // threads, as Settings > Sidebar > Thread rows lays them out (or, from the
 // rail's first tile, the threads with no project). Then the plugins its agents
 // placed there, and under the scroll the Archive, a fold of its own. Then a
-// foot with worktrees and the terminal panel's toggle on the left and Settings
-// on the right, the update arrow before it while an update waits.
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, FolderTree, LayoutList, PanelBottom, Settings, SquarePen, UserPlus } from "lucide-react";
+// foot with worktrees and the terminal panel's toggle.
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, FolderTree, LayoutList, PanelBottom, SquarePen, UserPlus } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type DragEvent } from "react";
 
 import type { Teammate, ThreadGroup, ThreadRecord } from "../../engine/wire.ts";
@@ -57,7 +56,6 @@ import { Note } from "../ui/Text.tsx";
 import { PluginNavRows } from "../plugins/_components/PluginNavRows.tsx";
 import { showable, useUserPlugins } from "../plugins/_lib/userPlugins.ts";
 import { formatBytes } from "../lib/bytes.ts";
-import { UpdateArrow } from "../shell/_components/UpdateArrow.tsx";
 import { useWorktreeUsage } from "../source-control/worktreeUsage.ts";
 import { CleanUpSpaceDialog } from "../workspaces/CleanUpSpaceDialog.tsx";
 import { RemoveWorkspaceDialog } from "../workspaces/RemoveWorkspaceDialog.tsx";
@@ -756,6 +754,7 @@ export function Sidebar() {
           }
           onReorder={moveSpace}
           onNew={() => openPalette("newSpace")}
+          onSettings={() => showSettings(true)}
           moving={moving}
           refusal={refusal}
           onMove={(drag, to) => {
@@ -814,12 +813,6 @@ export function Sidebar() {
                 <SurfaceMark surface="insights" size={17} />
               </IconButton>
             )}
-            <div className={styles.footEnd}>
-              <UpdateArrow />
-              <IconButton title={l10n.settings} data-action="settings" onClick={() => showSettings(true)}>
-                <Settings size={17} />
-              </IconButton>
-            </div>
           </div>
         </div>
       </div>

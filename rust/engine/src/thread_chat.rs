@@ -62,6 +62,10 @@ fn permission_mode(workspace_dir: &Path, thread_id: &str) -> &'static str {
 /// Where the harness asks: its own pipe, which `tool_approvals` answers.
 const PERMISSION_PROMPT: &str = "stdio";
 
+/// Why a chat does not start when `slateAgent` is on and its CLI is not here, as the operator reads it.
+pub const SLATE_AGENT_MISSING: &str =
+    "slate-agent is not installed on this computer. Install it, or turn off \"Start Claude Code with a smaller prompt\" in Settings > Agents > Advanced.";
+
 /// CommandSlateMCP's `--ask-hook` on the thread's pane,
 /// each part quoted for the shell Claude Code runs a hook in.
 fn ask_hook_command(relay: &crate::chat_mcp::ServerLaunch, target: &ChatTarget) -> String {
@@ -79,6 +83,7 @@ fn hook_command(relay: &crate::chat_mcp::ServerLaunch, target: &ChatTarget, mode
 /// approval is intercepted, go to the operator's dialog, or are denied while
 /// questions are off (the hook outlasts the question's own timeout); and
 /// while the thread's branch is a working name, `--branch-hook` on Bash.
+/// Slate's turns end through `--finish-hook` too.
 fn ask_hooks(workspace_dir: &Path, relay: &crate::chat_mcp::ServerLaunch, target: &ChatTarget) -> Value {
     let command = ask_hook_command(relay, target);
     let seconds = crate::chat_mcp::tool_seconds(workspace_dir);
@@ -99,7 +104,11 @@ fn ask_hooks(workspace_dir: &Path, relay: &crate::chat_mcp::ServerLaunch, target
             "hooks": [{"type": "command", "command": hook_command(relay, target, "--branch-hook"), "timeout": 10}],
         }));
     }
-    json!({"PreToolUse": pre})
+    let mut hooks = json!({"PreToolUse": pre});
+    if target.provider == "slate" {
+        hooks["Stop"] = json!([{"hooks": [{"type": "command", "command": hook_command(relay, target, "--finish-hook"), "timeout": 15}]}]);
+    }
+    hooks
 }
 
 /// The launch settings: hidden attribution (no co-author line on a
@@ -384,6 +393,17 @@ fn installed(id: &str) -> Result<(&'static providers::Provider, String), String>
     let provider = providers::get(id).ok_or_else(|| format!("a {id} chat cannot be started here yet"))?;
     let executable = provider.resolve().ok_or_else(|| format!("{} is not installed on this machine", provider.name))?;
     Ok((provider, executable.to_string_lossy().into_owned()))
+}
+
+/// What a Claude chat starts: [claude], or `slate-agent` when `slateAgent` is
+/// on. It takes Claude Code's own arguments and becomes `claude`, so the rest
+/// of the launch is the same.
+pub fn claude_executable(claude: String, prefs: &crate::settings::ClaudePrefs) -> Result<String, String> {
+    if !prefs.slate_agent {
+        return Ok(claude);
+    }
+    let found = providers::find_cli("slate-agent").ok_or(SLATE_AGENT_MISSING)?;
+    Ok(found.to_string_lossy().into_owned())
 }
 
 /// What a thread's Codex or Grok chat runs in: its first folder, as a Chat
@@ -891,7 +911,10 @@ pub fn launch(
     wired: &Wired,
 ) -> Result<Launch, String> {
     let hide_attribution = prefs.hide_attribution;
-    let (provider, executable) = installed(&target.provider)?;
+    let (provider, own_cli) = installed(&target.provider)?;
+    // Slate takes the same arguments; the operator's Claude Code settings are not its.
+    let claude = provider.id == "claude";
+    let executable = if claude { claude_executable(own_cli, prefs)? } else { own_cli };
     fs::create_dir_all(&target.thread_dir).map_err(|e| e.to_string())?;
     // Where it works, as the brief and the other providers say: a thread with no project in its scratch folder.
     let own = own_directory(workspace_dir, target);
@@ -918,7 +941,7 @@ pub fn launch(
     if let Some((pointer, _)) = &wired.brief {
         args.extend(["--append-system-prompt".into(), pointer.clone()]);
     }
-    let mut env = prefs.env();
+    let mut env = if claude { prefs.env() } else { Vec::new() };
     if wired.server.is_some() || !wired.own.is_empty() {
         let config = crate::chat_mcp::claude_config(target, wired.server.as_ref(), &wired.own)?;
         args.extend(["--mcp-config".into(), config]);
@@ -933,10 +956,10 @@ pub fn launch(
         args.extend(["--settings".into(), settings]);
     }
     let session = stored_session(workspace_dir, target);
-    if let Some(session) = &session {
+    if let Some(session) = session.as_ref().filter(|_| claude) {
         carry_claude_session(data_root, &target.thread_dir, &own, session);
     }
-    let account = crate::harness_account_hub::launch_account(data_root, "claude", workspace_dir, &target.thread_id, session.as_deref());
+    let account = crate::harness_account_hub::launch_account(data_root, provider.id, workspace_dir, &target.thread_id, session.as_deref());
     env.extend(account.env);
     // A conversation no account home has any more starts anew, unannounced.
     if let Some(session) = account.resume {
@@ -1296,10 +1319,10 @@ fn alarming(provider: &str, line: &str) -> bool {
     })
 }
 
-/// Whether [line] is Claude's error `result` for a `--resume` of a
+/// Whether [line] is Claude's or Slate's error `result` for a `--resume` of a
 /// conversation it no longer has ("No conversation found with session ID").
 fn lost_conversation(provider: &str, line: &str) -> bool {
-    if provider != "claude" || !line.contains("is_error") {
+    if !matches!(provider, "claude" | "slate") || !line.contains("is_error") {
         return false;
     }
     let Ok(parsed) = serde_json::from_str::<Value>(line) else {
@@ -1847,7 +1870,8 @@ mod tests {
     fn a_resume_of_a_gone_conversation_is_recognised_and_nothing_else() {
         let gone = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found with session ID: 0000-dead"],"session_id":"0000-dead"}"#;
         assert!(lost_conversation("claude", gone));
-        assert!(!lost_conversation("codex", gone), "Claude's wording only");
+        assert!(lost_conversation("slate", gone), "Slate words it as Claude does");
+        assert!(!lost_conversation("codex", gone), "their wording only");
         let other = r#"{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["Overloaded"]}"#;
         assert!(!lost_conversation("claude", other));
         let fine = r#"{"type":"result","subtype":"success","is_error":false,"result":"No conversation found with session ID: x"}"#;
@@ -1931,6 +1955,13 @@ mod tests {
         let launch = launch(&data, &home, &target, &crate::settings::ClaudePrefs::default(), &Wired::default()).unwrap();
         assert_eq!(launch.cwd, scratch.to_string_lossy(), "where with_own_files and a move look for what it made");
         assert!(scratch.is_dir());
+        // Slate Agent takes the same launch, or says it is missing; it never falls back unsaid.
+        let lean = crate::settings::ClaudePrefs { slate_agent: true, ..Default::default() };
+        match (super::launch(&data, &home, &target, &lean, &Wired::default()), providers::find_cli("slate-agent")) {
+            (Ok(on), Some(exe)) => assert_eq!((on.executable, on.args), (exe.to_string_lossy().into_owned(), launch.args.clone())),
+            (Err(why), None) => assert_eq!(why, SLATE_AGENT_MISSING),
+            (on, exe) => panic!("{:?} with {exe:?}", on.map(|l| l.executable)),
+        }
         let thread_dir = target.thread_dir.to_string_lossy().into_owned();
         let add_dir = launch.args.iter().position(|a| a == "--add-dir").unwrap();
         assert!(launch.args[add_dir..].contains(&thread_dir), "its own folder stays readable: {:?}", launch.args);

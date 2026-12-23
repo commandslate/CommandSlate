@@ -2,13 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { UpdateProgress } from "./UpdateArrow.tsx";
 
-/** The update arrow's place in the thread list foot while an update downloads and goes in. */
+/** The update arrow's place at the foot of the space rail while an update downloads and goes in. */
 const meta = {
   title: "Shell/UpdateProgress",
   component: UpdateProgress,
   decorators: [
     (Story) => (
-      <div style={{ display: "flex", justifyContent: "flex-end", padding: 16, width: 240 }}>
+      <div style={{ display: "flex", justifyContent: "center", paddingBlock: 16, width: 60 }}>
         <Story />
       </div>
     ),

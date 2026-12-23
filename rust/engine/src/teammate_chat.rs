@@ -833,7 +833,7 @@ fn claude_launch(data_root: &Path, workspace_dir: &Path, s: Setup) -> Result<Lau
         crate::harness_account_hub::launch_account(data_root, "claude", workspace_dir, &crate::team::chat_instance_id(&s.id), session.as_deref());
     let resume = account.resume;
     Ok(Launch {
-        executable: s.executable,
+        executable: crate::thread_chat::claude_executable(s.executable, &crate::settings::claude_prefs(data_root))?,
         args: claude_args(
             &s.brief,
             s.model.as_deref(),
@@ -1448,6 +1448,11 @@ mod tests {
         let bare = launch(&root, &ws, record.as_object().unwrap(), "claude", &folders, &PluginContext::default(), None).unwrap();
         assert!(!bare.args.iter().any(|a| a == "--mcp-config"));
         let server = crate::chat_mcp::ServerLaunch { command: "/app/CommandSlateMCP".into(), args: Vec::new() };
+        let lean = crate::settings::ClaudePrefs { slate_agent: true, ..Default::default() };
+        crate::settings::write(&root, json!({"slateAgent": true}).as_object().unwrap()).unwrap();
+        let through = launch(&root, &ws, record.as_object().unwrap(), "claude", &folders, &PluginContext::default(), None);
+        assert_eq!(through.map(|l| (l.executable, l.args)), crate::thread_chat::claude_executable(String::new(), &lean).map(|exe| (exe, bare.args)));
+        crate::settings::write(&root, json!({"slateAgent": false}).as_object().unwrap()).unwrap();
         let launch = launch(&root, &ws, record.as_object().unwrap(), "claude", &folders, &PluginContext::default(), Some(&server)).unwrap();
         let at = |flag: &str| launch.args.iter().position(|a| a == flag).unwrap();
         // The teammate server, its tools allowed up front, and the brief told of show_in_chat.

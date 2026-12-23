@@ -17,6 +17,7 @@ import { Checkbox } from "../../ui/Checkbox.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Dialog, DialogBody } from "../../ui/Dialog.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
+import { Progress } from "../../ui/Progress.tsx";
 import { Select } from "../../ui/Select.tsx";
 import { Slider } from "../../ui/Slider.tsx";
 import { Note } from "../../ui/Text.tsx";
@@ -288,15 +289,6 @@ function VoiceList(props: {
               </div>
             );
           })}
-    </div>
-  );
-}
-
-/** A thin bar; a null fraction runs without a known end. */
-function Progress(props: { fraction: number | null }) {
-  return (
-    <div className={styles.progress} role="progressbar" aria-valuenow={props.fraction === null ? undefined : Math.round(props.fraction * 100)}>
-      <div className={cx(styles.progressFill, props.fraction === null && styles.indeterminate)} style={props.fraction === null ? undefined : { width: `${props.fraction * 100}%` }} />
     </div>
   );
 }

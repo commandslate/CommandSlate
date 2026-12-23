@@ -37,6 +37,8 @@ test -x "$res/cs-engine"
 # The agents' tool server is the engine's own: a stdio server, so EOF in is a
 # clean exit.
 echo | timeout 10 "$res/cs-engine" mcp >/dev/null
+timeout 10 "$res/slate" --version >/dev/null
+test -x "$res/slate-agent"
 timeout 10 "$res/whisper/whisper-cli" --help >/dev/null 2>&1
 test -x "$res/whisper/whisper-server"
 # --g2p-check phonemizes stdin without the model (a first-use download).

@@ -1815,6 +1815,8 @@ impl Engine {
             | "harnessAccountAction"
             | "cliUpdates"
             | "updateCli"
+            | "localModels"
+            | "localModelAction"
             | "outsideAgents"
             | "outsideAgentAction"
             | "hostOutsideAgents"
@@ -2245,7 +2247,7 @@ impl Engine {
             "resources" => self.resources(cid, m, rid).await,
             "harnessUsage" => self.harness_usage(cid, m, rid).await,
             "insights" => self.insights(cid, m, rid).await,
-            "harnessAuth" | "cliUpdates" | "updateCli" => self.settings_tools(cid, kind, m, rid).await,
+            "harnessAuth" | "cliUpdates" | "updateCli" | "localModels" | "localModelAction" => self.settings_tools(cid, kind, m, rid).await,
             "harnessAccounts" | "harnessAccountAction" => self.harness_accounts(cid, kind, m, rid).await,
             "outsideAgents" | "outsideAgentAction" | "cliPath" | "cliPathAction" => self.outside_tools(cid, kind, m, rid).await,
             "hostOutsideAgents" => self.host_outside(cid, m, rid).await,
@@ -4790,8 +4792,8 @@ impl Engine {
             };
             crate::harness_account_hub::record_launch(&sid, launched);
         }
-        // Asked before the first turn, so /status has the account.
-        if target.provider == "claude" {
+        // Asked before the first turn, so /status has the account and the menu its commands.
+        if matches!(target.provider.as_str(), "claude" | "slate") {
             static INIT_SEQ: AtomicU64 = AtomicU64::new(0);
             let line = threads::claude_initialize(INIT_SEQ.fetch_add(1, Ordering::Relaxed));
             self.input(&mut st, &sid, line.as_bytes());
@@ -5852,10 +5854,10 @@ impl Engine {
         // From its record to the chat's turn opening, a relaunch waits.
         let _delivering = Delivering::new(self, sid);
         // The thread's pick as it stands now: a Codex turn carries it, and a
-        // Claude Code chat between turns is moved to it ahead of this one.
+        // Claude Code or Slate chat between turns is moved to it ahead of this one.
         let (ws, t) = (workspace.to_path_buf(), target.clone());
         let pick = tokio::task::spawn_blocking(move || thread_chat::pick(&ws, &t)).await.unwrap_or_default();
-        let (codex, claude) = (target.provider == "codex", target.provider == "claude");
+        let (codex, claude) = (target.provider == "codex", matches!(target.provider.as_str(), "claude" | "slate"));
         // Send now joins the reply in flight where the provider steers
         // (steer1: Claude Code on stdin, Codex's turn/steer), which stays the
         // one turn and keeps its start.

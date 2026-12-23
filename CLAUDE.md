@@ -49,6 +49,8 @@ Windows is a real target but does not ship yet.
   engine embeds them with `include_str!`; see its README.
 - `rust/git-probe/` - in-process git reads over gix, a path dependency of the
   engine. `rust/kokoro-synth/` - read-aloud's sidecar.
+- `rust/slate/` - our own agent, `slate`, and `slate-agent` (Claude Code with a
+  smaller prompt), shipped beside the engine. Its README is the guide.
 - `protocol/` - the engine wire schema and the A2UI deck catalog.
 - `.github/workflows`, `tool/` - the CI and release pipelines and their scripts.
 
@@ -91,7 +93,7 @@ or report a check you did not run. Ask first when in doubt.
 - **Comments** are short, present tense, a why or an
   invariant rather than a restatement, and no history or ticket numbers.
 - **Format Rust after every change**: run `cargo fmt` in each crate you
-  touched (`rust/engine`, `rust/git-probe`, `rust/kokoro-synth`) before
+  touched (`rust/engine`, `rust/git-probe`, `rust/kokoro-synth`, `rust/slate`) before
   committing. `rust/rustfmt.toml` sets the format and CI's `check-rust-fmt`
   fails unformatted code, so leave wrapping to rustfmt.
 - Commits follow Conventional Commits (`feat(desktop):`, `fix(engine):`,

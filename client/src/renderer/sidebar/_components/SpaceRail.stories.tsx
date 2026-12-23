@@ -34,8 +34,8 @@ const inWindow: Decorator = (Story) => (
 );
 
 /**
- * The sidebar's left edge: Threads, then every space, then New project. A
- * click opens a space, a right-click gives its menu, a drag reorders.
+ * The sidebar's left edge: Threads, then every space, then New project,
+ * with Settings at the foot. A click opens a space, a right-click gives its menu, a drag reorders.
  */
 const meta = {
   title: "Sidebar/Space rail",
@@ -49,6 +49,7 @@ const meta = {
     threads: { dir: undefined, current: false, waiting: 1, working: false, onOpen: fn() },
     onReorder: fn(),
     onNew: fn(),
+    onSettings: fn(),
     moving: null,
     refusal: null,
     onMove: fn(),

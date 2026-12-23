@@ -54,6 +54,7 @@ test("an AppImage's engine runs from a copy in the data root", () => {
     const mount = join(root, "mount");
     mkdirSync(mount);
     writeFileSync(join(mount, "cs-engine"), "engine-1");
+    writeFileSync(join(mount, "slate"), "slate-1");
     const data = join(root, "data");
     const bundled = join(mount, "cs-engine");
     assert.equal(stableEngine(bundled, data, "0.1.7", {}, "linux"), bundled, "not an AppImage");
@@ -61,6 +62,7 @@ test("an AppImage's engine runs from a copy in the data root", () => {
     const copied = stableEngine(bundled, data, "0.1.7", { APPIMAGE: "/x.AppImage" }, "linux");
     assert.equal(copied, join(engineHome(data, "0.1.7"), "cs-engine"));
     assert.equal(readFileSync(copied, "utf8"), "engine-1");
+    assert.equal(readFileSync(join(engineHome(data, "0.1.7"), "slate"), "utf8"), "slate-1", "the agent shipped beside it comes too");
     assert.equal(statSync(copied).mode & 0o111, 0o111, "it can be run");
 
     stableEngine(bundled, data, "0.1.8", { APPIMAGE: "/x.AppImage" }, "linux");

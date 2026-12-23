@@ -8,7 +8,7 @@
 //                                         the shared host every registered
 //                                         pane reaches over loopback HTTP
 //   cs-engine mcp --ask-hook | --tool-hook | --turn-hook start|stop
-//                 | --server-hook | --branch-hook ...
+//                 | --server-hook | --branch-hook | --finish-hook ...
 //                                         Claude Code hooks (`hooks.rs`)
 //   cs-engine mcp cli <command> ...       `slatectl`, as `cs-engine cli`
 //

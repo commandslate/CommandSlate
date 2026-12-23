@@ -18,9 +18,12 @@ pub mod antigravity;
 mod claude;
 mod codex;
 mod grok;
+mod slate;
+
+pub(crate) use slate::forget as forget_slate_models;
 
 /// Every provider, in the order a picker lists them.
-pub const ALL: [&Provider; 4] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY];
+pub const ALL: [&Provider; 5] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY, &slate::SLATE];
 
 /// [ALL]'s ids, in the same order.
 pub const IDS: [&str; ALL.len()] = {
@@ -106,8 +109,8 @@ pub struct Provider {
     pub turns: Turns,
     /// What Send now does mid-turn.
     pub steer: Steer,
-    /// In picker order.
-    pub models: &'static [Model],
+    /// In picker order. Read through [Provider::models]: Slate's are not known here.
+    models: &'static [Model],
     /// Reasoning levels, lowest first; empty when the harness has none.
     pub efforts: &'static [&'static str],
     /// The model it starts on unasked. The list's first is the flagship,
@@ -121,10 +124,20 @@ pub struct Provider {
 }
 
 impl Provider {
+    /// Its models, in picker order.
+    pub fn models(&self) -> &'static [Model] {
+        if self.id == slate::SLATE.id {
+            slate::models()
+        } else {
+            self.models
+        }
+    }
+
     /// The everyday model when listed, else the
     /// first that is not a flagship, else the first.
     pub fn default_model(&self) -> Option<&'static str> {
-        let listed = |id: &&str| self.models.iter().any(|m| m.id == *id);
+        let models = self.models();
+        let listed = |id: &&str| models.iter().any(|m| m.id == *id);
         if let Some(everyday) = self.everyday.filter(listed) {
             return Some(everyday);
         }
@@ -132,7 +145,7 @@ impl Provider {
             let lower = id.to_lowercase();
             self.flagships.iter().any(|f| lower.contains(f))
         };
-        self.models.iter().find(|m| !flagship(m.id)).or(self.models.first()).map(|m| m.id)
+        models.iter().find(|m| !flagship(m.id)).or(models.first()).map(|m| m.id)
     }
 
     /// Medium when offered, else the lowest.
@@ -142,28 +155,18 @@ impl Provider {
 
     /// Whether its CLI is on this machine: on PATH, or where its installer puts it.
     pub fn installed(&self) -> bool {
-        self.candidates().iter().any(|path| path.is_file())
+        self.resolve().is_some()
     }
 
     /// Where its CLI is on this machine.
     pub fn resolve(&self) -> Option<PathBuf> {
-        self.candidates().into_iter().find(|path| path.is_file())
-    }
-
-    /// Every place its CLI could be, in the order they are tried.
-    fn candidates(&self) -> Vec<PathBuf> {
-        let names: Vec<String> = if cfg!(windows) {
-            ["exe", "cmd", "bat"].iter().map(|ext| format!("{}.{ext}", self.binary)).collect()
-        } else {
-            vec![self.binary.to_string()]
-        };
-        search_dirs().iter().flat_map(|dir| names.iter().map(move |name| dir.join(name))).collect()
+        find_cli(self.binary)
     }
 
     /// As the wire's `Provider`.
     pub fn describe(&self) -> Value {
         let models: Vec<Value> = self
-            .models
+            .models()
             .iter()
             .map(|m| {
                 let mut model = Map::new();
@@ -228,6 +231,19 @@ pub fn per_turn(id: &str) -> bool {
 pub fn describe_all() -> Value {
     let providers: Vec<Value> = ALL.iter().map(|p| p.describe()).collect();
     json!({"type": "providers", "providers": providers})
+}
+
+/// Where the CLI [binary] is on this machine: beside the engine, where the app
+/// ships its own (`slate`, `slate-agent`), else the first of [search_dirs] that has it.
+pub(crate) fn find_cli(binary: &str) -> Option<PathBuf> {
+    let names: Vec<String> =
+        if cfg!(windows) { ["exe", "cmd", "bat"].iter().map(|ext| format!("{binary}.{ext}")).collect() } else { vec![binary.to_string()] };
+    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
+    beside
+        .into_iter()
+        .chain(search_dirs())
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)).collect::<Vec<_>>())
+        .find(|path| path.is_file())
 }
 
 /// PATH, then the folders the CLIs' own installers use, which a process
@@ -384,7 +400,7 @@ mod tests {
         assert_eq!(get("antigravity").unwrap().default_model(), Some("gemini-4-hydrogen"));
         assert_eq!(get("claude").unwrap().default_effort(), Some("medium"));
         assert_eq!(get("antigravity").unwrap().default_effort(), Some("medium"));
-        assert_eq!(IDS, ["claude", "codex", "grok", "antigravity"]);
+        assert_eq!(IDS, ["claude", "codex", "grok", "antigravity", "slate"]);
     }
 
     #[test]

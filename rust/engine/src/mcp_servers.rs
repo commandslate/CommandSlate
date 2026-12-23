@@ -576,11 +576,11 @@ fn claude_shape(entry: &Map<String, Value>) -> Value {
 /// The servers a chat on [provider] is given
 /// working in [folder] (None: the workspace's own scope only). [toml] is
 /// Codex and Grok, whose config has no remote shape; Antigravity takes a
-/// remote one as is, in ACP's `session/new`. With no secret value at hand,
+/// remote one as is, in ACP's `session/new`, and Slate in Claude Code's file. With no secret value at hand,
 /// an entry that names one is wired only on Claude Code when the CLI signs
 /// it in itself, and then without the reference.
 pub fn for_chat(workspace: &Path, folder: Option<&str>, provider: &str) -> Vec<Own> {
-    let toml = !matches!(provider, "claude" | "antigravity");
+    let toml = !matches!(provider, "claude" | "antigravity" | "slate");
     let all = entries(workspace).unwrap_or_default();
     let key = folder.map(folder_key);
     let mut seen = std::collections::HashSet::new();

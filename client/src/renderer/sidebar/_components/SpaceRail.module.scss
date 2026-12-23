@@ -17,6 +17,17 @@
   scrollbar-width: none;
 }
 
+/* Under the scrolling tiles, its last button level with the foot of the list beside it. */
+.foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cs-space-xs);
+  padding-block: 4px;
+  margin-block-end: $card-gap;
+}
+
 /* A tile's row, the rail's full width, so a drop has no dead edge. */
 .slot {
   display: flex;

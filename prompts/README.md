@@ -106,6 +106,9 @@ The one agent on a Chat-only thread (`rust/engine/src/thread_brief.rs`).
 | `files_claude.md` | inside it, on Claude Code: a file the operator asks for is published with Claude's `Artifact` tool and linked (never credentials), or shown with `show_in_chat` without that tool | - |
 | `files.md` | inside it, on any other harness: a file the operator asks for is shown with `show_in_chat`, which keeps the chat's own copy | - |
 | `closing.md` | last line | - |
+| `finish_title.md` | Slate, at the end of a turn that used tools (`--finish-hook`): the thread still has no name | - |
+| `finish_project.md` | the same: the turn made files and the thread has no project | `scratch` |
+| `finish_commit.md` | the same: the turn's changes in a repo are not committed | `path`, `files` |
 | `intro.md` | Chat-only thread agent, one repo (or a budget set): who it is | `provider_name` |
 | `intro_per_repo.md` | Chat-only thread agent on several repos with no budget | `provider_name` |
 | `main_mode.md` | Main mode on: commits are merged each turn | `base` |

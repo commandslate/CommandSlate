@@ -16,6 +16,8 @@ Build, release and code-generation scripts. Run them from the repo root.
   `engine_build_id.sh`: a hash of the git trees in
   `rust/engine/build-id-inputs`, the toolchain and the target, none for a
   dirty tree. A local build has no id.
+- `build_slate.sh`: builds `slate` and `slate-agent` (`rust/slate`) into the
+  engine's folder.
 - `build_kokoro_synth.{sh,ps1}`: builds the read-aloud sidecar into
   `assets/kokoro/`.
 - `fetch_whisper.{sh,ps1}`: stages the dictation runtime into
