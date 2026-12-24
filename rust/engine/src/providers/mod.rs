@@ -165,13 +165,16 @@ impl Provider {
 
     /// As the wire's `Provider`.
     pub fn describe(&self) -> Value {
+        let exe = self.resolve();
+        let versioned = exe.as_deref().filter(|_| self.id == claude::CLAUDE.id).map(claude::versioned_names).unwrap_or_default();
         let models: Vec<Value> = self
             .models()
             .iter()
             .map(|m| {
                 let mut model = Map::new();
                 model.insert("id".into(), m.id.into());
-                model.insert("name".into(), m.name.into());
+                let name = versioned.iter().find(|(id, _)| *id == m.id).map_or(m.name, |(_, name)| name);
+                model.insert("name".into(), name.into());
                 if let Some(d) = m.description {
                     model.insert("description".into(), d.into());
                 }
@@ -182,7 +185,6 @@ impl Provider {
         let mut out = Map::new();
         out.insert("id".into(), self.id.into());
         out.insert("name".into(), self.name.into());
-        let exe = self.resolve();
         out.insert("installed".into(), exe.is_some().into());
         let sign_in = exe.and_then(|exe| crate::harness_auth::harness(self.id)?.sign_in_line(&exe));
         if let Some(line) = sign_in {
