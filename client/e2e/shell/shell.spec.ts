@@ -104,9 +104,10 @@ test.afterAll(async ({}, info) => {
 });
 
 type Worktree = { path: string; branch: string };
+// By when it was made: the store lists by workspace, and the Threads home has a thread of its own.
 const newest = () => {
-  const top = slate.threadsOnDisk().filter((t) => !t.parentId);
-  return top[top.length - 1] as { id: string; worktrees?: Worktree[] } | undefined;
+  const top = slate.threadsOnDisk().filter((t) => !t.parentId) as { id: string; createdAt: string; worktrees?: Worktree[] }[];
+  return top.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
 };
 const tab = (page: Page, surface: string) => page.locator(`[data-tab="${surface}"]:not([inert] *)`);
 const panel = (page: Page) => page.locator('[role=tabpanel][data-surface="prs"]');
