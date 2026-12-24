@@ -1,0 +1,26 @@
+@use "../../styles/mixins" as *;
+
+.dialog {
+  width: min(640px, 92vw);
+}
+
+/* The rows scroll under the dialog's title, and size themselves by this container. */
+.list {
+  @include scroll-y;
+  container-type: inline-size;
+  outline: 0;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

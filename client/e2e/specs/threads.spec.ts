@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { createProject, firstSpace, makeScratch, MODEL, nameProject, shows, Slate, TURN_MS, writeStoryboard } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, MODEL, nameProject, projectRow, shows, Slate, TURN_MS, writeStoryboard } from "../harness.ts";
 
 /** The one project the run's threads work on. */
 const PROJECT = "e2e-app";
@@ -132,8 +132,7 @@ async function send(page: Page, text: string): Promise<void> {
  */
 async function startFromIdeaBox(page: Page, text: string, opts: { coordinate?: boolean } = {}): Promise<void> {
   await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  const row = page.locator(`[data-project-row="${PROJECT}"]`);
-  await shows(row, 15_000);
+  const row = await projectRow(page, PROJECT);
   const button = row.locator("[data-action=new-thread]");
   await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
   await shows(page.locator("[data-action=idea]"), 15_000);

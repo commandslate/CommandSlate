@@ -18,6 +18,8 @@ export const l10n = {
   projectCount: (n: number) => (n === 1 ? "1 folder" : `${n} folders`),
   hubFacts: (root: string, n: number) => (n === 1 ? `${root} · 1 folder` : `${root} · ${n} folders`),
   hubNoProjectsYet: "No folders yet",
+  /** On the hub's folders button, when a sync left warnings on their rows. */
+  hubFoldersWarned: (n: number) => (n === 1 ? "1 folder could not be synced" : `${n} folders could not be synced`),
   screenBrokenHeadline: "The window stopped drawing",
   screenBrokenBody: "Part of the window kept failing and was stopped. Your agents are still running. See Settings > Diagnostics.",
   screenBrokenRetry: "Try again",
@@ -75,7 +77,8 @@ export const l10n = {
   ],
   /** The folder the hints `@` when the space has none. */
   ideaHintFolder: "my-app",
-  /** The Mod Space's hub: what the space is for, under its name. */
+  /** The Mod Space's hub: its question, and what the space is for under it. */
+  modSpaceAsk: "What mod should we make?",
   modSpaceAbout: "This is where you create mods and plugins for your CommandSlate.",
   modSpaceIdeaHint: "What mod should we make? Enter to start",
   /** Typed in turn into the Mod Space's empty idea box. */
@@ -86,6 +89,7 @@ export const l10n = {
     "a deck widget showing the build status",
   ],
   modSpaceMods: "Mods",
+  modSpaceModCount: (n: number) => (n === 1 ? "1 mod" : `${n} mods`),
   modSpaceNoMods: "No mods yet. Say what you want above and an agent builds it here.",
   ideaStarting: "Starting…",
   ideaNoFolders: "No folder of this project matches",

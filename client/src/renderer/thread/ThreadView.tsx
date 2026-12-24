@@ -326,7 +326,7 @@ export function ThreadView() {
 
   if (view === "projects") {
     return (
-      <View title={l10n.projects} actions={hubDeck && <DeckShowButton />}>
+      <View title={l10n.newThread} actions={hubDeck && <DeckShowButton />}>
         <Projects />
       </View>
     );

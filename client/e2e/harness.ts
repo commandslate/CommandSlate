@@ -338,6 +338,14 @@ export async function nameProject(page: Page, name: string): Promise<void> {
   await page.locator("[data-palette] input").fill(name);
 }
 
+/** [name]'s row in the hub's folders, opened from the hub's foot. */
+export async function projectRow(page: Page, name: string): Promise<Locator> {
+  await page.locator("[data-action=hub-folders]").click({ timeout: 15_000 });
+  const row = page.locator(`[role=dialog] [data-project-row="${name}"]`);
+  await shows(row, 15_000);
+  return row;
+}
+
 /** Makes the project `nameProject` named: a folder in the space, git-initialised and linked. */
 export const createProject = (page: Page) => page.locator("[data-item='newProject:create']").click();
 

@@ -38,7 +38,7 @@
 }
 
 /* The `$` and `/` skill lists: the thread composer's, hung under the field
-   as the mention list is, since the box sits near the top of the page. */
+   as the mention list is, clear of the question over the box. */
 .field .skills > * {
   top: calc(100% + 4px);
   bottom: auto;
@@ -223,7 +223,7 @@
   }
 }
 
-/* A narrow box: less padding and a shorter field, so the hub's list stays in view. */
+/* A narrow box: less padding and a shorter field, so the hub fits without scrolling. */
 @container (max-width: 460px) {
   .box {
     padding: var(--cs-space-lg) var(--cs-space-lg) var(--cs-space-md);

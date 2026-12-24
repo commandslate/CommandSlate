@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_HALF_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, projectRow, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_HALF_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES as DEMO, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -123,8 +123,7 @@ test("plan still", async () => {
     // A thread from the project's row. The next one waits until this agent is at work: one started while the last was still setting up once lost its brief.
     const thread = async (brief: string) => {
       await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-      const row = page.locator(`[data-project-row="${PROJECT}"]`);
-      await shows(row, 15_000);
+      const row = await projectRow(page, PROJECT);
       const button = row.locator("[data-action=new-thread]");
       await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
       await shows(page.locator("[data-action=idea]"), 15_000);

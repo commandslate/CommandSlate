@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, firstSpace, makeScratch, nameProject, shows, Slate, writeStoryboard } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, nameProject, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const PROJECT = "shop";
 const git = (cwd: string, ...args: string[]) =>
@@ -64,9 +64,8 @@ test("a project with an origin and a commit not pushed", async ({}, info) => {
 
 test("Push's toast offers View pipeline, which opens the project's Pipelines", async ({}, info) => {
   const { page } = slate;
-  const row = page.locator(`[data-project-row="${PROJECT}"]`);
-  if (!(await row.isVisible({ timeout: 3_000 }).catch(() => false))) await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  await shows(row, 15_000);
+  await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
+  const row = await projectRow(page, PROJECT);
   await row.locator(`[data-project="${PROJECT}"]`).click();
   await page.locator("[role=tab][data-tab=git]").first().click();
   const push = page.locator("[data-ship=push]").first();

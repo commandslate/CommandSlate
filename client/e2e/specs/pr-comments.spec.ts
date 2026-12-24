@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { createProject, firstSpace, makeScratch, nameProject, out, shows, Slate, writeStoryboard } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, nameProject, out, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const REPOS = [
   { name: "gh-cli", url: "https://github.com/cli/cli.git", host: "github" as const, project: "cli/cli" },
@@ -84,9 +84,8 @@ test("two public repos as projects", async ({}, info) => {
 
 /** Opens [repo]'s deck on the hub at Pull requests. */
 async function openPullRequests(page: Page, name: string): Promise<void> {
-  const row = page.locator(`[data-project-row="${name}"]`);
-  if (!(await row.isVisible({ timeout: 3_000 }).catch(() => false))) await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  await shows(row, 15_000);
+  await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
+  const row = await projectRow(page, name);
   await row.locator(`[data-project="${name}"]`).click();
   const tab = page.locator("[role=tab][data-tab=prs]").first();
   if (!(await tab.isVisible({ timeout: 5_000 }).catch(() => false))) {

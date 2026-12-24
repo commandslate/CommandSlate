@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
+
 
 import { mocked } from "../../../.storybook/mocks/index.ts";
 import { API, BOARD, READY, sampleThreadWork } from "../../../.storybook/mocks/sampleBoard.ts";
@@ -61,7 +63,7 @@ export const DeckHidden: Story = { parameters: mocked({ store: { deckHidden: tru
 export const NoDeck: Story = { parameters: mocked({ store: { deck: null } }) };
 
 /**
- * The Projects hub with acme-api clicked: its deck opens beside the hub on
+ * The Projects hub with acme-api clicked in its folders: its deck opens beside the hub on
  * the project's main checkout, Explorer and Source Control only.
  */
 export const OnTheHub: Story = {
@@ -75,5 +77,9 @@ export const OnTheHub: Story = {
       },
     },
   }),
-  play: ({ canvasElement }) => canvasElement.querySelector<HTMLButtonElement>('[data-project="acme-api"]')?.click(),
+  play: async ({ canvasElement }) => {
+    canvasElement.querySelector<HTMLButtonElement>("[data-action=hub-folders]")?.click();
+    await waitFor(() => expect(document.querySelector('[data-project="acme-api"]')).not.toBeNull());
+    document.querySelector<HTMLButtonElement>('[data-project="acme-api"]')!.click();
+  },
 };

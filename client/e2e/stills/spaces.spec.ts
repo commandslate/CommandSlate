@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, pickModel, shows, Slate, stillsAgent, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, pickModel, projectRow, shows, Slate, stillsAgent, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { ATLAS_ICON, FIELD_NOTES_ICON, LEDGER_ICON, ORBITAL_ICON, STARFALL_ICON } from "../../.storybook/samples/projectIcons.ts";
 import { FILES as ORRERY, LIGHTS } from "./demo.ts";
 
@@ -389,8 +389,7 @@ test("spaces stills", async () => {
         await tileOf(quick.space).click();
         await expect(currentSpace).toContainText(quick.space, { timeout: 15_000 });
         await toHub();
-        const row = page.locator(`[data-project-row="${quick.repo}"]`);
-        await shows(row, 15_000);
+        const row = await projectRow(page, quick.repo);
         await row.hover();
         await row.locator("[data-action=new-thread]").click();
         await shows(page.locator("[data-action=idea]"), 15_000);
@@ -428,7 +427,7 @@ test("spaces stills", async () => {
     await tileOf(SPACES[0]!.label).click();
     await expect(currentSpace).toContainText(SPACES[0]!.label, { timeout: 15_000 });
     await toHub();
-    await shows(page.locator(`[data-project-row="${MISSION_CONTROL.name}"]`), 15_000);
+    await shows(page.locator("[data-action=hub-folders]"), 15_000);
     // A request typed and ready, in place of the box's own typed-out examples, on Codex.
     await pickModel(page, "codex");
     await page.locator("[data-action=idea]").first().fill(IDEA);
@@ -445,7 +444,7 @@ test("spaces stills", async () => {
     await expect(page.locator("[data-panel=space-menu]")).toHaveCount(0, { timeout: 5_000 });
 
     // hub: mission-control's Source Control beside the hub, the graph open.
-    await page.locator(`[data-project-row="${MISSION_CONTROL.name}"] [data-project="${MISSION_CONTROL.name}"]`).click();
+    await (await projectRow(page, MISSION_CONTROL.name)).locator(`[data-project="${MISSION_CONTROL.name}"]`).click();
     const dock = page.locator("[data-graph-dock]").filter({ visible: true }).first();
     await shows(dock, 20_000);
     // The graph may open on its own (cs.scGraph above) between a look and a click: open it only while it is still folded.

@@ -17,7 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The open workspace's hub: its name and root, the idea box, and a row per repo with its open threads. */
+/** The open workspace's hub: the question, the idea box, and its folders at the foot. */
 export const Default: Story = {};
 
 /** A request typed and tagged with two repos, drawn as folder tags, with the checkout chip beside them. */
@@ -48,27 +48,37 @@ export const NoThreadsYet: Story = {
   parameters: mocked({ store: hubStore({ threads: [] }) }),
 };
 
-/** A workspace with no root folder reads as a project count. */
+/** A workspace with no root folder: its foot reads as a folder count. */
 export const NoRoot: Story = {
   parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, root: undefined }] }) }),
 };
 
-/** A workspace with no repos yet: no rows. */
+/** A workspace with no repos yet: the foot says so. */
 export const NoProjects: Story = {
   parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, folders: [] }], threads: [] }) }),
 };
 
 const many = Array.from({ length: 14 }, (_, i) => `${SAMPLE_ROOT}/${i === 3 ? "a-service-whose-name-runs-on-far-longer-than-the-row-can-hold" : `service-${String(i + 1).padStart(2, "0")}`}`);
 
-/** Many repos, one with a name too long for its row. */
+/** Many repos, in a project whose name is long. */
 export const ManyProjects: Story = {
   parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, label: "Acme platform and every service it runs on", folders: many }], threads: [] }) }),
 };
 
-/**
- * A row's deck open beside the hub, the row's own New thread beside the
- * name. Narrow the canvas to see the rows go compact.
- */
+/** The folders opened from the foot: a row each, Fetch all over them. */
+export const FoldersOpen: Story = {
+  parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, folders: [...SAMPLE_FOLDERS, ...many] }] }) }),
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /folders$/ }));
+  },
+};
+
+/** The Mod Space, which asks for a mod. */
+export const ModSpace: Story = {
+  parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, modSpace: true }] }) }),
+};
+
+/** A folder's deck open beside the hub: its row in the folders is the chosen one. */
 export const DeckOpen: Story = {
   parameters: mocked({
     store: hubStore({
@@ -76,6 +86,7 @@ export const DeckOpen: Story = {
       hubFolder: SAMPLE_FOLDERS[0]!,
     }),
   }),
+  play: FoldersOpen.play,
 };
 
 /** The engine has no workspace open. */

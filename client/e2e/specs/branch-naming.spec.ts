@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { createProject, firstSpace, makeScratch, nameProject, shows, Slate, TURN_MS, writeStoryboard } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, nameProject, projectRow, shows, Slate, TURN_MS, writeStoryboard } from "../harness.ts";
 
 const PROJECT = "shop";
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -77,13 +77,7 @@ test("first run: a space with one project that has a commit", async ({}, info) =
 /** From the project's row in the hub: the composer, tagged with the project alone, on [agent]'s model, full access. */
 async function compose(page: Page, agent: (typeof AGENTS)[number], text: string): Promise<void> {
   await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  const row = page.locator(`[data-project-row="${PROJECT}"]`);
-  // The hub can open on the composer alone: its Projects page lists the row.
-  if (!(await row.isVisible({ timeout: 5_000 }).catch(() => false))) {
-    await page.keyboard.press("Escape");
-    await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  }
-  await shows(row, 15_000);
+  const row = await projectRow(page, PROJECT);
   const button = row.locator("[data-action=new-thread]");
   await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
   await shows(page.locator("[data-action=idea]"), 15_000);

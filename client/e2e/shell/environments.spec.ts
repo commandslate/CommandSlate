@@ -21,7 +21,7 @@ import { Effect, Fiber } from "effect";
 import { expect, type Page, test } from "@playwright/test";
 
 import * as Engine from "../../src/engine/engine.ts";
-import { cleanEnv, createNewSpace, createProject, engine, firstSpace, makeScratch, nameNewSpace, nameProject, shows, Slate, writeStoryboard } from "../harness.ts";
+import { cleanEnv, createNewSpace, createProject, engine, firstSpace, makeScratch, nameNewSpace, nameProject, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const PROJECT = "shop";
 const HOST_NAME = "Garage Mac";
@@ -255,8 +255,7 @@ test("pairing by code: the other computer is listed and online", async ({}, info
 test("a thread started on the other computer is made there, from its own clone, and listed here under its name", async ({}, info) => {
   const { page } = slate;
   await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  const row = page.locator(`[data-project-row="${PROJECT}"]`);
-  await shows(row, 15_000);
+  const row = await projectRow(page, PROJECT);
   const button = row.locator("[data-action=new-thread]");
   await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
   await shows(page.locator("[data-action=idea]"), 15_000);
