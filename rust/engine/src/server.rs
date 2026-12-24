@@ -3052,7 +3052,7 @@ impl Engine {
             let now = now_ms();
             for record in records.iter().filter(|r| r.get("archivedAt").is_none_or(Value::is_null)) {
                 let Some(id) = record.get("id").and_then(Value::as_str) else { continue };
-                let Ok(target) = threads::resolve_chat(&ws, id) else { continue };
+                let Ok(target) = threads::chat_of_record(&ws, record) else { continue };
                 let pane = crate::questions::pane_dir(&target);
                 let asked =
                     i64::from(crate::questions::pending(&pane, now).is_some()) + i64::from(crate::repo_requests::pending(&pane, now).is_some());

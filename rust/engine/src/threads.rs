@@ -834,9 +834,8 @@ impl ChatTarget {
     }
 }
 
-/// The record's dir and provider. Only a record with no provider (one from
-/// before providers were recorded) falls back to the provider whose
-/// transcript was written last, then to the workspace's default agent.
+/// Reads the workspace's threads to find [thread_id]'s chat. A caller that
+/// holds the record already asks [chat_of_record].
 pub fn resolve_chat(workspace_dir: &Path, thread_id: &str) -> Result<ChatTarget, String> {
     if !valid_thread_id(thread_id) {
         return Err(format!("no thread {thread_id}"));
@@ -844,6 +843,17 @@ pub fn resolve_chat(workspace_dir: &Path, thread_id: &str) -> Result<ChatTarget,
     let records = read_threads(workspace_dir)?;
     let record =
         records.iter().rev().find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id)).ok_or_else(|| format!("no thread {thread_id}"))?;
+    chat_of_record(workspace_dir, record)
+}
+
+/// The record's dir and provider. Only a record with no provider (one from
+/// before providers were recorded) falls back to the provider whose
+/// transcript was written last, then to the workspace's default agent.
+pub fn chat_of_record(workspace_dir: &Path, record: &Value) -> Result<ChatTarget, String> {
+    let thread_id = record.get("id").and_then(Value::as_str).unwrap_or_default();
+    if !valid_thread_id(thread_id) {
+        return Err(format!("no thread {thread_id}"));
+    }
     let thread_dir = if record.get("dir").and_then(Value::as_str) == Some(".") {
         workspace_dir.to_path_buf()
     } else {
