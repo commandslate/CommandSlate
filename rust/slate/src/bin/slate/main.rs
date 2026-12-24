@@ -8,7 +8,7 @@ mod mcp;
 mod session;
 mod tools;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::env;
 use std::fs;
 use std::io::{BufRead, IsTerminal, Read, Write};
@@ -33,6 +33,9 @@ const USAGE: &str = "Usage: slate -p \"what to do\" [options]
   --permission-mode <mode>     default, acceptEdits or bypassPermissions
   --resume <session id>        go on with a conversation
   --add-dir <dir>...           more folders to work in
+  --tools <names>              only these of its own tools, \"\" for none at all
+  --disallowedTools <names>    never these, MCP tools too
+  --max-turns <n>              at most so many replies to one message
   --append-system-prompt <text>
   --mcp-config <file>          MCP servers, as for Claude Code
   --output-format <format>     text, json or stream-json
@@ -229,6 +232,11 @@ fn parse(args: &[String]) -> Result<Options, String> {
     Ok(options)
 }
 
+/// The tool names in an option's [value].
+fn names(value: &str) -> impl Iterator<Item = &str> {
+    value.split([',', ' ']).filter(|name| !name.is_empty())
+}
+
 /// `~/.slate`, or `SLATE_HOME`.
 fn slate_home() -> PathBuf {
     env::var_os("SLATE_HOME").map_or_else(|| env::home_dir().unwrap_or_default().join(".slate"), PathBuf::from)
@@ -370,9 +378,25 @@ fn run() -> Result<bool, String> {
             server_states.push(json!({"name": name, "status": status}));
         }
     }
-    let definitions = match value("--tools") {
-        Some("") => Vec::new(),
-        _ => agent::tool_definitions(&servers),
+    let mut denied: BTreeSet<String> = list("/permissions/deny").iter().filter_map(|t| t.as_str().map(String::from)).collect();
+    denied.extend(names(value("--disallowedTools").unwrap_or("")).map(String::from));
+    if let Some(rule) = denied.iter().find(|rule| rule.contains('(')) {
+        return Err(format!("{rule}: slate can only refuse a whole tool, by its name"));
+    }
+    let mut definitions = agent::tool_definitions(&servers);
+    match value("--tools") {
+        None | Some("default") => {}
+        Some("") => definitions.clear(),
+        Some(only) => {
+            let own = tools::definitions();
+            let own = own.iter().filter_map(|d| d["function"]["name"].as_str());
+            denied.extend(own.filter(|name| !names(only).any(|n| n == *name)).map(String::from));
+        }
+    }
+    definitions.retain(|d| !d["function"]["name"].as_str().is_some_and(|name| denied.contains(name)));
+    let max_steps = match value("--max-turns") {
+        Some(most) => Some(most.parse().map_err(|_| format!("--max-turns takes a number, not {most}"))?),
+        None => None,
     };
     let mcp_millis = env::var("MCP_TOOL_TIMEOUT").ok().and_then(|t| t.parse().ok());
     let mut agent = Agent {
@@ -380,6 +404,8 @@ fn run() -> Result<bool, String> {
         model,
         effort: value("--effort").map(String::from),
         window: config.window,
+        set_window: config.window,
+        max_steps,
         system: agent::system_prompt(&tools, &servers, value("--append-system-prompt")),
         session,
         tools,
@@ -393,6 +419,7 @@ fn run() -> Result<bool, String> {
             Some(other) => return Err(format!("unknown permission mode {other}")),
         },
         allowed: list("/permissions/allow").iter().filter_map(|t| t.as_str().map(String::from)).collect(),
+        denied,
         asks: value("--permission-prompt-tool") == Some("stdio"),
         hooks: list("/hooks/PreToolUse"),
         stop_hooks: list("/hooks/Stop"),

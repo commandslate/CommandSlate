@@ -202,6 +202,21 @@ fn works_asks_and_resumes() {
 }
 
 #[test]
+fn a_tool_switched_off_never_runs() {
+    let deny = r#"{"permissions":{"deny":["Bash"]}}"#;
+    for (at, off) in [["--disallowedTools", "Write,Bash"], ["--tools", "Read"], ["--settings", deny]].iter().enumerate() {
+        let home = scratch(&format!("off-{at}"));
+        let (base, bodies) = model(vec![Answer::Call("Bash", json!({"command": "echo > ran"})), Answer::Text("Cannot.")]);
+        let mut slate = Slate::start(&home, &base, &[&["--permission-mode", "bypassPermissions"], &off[..]].concat());
+        slate.say("go");
+        assert_eq!(slate.result()["result"], "Cannot.");
+        assert!(!home.join("work/ran").exists(), "{off:?}");
+        let offered = bodies.recv().unwrap()["tools"].to_string();
+        assert!(!offered.contains(r#""name":"Bash""#) && offered.contains(r#""name":"Read""#), "{off:?}");
+    }
+}
+
+#[test]
 fn stops_and_summarises() {
     let home = scratch("stops");
     let (base, bodies) = model(vec![

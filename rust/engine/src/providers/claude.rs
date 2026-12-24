@@ -1,7 +1,16 @@
 //! Claude Code. Its model ids are aliases the CLI resolves to the newest
-//! model of each line, so a new Claude model needs no change here.
+//! model of each line, so a new Claude model needs no change here. The CLI
+//! also says which version each line is on, for the picker to show.
+
+use std::path::Path;
+use std::process::Command;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
 
 use super::{Model, Provider, Steer, Turns};
+use crate::sync::Locked;
 
 pub const CLAUDE: Provider = Provider {
     id: "claude",
@@ -29,3 +38,52 @@ pub const CLAUDE: Provider = Provider {
     flagships: &["fable"],
     boost: Some("ultracode"),
 };
+
+/// How long the names stand; a CLI update shows after it.
+const KEEP: Duration = Duration::from_secs(600);
+const TIMEOUT: Duration = Duration::from_secs(4);
+
+/// A model's id and its name with the version.
+type Names = Vec<(&'static str, String)>;
+
+/// The last names, and when they were read.
+static READ: Mutex<Option<(Instant, Names)>> = Mutex::new(None);
+
+/// The main models by id, named as [exe] names them ("Opus 5.6"). One it does
+/// not name is left out, and all are when it does not answer.
+pub(super) fn versioned_names(exe: &Path) -> Names {
+    let mut read = READ.locked();
+    if let Some((at, names)) = &*read {
+        if at.elapsed() < KEEP {
+            return names.clone();
+        }
+    }
+    let names = parse_names(&ask(exe));
+    *read = Some((Instant::now(), names.clone()));
+    names
+}
+
+/// What the CLI answers to `initialize`, which starts no turn. The operator's
+/// settings count, as they can pin a model, but their hooks do not run.
+fn ask(exe: &Path) -> String {
+    let mut command = Command::new(exe);
+    command
+        .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
+        .args(["--strict-mcp-config", "--no-session-persistence", "--setting-sources", "user"])
+        .args(["--settings", r#"{"disableAllHooks":true}"#])
+        .env("PATH", crate::worktree_setup::shell_path())
+        .current_dir(std::env::temp_dir());
+    crate::worktree_setup::run_bounded_with(command, &crate::threads::claude_initialize(0), Some(TIMEOUT)).output
+}
+
+fn parse_names(output: &str) -> Names {
+    let answer = output.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()).find(|v| v["type"] == "control_response");
+    let listed = answer.as_ref().and_then(|v| v["response"]["response"]["models"].as_array());
+    // The rest are older versions, which no alias here runs.
+    let current: Vec<&str> = listed.into_iter().flatten().filter(|m| m["overflow"] != true).filter_map(|m| m["displayName"].as_str()).collect();
+    let versioned = |line: &str| {
+        let is_version = |rest: &str| rest.starts_with(|c: char| c.is_ascii_digit()) && !rest.contains(' ');
+        current.iter().find(|name| name.strip_prefix(line).and_then(|rest| rest.strip_prefix(' ')).is_some_and(is_version))
+    };
+    CLAUDE.models.iter().filter(|m| m.primary).filter_map(|m| Some((m.id, versioned(m.name)?.to_string()))).collect()
+}

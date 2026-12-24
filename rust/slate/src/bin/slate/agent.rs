@@ -10,7 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use crate::api::{Api, Fail, Reply, Said, Usage};
+use crate::api::{Api, Asked, Fail, Reply, Said, Usage};
 use crate::mcp::Server;
 use crate::session::{Session, random_hex};
 use crate::tools::{Done, Tools, cut, definitions, shell};
@@ -33,6 +33,11 @@ const SUMMARISE: &str = "The conversation is about to be replaced by your summar
 Call no tool. Write what you need to go on: what the user asked for, in their words where it matters; \
 what was decided and why; which files were read and changed, with paths; commands run and what came out; \
 what failed; and what is left to do. Leave out what no longer matters.";
+/// What a summarised conversation starts with, around the summary and the user's last message.
+const SUMMARY: &str = "Your summary of the conversation until now:\n\n";
+const LAST: &str = "\n\nThe user's last message was:\n\n";
+const GO_ON: &str = "\n\nGo on from there. Do not do again what is done.";
+const CUT: &str = "[An automatic check, not the user] Your reply was cut off at the output limit. Go on exactly where it stopped.";
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -50,6 +55,10 @@ pub struct Agent {
     pub effort: Option<String>,
     /// The window from the config; else the model's server is asked.
     pub window: Option<u64>,
+    /// The config's window, which stands whatever the model.
+    pub set_window: Option<u64>,
+    /// The most replies one turn may take.
+    pub max_steps: Option<usize>,
     pub system: String,
     pub session: Session,
     pub tools: Tools,
@@ -60,6 +69,8 @@ pub struct Agent {
     pub mode: Mode,
     /// Tools that never ask.
     pub allowed: BTreeSet<String>,
+    /// Tools that never run, whatever the mode; `mcp__server` is all of its.
+    pub denied: BTreeSet<String>,
     /// Asks over the pipe; without it, what needs asking is refused.
     pub asks: bool,
     pub hooks: Vec<Value>,
@@ -269,7 +280,7 @@ impl Agent {
         let said = match name {
             "model" if !value.trim().is_empty() => {
                 self.model = value.trim().into();
-                self.window = None;
+                self.window = self.set_window;
                 Ok(format!("Set model to {}", self.model))
             }
             "model" => Ok(format!("The model is {}", self.model)),
@@ -318,11 +329,25 @@ impl Agent {
         let began = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
         let mut last = (String::new(), String::new(), 0);
         let (mut said, mut told) = (String::new(), Vec::new());
+        // Replies in a row that were cut off.
+        let mut cuts = 0;
+        if self.window.is_none() {
+            // A local model that is loaded already: its server cuts what is too long without a word.
+            self.window = self.api.loaded_window(&self.model);
+        }
         loop {
             while let Some(text) = self.input.joined(stop) {
                 self.session.push(json!({"role": "user", "content": text}));
             }
-            if self.size() as f64 > self.window.unwrap_or(WINDOW) as f64 * FULL {
+            let window = self.window.unwrap_or(WINDOW);
+            let full = (window as f64 * FULL) as u64;
+            if self.base() > full {
+                return Err(End::Failed(format!(
+                    "The model's window of {window} tokens is too small: the instructions and tools alone take about {}. Give it a larger one, with OLLAMA_CONTEXT_LENGTH for Ollama or context_window in ~/.slate/config.json.",
+                    self.base()
+                )));
+            }
+            if self.size() > full {
                 self.compact(stop, total, "auto")?;
             }
             let reply = match self.ask(stop, false) {
@@ -338,16 +363,28 @@ impl Agent {
             };
             *steps += 1;
             add(total, reply.usage);
-            let calls: Vec<Call> = reply.calls.iter().map(|(name, args)| self.read_call(name, args)).collect();
+            let calls: Vec<Call> = reply.calls.iter().map(|asked| self.read_call(asked, reply.cut)).collect();
             self.keep(&reply, &calls);
+            let last_step = self.max_steps.is_some_and(|most| *steps >= most);
             if calls.is_empty() {
                 if self.input.waits(stop) {
                     continue;
                 }
                 let silent = reply.text.trim().is_empty();
-                if !silent {
+                if cuts > 0 {
+                    said.push_str(&reply.text);
+                } else if !silent {
                     said = reply.text;
                 }
+                if last_step {
+                    return Ok(said);
+                }
+                if reply.cut && !silent && cuts < FINISH_CHECKS {
+                    cuts += 1;
+                    self.session.push(json!({"role": "user", "content": CUT}));
+                    continue;
+                }
+                cuts = 0;
                 // One reply and no tool: a talk, with nothing to finish.
                 let left = if silent || *steps > 1 { self.unfinished(silent, began, stop) } else { None };
                 match left.filter(|left| told.len() < FINISH_CHECKS && !told.contains(left)) {
@@ -359,14 +396,15 @@ impl Agent {
                     None => return Ok(said),
                 }
             }
-            for (call, (name, args)) in calls.iter().zip(&reply.calls) {
+            cuts = 0;
+            for (call, asked) in calls.iter().zip(&reply.calls) {
                 if stop.hit() {
                     return Err(End::Stopped);
                 }
                 let done = self.run(call, stop);
                 self.finish(call, &done);
                 self.note(call, &done);
-                let same = (format!("{name} {args}"), done.text);
+                let same = (format!("{} {}", asked.name, asked.args), done.text);
                 last = if (&last.0, &last.1) == (&same.0, &same.1) { (same.0, same.1, last.2 + 1) } else { (same.0, same.1, 1) };
                 if last.2 >= REPEATS {
                     return Err(End::Failed(format!(
@@ -377,6 +415,9 @@ impl Agent {
             }
             if stop.hit() {
                 return Err(End::Stopped);
+            }
+            if last_step {
+                return Err(End::Failed(format!("Stopped after {steps} replies, the most --max-turns allows.")));
             }
         }
     }
@@ -437,15 +478,18 @@ impl Agent {
         (ended.ok(), said, answer.unwrap_or(Value::Null))
     }
 
+    /// Tokens every request takes before its first message, at about four characters each.
+    fn base(&self) -> u64 {
+        (self.system.len() + json!(self.definitions).to_string().len()) as u64 / 4
+    }
+
     /// Tokens the next request takes: counted at the last reply, and about
     /// four characters each for what came since.
     fn size(&self) -> u64 {
         let (counted, until) = self.filled;
         let since = self.session.messages.iter().skip(until);
-        let mut more: usize = since.map(|m| m.to_string().len()).sum();
-        if counted == 0 {
-            more += self.system.len() + json!(self.definitions).to_string().len();
-        }
+        let more: usize = since.map(|m| m.to_string().len()).sum();
+        let counted = if counted == 0 { self.base() } else { counted };
         counted + more as u64 / 4
     }
 
@@ -484,7 +528,8 @@ impl Agent {
         event(json!({"type": "message_delta", "usage": {"output_tokens": reply.usage.output}}));
         event(json!({"type": "message_stop"}));
         if self.window.is_none() {
-            self.window = Some(self.api.loaded_window(&self.model).unwrap_or(WINDOW));
+            let window = self.api.loaded_window(&self.model).or_else(|| self.api.listed_window(&self.model));
+            self.window = Some(window.unwrap_or(WINDOW));
         }
         Ok(reply)
     }
@@ -517,12 +562,20 @@ impl Agent {
         self.wire.line(self.message(content, reply.usage));
         let mut message = json!({"role": "assistant", "content": reply.text});
         if !calls.is_empty() {
-            let made = calls.iter().zip(&reply.calls).map(|(call, (name, args))| {
+            let made = calls.iter().zip(&reply.calls).map(|(call, asked)| {
                 // Arguments that are no JSON would be refused at every later request.
-                let args = serde_json::from_str::<Value>(args).map_or("{}", |_| args);
-                json!({"id": call.id, "type": "function", "function": {"name": name, "arguments": args}})
+                let args = serde_json::from_str::<Value>(&asked.args).map_or("{}", |_| &asked.args);
+                let mut made = json!({"id": call.id, "type": "function", "function": {"name": asked.name, "arguments": args}});
+                if !asked.extra.is_null() {
+                    made["extra_content"] = asked.extra.clone();
+                }
+                made
             });
             message["tool_calls"] = made.collect();
+            // A model that reasons between its calls needs that again; DeepSeek refuses the call without it.
+            if !reply.thinking.is_empty() {
+                message[reply.thinking_key] = json!(reply.thinking);
+            }
         }
         self.session.push(message);
         if reply.usage.prompt > 0 {
@@ -539,15 +592,22 @@ impl Agent {
         })
     }
 
-    fn read_call(&self, name: &str, args: &str) -> Call {
+    /// Reads [asked], of a reply that was [cut] off or not.
+    fn read_call(&self, asked: &Asked, cut: bool) -> Call {
         // Our own id: some servers number each reply's calls from 0 again.
         let id = format!("call_{}", random_hex());
-        let args = if args.trim().is_empty() { "{}" } else { args };
+        let name = asked.name.as_str();
+        let args = if asked.args.trim().is_empty() { "{}" } else { &asked.args };
         let mut call = Call { id, name: name.into(), input: json!({}), wrong: None, server: None };
         match serde_json::from_str::<Value>(args) {
             Ok(input) if input.is_object() => call.input = input,
             _ => {
-                call.wrong = Some("The arguments are not a JSON object.".into());
+                let why = if cut {
+                    "Not run: your reply was cut off at the output limit in the middle of this call. Do it in smaller parts, such as a short Write and then Edits."
+                } else {
+                    "The arguments are not a JSON object."
+                };
+                call.wrong = Some(why.into());
                 return call;
             }
         }
@@ -581,6 +641,10 @@ impl Agent {
     fn run(&mut self, call: &Call, stop: &Stop) -> Done {
         if let Some(why) = &call.wrong {
             return Done::error(why);
+        }
+        let named = |rule: &String| call.name == *rule || (rule.starts_with("mcp__") && call.name.starts_with(&format!("{rule}__")));
+        if self.denied.iter().any(named) {
+            return Done::error(format!("{} is switched off here.", call.name));
         }
         if call.name == "find_tools" {
             return self.describe(&call.input);
@@ -722,16 +786,7 @@ impl Agent {
         let request = json!({"role": "user", "content": SUMMARISE});
         self.session.messages.push(request.clone());
         let mut reply = self.ask(stop, true);
-        if matches!(reply, Err(Fail::TooLong(_))) {
-            // Not even the request for a summary fits: without the long results it does.
-            for message in &mut self.session.messages {
-                if let Some(text) = message["content"].as_str().filter(|t| t.len() > 1_000)
-                    && message["role"] == "tool"
-                {
-                    let start: String = text.chars().take(500).collect();
-                    message["content"] = json!(format!("{start}\n[the rest was left out]"));
-                }
-            }
+        while matches!(reply, Err(Fail::TooLong(_))) && shorten(&mut self.session.messages) {
             reply = self.ask(stop, true);
         }
         self.session.messages = whole;
@@ -743,12 +798,7 @@ impl Agent {
         if reply.text.trim().is_empty() {
             return Err(End::Failed("Could not summarise the conversation: the model wrote nothing.".into()));
         }
-        let asked = self.session.messages.iter().rev().find(|m| m["role"] == "user").and_then(|m| m["content"].as_str()).unwrap_or("");
-        let text = format!(
-            "Your summary of the conversation until now:\n\n{}\n\nThe user's last message was:\n\n{}\n\nGo on from there. Do not do again what is done.",
-            reply.text,
-            cut(asked, "It was longer.")
-        );
+        let text = format!("{SUMMARY}{}{LAST}{}{GO_ON}", reply.text, cut(last_asked(&self.session.messages), "It was longer."));
         self.session.reset(vec![json!({"role": "user", "content": text})]);
         self.filled = (0, 0);
         self.wire.line(json!({
@@ -756,6 +806,55 @@ impl Agent {
             "compact_metadata": {"trigger": trigger, "pre_tokens": before},
         }));
         Ok(())
+    }
+}
+
+/// The user's own last message: not one of our checks, and out of the summary
+/// that holds it when none came since.
+fn last_asked(messages: &[Value]) -> &str {
+    let mut said = messages.iter().rev().filter(|m| m["role"] == "user").filter_map(|m| m["content"].as_str());
+    let last = said.find(|text| !text.starts_with(FINISH) && *text != CUT).unwrap_or("");
+    let kept = last.strip_prefix(SUMMARY).and_then(|text| text.rsplit_once(LAST)?.1.strip_suffix(GO_ON));
+    kept.unwrap_or(last)
+}
+
+/// Makes [messages], a request for a summary at their end, shorter: the long
+/// results, arguments and texts first, then the older half of them. False
+/// when there is nothing more to leave out.
+fn shorten(messages: &mut Vec<Value>) -> bool {
+    let mut shorter = false;
+    for message in messages.iter_mut() {
+        let result = message["role"] == "tool";
+        if let Some(text) = message["content"].as_str() {
+            let short = match text.chars().count() {
+                n if result && n > 1_000 => Some(format!("{}\n[the rest was left out]", text.chars().take(500).collect::<String>())),
+                n if n > 12_000 => Some(cut(text, "They did not fit.")),
+                _ => None,
+            };
+            if let Some(short) = short {
+                message["content"] = json!(short);
+                shorter = true;
+            }
+        }
+        for call in message.get_mut("tool_calls").and_then(Value::as_array_mut).into_iter().flatten() {
+            if call["function"]["arguments"].as_str().is_some_and(|a| a.len() > 1_000) {
+                call["function"]["arguments"] = json!(r#"{"left_out":"too long"}"#);
+                shorter = true;
+            }
+        }
+    }
+    if shorter {
+        return true;
+    }
+    // A result may not stand without the call before it.
+    let end = messages.len() - 1;
+    let from = (end.div_ceil(2)..end).find(|i| messages[*i]["role"] != "tool");
+    match from {
+        Some(from) if from > 0 => {
+            messages.drain(..from);
+            true
+        }
+        _ => false,
     }
 }
 

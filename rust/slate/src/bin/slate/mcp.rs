@@ -198,14 +198,14 @@ impl Server {
         if !status.is_success() {
             return Err(format!("{} answered {}", self.name, status.as_u16()));
         }
-        let body = answer.into_body().into_reader();
+        let body = BufReader::new(answer.into_body().into_reader());
         if message["id"].is_null() {
             return Ok(None);
         }
         if !events {
             return serde_json::from_reader(body).map(Some).map_err(|e| e.to_string());
         }
-        for line in BufReader::new(body).lines() {
+        for line in body.lines() {
             let line = line.map_err(|e| e.to_string())?;
             let data = line.strip_prefix("data:").and_then(|d| serde_json::from_str::<Value>(d).ok());
             if let Some(data) = data.filter(|d| d["id"] == message["id"]) {
