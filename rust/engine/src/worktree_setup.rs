@@ -14,7 +14,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -57,12 +57,23 @@ impl Outcome {
 
 /// Runs [command] to its end or [timeout] (then kills it), stdin closed,
 /// stdout then stderr as the output. A spawn failure has no exit code.
-pub fn run_bounded(mut command: Command, timeout: Option<Duration>) -> Outcome {
-    let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+pub fn run_bounded(command: Command, timeout: Option<Duration>) -> Outcome {
+    run_bounded_with(command, "", timeout)
+}
+
+/// [run_bounded] with [input] on stdin, then closed. Written before the output
+/// is read, so it has to be short enough for a pipe to hold.
+pub fn run_bounded_with(mut command: Command, input: &str, timeout: Option<Duration>) -> Outcome {
+    let stdin = if input.is_empty() { Stdio::null() } else { Stdio::piped() };
+    let child = command.stdin(stdin).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
     let mut child = match child {
         Ok(c) => c,
         Err(e) => return Outcome { exit_code: None, output: e.to_string(), timed_out: false },
     };
+    if let Some(mut stdin) = child.stdin.take() {
+        // A child that exits without reading it still has its output.
+        let _ = stdin.write_all(input.as_bytes());
+    }
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
