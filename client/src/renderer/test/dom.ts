@@ -8,7 +8,8 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 import { APP_WINDOW_CAPABILITIES } from "../../shared/bridge.ts";
 
-GlobalRegistrator.register({ url: "http://localhost/", width: 1000, height: 800 });
+// A frame has a window only while happy-dom may load frames; the canvas tests post as one.
+GlobalRegistrator.register({ url: "http://localhost/", width: 1000, height: 800, settings: { enableIframePageLoading: true } });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // No main process: a listener is never called, and a request never answered.

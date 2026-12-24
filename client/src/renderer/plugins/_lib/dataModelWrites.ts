@@ -1,4 +1,4 @@
-// A2UI's DataModel (@a2ui/web_core 0.16.1) writes a path in place: the objects
+// A2UI's DataModel (@a2ui/web_core 0.18.0) writes a path in place: the objects
 // along it are mutated, and so are the values earlier signals handed out. A
 // component bound to an object then compares its old value (already changed)
 // with the new one, finds them equal, and never redraws: a Canvas's `send`
