@@ -47,13 +47,20 @@ impl Session {
             return Ok(Self { id, messages: Vec::new(), file: None });
         };
         let path: PathBuf = home.join("sessions").join(format!("{id}.jsonl"));
-        let messages = match resume {
-            Some(_) => read(&fs::read_to_string(&path).map_err(|_| gone())?),
+        let text = match resume {
+            Some(_) => fs::read(&path).map_err(|_| gone())?,
             None => Vec::new(),
         };
         private_dir(home).and_then(|()| private_dir(&home.join("sessions"))).map_err(|e| format!("Could not make {}: {e}", home.display()))?;
         let file = OpenOptions::new().create(true).append(true).open(&path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
-        let mut session = Self { id, messages, file: Some(file) };
+        // A crash can cut the last line anywhere, inside a letter too.
+        let mut session = Self { id, messages: read(&String::from_utf8_lossy(&text)), file: Some(file) };
+        if text.last().is_some_and(|end| *end != b'\n')
+            && let Some(file) = &mut session.file
+        {
+            // Else the next message joins the cut line, and is lost with it.
+            file.write_all(b"\n").map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+        }
         session.close_calls();
         Ok(session)
     }
@@ -86,7 +93,7 @@ impl Session {
         for call in ids.into_iter().flatten() {
             let id = call["id"].clone();
             if !self.messages[at..].iter().any(|m| m["tool_call_id"] == id) {
-                self.push(json!({"role": "tool", "tool_call_id": id, "content": "No result: the user stopped the turn."}));
+                self.push(json!({"role": "tool", "tool_call_id": id, "content": "No result: the turn ended first. It may have run in part."}));
             }
         }
     }
@@ -109,7 +116,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn resumes_after_a_summary_and_closes_open_calls() {
+    fn resumes_after_a_summary_and_a_crash_and_closes_open_calls() {
         let home = std::env::temp_dir().join(format!("slate-session-{}", random_hex()));
         let mut session = Session::open(Some(&home), None).unwrap();
         session.push(json!({"role": "user", "content": "old"}));
@@ -118,7 +125,12 @@ mod tests {
         session.push(json!({"role": "tool", "tool_call_id": "a", "content": "done"}));
         let id = session.id.clone();
         drop(session);
+        let file = home.join("sessions").join(format!("{id}.jsonl"));
+        let cut = [&fs::read(&file).unwrap()[..], b"{\"role\":\"user\",\"content\":\"caf\xc3"].concat();
+        fs::write(&file, cut).unwrap();
 
+        // Twice: what the first adds after the cut line is there for the second.
+        Session::open(Some(&home), Some(&id)).unwrap();
         let again = Session::open(Some(&home), Some(&id)).unwrap();
         assert_eq!(again.messages.len(), 4);
         assert_eq!(again.messages[0]["content"], "summary");

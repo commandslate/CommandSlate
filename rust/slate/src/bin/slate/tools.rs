@@ -1,13 +1,13 @@
 //! What the model can do itself: Bash, Read, Edit and Write, named and shaped
 //! as Claude Code's, so what draws those draws these.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read as _, Seek, SeekFrom, Write as _};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -20,14 +20,17 @@ const READ_LINES: usize = 2_000;
 const READ_CHARS: usize = 30_000;
 const FILE_MAX: u64 = 50_000_000;
 
+/// When a file was last changed, and its size.
+type Stamp = (Option<SystemTime>, u64);
+
 pub struct Tools {
     pub cwd: PathBuf,
     /// The folders it may work in without asking.
     pub roots: Vec<PathBuf>,
     /// Where output too long to show is kept.
     pub output: PathBuf,
-    /// The files it has seen, which it may overwrite whole.
-    seen: HashSet<PathBuf>,
+    /// The files it has seen, as they were then: it may overwrite those whole.
+    seen: HashMap<PathBuf, Stamp>,
 }
 
 #[derive(Default)]
@@ -154,8 +157,9 @@ pub fn shell(command: &str, cwd: &Path, input: &str, file: &Path, timeout: Durat
         .stderr(out)
         .spawn()
         .map_err(|e| e.to_string())?;
-    // Small input only, a hook's: a pipe holds it before anyone reads.
-    let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
+    // Its own thread: a hook that does not read must not outlast its time.
+    let (mut stdin, input) = (child.stdin.take().unwrap(), input.to_string());
+    thread::spawn(move || stdin.write_all(input.as_bytes()));
     let started = Instant::now();
     let mut nap = Duration::from_millis(2);
     loop {
@@ -222,7 +226,7 @@ fn patch(old: &str, new: &str) -> Option<Value> {
 impl Tools {
     pub fn new(cwd: PathBuf, others: &[PathBuf], output: PathBuf) -> Self {
         let roots = std::iter::once(&cwd).chain(others).filter_map(|r| r.canonicalize().ok()).collect();
-        Self { cwd, roots, output, seen: HashSet::new() }
+        Self { cwd, roots, output, seen: HashMap::new() }
     }
 
     fn path(&self, input: &Value) -> Option<PathBuf> {
@@ -290,6 +294,15 @@ impl Tools {
         Done { text, failed, patch: None }
     }
 
+    fn stamp(path: &Path) -> Option<(PathBuf, Stamp)> {
+        let about = fs::metadata(path).ok()?;
+        Some((real(path)?, (about.modified().ok(), about.len())))
+    }
+
+    fn saw(&mut self, path: &Path) {
+        self.seen.extend(Self::stamp(path));
+    }
+
     fn load(path: &Path) -> Result<String, String> {
         let about = fs::metadata(path).map_err(|e| e.to_string())?;
         if !about.is_file() {
@@ -302,6 +315,8 @@ impl Tools {
     }
 
     fn read(&mut self, path: &Path, input: &Value) -> Result<Done, String> {
+        // Before it loads, so a change made meanwhile counts as one.
+        self.saw(path);
         let text = Self::load(path)?;
         let total = text.lines().count();
         let from = input["offset"].as_u64().unwrap_or(1).max(1) as usize - 1;
@@ -322,7 +337,6 @@ impl Tools {
         } else if out.is_empty() {
             out = format!("[No lines there: the file has {total}.]");
         }
-        self.seen.extend(real(path));
         Ok(Done { text: out, ..Done::default() })
     }
 
@@ -333,7 +347,7 @@ impl Tools {
         if old.is_empty() {
             return Err("old_string is empty; use Write for a whole file".into());
         }
-        if !text.contains(&old) && text.contains("\r\n") {
+        if text.contains("\r\n") && !(old.contains('\n') && text.contains(&old)) {
             // The model writes \n; the file's own line ends stay.
             (old, new) = (old.replace("\r\n", "\n").replace('\n', "\r\n"), new.replace("\r\n", "\n").replace('\n', "\r\n"));
         }
@@ -349,7 +363,7 @@ impl Tools {
         }
         let changed = text.replace(&old, &new);
         fs::write(path, &changed).map_err(|e| e.to_string())?;
-        self.seen.extend(real(path));
+        self.saw(path);
         let times = if found > 1 { format!(" in {found} places") } else { String::new() };
         Ok(Done { text: format!("Edited {}{times}.", path.display()), failed: false, patch: patch(&text, &changed) })
     }
@@ -357,8 +371,13 @@ impl Tools {
     fn write(&mut self, path: &Path, input: &Value) -> Result<Done, String> {
         let content = input["content"].as_str().ok_or("content is missing")?;
         let was = if path.exists() {
-            if !real(path).is_some_and(|p| self.seen.contains(&p)) {
-                return Err("it is already there. Read it first, or change it with Edit".into());
+            let now = Self::stamp(path);
+            match now.as_ref().and_then(|(real, _)| self.seen.get(real)) {
+                None => return Err("it is already there. Read it first, or change it with Edit".into()),
+                was if was != now.as_ref().map(|(_, stamp)| stamp) => {
+                    return Err("it was changed after you read it. Read it again, then write".into());
+                }
+                _ => {}
             }
             Self::load(path)?
         } else {
@@ -368,7 +387,7 @@ impl Tools {
             fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         fs::write(path, content).map_err(|e| e.to_string())?;
-        self.seen.extend(real(path));
+        self.saw(path);
         Ok(Done { text: format!("Wrote {}.", path.display()), failed: false, patch: patch(&was, content) })
     }
 }
@@ -392,6 +411,8 @@ mod tests {
         let done = tools.run("Edit", &edit("one\ntwo", "1\n2"), &stop);
         assert!(!done.failed, "{}", done.text);
         assert_eq!(fs::read_to_string(home.join("a.txt")).unwrap(), "1\r\n2\r\none\r\n");
+        assert!(!tools.run("Edit", &edit("2", "2\n3"), &stop).failed);
+        assert_eq!(fs::read_to_string(home.join("a.txt")).unwrap(), "1\r\n2\r\n3\r\none\r\n");
         assert_eq!(done.patch.unwrap()["structuredPatch"][0]["lines"], json!(["-one", "-two", "+1", "+2", " one"]));
 
         fs::write(home.join("b.txt"), "keep").unwrap();
@@ -399,6 +420,8 @@ mod tests {
         assert!(tools.run("Write", &over, &stop).failed, "not read yet");
         tools.run("Read", &json!({"file_path": "b.txt"}), &stop);
         assert!(!tools.run("Write", &over, &stop).failed);
+        fs::write(home.join("b.txt"), "the user's own").unwrap();
+        assert!(tools.run("Write", &over, &stop).failed, "changed since");
 
         let at = |path: &str| tools.at_home(&json!({"file_path": path}), true);
         assert!(at("new/file.txt") && at("a.txt"));
