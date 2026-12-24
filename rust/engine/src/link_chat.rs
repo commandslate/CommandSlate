@@ -5,6 +5,7 @@
 // Never crosses: a worker's diff, a sub-agent's output, a tool's name or raw
 // arguments, an absolute path in prose.
 
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -656,11 +657,20 @@ pub fn fit_detail(raw: &str) -> String {
     cut(flat, TOOL_DETAIL_MAX_CHARS)
 }
 
+/// [text] with every [c] made [by], copied only when it has one.
+fn without<'a>(text: &'a str, c: char, by: &str) -> Cow<'a, str> {
+    if text.contains(c) {
+        Cow::Owned(text.replace(c, by))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 /// A tool's output as the phone may see it, its last lines,
 /// each cut and scrubbed, under a line counting what was dropped. Empty means
 /// send nothing; the server refuses a blank.
 pub fn fit_result(raw: &str) -> String {
-    let stripped = raw.replace('\r', "");
+    let stripped = without(raw, '\r', "");
     let mut lines: Vec<&str> = stripped.split('\n').collect();
     while lines.last().is_some_and(|l| dart_trim(l).is_empty()) {
         lines.pop();
@@ -675,7 +685,7 @@ pub fn fit_result(raw: &str) -> String {
         if kept.len() >= room {
             break;
         }
-        let line = cut(&scrub_chat_text(&raw_line.replace('\t', "  "), &[]), RESULT_LINE_MAX_CHARS);
+        let line = cut(&scrub_chat_text(&without(raw_line, '\t', "  "), &[]), RESULT_LINE_MAX_CHARS);
         let len = u16_len(&line);
         if total + len + 1 > RESULT_MAX_CHARS {
             break;
@@ -867,7 +877,8 @@ fn first_sentence(text: &str) -> &str {
 /// [text] cut to [max] UTF-16 units with an ellipsis, never
 /// splitting a surrogate pair.
 fn cut(text: &str, max: usize) -> String {
-    if u16_len(text) <= max {
+    // Never more UTF-16 units than bytes.
+    if text.len() <= max || u16_len(text) <= max {
         return text.to_string();
     }
     format!("{}…", utf16_prefix(text, max - 1))
@@ -978,6 +989,10 @@ fn token_end(s: &str, from: usize) -> usize {
 /// lose a word, never leak one. A path inside one of [roots] is rebased onto
 /// the root's name instead, so the phone can still open the file.
 pub fn scrub_chat_text(text: &str, roots: &[Root]) -> String {
+    // Every absolute path has a separator; most lines have none.
+    if memchr::memchr2(b'/', b'\\', text.as_bytes()).is_none() {
+        return text.to_string();
+    }
     static ACCOUNT_WORD: OnceLock<Regex> = OnceLock::new();
     let account_word = js_re(&ACCOUNT_WORD, r#"^ +[A-Z][^\s\\/"`,;()<>\[\]]*"#);
     let mut out = text.to_string();

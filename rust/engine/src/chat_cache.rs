@@ -22,13 +22,13 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Map, Value};
 
 use crate::link_chat::{Kind, Message, Root};
-use crate::link_chat_feed::dart_lines;
 use crate::protocol::Line;
 use crate::team::{DeskFold, DeskPeek};
 use crate::transcript::{Record, RecordKind};
 
-/// A cache no reader has asked for in this long goes.
-pub const IDLE: Duration = Duration::from_secs(300);
+/// A cache no reader has asked for in this long goes; until then [BUDGET]
+/// bounds what they all hold.
+pub const IDLE: Duration = Duration::from_secs(30 * 60);
 /// The most transcripts kept at once; the least recently read go first.
 const KEPT: usize = 64;
 /// The bytes before the offset compared to tell a grown file from a new one.
@@ -194,7 +194,7 @@ impl ChatCache {
         cache.mtime = meta.as_ref().and_then(|m| m.modified().ok());
         let whole = bytes.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
         let text = String::from_utf8_lossy(&bytes[..whole]);
-        let records: Vec<Record> = dart_lines(&text).into_iter().filter_map(Record::try_parse).collect();
+        let records: Vec<Record> = crate::transcript::parse_all(&text);
         // The file's bytes go before the fold grows beside the records.
         drop(text);
         cache.set_offset(&bytes[..whole]);
@@ -204,8 +204,13 @@ impl ChatCache {
         if let Some(live) = &live {
             cache.recorded = crate::team::recorded_seq(&records, live.sid).map(|s| (live.sid.to_string(), s));
         }
-        cache.note(&records);
-        cache.fold.records(&records);
+        // Two passes over the same records that share nothing else, side by side.
+        let mut fold = std::mem::replace(&mut cache.fold, DeskFold::new(provider, Vec::new(), full, true)?);
+        std::thread::scope(|scope| {
+            scope.spawn(|| fold.records(&records));
+            cache.note(&records);
+        });
+        cache.fold = fold;
         drop(records);
         cache.live(live.as_ref(), now);
         cache.index_new(0);
@@ -515,7 +520,7 @@ impl ChatCache {
         let before = self.fold.messages().len();
         if whole > 0 {
             let text = String::from_utf8_lossy(&added[..whole]);
-            let records: Vec<Record> = dart_lines(&text).into_iter().filter_map(Record::try_parse).collect();
+            let records: Vec<Record> = crate::transcript::parse_all(&text);
             // A rewind hides, and its undo shows, what was folded already.
             if records.iter().any(|r| matches!(r.kind, RecordKind::Rewind | RecordKind::RewindUndo)) {
                 return None;

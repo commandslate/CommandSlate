@@ -82,13 +82,13 @@ pub fn reports_commands(line: &str) -> bool {
 
 /// [reports_commands] of a line's bytes, before they are read as text.
 pub fn may_report_commands(line: &[u8]) -> bool {
-    let has = |needle: &[u8]| line.windows(needle.len()).any(|w| w == needle);
+    let has = |needle: &[u8]| memchr::memmem::find(line, needle).is_some();
     has(b"slash_commands") || has(b"available_commands_update") || has(b"commands_changed") || answers_initialize(line)
 }
 
 /// Whether [line] may be Claude's answer to the engine's `initialize`.
 pub fn answers_initialize(line: &[u8]) -> bool {
-    let has = |needle: &[u8]| line.windows(needle.len()).any(|w| w == needle);
+    let has = |needle: &[u8]| memchr::memmem::find(line, needle).is_some();
     has(super::claude::INITIALIZE_REQUEST_PREFIX.as_bytes()) && has(b"control_response")
 }
 

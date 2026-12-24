@@ -2920,22 +2920,17 @@ impl Engine {
     /// thread since the last one.
     async fn commit_rewind(&self, workspace: &Path, target: &ChatTarget, text: String) -> String {
         crate::rewind::dismiss(workspace, &target.thread_id);
-        let path = target.transcript();
-        let transcript = tokio::task::spawn_blocking(move || std::fs::read_to_string(path).unwrap_or_default()).await.unwrap_or_default();
-        if !crate::rewind::pending(&transcript) {
-            let brought = crate::brought::brief(&crate::brought::pending(&transcript));
-            let replay = crate::thread_fork::replay_brief(&target.provider, &transcript);
-            return [replay, brought, Some(text)].into_iter().flatten().collect::<Vec<_>>().join("\n\n");
+        let (provider, path) = (target.provider.clone(), target.transcript());
+        let ahead = tokio::task::spawn_blocking(move || crate::rewind::ahead(&provider, &path)).await;
+        // Never sent as if nothing waited: the agent would answer from what a rewind took back.
+        let ahead = ahead.unwrap_or_else(|e| std::panic::resume_unwind(e.into_panic()));
+        if ahead.rewound {
+            if let Some(sid) = self.live_chat(target) {
+                self.terminate(&sid).await;
+            }
+            thread_chat::store_session(workspace, target, None);
         }
-        if let Some(sid) = self.live_chat(target) {
-            self.terminate(&sid).await;
-        }
-        thread_chat::store_session(workspace, target, None);
-        // The replay reads the conversation as it stands, what was brought in with it.
-        match crate::rewind::replay_brief(&target.provider, &transcript) {
-            Some(brief) => format!("{brief}\n\n{text}"),
-            None => text,
-        }
+        ahead.briefs.into_iter().chain([text]).collect::<Vec<_>>().join("\n\n")
     }
 
     /// `turnPatch` and `revertTurnFile` (turn1), off the async threads: both
