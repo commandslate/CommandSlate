@@ -170,6 +170,8 @@ export function ThreadView() {
   const popped = useStore((s) => s.threadId !== null && s.popped.includes(s.threadId));
   // The hub's deck control stands once a project row has been clicked: the deck shows that project.
   const hubDeck = useStore(hubDeckHasProject);
+  // The Threads home on none of its threads: it asks for a new one.
+  const homePrompt = useStore((s) => s.threadId === null && workspaceByDir(s.workspaces, s.workspaceDir)?.threadsHome === true);
   const workspaceLabel = useStore((s) => workspaceByDir(s.workspaces, s.workspaceDir)?.label);
   // The greeting names the project, unless the thread has none (the Threads home, or the Mod Space).
   const greetIn = useStore((s) => {
@@ -324,7 +326,7 @@ export function ThreadView() {
   const subThreads = useSubThreadGroup(threadId ?? "");
   const landed = useLandedCard(threadId ?? "");
 
-  if (view === "projects") {
+  if (view === "projects" || homePrompt) {
     return (
       <View title={l10n.newThread} actions={hubDeck && <DeckShowButton />}>
         <Projects />

@@ -2068,6 +2068,14 @@ export const l10n = {
     heading: "Threads",
     newThread: "New thread",
     newThreadHint: "A plain chat with no project. Move it into a project later.",
+    /** The Threads home's prompt box, to a screen reader, and what is typed in turn into it while it is empty. */
+    ideaHint: "What do you want to make? Enter to start",
+    ideaHints: [
+      "sketch a small game about a lighthouse",
+      "compare three ways to store photos cheaply",
+      "write a script that renames my screenshots by date",
+      "explain this error message",
+    ],
     /** The palette's entry. */
     paletteNewThread: "New thread without a project",
     empty: "Chats with no project land here. Drag one onto a project to move it there.",
