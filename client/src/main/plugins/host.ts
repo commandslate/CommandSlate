@@ -10,6 +10,7 @@ import { extname, join } from "node:path";
 import { safeStorage, shell } from "electron";
 
 import { agentContextProblem, hostAllowed, PUBLISHED_KEY, type FetchAnswer, type InstalledPlugin, type PluginHostCall } from "../../shared/plugins.ts";
+import { fetchPermitted } from "./fetchPermitted.ts";
 import { pageWords, signInPage } from "./signInPage.ts";
 import { pluginDataDir, pluginFile } from "./store.ts";
 
@@ -121,11 +122,13 @@ export async function hostCall(dataDir: string, plugin: InstalledPlugin, call: P
       } catch {
         throw new Error("not a URL");
       }
-      const local = url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname) && process.env.COMMANDSLATE_PLUGIN_STAND_IN === "1";
-      if (url.protocol !== "https:" && !local) throw new Error("plugins reach the web over https only");
-      if (!local && !hostAllowed(manifest, url.hostname)) throw new Error(`${url.hostname} is not among ${manifest.name}'s permitted hosts`);
+      const permit = (to: URL) => {
+        const local = to.protocol === "http:" && ["127.0.0.1", "localhost"].includes(to.hostname) && process.env.COMMANDSLATE_PLUGIN_STAND_IN === "1";
+        if (to.protocol !== "https:" && !local) throw new Error("plugins reach the web over https only");
+        if (!local && !hostAllowed(manifest, to.hostname)) throw new Error(`${to.hostname} is not among ${manifest.name}'s permitted hosts`);
+      };
       // Never left open: a server that stops answering mid-request would hold the plugin's call for good.
-      const res = await fetch(url, { method: call.method ?? "GET", headers: call.headers, body: call.body, redirect: "follow", credentials: "omit", signal: AbortSignal.timeout(FETCH_MS) });
+      const res = await fetchPermitted(url, { method: call.method ?? "GET", headers: call.headers, body: call.body, credentials: "omit", signal: AbortSignal.timeout(FETCH_MS) }, permit);
       const body = await res.text();
       if (body.length > MAX_RESPONSE) throw new Error("the answer is larger than 8 MB");
       const headers: Record<string, string> = {};
