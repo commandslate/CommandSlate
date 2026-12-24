@@ -73,6 +73,11 @@ export const FoldersOpen: Story = {
   },
 };
 
+/** The Threads home, which is no project: the question and the box alone. */
+export const NoProject: Story = {
+  parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, threadsHome: true, folders: [] }], threads: [] }) }),
+};
+
 /** The Mod Space, which asks for a mod. */
 export const ModSpace: Story = {
   parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, modSpace: true }] }) }),

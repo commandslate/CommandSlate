@@ -54,6 +54,8 @@ const hintMs = (length: number) => length * TYPE_MS + HOLD_MS + length * ERASE_M
 export function IdeaBox(props: {
   folders: string[];
   modSpace?: boolean;
+  /** The Threads home's box: a plain chat with no project, so no `@`, checkout, computer, Coordinate or Plugin choice. */
+  projectless?: boolean;
   /**
    * New project's composer: what is typed goes on to the name step (`onCompose`), which starts
    * a project of its own on a coordinator that makes its repos. No `@`, as there are no repos yet, and no checkout,
@@ -64,7 +66,8 @@ export function IdeaBox(props: {
   // The Mod Space only makes mods: no `@` of repos, no checkout, computer, Coordinate or Plugin choice.
   const modSpace = props.modSpace === true;
   const newProject = props.newProject;
-  const noRepos = modSpace || newProject !== undefined;
+  const projectless = props.projectless === true;
+  const noRepos = modSpace || projectless || newProject !== undefined;
   const [layout, setLayout] = useState<RepoLayout>("repos");
   const idea = useStore((s) => s.idea);
   const providers = useStore((s) => s.providers);
@@ -88,10 +91,10 @@ export function IdeaBox(props: {
   const [dragOver, setDragOver] = useState(false);
   // Follows the words ("coordinate 6 threads…") until the chip is clicked.
   const [coordinateSet, setCoordinate] = useState<boolean | null>(null);
-  const coordinate = !modSpace && (coordinateSet ?? asksToCoordinate(idea.text));
+  const coordinate = !modSpace && !projectless && (coordinateSet ?? asksToCoordinate(idea.text));
   // A plugin or theme only when the chip is clicked: the words never turn it on. In the Mod Space, always.
   const [pluginSet, setPlugin] = useState<boolean | null>(null);
-  const makesPlugin = modSpace || (pluginSet ?? false);
+  const makesPlugin = modSpace || (!projectless && (pluginSet ?? false));
   // Repos tagged in another space are not carried into the Mod Space's request, or a new project's.
   useEffect(() => {
     if (noRepos && idea.repos.length > 0) setIdea({ repos: [] });
@@ -122,13 +125,15 @@ export function IdeaBox(props: {
   const empty = idea.text === "";
   const hinting = empty && !focus.engaged;
   // Each hint `@`s one of the space's folders, in turn, then gives an example request.
-  // The Mod Space's hints are mods, with no `@`.
+  // The Mod Space's hints are mods, and the Threads home's plain asks, with no `@`.
   const hintTag = noRepos ? "" : `@${props.folders.length > 0 ? leaf(props.folders[hint % props.folders.length]!) : l10n.ideaHintFolder}`;
   const hintText = newProject
     ? l10n.spaceSetup.composerHints[hint % l10n.spaceSetup.composerHints.length]!
     : modSpace
       ? l10n.modSpaceIdeaHints[hint % l10n.modSpaceIdeaHints.length]!
-      : `${hintTag} ${l10n.ideaHints[hint % l10n.ideaHints.length]}`;
+      : projectless
+        ? l10n.projectless.ideaHints[hint % l10n.projectless.ideaHints.length]!
+        : `${hintTag} ${l10n.ideaHints[hint % l10n.ideaHints.length]}`;
   useEffect(() => {
     if (!hinting || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setTimeout(() => setHint((n) => n + 1), hintMs(hintText.length));
@@ -443,7 +448,7 @@ export function IdeaBox(props: {
             ref={area}
             className={styles.input}
             rows={2}
-            aria-label={newProject ? l10n.spaceSetup.composerLabel : modSpace ? l10n.modSpaceIdeaHint : l10n.ideaHint}
+            aria-label={newProject ? l10n.spaceSetup.composerLabel : modSpace ? l10n.modSpaceIdeaHint : projectless ? l10n.projectless.ideaHint : l10n.ideaHint}
             // Blank, only so the stylesheet can tell an empty box by `:placeholder-shown`.
             placeholder=" "
             value={idea.text}

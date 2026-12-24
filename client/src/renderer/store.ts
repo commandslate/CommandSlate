@@ -6521,7 +6521,8 @@ export async function startThread(start: {
     });
     return;
   }
-  await openThread({ title: null, text, repos, files, ...start, made });
+  // A thread with no project is on no repo by choice.
+  await openThread({ title: null, text, repos, files, ...start, pickRepos: !isThreadsHome(workspaceDir), made });
 }
 
 /** Whether the engine gives one task to several agents and keeps one (try1). */
