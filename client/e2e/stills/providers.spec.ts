@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, pickModel, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { createProject, expectStillsLook, firstSpace, makeScratch, nameProject, nameStillsAccounts, openDeck, out, pickModel, projectRow, shows, Slate, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { FILES, LIGHTS, PROJECT, seed } from "./demo.ts";
 
 const STILLS = join(out, "stills");
@@ -94,8 +94,7 @@ test("providers still", async () => {
     const thread = async (agent: string, model: string | undefined, brief: string): Promise<string> => {
       const before = new Set(slate.threadsOnDisk().map((t) => t.id));
       await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-      const row = page.locator(`[data-project-row="${PROJECT}"]`);
-      await shows(row, 15_000);
+      const row = await projectRow(page, PROJECT);
       const button = row.locator("[data-action=new-thread]");
       await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
       await shows(page.locator("[data-action=idea]"), 15_000);

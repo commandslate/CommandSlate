@@ -11,7 +11,7 @@ import { delimiter, join } from "node:path";
 
 import { chromium, expect, type Page, test } from "@playwright/test";
 
-import { createProject, firstSpace, makeScratch, nameProject, out, shows, Slate, writeStoryboard } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, nameProject, out, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const PROJECT = "shop";
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -152,12 +152,7 @@ test("first run: onboarding to a space with a project", async ({}, info) => {
 async function makeThread(page: Page, idea: string): Promise<string> {
   const before = newest()?.id;
   await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  const row = page.locator(`[data-project-row="${PROJECT}"]`);
-  if (!(await row.isVisible({ timeout: 5_000 }).catch(() => false))) {
-    await page.keyboard.press("Escape");
-    await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  }
-  await shows(row, 15_000);
+  const row = await projectRow(page, PROJECT);
   const button = row.locator("[data-action=new-thread]");
   await ((await button.count()) > 0 ? button : row.locator(`[data-project="${PROJECT}"]`)).click();
   await shows(page.locator("[data-action=idea]"), 15_000);
@@ -243,7 +238,7 @@ test("hub deck: a project's open requests, with nothing to send", async ({}, inf
   const { page } = slate;
   answers("gh-pr-list", REQUESTS("feature/elsewhere"));
   await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  await page.locator(`[data-project-row="${PROJECT}"] [data-project="${PROJECT}"]`).click();
+  await (await projectRow(page, PROJECT)).locator(`[data-project="${PROJECT}"]`).click();
   await shows(tab(page, "git"), 15_000);
   await page.locator("[data-action=deck-add]").first().click();
   // The hub's deck offers what reads a project, not a thread's Terminal or Browser.

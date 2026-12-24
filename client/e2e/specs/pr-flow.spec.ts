@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { createProject, firstSpace, makeScratch, nameProject, shows, Slate, writeStoryboard } from "../harness.ts";
+import { createProject, firstSpace, makeScratch, nameProject, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const BASE = process.env.PR_FLOW_BASE ?? "pr-flow-test/base";
 /** The harness the thread runs on: claude, codex, grok or antigravity. */
@@ -236,12 +236,7 @@ test("the agent makes a change in both repos, commits, and does not push unasked
     `Name the thread's branch test/pr-flow-${PROVIDER}-${RUN}. Commit it in each repo with a Conventional Commit message, then reply DONE.`;
   // From the first repo's row in the hub: the idea box tagged with it, the second added, the harness on the model, full access.
   await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  const row = page.locator(`[data-project-row="${FIRST}"]`);
-  if (!(await row.isVisible({ timeout: 5_000 }).catch(() => false))) {
-    await page.keyboard.press("Escape");
-    await page.locator("aside [data-space][aria-current=true] [data-action=open-space]").click();
-  }
-  await shows(row, 15_000);
+  const row = await projectRow(page, FIRST);
   const button = row.locator("[data-action=new-thread]");
   await ((await button.count()) > 0 ? button : row.locator(`[data-project="${FIRST}"]`)).click();
   await shows(page.locator("[data-action=idea]"), 15_000);
