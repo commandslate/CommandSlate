@@ -56,6 +56,7 @@ import { dragOutVerdict } from "./dragOut.ts";
 import { serveEditableFiles } from "./editableFiles.ts";
 import { attachEditContextMenu } from "./editContextMenu.ts";
 import { attachWebviewContextMenu } from "./webviewContextMenu.ts";
+import { limitBrowserPermissions } from "./browserPermissions.ts";
 import { openIn, openInApps } from "./editors.ts";
 import { serveAppearance } from "./appearance.ts";
 import { serveContextMenu } from "./contextMenu.ts";
@@ -1140,6 +1141,7 @@ app.whenReady().then(() => {
   // A handsfree run keeps out of the Dock and the app switcher too.
   if (process.env.CS_DESKTOP_HANDSFREE) app.dock?.hide();
   keepPluginMediaAnonymous(session.defaultSession);
+  limitBrowserPermissions(session.fromPartition("persist:browser"));
   serveLocalFiles(dataDir, async (environmentId, path, unlessStamp) => {
     const answer = await envManager.ask(environmentId, { type: "readShownFile", path, unlessStamp }, 60_000);
     if (!answer.ok || answer.reply.type !== "shownFileData") return null;

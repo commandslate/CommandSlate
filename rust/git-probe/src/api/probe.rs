@@ -165,14 +165,14 @@ pub fn checkout_summary(dir: String, base_branch: Option<String>, base_commit: O
     let Some(repo) = open(&dir)? else {
         return Ok(None);
     };
-    let head = repo.head()?;
-    let (branch, head_id, has_upstream, ahead, behind) = match &head.kind {
-        gix::head::Kind::Detached { target, .. } => (None, Some(*target), false, 0, 0),
-        gix::head::Kind::Unborn(name) => (Some(name.shorten().to_string()), None, false, 0, 0),
-        gix::head::Kind::Symbolic(r) => {
+    let head = repo.head()?.detach_repo();
+    let (branch, head_id, has_upstream, ahead, behind) = match &head {
+        gix::HeadOwned::Detached { target, .. } => (None, Some(*target), false, 0, 0),
+        gix::HeadOwned::Unborn(name) => (Some(name.shorten().to_string()), None, false, 0, 0),
+        gix::HeadOwned::Symbolic(r) => {
             let name = r.name.clone();
             let branch_name = Some(name.shorten().to_string());
-            let head_id = head.id().map(|i| i.detach());
+            let head_id = head.id();
             let (has_upstream, ahead, behind) = match (head_id, repo.branch_remote_tracking_ref_name(name.as_ref(), gix::remote::Direction::Fetch)) {
                 (Some(hid), Some(Ok(tracking))) => match repo.try_find_reference(tracking.as_ref())? {
                     Some(mut upstream) => {

@@ -90,7 +90,8 @@ Needs the URL's host in `permissions.hosts`, over https. `init` takes `method`,
 `headers`, and `body`, where a string is sent as is and anything else as JSON. It
 resolves with `{ status, ok, headers, body, json(), text() }`, even for a 404 or a 500.
 It rejects only when the request can't be made, the host isn't allowed, or the answer is
-over 8 MB. Cookies are never sent. Redirects are followed.
+over 8 MB. Cookies are never sent. Redirects are followed, and every host on the way
+must be in `permissions.hosts` too.
 
 ## Secrets and storage
 
