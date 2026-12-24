@@ -8,7 +8,6 @@
   max-block-size: 45%;
   display: flex;
   flex-direction: column;
-  border-block-start: 1px solid var(--cs-border);
   padding-block: var(--cs-space-xs);
   transition: background-color var(--cs-motion-slow) ease-out;
 
@@ -164,7 +163,7 @@
   /* The drawer's wash over the list's panel, so the held label hides the rows under it. */
   background:
     linear-gradient(color-mix(in srgb, var(--cs-text-primary) 2.5%, transparent) 0 0),
-    var(--cs-panel-list);
+    var(--cs-list-ground);
 
   /* Over a backdrop the list has no floor, only its tint on the frosted scene, so the label wears that tint as the list's own sticky head does. */
   @include over-backdrop {

@@ -181,7 +181,7 @@ pub fn load_or_create_tls(data_root: &Path) -> anyhow::Result<TlsIdentity> {
         }
         let certified = rcgen::generate_simple_self_signed(sans)?;
         let cert_der = certified.cert.der().to_vec();
-        let key_der = certified.key_pair.serialize_der();
+        let key_der = certified.signing_key.serialize_der();
         write_private_file(&cert_path, &cert_der)?;
         write_private_file(&key_path, &key_der)?;
         (cert_der, key_der)

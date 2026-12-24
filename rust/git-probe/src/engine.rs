@@ -197,7 +197,7 @@ pub(crate) fn write_back_stats(index: &gix::worktree::Index, stats: &[(usize, St
     if !path.is_file() {
         return Ok(false);
     }
-    let Ok(lock) = gix::lock::File::acquire_to_update_resource(&path, gix::lock::acquire::Fail::Immediately, None, 0) else {
+    let Ok(lock) = gix::lock::File::acquire_to_update_resource(&path, gix::lock::acquire::Fail::Immediately, None, Default::default()) else {
         return Ok(false);
     };
 
@@ -419,11 +419,11 @@ pub(crate) fn type_changed(a: gix::index::entry::Mode, b: gix::index::entry::Mod
 
 /// The text after `## ` in `git status --branch`.
 pub(crate) fn branch_header_line(repo: &gix::Repository) -> Result<String> {
-    let head = repo.head()?;
-    match &head.kind {
-        gix::head::Kind::Detached { .. } => Ok("HEAD (no branch)".to_string()),
-        gix::head::Kind::Unborn(name) => Ok(format!("No commits yet on {}", name.shorten())),
-        gix::head::Kind::Symbolic(r) => {
+    let head = repo.head()?.detach_repo();
+    match &head {
+        gix::HeadOwned::Detached { .. } => Ok("HEAD (no branch)".to_string()),
+        gix::HeadOwned::Unborn(name) => Ok(format!("No commits yet on {}", name.shorten())),
+        gix::HeadOwned::Symbolic(r) => {
             let name = r.name.clone();
             let mut line = name.shorten().to_string();
             let tracking = match repo.branch_remote_tracking_ref_name(name.as_ref(), gix::remote::Direction::Fetch) {
@@ -437,7 +437,7 @@ pub(crate) fn branch_header_line(repo: &gix::Repository) -> Result<String> {
                 return Ok(line);
             };
             let upstream_id = upstream.peel_to_id()?.detach();
-            let head_id = head.id().map(|i| i.detach()).ok_or_else(|| anyhow!("branch has no commit"))?;
+            let head_id = head.id().ok_or_else(|| anyhow!("branch has no commit"))?;
             let (behind, ahead) = left_right_counts(repo, upstream_id, head_id)?;
             match (ahead, behind) {
                 (0, 0) => {}
@@ -544,15 +544,15 @@ pub(crate) fn blob_counts(
     new: Option<(ObjectId, EntryKind)>,
     location: &BStr,
 ) -> Result<(u32, u32)> {
-    let null = ObjectId::null(repo.object_hash());
-    let (old_id, old_kind) = old.unwrap_or((null, new.map(|n| n.1).unwrap_or(EntryKind::Blob)));
-    let (new_id, new_kind) = new.unwrap_or((null, old_kind));
+    let old_kind = old.or(new).map_or(EntryKind::Blob, |s| s.1);
+    let new_kind = new.map_or(old_kind, |s| s.1);
+    let (old_id, new_id) = (old.map(|s| s.0), new.map(|s| s.0));
     cache.set_resource(old_id, old_kind, location, ResourceKind::OldOrSource, &repo.objects).map_err(|e| anyhow!("{e:?}"))?;
     cache.set_resource(new_id, new_kind, location, ResourceKind::NewOrDestination, &repo.objects).map_err(|e| anyhow!("{e:?}"))?;
     let prepared = cache.prepare_diff().map_err(|e| anyhow!("{e:?}"))?;
     let algorithm = match prepared.operation {
-        Operation::SourceOrDestinationIsBinary => return Ok((0, 0)),
-        Operation::InternalDiff { algorithm } => algorithm,
+        Operation::SourceOrDestinationIsBinary | Operation::NeitherExists => return Ok((0, 0)),
+        Operation::InternalDiff { algorithm, .. } => algorithm,
         // numstat never runs an external diff driver.
         Operation::ExternalCommand { .. } => gix::diff::blob::Algorithm::Myers,
     };

@@ -592,17 +592,17 @@ The MIT, ISC and CC BY 4.0 texts are in
 The desktop client (`client`) is an Electron app. The packages
 bundled into it, with the copyright lines their licences require:
 
-- **Electron** 45.5.0 (MIT), with Chromium and Node.js under their own
+- **Electron** 45.8.2 (MIT), with Chromium and Node.js under their own
   notices in the app's `LICENSES.chromium.html`.
   Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc.
 - **React and React DOM** 19.3.1 (MIT).
   Copyright (c) Meta Platforms, Inc. and affiliates.
 - **electron-updater** 6.8.11 (MIT). Copyright (c) 2015 Loopline Systems.
-- **Effect** 4.1.4 (MIT). Copyright (c) 2023 Effectful Technologies Inc.
+- **Effect** 4.2.2 (MIT). Copyright (c) 2023 Effectful Technologies Inc.
 - **xterm.js** (`@xterm/xterm` 6.0.0, `@xterm/addon-fit`) (MIT).
   Copyright (c) 2017-2019, The xterm.js authors; Copyright (c) 2014-2016,
   SourceLair Private Company; Copyright (c) 2012-2013, Christopher Jeffrey.
-- **A2UI** (`@a2ui/react`, `@a2ui/web_core` 0.16.1) (Apache-2.0).
+- **A2UI** (`@a2ui/react` 0.17.1, `@a2ui/web_core` 0.18.0) (Apache-2.0).
 - **react-markdown** 10.1.0 (MIT). Copyright (c) Espen Hovlandsdal.
 - **remark-gfm, rehype-highlight, lowlight and hast-util-to-jsx-runtime**
   (MIT). Copyright (c) Titus Wormer.

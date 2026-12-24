@@ -23,7 +23,7 @@
   padding: var(--cs-space-sm) 0;
   border-right: 1px solid $soft-rule;
   border-radius: var(--cs-radius-md) 0 0 0;
-  background: var(--cs-panel-list);
+  background: var(--cs-list-ground);
 
   /* Sub-thread rows sit under no parent here, so they keep a thread row's width, not the list's indent. */
   &[data-sub-row-preview] > * {
