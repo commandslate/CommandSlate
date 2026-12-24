@@ -43,7 +43,9 @@ the picker shows, the first is the default; without it, what the API lists.
 `SLATE_BASE_URL` and `SLATE_API_KEY` win over the file.
 
 With Ollama, the window is the one the model was loaded with
-(`OLLAMA_CONTEXT_LENGTH`). Take a model that is made for tool calls: with
+(`OLLAMA_CONTEXT_LENGTH`). For another server it is `context_window`, else what
+the server's model list says, else 128,000. A window that the instructions and
+tools alone fill to 80% ends the turn with an error. Take a model that is made for tool calls: with
 `llama3.2` (3B) and `phi4-mini` the loop runs, but they cannot fix a bug.
 
 ## How it works
@@ -60,6 +62,13 @@ With Ollama, the window is the one the model was loaded with
   changes files in its own folders unasked, `bypassPermissions` never asks.
   Files outside its folders, through links too, and in `.git` always count as
   outside. Bash commands are not in a sandbox.
+- **Limits:** `--tools Read,Edit` leaves only those of its four,
+  `--disallowedTools` and the settings' `permissions.deny` switch a tool off by
+  its whole name, and `--max-turns` ends a turn after so many replies.
+- **Failures:** a request that fails, or a reply that breaks off, is sent again
+  3 times, after the wait the server asks for (60 seconds at most). A reply cut
+  off at the output limit is gone on with.
+- **Files changed meanwhile:** `Write` refuses a file that changed after it was read.
 - **Tokens:** a result over 10,000 characters is cut in its middle, and the
   whole is in a file it can read. The system prompt never changes within a
   session, so the API can cache it.

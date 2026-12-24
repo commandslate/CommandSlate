@@ -13,8 +13,10 @@ use crate::Stop;
 
 /// How long a model may say nothing: a local one loads from disk first.
 const SILENCE: Duration = Duration::from_secs(600);
-/// The waits between tries of a request that failed before its first word.
+/// The waits between tries of a request that failed.
 const RETRY_AFTER: [u64; 3] = [1, 4, 10];
+/// The longest wait a server may ask for before the next try.
+const WAIT_MAX: u64 = 60;
 
 pub struct Api {
     base: String,
@@ -34,9 +36,23 @@ pub struct Usage {
 pub struct Reply {
     pub text: String,
     pub thinking: String,
-    /// Tool name and its arguments as the model wrote them.
-    pub calls: Vec<(String, String)>,
+    /// The field the server gave the thinking in, and takes it back in.
+    pub thinking_key: &'static str,
+    pub calls: Vec<Asked>,
+    /// It stopped at the model's output limit, not at its end.
+    pub cut: bool,
     pub usage: Usage,
+}
+
+/// A tool call as the model wrote it.
+#[derive(Default)]
+pub struct Asked {
+    index: u64,
+    id: String,
+    pub name: String,
+    pub args: String,
+    /// What the server wants back with the call: Gemini's thought signature.
+    pub extra: Value,
 }
 
 pub enum Said<'a> {
@@ -56,13 +72,45 @@ pub enum Fail {
 
 enum Part {
     Line(String),
-    Error { status: u16, body: String },
+    Refused {
+        status: u16,
+        body: String,
+        wait: Option<u64>,
+    },
+    /// The connection failed.
+    Broke(String),
     End,
+}
+
+/// A failed try: whether another may go better, and the seconds to wait
+/// first when the server said.
+struct Failed {
+    fail: Fail,
+    again: bool,
+    wait: Option<u64>,
+}
+
+impl Failed {
+    fn last(fail: Fail) -> Self {
+        Self { fail, again: false, wait: None }
+    }
+
+    fn broke(why: String) -> Self {
+        Self { fail: Fail::Other(why), again: true, wait: None }
+    }
+
+    fn refused(status: u16, body: &str, wait: Option<u64>) -> Self {
+        let why = refused(status, body);
+        if too_long(status, &why) {
+            return Self::last(Fail::TooLong(why));
+        }
+        Self { fail: Fail::Other(why), again: status == 408 || status == 429 || status >= 500, wait }
+    }
 }
 
 /// The tool calls of one reply, put together from its pieces.
 #[derive(Default)]
-struct Calls(Vec<(u64, String, String, String)>);
+struct Calls(Vec<Asked>);
 
 impl Calls {
     /// Pieces of one call share an index. Some servers give every call index
@@ -70,19 +118,22 @@ impl Calls {
     fn add(&mut self, piece: &Value) {
         let id = piece["id"].as_str().unwrap_or("");
         let index = piece["index"].as_u64();
-        let same = |c: &&mut (u64, String, String, String)| index.is_none_or(|i| i == c.0) && (id.is_empty() || c.1 == id);
+        let same = |c: &&mut Asked| index.is_none_or(|i| i == c.index) && (id.is_empty() || c.id == id);
         let call = match self.0.iter_mut().rev().find(same) {
             Some(call) => call,
             None => {
-                self.0.push((index.unwrap_or(0), id.into(), String::new(), String::new()));
+                self.0.push(Asked { index: index.unwrap_or(0), id: id.into(), ..Asked::default() });
                 self.0.last_mut().unwrap()
             }
         };
-        call.2.push_str(piece["function"]["name"].as_str().unwrap_or(""));
+        call.name.push_str(piece["function"]["name"].as_str().unwrap_or(""));
         match &piece["function"]["arguments"] {
-            Value::String(text) => call.3.push_str(text),
+            Value::String(text) => call.args.push_str(text),
             Value::Null => {}
-            whole => call.3 = whole.to_string(),
+            whole => call.args = whole.to_string(),
+        }
+        if let Some(extra) = piece.get("extra_content").filter(|e| !e.is_null()) {
+            call.extra = extra.clone();
         }
     }
 }
@@ -122,33 +173,34 @@ impl Api {
         }
         let list = self.get(&format!("{}/api/ps", self.base.trim_end_matches("/v1"))).ok()?;
         let loaded = list["models"].as_array()?;
-        loaded.iter().find(|m| m["name"] == model)?["context_length"].as_u64()
+        let latest = format!("{model}:latest");
+        loaded.iter().find(|m| m["name"] == model || m["name"] == latest.as_str())?["context_length"].as_u64()
+    }
+
+    /// The window the endpoint's list gives [model]: OpenRouter, vLLM and Groq each name it otherwise.
+    pub fn listed_window(&self, model: &str) -> Option<u64> {
+        let list = self.get(&format!("{}/models", self.base)).ok()?;
+        let about = list["data"].as_array()?.iter().find(|m| m["id"] == model)?;
+        ["context_length", "max_model_len", "context_window"].iter().find_map(|key| about[key].as_u64()).filter(|w| *w > 0)
     }
 
     fn unreachable(&self, why: &ureq::Error) -> String {
         format!("Could not reach {} ({why}).", self.base)
     }
 
-    /// Sends [body] and reads the reply as it is written.
+    /// Sends [body] and reads the reply as it is written. A reply that breaks
+    /// off is asked for again: none of its calls has run.
     pub fn stream(&self, body: &Value, stop: &Stop, said: &mut dyn FnMut(Said)) -> Result<Reply, Fail> {
         for attempt in 0.. {
-            let mut started = false;
-            let result = self.once(body, stop, &mut |s| {
-                started = true;
-                said(s);
-            });
-            let (status, why) = match result {
+            let failed = match self.once(body, stop, said) {
                 Ok(reply) => return Ok(reply),
-                Err((_, Fail::Other(why))) if started => return Err(Fail::Other(why)),
-                Err((status, Fail::Other(why))) => (status, why),
-                Err((_, other)) => return Err(other),
+                Err(failed) => failed,
             };
-            let passing = status == 0 || status == 408 || status == 429 || status >= 500;
-            let Some(wait) = RETRY_AFTER.get(attempt).filter(|_| passing) else {
-                return Err(Fail::Other(why));
+            let (Fail::Other(why), true, Some(wait)) = (&failed.fail, failed.again, RETRY_AFTER.get(attempt)) else {
+                return Err(failed.fail);
             };
-            said(Said::Retry(&why, attempt + 1));
-            let until = Instant::now() + Duration::from_secs(*wait);
+            said(Said::Retry(why, attempt + 1));
+            let until = Instant::now() + Duration::from_secs(failed.wait.unwrap_or(0).clamp(*wait, WAIT_MAX));
             while Instant::now() < until {
                 if stop.hit() {
                     return Err(Fail::Stopped(String::new()));
@@ -159,8 +211,7 @@ impl Api {
         unreachable!()
     }
 
-    /// One try. A failure carries its HTTP status, 0 when there was none.
-    fn once(&self, body: &Value, stop: &Stop, said: &mut dyn FnMut(Said)) -> Result<Reply, (u16, Fail)> {
+    fn once(&self, body: &Value, stop: &Stop, said: &mut dyn FnMut(Said)) -> Result<Reply, Failed> {
         let mut request = self.agent.post(format!("{}/chat/completions", self.base)).header("Content-Type", "application/json");
         if let Some(key) = &self.key {
             request = request.header("Authorization", format!("Bearer {key}"));
@@ -173,23 +224,23 @@ impl Api {
             let answer = match request.send(body) {
                 Ok(answer) => answer,
                 Err(e) => {
-                    let body = format!("Could not reach {base} ({e}).");
-                    let _ = send.send(Part::Error { status: 0, body });
+                    let _ = send.send(Part::Broke(format!("Could not reach {base} ({e}).")));
                     return;
                 }
             };
             let status = answer.status().as_u16();
+            let wait = answer.headers().get("Retry-After").and_then(|w| w.to_str().ok()?.trim().parse().ok());
             let reader = answer.into_body().into_reader();
             if status != 200 {
                 let mut body = String::new();
                 let _ = reader.take(20_000).read_to_string(&mut body);
-                let _ = send.send(Part::Error { status, body });
+                let _ = send.send(Part::Refused { status, body, wait });
                 return;
             }
             for line in BufReader::new(reader).lines() {
                 let part = match line {
                     Ok(line) => Part::Line(line),
-                    Err(e) => Part::Error { status: 0, body: format!("The connection broke: {e}") },
+                    Err(e) => Part::Broke(format!("The connection broke: {e}")),
                 };
                 if send.send(part).is_err() {
                     return;
@@ -204,30 +255,22 @@ impl Api {
         let mut heard = Instant::now();
         loop {
             if stop.hit() {
-                return Err((0, Fail::Stopped(reply.text)));
+                return Err(Failed::last(Fail::Stopped(reply.text)));
             }
             let part = match parts.recv_timeout(Duration::from_millis(50)) {
                 Ok(part) => part,
                 Err(RecvTimeoutError::Timeout) if heard.elapsed() < SILENCE => continue,
                 Err(_) => {
-                    return Err((0, Fail::Other("The model stopped answering.".into())));
+                    return Err(Failed::last(Fail::Other("The model stopped answering.".into())));
                 }
             };
             heard = Instant::now();
             let line = match part {
                 Part::Line(line) => line,
                 Part::End if finished => break,
-                Part::End => {
-                    return Err((0, Fail::Other("The reply ended before it was complete.".into())));
-                }
-                Part::Error { status: 0, body } => {
-                    return Err((0, Fail::Other(body)));
-                }
-                Part::Error { status, body } => {
-                    let why = refused(status, &body);
-                    let fail = if too_long(status, &why) { Fail::TooLong(why) } else { Fail::Other(why) };
-                    return Err((status, fail));
-                }
+                Part::End => return Err(Failed::broke("The reply ended before it was complete.".into())),
+                Part::Broke(why) => return Err(Failed::broke(why)),
+                Part::Refused { status, body, wait } => return Err(Failed::refused(status, &body, wait)),
             };
             let Some(data) = line.strip_prefix("data:").map(str::trim) else {
                 continue;
@@ -239,9 +282,8 @@ impl Api {
                 continue;
             };
             if !chunk["error"].is_null() {
-                let why = refused(500, data);
-                let fail = if too_long(400, &why) { Fail::TooLong(why) } else { Fail::Other(why) };
-                return Err((500, fail));
+                let status = chunk["error"]["code"].as_u64().and_then(|c| u16::try_from(c).ok());
+                return Err(Failed::refused(status.unwrap_or(500), data, None));
             }
             if let Some(usage) = chunk.get("usage").filter(|u| u.is_object()) {
                 reply.usage = Usage {
@@ -252,9 +294,11 @@ impl Api {
             }
             let choice = &chunk["choices"][0];
             finished |= choice["finish_reason"].is_string();
+            reply.cut |= choice["finish_reason"] == "length";
             let delta = &choice["delta"];
-            let thought = delta["reasoning_content"].as_str().or(delta["reasoning"].as_str());
-            if let Some(text) = thought.filter(|t| !t.is_empty()) {
+            let thought = ["reasoning_content", "reasoning"].into_iter().find_map(|key| Some((key, delta[key].as_str().filter(|t| !t.is_empty())?)));
+            if let Some((key, text)) = thought {
+                reply.thinking_key = key;
                 reply.thinking.push_str(text);
                 said(Said::Thinking(text));
             }
@@ -266,7 +310,7 @@ impl Api {
                 calls.add(piece);
             }
         }
-        reply.calls = calls.0.into_iter().map(|(_, _, name, args)| (name, args)).collect();
+        reply.calls = calls.0;
         Ok(reply)
     }
 }
@@ -282,7 +326,10 @@ fn refused(status: u16, body: &str) -> String {
 
 fn too_long(status: u16, why: &str) -> bool {
     let why = why.to_lowercase();
-    (status == 400 || status == 413) && why.contains("context") && ["length", "window", "exceed", "size"].iter().any(|w| why.contains(w))
+    let says = |words: &[&str]| words.iter().any(|w| why.contains(w));
+    let context = why.contains("context") && says(&["length", "window", "exceed", "size"]);
+    // 500 is an error inside a reply that gave no code of its own.
+    matches!(status, 400 | 413 | 500) && (context || says(&["prompt is too long", "input token count"]))
 }
 
 #[cfg(test)]
@@ -297,7 +344,7 @@ mod tests {
         calls.add(&piece("", 0, "", "and\":1}"));
         // A second call that wrongly says index 0 again.
         calls.add(&piece("b", 0, "Read", "{}"));
-        let got: Vec<_> = calls.0.iter().map(|c| (c.2.as_str(), c.3.as_str())).collect();
+        let got: Vec<_> = calls.0.iter().map(|c| (c.name.as_str(), c.args.as_str())).collect();
         assert_eq!(got, [("Bash", "{\"command\":1}"), ("Read", "{}")]);
     }
 }
