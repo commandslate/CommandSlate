@@ -144,7 +144,7 @@ function Screen(props: { firstRun: ReturnType<typeof pendingSteps>; welcome: boo
             <Sized width={sizes.sidebar} minWidth={SIDEBAR_SQUEEZED}>
               <Sidebar />
             </Sized>
-            <Splitter seam card panel="sidebar" axis="x" grows={1} label={l10n.resizeThreadList} fold={toggleSidebar} />
+            <Splitter seam card grip panel="sidebar" axis="x" grows={1} label={l10n.resizeThreadList} fold={toggleSidebar} />
           </>
         ) : (
           <EdgeGrab panel="sidebar" label={l10n.resizeThreadList} unfold={toggleSidebar} fold={toggleSidebar} />
