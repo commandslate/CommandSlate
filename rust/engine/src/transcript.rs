@@ -2,6 +2,9 @@
 // line, version 1, and what a rewind hid. The app writes them, and the
 // engine for the chats it runs.
 
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 use std::sync::OnceLock;
 
 use chrono::{Duration, Local, NaiveDate, TimeZone};
@@ -9,6 +12,7 @@ use regex::Regex;
 use serde_json::{Map, Value};
 
 use crate::chat::dart_trim;
+use crate::link_chat_feed::dart_lines;
 
 pub const RECORD_VERSION: i64 = 1;
 
@@ -84,7 +88,7 @@ impl Record {
         if dart_trim(json_line).is_empty() {
             return None;
         }
-        let Ok(Value::Object(m)) = serde_json::from_str::<Value>(json_line) else {
+        let Ok(Value::Object(mut m)) = serde_json::from_str::<Value>(json_line) else {
             return None;
         };
         // Compared as a number: 1.0 is the version too.
@@ -92,9 +96,14 @@ impl Record {
             return None;
         }
         let kind = RecordKind::from_wire(m.get("kind"))?;
+        // Moved out, not copied: these two are nearly all of a record.
+        let mut taken = |k: &str| match m.get_mut(k) {
+            Some(Value::String(v)) => Some(std::mem::take(v)),
+            _ => None,
+        };
+        let text = taken("text");
+        let line = taken("line");
         let s = |k: &str| m.get(k).and_then(Value::as_str).map(str::to_string);
-        let text = s("text");
-        let line = s("line");
         if kind == RecordKind::Turn && text.is_none() {
             return None;
         }
@@ -126,6 +135,105 @@ impl Record {
             thread_refs: if kind == RecordKind::Turn { thread_refs_of(&m) } else { Vec::new() },
             on: if kind == RecordKind::Turn { pick_of(&m) } else { None },
         })
+    }
+}
+
+/// Under this much text a transcript is parsed on the caller's thread alone.
+const PARALLEL_FROM: usize = 1 << 20;
+/// The most threads one transcript is parsed on: the engine has other work.
+const PARSERS: usize = 4;
+
+/// Every record of [text], in order. A long transcript is parsed on several
+/// threads, each given whole lines.
+pub fn parse_all(text: &str) -> Vec<Record> {
+    let parsers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(PARSERS);
+    if text.len() < PARALLEL_FROM || parsers < 2 {
+        return parse_lines(text);
+    }
+    let mut parts = split_at_lines(text, parsers).into_iter();
+    let first = parts.next().unwrap_or_default();
+    std::thread::scope(|scope| {
+        let rest: Vec<_> = parts.map(|part| scope.spawn(move || parse_lines(part))).collect();
+        let mut records = parse_lines(first);
+        for part in rest {
+            records.extend(part.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
+        }
+        records
+    })
+}
+
+fn parse_lines(text: &str) -> Vec<Record> {
+    dart_lines(text).into_iter().filter_map(Record::try_parse).collect()
+}
+
+/// [text] in at most [parts] pieces of about the same size, each but the last
+/// ending in a newline.
+fn split_at_lines(text: &str, parts: usize) -> Vec<&str> {
+    let size = text.len() / parts.max(1) + 1;
+    let mut out = Vec::with_capacity(parts);
+    let mut rest = text;
+    while rest.len() > size {
+        let Some(at) = memchr::memchr(b'\n', &rest.as_bytes()[size..]) else { break };
+        let (part, after) = rest.split_at(size + at + 1);
+        out.push(part);
+        rest = after;
+    }
+    if !rest.is_empty() {
+        out.push(rest);
+    }
+    out
+}
+
+/// What [since_operator] reads first from the end of a transcript; each
+/// further read doubles it.
+const TAIL: u64 = 256 << 10;
+
+/// The records of the transcript at [path] from the operator's newest turn
+/// on, read from its end; all of them when it has no such turn. That turn
+/// commits any rewind before it and is past any fork or handoff mark before
+/// it, so what the next turn carries ahead of it depends on nothing older.
+/// None when that does not hold (a rewind, fork or handoff came after it) or
+/// the file cannot be read this way: the whole of it has to be.
+pub fn since_operator(path: &Path) -> Option<Vec<Record>> {
+    let mut file = File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    // What is not parsed yet, up to a line already parsed; `from` is where it starts.
+    let (mut held, mut from, mut size) = (Vec::new(), len, TAIL);
+    let mut newest_first = Vec::new();
+    loop {
+        let start = from.saturating_sub(size);
+        let mut chunk = vec![0; usize::try_from(from - start).ok()?];
+        file.seek(SeekFrom::Start(start)).ok()?;
+        file.read_exact(&mut chunk).ok()?;
+        chunk.append(&mut held);
+        held = chunk;
+        (from, size) = (start, size * 2);
+        // A piece that starts mid-file starts mid-line: that line waits for the next read.
+        let whole = if from == 0 {
+            0
+        } else {
+            match memchr::memchr(b'\n', &held) {
+                Some(at) => at + 1,
+                None => continue,
+            }
+        };
+        for line in std::str::from_utf8(&held[whole..]).ok()?.lines().rev() {
+            let Some(record) = Record::try_parse(line) else { continue };
+            if matches!(record.kind, RecordKind::Rewind | RecordKind::Fork | RecordKind::Handoff) {
+                return None;
+            }
+            let operators = record.kind == RecordKind::Turn && !record.is_relay();
+            newest_first.push(record);
+            if operators {
+                newest_first.reverse();
+                return Some(newest_first);
+            }
+        }
+        if from == 0 {
+            newest_first.reverse();
+            return Some(newest_first);
+        }
+        held.truncate(whole);
     }
 }
 

@@ -40,7 +40,12 @@ pub fn record(provider: &str, source: &Source, text: &str) -> String {
 /// What was brought in since the agent's last turn began, oldest first: a
 /// rewind's hidden records left out.
 pub fn pending(transcript_text: &str) -> Vec<Record> {
-    let records: Vec<Record> = transcript_text.lines().filter_map(Record::try_parse).collect();
+    pending_in(transcript_text.lines().filter_map(Record::try_parse).collect())
+}
+
+/// [pending] of a transcript's records, or of those from the operator's
+/// newest turn on ([transcript::since_operator]).
+pub fn pending_in(records: Vec<Record>) -> Vec<Record> {
     let hidden = transcript::rewound(&records);
     let starts = transcript::turn_starts(&records);
     let after =

@@ -628,6 +628,37 @@ pub fn pending(transcript_text: &str) -> bool {
     transcript::pending_rewind(&records(transcript_text))
 }
 
+/// What the next turn carries ahead of its own words.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Ahead {
+    /// The conversation ends on a rewind this turn commits.
+    pub rewound: bool,
+    /// The briefs, in the order they go.
+    pub briefs: Vec<String>,
+}
+
+/// What the next turn of the [provider] chat at [path] carries: the replay a
+/// rewind or a fork's first turn needs, and what the operator brought in.
+/// Read from the end of the transcript, and whole only when a rewind, fork or
+/// handoff is waiting on the turn.
+pub fn ahead(provider: &str, path: &Path) -> Ahead {
+    if let Some(records) = transcript::since_operator(path) {
+        let briefs = crate::brought::brief(&crate::brought::pending_in(records)).into_iter().collect();
+        return Ahead { rewound: false, briefs };
+    }
+    ahead_of(provider, &std::fs::read_to_string(path).unwrap_or_default())
+}
+
+fn ahead_of(provider: &str, transcript_text: &str) -> Ahead {
+    if pending(transcript_text) {
+        // The replay reads the conversation as it stands, what was brought in with it.
+        return Ahead { rewound: true, briefs: replay_brief(provider, transcript_text).into_iter().collect() };
+    }
+    let replay = crate::thread_fork::replay_brief(provider, transcript_text);
+    let brought = crate::brought::brief(&crate::brought::pending(transcript_text));
+    Ahead { rewound: false, briefs: replay.into_iter().chain(brought).collect() }
+}
+
 // The whole rewind.
 
 /// Why a rewind was not done, worded for the operator.
@@ -715,6 +746,54 @@ mod tests {
 
     fn turn(target: &ChatTarget, id: &str, text: &str) {
         crate::threads::append_record(target, &crate::thread_chat::user_turn_record("claude", text, Some(id))).unwrap();
+    }
+
+    /// The tail read gives the next turn what a read of the whole transcript
+    /// would, whatever order the records came in and however long they are.
+    #[test]
+    fn what_a_turn_carries_is_the_same_read_from_the_end_as_whole() {
+        let ws = scratch("ahead");
+        std::fs::create_dir_all(&ws).unwrap();
+        let path = ws.join("chat.ndjson");
+        let side = crate::brought::Source::SideChat { id: "s-1", title: "Side" };
+        let raw = |n: usize| json!({"v": 1, "provider": "claude", "kind": "raw", "line": "é".repeat(n)}).to_string();
+        let mut seed = 7u64;
+        let mut pick = |n: u64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) % n
+        };
+        let (mut rewound, mut carried, mut from_the_end) = (0, 0, 0);
+        for round in 0..400 {
+            let mut text = String::new();
+            for i in 0..pick(14) {
+                let line = match pick(12) {
+                    0..=2 => crate::thread_chat::user_turn_record("claude", &format!("ask {i}"), Some(&format!("u-{}", pick(4)))),
+                    3 => crate::threads::relay_turn_line("claude", "relayed", "2026-12-05T10:00:00.000Z"),
+                    4 => json!({"v": 1, "provider": "claude", "kind": "turn_end"}).to_string(),
+                    5 => rewind_record("claude", &format!("u-{}", pick(4))),
+                    6 => rewind_undo_record("claude"),
+                    7 | 8 => crate::brought::record("claude", &side, &format!("answer {i}")),
+                    9 if pick(3) == 0 => crate::thread_fork::marker("claude", "t-0", "Parent", "u-1"),
+                    // Some past the first read from the end, some past the second.
+                    10 if round % 8 == 0 => raw(150_000 * (1 + pick(3) as usize)),
+                    _ => raw(20),
+                };
+                text.push_str(&line);
+                text.push_str(if pick(5) == 0 { "\r\n" } else { "\n" });
+            }
+            if pick(4) == 0 {
+                text.push_str("{\"v\":1,\"kind\":\"turn\",\"te");
+            }
+            std::fs::write(&path, &text).unwrap();
+            let whole = ahead_of("claude", &text);
+            assert_eq!(ahead("claude", &path), whole, "{}", text.chars().take(4000).collect::<String>());
+            rewound += usize::from(whole.rewound);
+            carried += usize::from(!whole.briefs.is_empty());
+            from_the_end += usize::from(transcript::since_operator(&path).is_some());
+        }
+        assert!(rewound > 10 && carried > 50 && from_the_end > 100, "{rewound} {carried} {from_the_end}");
+        assert_eq!(ahead("claude", &ws.join("none.ndjson")), Ahead::default());
+        let _ = std::fs::remove_dir_all(&ws);
     }
 
     #[test]

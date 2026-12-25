@@ -27,6 +27,8 @@ portable-pty = "0.9"
 rand = "0.10"
 # The link's path scrubber and date parsing.
 regex = "1"
+# Substring search over a transcript's raw lines; regex already builds it.
+memchr = "2"
 # SHA-256 for a workspace dir's folder-set hash.
 ring = "0.17"
 # The process table for the resource monitor, on all three platforms.

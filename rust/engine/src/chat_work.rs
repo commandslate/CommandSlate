@@ -14,6 +14,7 @@ mod runs;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
@@ -46,13 +47,13 @@ struct Call {
 pub struct Work {
     plan: Plan,
     /// Tool-use id to the call, oldest first.
-    calls: IndexMap<String, Call>,
+    calls: IndexMap<String, Arc<Call>>,
     /// By the step each runs in, oldest first.
     builds: IndexMap<String, Build>,
     /// Background commands and monitors by their call's id, oldest first.
     background: IndexMap<String, BackgroundRun>,
     /// The environment a command's paths expand against.
-    env: Option<Vec<(String, String)>>,
+    env: Option<Arc<[(String, String)]>>,
 }
 
 /// The background runs the operator stopped by hand (watch1), by call id, with
@@ -138,8 +139,9 @@ impl Work {
         &self.plan.todos
     }
 
-    fn env(&mut self) -> &[(String, String)] {
-        self.env.get_or_insert_with(crate::build_run::process_env)
+    /// Shared, not copied: every call and result of a transcript asks for it.
+    fn env(&mut self) -> Arc<[(String, String)]> {
+        self.env.get_or_insert_with(|| crate::build_run::process_env().into()).clone()
     }
 
     /// A turn opened by item [item_id] at [at].
@@ -157,7 +159,8 @@ impl Work {
     pub fn projected(&mut self, out: &[Projected], _messages: &[Message], _extras: &mut Extras, _touched: &mut Vec<String>, _at: i64) {
         for p in out {
             if let Projected::ToolCall { message_id, tool_id, name, args, at } = p {
-                self.calls.insert(tool_id.clone(), Call { message_id: message_id.clone(), name: name.clone(), args: args.clone(), at: *at });
+                let call = Call { message_id: message_id.clone(), name: name.clone(), args: args.clone(), at: *at };
+                self.calls.insert(tool_id.clone(), Arc::new(call));
                 while self.calls.len() > MAX_TRACKED * 4 {
                     self.calls.shift_remove_index(0);
                 }
@@ -269,7 +272,7 @@ impl Work {
             return;
         }
         // A build gets its live card.
-        let env = self.env().to_vec();
+        let env = self.env();
         if let Some(run) = runs::build_run_of(name, args, None, &env) {
             let build = Build {
                 message_id: call.message_id.clone(),
@@ -314,7 +317,7 @@ impl Work {
             run.task_id = runs::task_id_of(result);
             run.output_path = crate::build_run::background_output_path(Some(result));
         }
-        let env = self.env().to_vec();
+        let env = self.env();
         // The result names a backgrounded run's file, which makes any command a card.
         let described = runs::build_run_of(&call.name, &call.args, Some(result), &env);
         let build = match (self.builds.get_mut(&call.message_id), described) {
@@ -364,7 +367,7 @@ impl Work {
         if self.background.get(tool_id).is_some_and(|w| w.status == WorkStatus::Running) {
             return;
         }
-        let env = self.env().to_vec();
+        let env = self.env();
         let result = self.builds.get(&call.message_id).and_then(|b| b.result.clone());
         self.background.insert(
             tool_id.to_string(),

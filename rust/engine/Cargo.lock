@@ -342,6 +342,7 @@ dependencies = [
  "image",
  "indexmap",
  "libc",
+ "memchr",
  "notify",
  "portable-pty",
  "rand",

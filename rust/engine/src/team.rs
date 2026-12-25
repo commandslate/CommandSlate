@@ -20,7 +20,6 @@ use serde_json::{json, Map, Value};
 use crate::chat::event::{UsageLimitInfo, UsageLimitStatus};
 use crate::chat::{dart_trim, line_parser, ChatEvent};
 use crate::link_chat::{fit_text, line_id, record_id, scrub_chat_text, Item, Kind, Message, Projected, Projector, Root, PHONE_MESSAGE_PREFIX};
-use crate::link_chat_feed::dart_lines;
 use crate::protocol::Line;
 use crate::sub_agents::SubAgents;
 use crate::threads::{ChatTarget, CHAT_PROVIDERS};
@@ -883,7 +882,7 @@ pub fn streamed_chars<'a>(newest_first: impl Iterator<Item = &'a [u8]>) -> i64 {
 
 fn project(provider: &str, transcript: &str, live: Option<LiveLines<'_>>, roots: Vec<Root>, full: bool, desk: bool) -> Option<DeskChat> {
     let mut fold = DeskFold::new(provider, roots, full, desk)?;
-    let records: Vec<Record> = dart_lines(transcript).into_iter().filter_map(Record::try_parse).collect();
+    let records = crate::transcript::parse_all(transcript);
     // The live session's recorded lines stay where the transcript has them,
     // between the turns they answer; its buffer adds only what is newer.
     let recorded = live.as_ref().and_then(|live| recorded_seq(&records, live.sid));
@@ -2070,7 +2069,7 @@ mod tests {
         assert_eq!(chars, 400 + prose.len() as i64 + 355);
         let lines = [start(1), end(300), reply_line("Running it."), start(2)];
         let mut fold = DeskFold::new("claude", Vec::new(), true, true).unwrap();
-        let records: Vec<Record> = dart_lines(&transcript_of("go", &lines)).into_iter().filter_map(Record::try_parse).collect();
+        let records: Vec<Record> = crate::transcript::parse_all(&transcript_of("go", &lines));
         fold.records(&records);
         assert_eq!(fold.turn_tokens_streaming(chars), Some(300 + chars / CHARS_PER_TOKEN));
     }
