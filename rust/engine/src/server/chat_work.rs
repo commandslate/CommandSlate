@@ -355,8 +355,7 @@ impl Engine {
         let targets: Vec<ChatTarget> = records
             .iter()
             .filter(|r| r.get("archivedAt").is_none_or(Value::is_null))
-            .filter_map(|r| r.get("id").and_then(Value::as_str))
-            .filter_map(|id| crate::threads::resolve_chat(ws, id).ok())
+            .filter_map(|r| crate::threads::chat_of_record(ws, r).ok())
             .collect();
         self.watching_threads(&targets).into_keys().collect()
     }
