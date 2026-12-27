@@ -119,7 +119,32 @@ export type PhoneThread = {
   working: boolean;
   /** When it last did anything, ISO 8601. */
   at: string;
+  /** What the desktop's row says of it, for the parts the operator put on a row. */
+  row?: PhoneRowFacts;
 };
+
+/** A thread's facts for a row's parts. Names only: no folder or address. */
+export type PhoneRowFacts = {
+  provider?: string;
+  model?: string;
+  repo?: string;
+  /** How many more repos it works in. */
+  moreRepos?: number;
+  branch?: string;
+  diff?: { added: number; removed: number };
+  ci?: "failed" | "running" | "passed";
+  /** Its pull or merge request, as "#12" or "!12", and whether it merged. */
+  request?: { label: string; merged: boolean };
+  ticket?: string;
+  state?: { kind: "questions" | "needsYou" | "waiting" | "watching" | "conflicts" | "behindBase" | "ready" | "merged" | "worked"; count?: number };
+  asleep?: boolean;
+  workedMs?: number;
+};
+
+export const PHONE_ROW_PARTS = ["provider", "title", "agentState", "ci", "diff", "state", "repo", "branch", "request", "ticket", "time", "active", "model"] as const;
+export type PhoneRowPart = (typeof PHONE_ROW_PARTS)[number];
+/** The operator's thread row layout from Settings > Sidebar, as a phone draws it. */
+export type PhoneRows = { lines: { start: PhoneRowPart[]; end: PhoneRowPart[] }[]; density: "compact" | "comfortable" | "roomy"; fill: "none" | "soft" | "card" | "tone" };
 
 /** A project a phone may start a thread in. Its id is the server's own, and says nothing of where it is. */
 export type PhoneProject = {
@@ -147,6 +172,7 @@ export type PhoneNews =
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
   | { event: "agents"; data: PhoneAgent[] }
+  | { event: "rows"; data: PhoneRows }
   | { event: "chat"; data: PhoneChat }
   /** The push, merge, pull request, land or release that waits on a yes; null once none does. */
   | { event: "confirm"; data: PhoneConfirm | null }

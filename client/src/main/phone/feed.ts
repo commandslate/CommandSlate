@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 
 import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, WorkflowRun, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
-import type { PhoneConfirm } from "../../shared/phone.ts";
+import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
 import type { OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { readShown, shownKind } from "./shown.ts";
@@ -184,8 +184,59 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     ...(waiting === "you" && needs ? { note: needs } : {}),
     working: row?.working === true,
     at: thread.lastActiveAt ?? thread.lastWorkedAt ?? thread.createdAt ?? "",
+    row: rowFacts(thread, row),
     workspaceDir: space.workspaceDir,
   };
+}
+
+const leaf = (folder: string): string => basename(folder.replace(/\\/g, "/"));
+const short = (words: string): string => words.slice(0, 80);
+
+/** What a row's parts say of [thread], each rebuilt from the field named. */
+function rowFacts(thread: ThreadRecord, row: ThreadListRow | undefined): PhoneRowFacts {
+  const trees = thread.worktrees ?? [];
+  const folders = trees.length > 0 ? trees.map((tree) => tree.folder) : (thread.folders ?? []);
+  const ci = row?.ci?.state;
+  const request = row?.ci?.mergeRequests?.find((one) => one.number !== undefined);
+  const badge = row?.badges?.[0];
+  return {
+    ...(row?.model?.provider ? { provider: short(row.model.provider) } : {}),
+    ...(row?.model?.model ? { model: short(row.model.model) } : {}),
+    ...(folders[0] ? { repo: short(leaf(folders[0])) } : {}),
+    ...(folders.length > 1 ? { moreRepos: folders.length - 1 } : {}),
+    ...(trees[0]?.branch ? { branch: short(trees[0].branch) } : {}),
+    ...(row?.git && (row.git.added > 0 || row.git.deleted > 0) ? { diff: { added: row.git.added, removed: row.git.deleted } } : {}),
+    ...(ci === "failed" || ci === "passed" ? { ci } : ci === "running" || ci === "pending" ? { ci: "running" as const } : {}),
+    ...(request ? { request: { label: `${request.saysMergeRequest ? "!" : "#"}${request.number}`, merged: request.merged } } : {}),
+    ...(badge ? { ticket: short(badge.text ?? badge.label) } : {}),
+    ...(row?.status?.kind ? { state: { kind: row.status.kind, ...(row.status.count !== undefined ? { count: row.status.count } : {}) } } : {}),
+    ...(row?.asleep ? { asleep: true } : {}),
+    ...(typeof thread.workedMs === "number" ? { workedMs: thread.workedMs } : {}),
+  };
+}
+
+const STANDARD_ROWS: PhoneRows["lines"] = [
+  { start: ["title"], end: ["ci", "diff"] },
+  { start: ["provider", "state", "branch"], end: ["ticket", "request", "agentState"] },
+];
+
+/** The stored `threadRows` and `threadRowFill` as a phone draws them: known parts only, each once, the title always there. */
+export function rowsForPhone(values: Record<string, unknown>): PhoneRows {
+  const stored = (values.threadRows && typeof values.threadRows === "object" ? values.threadRows : {}) as { lines?: unknown; density?: unknown };
+  const seen = new Set<string>();
+  const side = (parts: unknown): PhoneRowPart[] =>
+    (Array.isArray(parts) ? parts : [])
+      .map((part) => (part === "asleep" ? "agentState" : part))
+      .filter((part): part is PhoneRowPart => PHONE_ROW_PARTS.includes(part as PhoneRowPart) && !seen.has(part as string) && seen.add(part as string) !== undefined);
+  let lines = (Array.isArray(stored.lines) ? stored.lines : [])
+    .slice(0, 6)
+    .map((line) => ({ start: side((line as { start?: unknown })?.start), end: side((line as { end?: unknown })?.end) }))
+    .filter((line) => line.start.length + line.end.length > 0);
+  if (lines.length === 0) lines = STANDARD_ROWS;
+  else if (!seen.has("title")) lines[0]!.start.unshift("title");
+  const density = (["compact", "comfortable", "roomy"] as const).find((d) => d === stored.density) ?? "comfortable";
+  const fill = (["none", "soft", "card", "tone"] as const).find((f) => f === values.threadRowFill) ?? "none";
+  return { lines, density, fill };
 }
 
 const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -228,6 +279,7 @@ const here = (t: ThreadRecord) => (!t.environmentId || t.environmentId === "loca
 const MAX_SHOWN_KEPT = 2000;
 
 export class PhoneFeed {
+  private rows: PhoneRows = rowsForPhone({});
   /** The card that waits on a yes, with the engine's own id for it. */
   private confirming: { card: PhoneConfirm; requestId: string } | null = null;
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
@@ -312,6 +364,7 @@ export class PhoneFeed {
       listener.tell({ event: "threads", data: this.threads() });
     }
     if (this.confirming) listener.tell({ event: "confirm", data: this.confirming.card });
+    listener.tell({ event: "rows", data: this.rows });
     void this.readAll().then(
       () => {
         if (!this.listeners.has(listener)) return;
@@ -573,6 +626,17 @@ export class PhoneFeed {
     if (providers?.type === "providers") this.installed = providers.providers
         .filter((p) => p.installed)
         .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
+    // An engine that cannot say reads as no change: rows keep the layout they had.
+    const settings = await Promise.resolve()
+      .then(() => engine.ask({ type: "settings" }))
+      .catch(() => null);
+    if (settings?.type === "settings" && settings.values && typeof settings.values === "object") {
+      const rows = rowsForPhone(settings.values);
+      if (JSON.stringify(rows) !== JSON.stringify(this.rows)) {
+        this.rows = rows;
+        this.tell({ event: "rows", data: rows });
+      }
+    }
     this.known.clear();
     for (const space of shown) this.known.set(space.workspaceDir, space);
     for (const dir of [...this.spaces.keys()]) if (!this.known.has(dir)) this.spaces.delete(dir);
