@@ -1,0 +1,104 @@
+@use "../../styles/mixins" as *;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+}
+
+.state {
+  margin: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  &[data-webhook-state="listening"] {
+    color: var(--cs-accent-text);
+  }
+
+  &[data-webhook-state="portTaken"] {
+    color: var(--cs-danger-text);
+  }
+}
+
+/* An address or a secret: whole, wrapped rather than cut, its copy button beside it. */
+.value {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xs) var(--cs-space-sm);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-bg-alt);
+
+  code {
+    @include mono;
+    min-inline-size: 0;
+    font-size: var(--cs-text-small);
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+}
+
+.hint,
+.once {
+  margin: 0;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+}
+
+.once {
+  color: var(--cs-warning-text);
+}
+
+.warning {
+  display: flex;
+  gap: var(--cs-space-sm);
+  margin: 0;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-warning-subtle);
+  font-size: var(--cs-text-small);
+  color: var(--cs-warning-text);
+
+  svg {
+    flex: none;
+    margin-block-start: 2px;
+  }
+}
+
+.deliveries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  max-block-size: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.delivery {
+  display: flex;
+  gap: var(--cs-space-sm);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  time {
+    margin-inline-start: auto;
+  }
+}
+
+.refused {
+  color: var(--cs-warning-text);
+}
+
+.quiet {
+  color: var(--cs-text-tertiary);
+}

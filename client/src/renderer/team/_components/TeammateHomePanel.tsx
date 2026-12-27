@@ -4,14 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { Automation } from "../../../engine/wire.ts";
 import { useSetting } from "../../lib/settings.ts";
-import { answerRefusedTrigger, dismissTeammateProposal, pauseAutomation, runAutomation, saveAutomations, saveTeammateMemory, selectThread, showTeammatePage, useStore } from "../../store.ts";
+import { answerRefusedTrigger, dismissTeammateProposal, pauseAutomation, runAutomation, replaceWebhookSecret, saveAutomations, saveTeammateMemory, selectThread, showTeammatePage, teammateWebhook, useStore } from "../../store.ts";
 import { withSaved, without } from "../_lib/automationDraft.ts";
 import { homeLanes } from "../_lib/homeLanes.ts";
 import { AutomationDialog } from "./AutomationDialog.tsx";
+import type { WebhookActions } from "./WebhookPanel.tsx";
 import { TeammateHome, type HomeItem } from "./TeammateHome.tsx";
 
 /** How often the lanes' times are worded again while the Home is open. */
 const CLOCK_MS = 30_000;
+
+const WEBHOOKS: WebhookActions = { read: teammateWebhook, replace: replaceWebhookSecret };
 
 export function TeammateHomePanel() {
   const home = useStore((s) => s.teammateHome);
@@ -24,6 +27,9 @@ export function TeammateHomePanel() {
   // The engine runs them alone (tauto2), unless agents are to stop with the app.
   const unattended = useStore((s) => s.status?.capabilities?.includes("tauto2") ?? false);
   const runsWhenClosed = useSetting("sessionDaemon") && unattended;
+  const canWebhook = useStore((s) => s.status?.capabilities?.includes("thook1") ?? false);
+  // Only Claude Code's chat asks before a tool, and only on Ask.
+  const unasked = chat?.access === "full" || (mate?.provider ?? "claude") !== "claude";
   const [memoryError, setMemoryError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -76,7 +82,13 @@ export function TeammateHomePanel() {
     {editing && (
       <AutomationDialog
         automation={editing === "new" ? undefined : editing}
-        onSave={(draft) => saveAutomations(withSaved(automations, draft))}
+        onSave={async (draft) => {
+          const list = withSaved(automations, draft);
+          await saveAutomations(list);
+          return draft.id || list[list.length - 1]!.id;
+        }}
+        webhooks={canWebhook ? WEBHOOKS : undefined}
+        unasked={unasked}
         onDelete={editing === "new" ? undefined : () => saveAutomations(without(automations, editing.id))}
         onClose={() => setEditing(null)}
       />

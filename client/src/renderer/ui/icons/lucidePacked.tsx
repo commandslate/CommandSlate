@@ -291,6 +291,7 @@ export {
   VolumeOff,
   VolumeX,
   WandSparkles,
+  Webhook,
   Wifi,
 } from "lucide-react";
 

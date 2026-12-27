@@ -1,10 +1,10 @@
 // Makes or changes one of a bot's automations: its name, what it asks, and
-// when it runs - on a schedule, by a cron line, or when something happens -
+// when it runs - on a schedule, by a cron line, when something happens, or on a webhook -
 // with the schedule read back in words as it is set.
-import { CalendarClock, Clock, Trash2, Zap } from "lucide-react";
+import { CalendarClock, Clock, Trash2, Webhook, Zap } from "lucide-react";
 import { useState } from "react";
 
-import type { Automation } from "../../../engine/wire.ts";
+import type { Automation, TeammateWebhookReply } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
 import { Button } from "../../ui/Button.tsx";
 import { CopyButton } from "../../ui/CopyButton.tsx";
@@ -18,6 +18,7 @@ import { TextArea } from "../../ui/TextArea.tsx";
 import { DAYS, draftOf, EVENTS, EVERY, problem, whenOf, type AutomationDraft, type WhenKind } from "../_lib/automationDraft.ts";
 import { whenWords } from "../_lib/homeLanes.ts";
 import styles from "./AutomationDialog.module.scss";
+import { WebhookPanel, WebhookWarning, type WebhookActions } from "./WebhookPanel.tsx";
 
 /** The note on a mod's ask as plain text, for the clipboard. */
 function modExplainText(): string {
@@ -29,12 +30,18 @@ const KINDS: { kind: WhenKind; icon: typeof Clock }[] = [
   { kind: "schedule", icon: CalendarClock },
   { kind: "cron", icon: Clock },
   { kind: "event", icon: Zap },
+  { kind: "webhook", icon: Webhook },
 ];
 
 export function AutomationDialog(props: {
   /** The one it edits; absent for a new one. */
   automation?: Automation;
-  onSave: (draft: AutomationDraft) => Promise<void>;
+  /** Saves it and answers its id. */
+  onSave: (draft: AutomationDraft) => Promise<string>;
+  /** On an engine that takes webhooks (thook1); absent, the kind is not offered. */
+  webhooks?: WebhookActions;
+  /** The bot's tools run without asking, which a webhook automation warns of. */
+  unasked?: boolean;
   onDelete?: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -43,6 +50,10 @@ export function AutomationDialog(props: {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Its secret, made as a webhook automation is first saved: the dialog stays to show it.
+  const [made, setMade] = useState<TeammateWebhookReply | null>(null);
+  const webhooks = props.webhooks;
+  const saved = props.automation && draftOf(props.automation).kind === "webhook" ? props.automation.id : null;
   const change = (patch: Partial<AutomationDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const wrong = problem(draft);
   // Words for the schedule as set, once it reads as one.
@@ -59,6 +70,37 @@ export function AutomationDialog(props: {
     }
   };
 
+  const save = async () => {
+    setBusy(true);
+    setRefused(null);
+    try {
+      const id = await props.onSave(draft);
+      if (draft.kind !== "webhook" || saved || !webhooks) return props.onClose();
+      // Saved already, should the secret be refused: the next save changes this one.
+      change({ id });
+      setMade(await webhooks.replace(id));
+    } catch (e) {
+      setRefused((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  if (made && webhooks) {
+    return (
+      <Dialog title={draft.name.trim()} onClose={props.onClose} wide>
+        <div className={styles.form} data-panel="automation-dialog">
+          <WebhookPanel automationId={made.automationId} actions={webhooks} made={made} />
+        </div>
+        <DialogActions>
+          <Spacer />
+          <Button variant="primary" data-action="webhook-done" onClick={props.onClose}>
+            {a.done}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog title={props.automation ? a.editTitle : a.newTitle} onClose={props.onClose} wide>
       <div className={styles.form} data-panel="automation-dialog">
@@ -74,7 +116,7 @@ export function AutomationDialog(props: {
         <div className={styles.field}>
           <Eyebrow>{a.when}</Eyebrow>
           <div className={styles.kinds} role="radiogroup" aria-label={a.when}>
-            {KINDS.map(({ kind, icon: Icon }) => (
+            {KINDS.filter(({ kind }) => kind !== "webhook" || webhooks || saved).map(({ kind, icon: Icon }) => (
               <button
                 key={kind}
                 type="button"
@@ -112,6 +154,13 @@ export function AutomationDialog(props: {
               <>
                 <Field className={styles.cron} value={draft.cron} placeholder={a.cronPlaceholder} aria-label={a.kinds.cron} spellCheck={false} onChange={(e) => change({ cron: e.target.value })} />
                 <p className={styles.hint}>{a.cronHint}</p>
+              </>
+            )}
+            {draft.kind === "webhook" && (
+              <>
+                {props.unasked && <WebhookWarning />}
+                {saved && webhooks ? <WebhookPanel automationId={saved} actions={webhooks} /> : <p className={styles.hint}>{a.webhook.about}</p>}
+                <p className={styles.hint}>{a.webhook.untrusted}</p>
               </>
             )}
             {draft.kind === "event" && (
@@ -172,8 +221,8 @@ export function AutomationDialog(props: {
         <Spacer />
         {wrong && draft.name.trim() && <span className={styles.wrong}>{wrong}</span>}
         <Button onClick={props.onClose}>{a.cancel}</Button>
-        <Button variant="primary" data-action="save-automation" disabled={busy || wrong !== null} onClick={() => void act(() => props.onSave(draft))}>
-          {props.automation ? a.save : a.create}
+        <Button variant="primary" data-action="save-automation" disabled={busy || wrong !== null} onClick={() => void save()}>
+          {draft.kind === "webhook" && !saved ? a.createWebhook : props.automation ? a.save : a.create}
         </Button>
       </DialogActions>
     </Dialog>

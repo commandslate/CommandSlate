@@ -1,4 +1,4 @@
-// An automation as its dialog edits it: every field the three kinds of
+// An automation as its dialog edits it: every field the kinds of
 // `when` need, flat, so switching kind keeps what was typed. `whenOf` turns
 // it back into the engine's `when`, and `withSaved` puts it in the list.
 import type { Automation } from "../../../engine/wire.ts";
@@ -8,7 +8,7 @@ export const EVERY = ["hourly", "daily", "weekdays", "weekly"] as const;
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const EVENTS = ["thread.finished", "thread.blocked", "check.failed", "file.changed", "bot.trigger"] as const;
 
-export type WhenKind = "schedule" | "cron" | "event";
+export type WhenKind = "schedule" | "cron" | "event" | "webhook";
 export type Every = (typeof EVERY)[number];
 export type Day = (typeof DAYS)[number];
 export type AutomationEvent = (typeof EVENTS)[number];
@@ -43,7 +43,7 @@ export function draftOf(a?: Automation): AutomationDraft {
   const w = a.when;
   const every = text(w.every);
   const at = text(w.at);
-  const kind: WhenKind = text(w.on) ? "event" : text(w.cron) ? "cron" : "schedule";
+  const kind: WhenKind = text(w.on) === "webhook" ? "webhook" : text(w.on) ? "event" : text(w.cron) ? "cron" : "schedule";
   return {
     ...BLANK,
     id: a.id,
@@ -64,6 +64,7 @@ export function draftOf(a?: Automation): AutomationDraft {
 
 /** [d]'s `when`, as the engine takes it. */
 export function whenOf(d: AutomationDraft): Record<string, unknown> {
+  if (d.kind === "webhook") return { on: "webhook" };
   if (d.kind === "cron") return { cron: d.cron.trim() };
   if (d.kind === "event") {
     if (d.on === "file.changed") return { on: d.on, path: d.path.trim() };

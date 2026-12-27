@@ -31,6 +31,7 @@ import type {
   Teammate,
   TeammateChatReply,
   TeammateHomeReply,
+  TeammateWebhookReply,
   TeammateMemoryReply,
   TeammateProposal,
   TeammateSettings,
@@ -4631,6 +4632,16 @@ export async function saveAutomations(automations: Automation[]): Promise<void> 
   if (!workspaceDir || !teammateId) return;
   await ask({ type: "saveTeammate", workspaceDir, teammateId, values: { automations } }, "teammateRecord");
   if (state.teammateId === teammateId) await loadTeammateHome();
+}
+
+/** One of the open teammate's webhook automations: its address, state and last requests (thook1). */
+export function teammateWebhook(automationId: string): Promise<TeammateWebhookReply> {
+  return ask({ type: "teammateWebhook", workspaceDir: state.workspaceDir ?? "", teammateId: state.teammateId ?? "", automationId }, "teammateWebhook");
+}
+
+/** Gives a webhook automation a new secret, which the answer alone carries. */
+export function replaceWebhookSecret(automationId: string): Promise<TeammateWebhookReply> {
+  return ask({ type: "replaceWebhookSecret", workspaceDir: state.workspaceDir ?? "", teammateId: state.teammateId ?? "", automationId }, "teammateWebhook");
 }
 
 /** Allows a refused trigger on the open teammate's Home (its source may ask from now on, and it runs) or dismisses it. */
