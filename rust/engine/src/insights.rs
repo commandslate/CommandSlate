@@ -35,6 +35,8 @@ struct Turn {
     cache_read: i64,
     cache_write: i64,
     cost: Option<f64>,
+    /// The account slot it ran on, from its turn's end; None where none was noted.
+    account: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -142,7 +144,7 @@ impl CodexTotals {
 /// Every turn one transcript reported, in order. Usage maps are read in
 /// every spelling a backend uses, as `chat/_lib/usage.ts` reads them.
 fn read_turns(text: &str) -> Vec<Turn> {
-    let mut out = Vec::new();
+    let mut out: Vec<Turn> = Vec::new();
     let mut parsers: HashMap<String, crate::chat::ChatLineParser> = HashMap::new();
     let mut model: Option<String> = None;
     // Claude Code's running total for the process, to step from.
@@ -151,6 +153,8 @@ fn read_turns(text: &str) -> Vec<Turn> {
     // A thread moved between harnesses carries the conversation with it:
     // each harness's transcript counts the turns that harness took.
     let owner = crate::handoff::owner(text);
+    // How many turns were out when the last turn ended.
+    let mut ended = 0;
     for line in text.lines() {
         let Some(r) = Record::try_parse(line) else { continue };
         if owner.as_deref().is_some_and(|owner| r.provider != owner) {
@@ -160,8 +164,19 @@ fn read_turns(text: &str) -> Vec<Turn> {
         // which that thread already counts: its own start at the mark.
         if r.kind == RecordKind::Fork {
             out.clear();
+            ended = 0;
             claude_total = None;
             codex = CodexTotals::default();
+            continue;
+        }
+        // A turn's end names the account for every turn reported since the last one.
+        if r.kind == RecordKind::TurnEnd {
+            if let Some(account) = &r.account {
+                for turn in out[ended..].iter_mut() {
+                    turn.account = Some(account.clone());
+                }
+            }
+            ended = out.len();
             continue;
         }
         if r.kind != RecordKind::Raw {
@@ -211,6 +226,7 @@ fn read_turns(text: &str) -> Vec<Turn> {
                     ],
                 ),
                 cost: usage.get("total_cost_usd").and_then(Value::as_f64),
+                account: None,
             };
             if provider == "codex" {
                 if let Some([input, cache_read, cache_write, output]) = codex.take_turn() {
@@ -286,6 +302,15 @@ fn sync_transcript(db: &mut Connection, workspace: &str, path: &Path, thread_id:
     let turns = read_turns(&text);
     let tx = db.transaction()?;
     tx.execute("DELETE FROM usage_turns WHERE transcript_path = ?1 AND generation = ?2", params![key, gen])?;
+    tx.execute("DELETE FROM usage_turn_accounts WHERE transcript_path = ?1 AND generation = ?2", params![key, gen])?;
+    {
+        let mut on = tx.prepare("INSERT INTO usage_turn_accounts (transcript_path, generation, turn_number, account) VALUES (?1, ?2, ?3, ?4)")?;
+        for (seq, t) in turns.iter().enumerate() {
+            if let Some(account) = &t.account {
+                on.execute(params![key, gen, seq as i64, account])?;
+            }
+        }
+    }
     {
         let mut put = tx.prepare(
             "INSERT INTO usage_turns (transcript_path, generation, turn_number, workspace, thread_id, at_ms, local_day, model,
@@ -413,8 +438,8 @@ fn answer(db: &Connection, workspace: &str, meta: &HashMap<String, Meta>) -> rus
     struct Task {
         totals: Totals,
         models: BTreeMap<String, Totals>,
-        /// By day, model, depth and harness, so a range of days still splits by any.
-        days: BTreeMap<(String, String, i64, String), Totals>,
+        /// By day, model, depth, harness and account, so a range of days still splits by any.
+        days: BTreeMap<(String, String, i64, String, String), Totals>,
         first_at: Option<i64>,
         last_at: Option<i64>,
     }
@@ -423,9 +448,12 @@ fn answer(db: &Connection, workspace: &str, meta: &HashMap<String, Meta>) -> rus
     let mut taken: HashMap<String, i64> = HashMap::new();
     // In the order they were taken, so a turn's place in its thread is its count.
     let mut q = db.prepare(
-        "SELECT thread_id, model, local_day, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd,
-                NULLIF(at_ms, 0), transcript_path
-         FROM usage_turns WHERE workspace = ?1 ORDER BY at_ms, transcript_path, generation, turn_number",
+        "SELECT t.thread_id, t.model, t.local_day, t.input_tokens, t.output_tokens, t.cache_read_tokens, t.cache_write_tokens,
+                t.cost_usd, NULLIF(t.at_ms, 0), t.transcript_path, a.account
+         FROM usage_turns t
+         LEFT JOIN usage_turn_accounts a
+           ON a.transcript_path = t.transcript_path AND a.generation = t.generation AND a.turn_number = t.turn_number
+         WHERE t.workspace = ?1 ORDER BY t.at_ms, t.transcript_path, t.generation, t.turn_number",
     )?;
     let rows = q.query_map([workspace], |r| {
         let cost: Option<f64> = r.get(7)?;
@@ -444,10 +472,11 @@ fn answer(db: &Connection, workspace: &str, meta: &HashMap<String, Meta>) -> rus
             },
             r.get::<_, Option<i64>>(8)?,
             r.get::<_, String>(9)?,
+            r.get::<_, Option<String>>(10)?,
         ))
     })?;
     for row in rows {
-        let (thread, model, day, t, at, transcript) = row?;
+        let (thread, model, day, t, at, transcript, account) = row?;
         // The harness that took the turn, which a thread moved between harnesses has more than one of.
         let provider = provider_of(&transcript).or_else(|| meta.get(&thread).map(|m| m.provider.clone())).unwrap_or_default();
         let before = taken.entry(thread.clone()).or_default();
@@ -456,7 +485,7 @@ fn answer(db: &Connection, workspace: &str, meta: &HashMap<String, Meta>) -> rus
         let task = tasks.entry(top(&thread)).or_default();
         task.totals.add(&t);
         if let Some(day) = day {
-            task.days.entry((day, model.clone(), depth, provider)).or_default().add(&t);
+            task.days.entry((day, model.clone(), depth, provider, account.unwrap_or_default())).or_default().add(&t);
         }
         task.models.entry(model).or_default().add(&t);
         task.first_at = match (task.first_at, at) {
@@ -509,13 +538,16 @@ fn answer(db: &Connection, workspace: &str, meta: &HashMap<String, Meta>) -> rus
         let days = task
             .days
             .iter()
-            .map(|((day, model, depth, provider), t)| {
+            .map(|((day, model, depth, provider, account), t)| {
                 let mut v = t.json();
                 v["day"] = json!(day);
                 v["model"] = json!(model);
                 v["depth"] = json!(depth);
                 if !provider.is_empty() {
                     v["provider"] = json!(provider);
+                }
+                if !account.is_empty() {
+                    v["account"] = json!(account);
                 }
                 v
             })
@@ -589,6 +621,28 @@ mod tests {
         let turns = read_turns(&lines);
         let figures: Vec<[i64; 3]> = turns.iter().map(|t| [t.input, t.cache_read, t.output]).collect();
         assert_eq!(figures, [[200, 150, 35], [50, 250, 10]]);
+    }
+
+    #[test]
+    fn a_turn_is_on_the_account_its_end_names() {
+        let end = |ts: &str, account: Option<&str>| {
+            let mut r = json!({"v": 1, "ts": ts, "provider": "claude", "kind": "turn_end"});
+            if let Some(a) = account {
+                r["account"] = json!(a);
+            }
+            r.to_string()
+        };
+        let lines = [
+            raw("2026-11-29T10:01:00Z", result(1.0, 10)),
+            end("2026-11-29T10:01:01Z", None),
+            raw("2026-11-29T10:02:00Z", result(1.5, 10)),
+            end("2026-11-29T10:02:01Z", Some("slot-b")),
+            raw("2026-11-29T10:03:00Z", result(2.0, 10)),
+        ]
+        .join("\n");
+        let accounts: Vec<Option<String>> = read_turns(&lines).into_iter().map(|t| t.account).collect();
+        // Before it was noted, the one named, and a turn still open.
+        assert_eq!(accounts, [None, Some("slot-b".to_string()), None]);
     }
 
     #[test]

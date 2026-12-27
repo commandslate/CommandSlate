@@ -197,6 +197,16 @@ CREATE TABLE IF NOT EXISTS usage_turns (
 );
 CREATE INDEX IF NOT EXISTS usage_turns_by_thread ON usage_turns (workspace, thread_id);
 
+-- The account slot a usage turn ran on, for the turns whose transcript says.
+-- A new table only, as worktree_rows is.
+CREATE TABLE IF NOT EXISTS usage_turn_accounts (
+  transcript_path TEXT NOT NULL,
+  generation      INTEGER NOT NULL,
+  turn_number     INTEGER NOT NULL,
+  account         TEXT NOT NULL,
+  PRIMARY KEY (transcript_path, generation, turn_number)
+);
+
 -- The Worktrees dialog's last full read of a workspace, so it opens at once
 -- while git is asked again; a worktree cut since is added, one deleted taken
 -- out. A new table only: an older build that does not know it reads the file.

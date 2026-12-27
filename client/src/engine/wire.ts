@@ -2527,6 +2527,12 @@ export type InsightsUsage = {
    */
   day?: string;
   /**
+   * days only: the account slot these turns ran on (a harnessAccounts slot id),
+   * as each turn's end noted it. Absent for turns taken before the engine noted
+   * it, or by a chat it does not launch on a slot.
+   */
+  account?: string;
+  /**
    * days only: the harness that took these turns, from the transcript they were
    * read off, so a thread moved between harnesses splits by each. Absent from
    * an engine that does not say; the thread's provider stands in.

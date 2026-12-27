@@ -5,31 +5,60 @@
 // by how deep in its thread it came, then every task, sortable. Read by the engine off this machine's transcripts
 // into the workspace's own store (ins1); nothing is sent anywhere.
 import { ArrowDown, ArrowUp, RefreshCw, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { l10n } from "../l10n.ts";
 import { since } from "../lib/time.ts";
 import { ProviderLogo } from "../providers/ProviderLogo.tsx";
+import { accountNames } from "../accounts/accounts.ts";
 import { selectThread, useStore } from "../store.ts";
 import { cx } from "../ui/cx.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { Eyebrow } from "../ui/Eyebrow.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
+import { Select } from "../ui/Select.tsx";
 import { DailyChart } from "./_components/DailyChart.tsx";
 import { DepthBars } from "./_components/DepthBars.tsx";
 import { ProviderTokens } from "./_components/ProviderTokens.tsx";
 import { money, share, tokens, whole } from "./_lib/format.ts";
-import { cacheShare, monthPace, RANGES, summarise, useInsights, type Range, type Summary, type Task } from "./_lib/insights.ts";
+import { accountOf, ALL_SPACES, cacheShare, grouped, monthPace, onAccount, RANGES, summarise, useInsights, type GroupShare, type Range, type Summary, type Task } from "./_lib/insights.ts";
 import styles from "./Insights.module.scss";
 
 const t = l10n.insights;
 const RANGE_LABEL: Record<Range, string> = { "7": t.range7, "30": t.range30, "90": t.range90, all: t.rangeAll };
 const RANGE_KEY = "cs.insightsRange";
+const SPACE_KEY = "cs.insightsSpace";
+/** Every account at once, where a slot's id would stand. */
+const ALL_ACCOUNTS = "*";
 
 export function Insights(props: { onClose: () => void }) {
-  const { threads, error, supported, loading, refresh } = useInsights();
   const [range, setRange] = useState<Range>(() => (RANGES.find((r) => r === localStorage.getItem(RANGE_KEY)) ?? "30") as Range);
+  const workspaces = useStore((s) => s.workspaces);
+  const [picked, setPicked] = useState(() => localStorage.getItem(SPACE_KEY) ?? ALL_SPACES);
+  // A project that has gone since it was picked reads as all of them.
+  const scope = picked === ALL_SPACES || workspaces.some((w) => w.workspaceDir === picked) ? picked : ALL_SPACES;
+  const { threads: read, error, supported, loading, refresh } = useInsights(scope);
+  // Every account, or one slot's turns alone; "" is the turns no account was noted for.
+  const [account, setAccount] = useState(ALL_ACCOUNTS);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let live = true;
+    void accountNames().then((found) => live && setNames(found));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const nameOf = (slot: string) => (slot === "" ? t.accountUnknown : (names.get(slot) ?? t.accountGone));
+  const slots = useMemo(() => [...new Set((read ?? []).flatMap((x) => x.days.map(accountOf)))].sort(), [read]);
+  const onOne = account !== ALL_ACCOUNTS && slots.includes(account) ? account : ALL_ACCOUNTS;
+  const threads = useMemo(() => (read && onOne !== ALL_ACCOUNTS ? onAccount(read, onOne) : read), [read, onOne]);
+  const byAccount = useMemo(() => (read && slots.some((s) => s !== "") ? grouped(read, range, (_, row) => accountOf(row)) : null), [read, range, slots]);
+  const bySpace = useMemo(() => (threads && scope === ALL_SPACES && workspaces.length > 1 ? grouped(threads, range, (thread) => thread.space ?? "") : null), [threads, range, scope, workspaces.length]);
+  const pickSpace = (dir: string) => {
+    localStorage.setItem(SPACE_KEY, dir);
+    setPicked(dir);
+  };
   const summary = useMemo(() => (threads ? summarise(threads, range) : null), [threads, range]);
   const pace = useMemo(() => (threads ? monthPace(threads) : null), [threads]);
   const pick = (r: Range) => {
@@ -38,6 +67,8 @@ export function Insights(props: { onClose: () => void }) {
   };
   const actions = supported && (
     <div className={styles.actions}>
+      {workspaces.length > 1 && <Select label={t.spaceLabel} value={scope} options={[{ value: ALL_SPACES, label: t.allSpaces }, ...workspaces.map((w) => ({ value: w.workspaceDir, label: w.label }))]} onChange={pickSpace} />}
+      {slots.some((s) => s !== "") && <Select label={t.accountLabel} value={onOne} options={[{ value: ALL_ACCOUNTS, label: t.allAccounts }, ...slots.map((s) => ({ value: s, label: nameOf(s) }))]} onChange={setAccount} />}
       <Segmented label={t.rangeLabel} value={range} options={RANGES.map((r) => ({ value: r, label: RANGE_LABEL[r] }))} onChange={pick} />
       <IconButton title={t.refresh} data-action="insights-refresh" onClick={refresh}>
         <RefreshCw size={15} className={cx(loading && styles.spinning)} />
@@ -61,7 +92,7 @@ export function Insights(props: { onClose: () => void }) {
           ) : threads!.length === 0 ? (
             <EmptyState headline={t.emptyTitle}>{t.emptyBody}</EmptyState>
           ) : (
-            <Body summary={summary} range={range} pace={pace} onOpen={open} />
+            <Body summary={summary} range={range} pace={pace} onOpen={open} groups={[...(bySpace ? [{ title: t.bySpace, head: t.spaceLabel, rows: bySpace, name: (key: string) => key || t.untitled }] : []), ...(byAccount && onOne === ALL_ACCOUNTS ? [{ title: t.byAccount, head: t.accountLabel, rows: byAccount, name: nameOf }] : [])]} />
           )}
         </div>
       </div>
@@ -69,7 +100,10 @@ export function Insights(props: { onClose: () => void }) {
   );
 }
 
-function Body({ summary, range, pace, onOpen }: { summary: Summary; range: Range; pace: ReturnType<typeof monthPace> | null; onOpen: (threadId: string) => void }) {
+/** A split of the range's use: by project, or by account. */
+type Group = { title: string; head: string; rows: GroupShare[]; name: (key: string) => string };
+
+function Body({ summary, range, pace, onOpen, groups }: { summary: Summary; range: Range; pace: ReturnType<typeof monthPace> | null; onOpen: (threadId: string) => void; groups: Group[] }) {
   const n = summary.tasks.length;
   const hasCost = summary.costedTasks > 0;
   const [measure, setMeasure] = useState<"cost" | "tokens">(hasCost ? "cost" : "tokens");
@@ -125,6 +159,15 @@ function Body({ summary, range, pace, onOpen }: { summary: Summary; range: Range
         </header>
         <DailyChart days={summary.days} measure={shown} />
       </section>
+
+      {groups.map((group) => (
+        <section key={group.title} className={styles.card}>
+          <header className={styles.cardHead}>
+            <Eyebrow>{group.title}</Eyebrow>
+          </header>
+          <Shares group={group} summary={summary} byCost={hasCost} />
+        </section>
+      ))}
 
       <section className={styles.card} data-panel="insights-providers">
         <header className={styles.cardHead}>
@@ -199,6 +242,34 @@ function Models({ summary, byCost }: { summary: Summary; byCost: boolean }) {
   );
 }
 
+/** Each project's or account's turns, tokens, cost and share of the total. */
+function Shares({ group, summary, byCost }: { group: Group; summary: Summary; byCost: boolean }) {
+  return (
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th>{group.head}</th>
+          <th className={styles.num}>{t.colTurns}</th>
+          <th className={styles.num}>{t.colTokens}</th>
+          <th className={styles.num}>{t.colCost}</th>
+          <th className={styles.num}>{t.colShare}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {group.rows.map((g) => (
+          <tr key={g.key}>
+            <td className={styles.modelName}>{group.name(g.key)}</td>
+            <td className={styles.num}>{whole(g.turns)}</td>
+            <td className={styles.num}>{tokens(g.tokens)}</td>
+            <td className={cx(styles.num, styles.strong)}>{g.costed ? money(g.cost) : t.noCostShort}</td>
+            <td className={styles.num}>{byCost ? (g.costed ? share(g.cost, summary.cost) : t.noCostShort) : share(g.tokens, summary.tokens)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 type SortKey = "when" | "turns" | "tokens" | "cost";
 
 function Tasks({ tasks, onOpen }: { tasks: Task[]; onOpen: (threadId: string) => void }) {
@@ -210,6 +281,8 @@ function Tasks({ tasks, onOpen }: { tasks: Task[]; onOpen: (threadId: string) =>
     return [...tasks].sort((a, b) => (sort.down ? of(b) - of(a) : of(a) - of(b)));
   }, [tasks, sort]);
   const top = Math.max(...tasks.map((x) => x.cost ?? 0), 0);
+  // Named by project only when the tasks come from more than one.
+  const several = new Set(tasks.map((x) => x.space)).size > 1;
   const head = (key: SortKey, label: string, className?: string) => (
     <th className={className} aria-sort={sort.key === key ? (sort.down ? "descending" : "ascending") : undefined}>
       <button className={styles.sort} title={t.sortBy(label)} onClick={() => setSort((s) => ({ key, down: s.key === key ? !s.down : true }))}>
@@ -242,6 +315,7 @@ function Tasks({ tasks, onOpen }: { tasks: Task[]; onOpen: (threadId: string) =>
                     <ProviderLogo id={x.provider} size={14} />
                   </span>
                   <span className={styles.taskTitle}>{x.title || t.untitled}</span>
+                  {several && x.space && <span className={styles.taskSpace}>{x.space}</span>}
                   {x.outcome === "merged" ? <Badge>{t.merged}</Badge> : x.closed && <Badge>{t.closed}</Badge>}
                 </span>
               </td>

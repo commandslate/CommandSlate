@@ -423,6 +423,20 @@ export function noticeText(p: AccountProvider, notice: AccountNotice): string {
   }
 }
 
+/** Every account slot's name by its id, as the hub has them now; empty where it cannot be read. */
+export async function accountNames(): Promise<Map<string, string>> {
+  const s = getState();
+  const names = new Map<string, string>();
+  if (s.status?.state !== "ready" || !s.status.capabilities?.includes("hacct1")) return names;
+  try {
+    const reply = await ask({ type: "harnessAccounts", workspaceDir: s.workspaceDir ?? undefined, refresh: false }, "harnessAccounts");
+    for (const p of viewOf(reply).providers) for (const slot of p.slots) names.set(slot.id, l10n.insights.accountOn(p.displayName, nameOf(p, slot)));
+  } catch {
+    // Unnamed accounts still split; they read as removed.
+  }
+  return names;
+}
+
 /**
  * What to show for the login a CLI reports by [email] (its `/status`), read
  * from the hub as it is now: the account's name when the operator named it,

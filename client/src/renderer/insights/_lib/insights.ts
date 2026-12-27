@@ -8,6 +8,11 @@ import { ask, useStore } from "../../store.ts";
 
 export type { InsightsThread, InsightsUsage };
 
+/** A task as Insights holds it: the engine's, and the project it was read from. */
+export type SpaceThread = InsightsThread & { /** Its project's dir and name, when more than one is read. */ spaceDir?: string; space?: string };
+/** Every project at once, where a project's dir would stand. */
+export const ALL_SPACES = "all";
+
 export type Range = "7" | "30" | "90" | "all";
 
 export const RANGES: Range[] = ["7", "30", "90", "all"];
@@ -17,6 +22,8 @@ export type Outcome = "merged" | "open" | "dropped";
 
 /** What one task used inside the range. */
 export type Task = {
+  /** Its project's name, when the tasks come from more than one. */
+  space?: string;
   id: string;
   title: string;
   provider: string;
@@ -86,7 +93,7 @@ function firstDay(range: Range | "1", today: Date): string | null {
 
 const endedAs = (t: InsightsThread): Outcome => (t.outcome === "merged" ? "merged" : t.closed ? "dropped" : "open");
 
-export function summarise(threads: InsightsThread[], range: Range | "1", today = new Date()): Summary {
+export function summarise(threads: SpaceThread[], range: Range | "1", today = new Date()): Summary {
   const from = firstDay(range, today);
   const byDay = new Map<string, Day>();
   const byModel = new Map<string, ModelShare>();
@@ -99,7 +106,7 @@ export function summarise(threads: InsightsThread[], range: Range | "1", today =
   for (const t of threads) {
     const rows = from === null ? t.days : t.days.filter((d) => d.day !== undefined && d.day >= from);
     if (rows.length === 0) continue;
-    const task: Task = { id: t.id, title: t.title, provider: t.provider, closed: t.closed, outcome: t.outcome, ended: endedAs(t), lastAt: t.lastAt, turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0 };
+    const task: Task = { space: t.space, id: t.id, title: t.title, provider: t.provider, closed: t.closed, outcome: t.outcome, ended: endedAs(t), lastAt: t.lastAt, turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0 };
     for (const r of rows) {
       task.turns += r.turns;
       task.input += r.inputTokens;
@@ -185,6 +192,38 @@ function between(threads: InsightsThread[], first: string, end: string): { cost:
 }
 
 /** This calendar month's spend so far, and where it ends at the same daily rate. */
+/** The account a day's row ran on; "" where the engine noted none. */
+export const accountOf = (row: InsightsUsage): string => row.account ?? "";
+
+/** [threads] with only the turns that ran on [account]; a task with none of them is left out. */
+export function onAccount(threads: SpaceThread[], account: string): SpaceThread[] {
+  return threads.flatMap((t) => {
+    const days = t.days.filter((d) => accountOf(d) === account);
+    return days.length > 0 ? [{ ...t, days }] : [];
+  });
+}
+
+/** What one project or account used inside a range. */
+export type GroupShare = { key: string; turns: number; tokens: number; cost: number; costed: boolean };
+
+/** The range's turns summed by [by], the most used first. */
+export function grouped(threads: SpaceThread[], range: Range, by: (thread: SpaceThread, row: InsightsUsage) => string, today = new Date()): GroupShare[] {
+  const from = firstDay(range, today);
+  const groups = new Map<string, GroupShare>();
+  for (const t of threads) {
+    for (const r of t.days) {
+      if (from !== null && !(r.day !== undefined && r.day >= from)) continue;
+      const key = by(t, r);
+      const g = groups.get(key) ?? { key, turns: 0, tokens: 0, cost: 0, costed: false };
+      g.turns += r.turns;
+      g.tokens += tokensOf(r);
+      if (r.costUsd !== null) (g.cost += r.costUsd), (g.costed = true);
+      groups.set(key, g);
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.cost - a.cost || b.tokens - a.tokens);
+}
+
 export function monthPace(threads: InsightsThread[], today = new Date()): { cost: number; tokens: number; day: number; length: number; scale: number } {
   const first = dayKey(new Date(today.getFullYear(), today.getMonth(), 1));
   const next = dayKey(new Date(today.getFullYear(), today.getMonth() + 1, 1));
@@ -217,24 +256,35 @@ function fillDays(byDay: Map<string, Day>, from: string | null, today: Date): Da
 const POLL_SECONDS = 30;
 
 /** The workspace's insights, read when the page opens and every half minute while it shows. */
-export function useInsights(): { threads: InsightsThread[] | null; error: string | null; supported: boolean; loading: boolean; refresh: () => void } {
+export function useInsights(scope?: string): { threads: SpaceThread[] | null; error: string | null; supported: boolean; loading: boolean; refresh: () => void } {
   const supported = useStore((s) => s.status?.state === "ready" && s.status.capabilities?.includes("ins1") === true);
-  const workspaceDir = useStore((s) => s.workspaceDir);
-  const [threads, setThreads] = useState<InsightsThread[] | null>(null);
+  const own = useStore((s) => s.workspaceDir);
+  const workspaces = useStore((s) => s.workspaces);
+  // The dirs read, as one string so a new list of the same projects reads nothing again.
+  // Dir to name, as "dir\tname" lines, so the read below needs no list that changes each render.
+  const named = workspaces.map((w) => `${w.workspaceDir}\t${w.label}`).join("\n");
+  // With no list of projects yet, all of them is the one in front.
+  const dirs = scope === ALL_SPACES && workspaces.length > 0 ? workspaces.map((w) => w.workspaceDir).join("\n") : scope === undefined || scope === ALL_SPACES ? (own ?? "") : scope;
+  const [threads, setThreads] = useState<SpaceThread[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const read = useCallback(async () => {
-    if (!supported || !workspaceDir) return;
+    if (!supported || !dirs) return;
     setLoading(true);
     try {
-      setThreads((await ask({ type: "insights", workspaceDir }, "insights")).threads);
+      const names = new Map(named.split("\n").map((line): [string, string] => [line.split("\t")[0] ?? "", line.split("\t")[1] ?? ""]));
+      // A project whose store cannot be read leaves the others standing; all of them failing is the error.
+      const read = await Promise.allSettled(dirs.split("\n").map(async (workspaceDir) => (await ask({ type: "insights", workspaceDir }, "insights")).threads.map((t): SpaceThread => ({ ...t, spaceDir: workspaceDir, space: names.get(workspaceDir) }))));
+      const got = read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      if (got.length === 0) throw read[0]?.status === "rejected" ? read[0].reason : new Error("");
+      setThreads(got.flat().sort((a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0)));
       setError(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [supported, workspaceDir]);
+  }, [supported, dirs, named]);
   useEffect(() => {
     setThreads(null);
     void read();

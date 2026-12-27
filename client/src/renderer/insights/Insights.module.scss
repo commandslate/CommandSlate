@@ -21,6 +21,12 @@
   gap: var(--cs-space-sm);
 }
 
+.taskSpace {
+  flex: none;
+  color: var(--cs-text-3);
+  font-size: var(--cs-text-tiny);
+}
+
 .spinning {
   animation: turn 1s linear infinite;
 

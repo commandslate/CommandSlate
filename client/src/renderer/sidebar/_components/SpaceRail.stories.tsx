@@ -49,6 +49,7 @@ const meta = {
     threads: { dir: undefined, current: false, waiting: 1, working: false, onOpen: fn() },
     onReorder: fn(),
     onSettings: fn(),
+    onInsights: fn(),
     moving: null,
     refusal: null,
     onMove: fn(),

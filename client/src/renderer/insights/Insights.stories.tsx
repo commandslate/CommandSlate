@@ -22,6 +22,40 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** Two projects read together, their turns on two accounts and some on none. */
+const SPACES = [
+  { name: "storefront", label: "storefront", workspaceDir: "/ws", folders: [] },
+  { name: "billing-api", label: "billing-api", workspaceDir: "/ws2", folders: [] },
+];
+const onAccounts = (threads: InsightsThread[], dir: string) =>
+  threads.map((t, i) => ({ ...t, id: `${dir}-${t.id}`, days: t.days.map((d, j) => ((i + j) % 3 === 0 ? d : { ...d, account: (i + j) % 3 === 1 ? "slot-a" : "slot-b" })) }));
+const ACCOUNTS = {
+  type: "harnessAccounts" as const,
+  revision: 1,
+  providers: [
+    {
+      id: "claude",
+      displayName: "Claude Code",
+      binary: "claude",
+      configDirName: ".claude",
+      hasProbeableIdentity: true,
+      pinnedHere: false,
+      probing: false,
+      slots: [
+        { id: "slot-a", isAmbient: true, state: "signedIn", probed: true, mismatched: false, mergePostponed: false, nickname: "Personal" },
+        { id: "slot-b", isAmbient: false, state: "signedIn", probed: true, mismatched: false, mergePostponed: false, nickname: "Work" },
+      ],
+    },
+  ],
+};
+
+export const AllProjects: Story = {
+  parameters: mocked({
+    store: { status: { ...READY, capabilities: ["ins1", "hacct1"] }, workspaceDir: "/ws", workspaces: SPACES as never },
+    bridge: { ask: { insights: (request: { workspaceDir: string }) => ({ type: "insights" as const, threads: onAccounts(INSIGHTS, request.workspaceDir) }), harnessAccounts: () => ACCOUNTS as never } },
+  }),
+};
+
 export const TokensOnly: Story = {
   parameters: mocked({ store: { status: READY, workspaceDir: "/ws" }, bridge: { ask: { insights: answer(INSIGHTS.map((t) => ({ ...t, costUsd: null, costedTurns: 0, days: t.days.map((d) => ({ ...d, costUsd: null, costedTurns: 0 })) }))) } } }),
 };

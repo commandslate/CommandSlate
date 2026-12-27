@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "rea
 import { l10n } from "../../l10n.ts";
 import { UpdateArrow } from "../../shell/_components/UpdateArrow.tsx";
 import type { Workspace } from "../../store.ts";
+import { SurfaceMark } from "../../ui/SurfaceMark.tsx";
 import { Dot } from "../../ui/Dot.tsx";
 import { Menu } from "../../ui/Menu.tsx";
 import { NewProjectBox } from "../../workspaces/NewProject.tsx";
@@ -36,6 +37,8 @@ export function SpaceRail(props: {
   /** [moved] let go just before [target], or just after it. */
   onReorder: (moved: string, target: string, after: boolean) => void;
   onSettings: () => void;
+  /** Opens Insights; absent where the engine has none. */
+  onInsights?: () => void;
   /** The thread being dragged, why it cannot move, and what moves it to the tile at [to]; no [to] is Threads. */
   moving: MoveDrag | null;
   refusal: string | null;
@@ -134,6 +137,11 @@ export function SpaceRail(props: {
       </div>
       <div className={styles.foot}>
         <UpdateArrow />
+        {props.onInsights && (
+          <button className={styles.add} title={l10n.insights.title} aria-label={l10n.insights.title} aria-haspopup="dialog" data-action="insights" onClick={props.onInsights}>
+            <SurfaceMark surface="insights" size={20} />
+          </button>
+        )}
         <button className={styles.add} title={l10n.settings} aria-label={l10n.settings} data-action="settings" onClick={props.onSettings}>
           <Settings size={20} />
         </button>

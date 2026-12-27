@@ -1495,13 +1495,19 @@ pub fn idle_compaction_delay(turns: &TurnState) -> Option<Duration> {
     Some(Duration::from_secs(turns.cache_ttl_seconds) - IDLE_COMPACT_LEAD)
 }
 
-fn turn_end_record(provider: &str) -> String {
-    dart_json(&json!({
+/// A turn's end, with the account slot the chat ran on where it has one, so
+/// Insights can say whose usage the turn was.
+fn turn_end_record(provider: &str, account: Option<&str>) -> String {
+    let mut record = json!({
         "v": 1,
         "ts": threads::dart_utc_now(),
         "provider": provider,
         "kind": "turn_end",
-    }))
+    });
+    if let Some(account) = account.filter(|a| !a.is_empty()) {
+        record["account"] = json!(account);
+    }
+    dart_json(&record)
 }
 
 /// Where a chat keeps its harness conversation id between launches.
@@ -1642,6 +1648,11 @@ impl Recorder {
     /// [sid] is the engine session the lines belong to, which is how a
     /// reader tells a recorded line from one it already has live.
     pub fn start(workspace_dir: PathBuf, target: ChatTarget, sid: String, kept: Conversation) -> Recorder {
+        Recorder::start_on(workspace_dir, target, sid, kept, None)
+    }
+
+    /// [start] for a chat launched on the account slot [account].
+    pub fn start_on(workspace_dir: PathBuf, target: ChatTarget, sid: String, kept: Conversation, account: Option<String>) -> Recorder {
         let (notes, taken) = mpsc::channel::<Note>();
         let turns = Arc::new(Turns::default());
         let state = turns.clone();
@@ -1735,7 +1746,7 @@ impl Recorder {
                                 _ => match stopped_line(&provider).filter(|_| stopped) {
                                     Some(line) => (None, line.to_string()),
                                     None => {
-                                        writer.write_line(&turn_end_record(&provider));
+                                        writer.write_line(&turn_end_record(&provider, account.as_deref()));
                                         wrote = true;
                                         continue;
                                     }
@@ -1754,7 +1765,7 @@ impl Recorder {
                         }
                         if std::mem::take(&mut open) {
                             close_checkpoint();
-                            writer.write_line(&turn_end_record(&provider));
+                            writer.write_line(&turn_end_record(&provider, account.as_deref()));
                             writer.sync();
                             state.failed.store(false, Ordering::SeqCst);
                             state.alarmed.store(false, Ordering::SeqCst);
@@ -1809,7 +1820,7 @@ impl Recorder {
                     if turn_ended {
                         (open, woke) = (false, false);
                         close_checkpoint();
-                        writer.write_line(&turn_end_record(&provider));
+                        writer.write_line(&turn_end_record(&provider, account.as_deref()));
                         writer.sync();
                         wrote = false;
                         must_sync = false;

@@ -2395,6 +2395,7 @@
         "costedTurns": { "type": "integer" },
         "model": { "type": "string", "description": "models and days. The model, else the provider when the harness named none." },
         "day": { "type": "string", "description": "days only: one row per local day (YYYY-MM-DD), model, depth and provider." },
+        "account": { "type": "string", "description": "days only: the account slot these turns ran on (a harnessAccounts slot id), as each turn's end noted it. Absent for turns taken before the engine noted it, or by a chat it does not launch on a slot." },
         "provider": { "type": "string", "description": "days only: the harness that took these turns, from the transcript they were read off, so a thread moved between harnesses splits by each. Absent from an engine that does not say; the thread's provider stands in." },
         "depth": { "type": "integer", "description": "days only: how far into the task these turns came, counting a sub-thread's with its top thread's in the order taken. 0 is turns 1 to 5, 1 is 6 to 15, 2 is 16 to 30, 3 is the rest. Absent from an engine that does not band them." }
       },

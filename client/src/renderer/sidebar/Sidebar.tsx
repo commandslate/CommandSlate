@@ -792,6 +792,7 @@ export function Sidebar() {
           }
           onReorder={moveSpace}
           onSettings={() => showSettings(true)}
+          onInsights={canInsights ? () => askFor("insights") : undefined}
           moving={moving}
           refusal={refusal}
           onMove={(drag, to) => {
@@ -851,11 +852,6 @@ export function Sidebar() {
             <IconButton title={l10n.menu.toggleTerminal} data-action="toggle-terminal" aria-pressed={terminalOpen} onClick={toggleTerminalPanel}>
               <PanelBottom size={17} />
             </IconButton>
-            {canInsights && workspace && (
-              <IconButton title={l10n.insights.title} aria-label={l10n.insights.title} aria-haspopup="dialog" data-action="insights" onClick={() => askFor("insights")}>
-                <SurfaceMark surface="insights" size={17} />
-              </IconButton>
-            )}
           </div>
         </div>
       </div>

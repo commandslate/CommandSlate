@@ -75,6 +75,8 @@ pub struct Record {
     /// For a turn the engine sent, the model and reasoning level it went to
     /// the agent on; None for a turn that joined the reply in flight.
     pub on: Option<crate::providers::Pick>,
+    /// For a turn's end, the account slot the chat ran on, when it was noted.
+    pub account: Option<String>,
 }
 
 impl Record {
@@ -134,6 +136,7 @@ impl Record {
             from,
             thread_refs: if kind == RecordKind::Turn { thread_refs_of(&m) } else { Vec::new() },
             on: if kind == RecordKind::Turn { pick_of(&m) } else { None },
+            account: if kind == RecordKind::TurnEnd { s("account").filter(|a| !a.is_empty()) } else { None },
         })
     }
 }

@@ -403,7 +403,9 @@ over a protocol, never through FFI.
   (how far into the task a turn came, in the order taken: turns 1 to 5, 6 to
   15, 16 to 30, the rest), which is what the page's "As a thread grows"
   reads; each `days` row also names the `provider` whose transcript the turns
-  came off, for the split by harness. Each
+  came off, for the split by harness, and the `account` slot they ran on
+  where the turn's end noted one (the `Recorder` writes it on `turn_end`;
+  kept in `usage_turn_accounts`), for the split by account. Each
   transcript's `TurnComplete` usage (through `chat::line_parser`) goes into
   the data root's `commandslate.sqlite` (`usage_transcripts`, `usage_turns`),
   titled from its `threads` and `closed_threads` tables; a transcript
