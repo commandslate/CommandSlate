@@ -87,7 +87,7 @@ over a protocol, never through FFI.
   `src/slatectl_catalog.rs` is the catalog and the wire constants, kept by
   hand.
 - It advertises every capability the daemon does: `pipe1`, `pace1`,
-  `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and four of its own.
+  `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and five of its own.
 - `try1` (`threads::keep_attempt`): one task given to several agents at
   once. Each attempt is an ordinary thread made by `createThread` with the
   same `attemptGroup`, the client's id; the engine only keeps the mark.
@@ -712,6 +712,22 @@ over a protocol, never through FFI.
   broadcasts only when it wrote. The app (`syncThreadGroups` in the
   client's store) reads every copy of a mirrored space and puts the newest
   over the older ones.
+- `shelf1` (`src/thread_shelf.rs`, `src/server/shelf.rs`): threads out of
+  the main list. `snoozeThread` puts a top thread and its sub-threads away
+  until a time (`snoozed` on the top thread's record, epoch ms, so a time
+  zone moves nothing); `tidyThread` does it for good until something moves
+  (`tidied`, with `why`), and the engine does it by itself by the settings
+  `tidyMergedThreads` and `tidyQuietDays`. Only marks on the record: nothing
+  is ever ended, archived or deleted, and coming back leaves `relisted` with
+  its why. `run_shelf` looks every 20 s against the wall clock (a slept or
+  shut computer wakes them late, never not at all) and tidies every ten
+  minutes. A snooze ends early for something new that waits on the operator,
+  a failed turn or the operator's own words, never for an agent merely
+  working. `candidates` and `tidy` hold every "never tidied" rule; one that
+  cannot be read counts as a reason to keep the thread. A new way for a
+  thread to be busy or to hold unsaved work must be added there.
+  `threadsShelved` tells the windows what moved; `threadList`'s groups are
+  unchanged, so the client places rows by the record's marks.
 - `subrm1` (`src/thread_removal.rs`, served in `server.rs`): closing or
   archiving a thread takes its whole subtree (`threads::descendants`,
   parents before children); a sub-thread alone takes only its own, and

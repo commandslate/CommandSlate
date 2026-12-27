@@ -236,6 +236,7 @@ export const CAPABILITIES = [
   "prw1",
   "agst1",
   "prr1",
+  "shelf1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -253,6 +254,7 @@ export const ERROR_CODES = [
   "threadsBusy",
   "badRequest",
   "notAGitRead",
+  "threadKept",
   "worktreeRefused",
   "notARepo",
   "unknownTeammate",
@@ -902,6 +904,64 @@ export type ThreadRecord = {
    * closed, or after 20 turns.
    */
   prWatch?: string;
+  /**
+   * shelf1: out of the main list until a time, on the top thread's record
+   * alone. The engine takes it off as it ends.
+   */
+  snoozed?: {
+    /**
+     * Epoch milliseconds.
+     */
+    until: number;
+    at: number;
+    /**
+     * What already waited on the operator as it was snoozed, which does not
+     * wake it.
+     */
+    over?: string[];
+  };
+  /**
+   * shelf1: tidied out of the main list, on the top thread's record alone.
+   */
+  tidied?: {
+    /**
+     * Epoch milliseconds.
+     */
+    at: number;
+    /**
+     * merged, quiet or asked (the operator).
+     */
+    why: string;
+    /**
+     * The family's last activity then: anything newer brings it back.
+     */
+    active?: string;
+    /**
+     * quiet: the setting that took it.
+     */
+    days?: number;
+    /**
+     * merged: the request, where one was read.
+     */
+    request?: {
+      number?: number;
+      url?: string;
+      saysMergeRequest?: boolean;
+    };
+  };
+  /**
+   * shelf1: when it last came back to the list, which its place there counts
+   * from, and why: time, needsYou, failed, activity, replied or asked.
+   */
+  relisted?: {
+    at: number;
+    why: string;
+  };
+  /**
+   * shelf1: when its last turn failed (epoch milliseconds); gone when the next
+   * one starts.
+   */
+  failedAt?: number;
   /**
    * A sub-thread's work merged into its coordinator's branch, as its last turn
    * end (or land plan) left it. state is merged (every repo's work is on the
@@ -6028,6 +6088,42 @@ export type WatchThreadRequestsRequest = {
 };
 
 /**
+ * Put a thread and its sub-threads out of the main list until a time, or back
+ * with a null until (shelf1). A sub-thread stands for its top thread. Refused
+ * as badRequest for a time that is past or over a year away, and for an
+ * archived thread. Replies thread, the top thread's record.
+ */
+export type SnoozeThreadRequest = {
+  type: "snoozeThread";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId: string;
+  /**
+   * Epoch milliseconds.
+   */
+  until: number | null;
+};
+
+/**
+ * Tidy a thread and its sub-threads out of the main list, or back (shelf1). A
+ * sub-thread stands for its top thread. Refused as threadKept for one that
+ * always stays. Replies thread, the top thread's record.
+ */
+export type TidyThreadRequest = {
+  type: "tidyThread";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId: string;
+  tidied: boolean;
+};
+
+/**
  * Make an existing top-level thread a coordinator, as the operator asks
  * (mkco1): its record gets coordinator, and a conversation already running is
  * given the coordinator section of the briefing once, ahead of the operator's
@@ -9526,6 +9622,8 @@ export type Request =
   | PutThreadGroupsRequest
   | SetLandOrderRequest
   | WatchThreadRequestsRequest
+  | SnoozeThreadRequest
+  | TidyThreadRequest
   | SetCoordinatorRequest
   | CloseThreadRequestRequest
   | DeleteThreadRequest
@@ -10253,6 +10351,28 @@ export type ThreadShippedReply = {
     repo: string;
     url: string;
     number?: number | null;
+  }>;
+};
+
+/**
+ * The engine moved threads between the list and a shelf by itself (shelf1),
+ * told to every watchThreads connection.
+ */
+export type ThreadsShelvedReply = {
+  type: "threadsShelved";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  moved: Array<{
+    threadId: string;
+    title: string;
+    to: "tidied" | "list";
+    /**
+     * tidied: merged or quiet. list: time, needsYou, failed or activity.
+     */
+    why: string;
   }>;
 };
 
@@ -13416,6 +13536,7 @@ export type Reply =
   | OperatorConfirmReply
   | OperatorConfirmClosedReply
   | ThreadShippedReply
+  | ThreadsShelvedReply
   | RequestsMergedReply
   | CliPathReply
   | ResourcesReply

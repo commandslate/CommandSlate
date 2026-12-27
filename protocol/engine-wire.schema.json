@@ -863,6 +863,11 @@
       "value": "prr1",
       "x-rust": "CAP_PULL_REQUEST_REVIEW",
       "description": "Reviewing a PR/MR in the app: pullRequestReview reads its files with their patches, its threads and the operator's kept draft; pullRequestDraft changes the draft (line comments, summary, replies), kept on disk until the host has it; pullRequestViewed ticks a file; submitPullRequestReview and replyPullRequest post as the operator, once, and only for a client on this computer."
+    },
+    {
+      "value": "shelf1",
+      "x-rust": "CAP_THREAD_SHELF",
+      "description": "Threads out of the main list: snoozeThread until a time, ended early when the thread newly needs the operator, and tidyThread, which the engine also does by itself as the settings tidyMergedThreads and tidyQuietDays say. Both are marks on the top thread's record (snoozed, tidied) that its sub-threads follow; nothing is archived, stopped or deleted. threadsShelved tells the apps what the engine moved."
     }
   ],
   "x-error-codes": [
@@ -920,6 +925,11 @@
       "value": "notAGitRead",
       "x-rust": "ERROR_NOT_A_GIT_READ",
       "description": "gitRead was given a command that is not a read, or a read shape the in-process layer leaves to a git that may write (branch, worktree, remote, symbolic-ref), or --output."
+    },
+    {
+      "value": "threadKept",
+      "x-rust": "ERROR_THREAD_KEPT",
+      "description": "tidyThread left the thread in the list. The message is why, for the client to word: archived, pinned, snoozed, working, waiting, watching, uncommitted, unpushed or unknown (a checkout could not be read)."
     },
     {
       "value": "worktreeRefused",
@@ -1397,6 +1407,39 @@
           "description": "A coordinator's group's land order as the operator took it from a plan's suggestion (setLandOrder); absent for the order the threads were made in."
         },
         "prWatch": { "type": "string", "description": "prw1: when the watch on its PRs/MRs was switched on; absent while it is off. The engine takes it off once every request it saw has merged or closed, or after 20 turns." },
+        "snoozed": {
+          "type": "object",
+          "description": "shelf1: out of the main list until a time, on the top thread's record alone. The engine takes it off as it ends.",
+          "properties": {
+            "until": { "type": "integer", "description": "Epoch milliseconds." },
+            "at": { "type": "integer" },
+            "over": { "type": "array", "items": { "type": "string" }, "description": "What already waited on the operator as it was snoozed, which does not wake it." }
+          },
+          "required": ["until", "at"]
+        },
+        "tidied": {
+          "type": "object",
+          "description": "shelf1: tidied out of the main list, on the top thread's record alone.",
+          "properties": {
+            "at": { "type": "integer", "description": "Epoch milliseconds." },
+            "why": { "type": "string", "description": "merged, quiet or asked (the operator)." },
+            "active": { "type": "string", "description": "The family's last activity then: anything newer brings it back." },
+            "days": { "type": "integer", "description": "quiet: the setting that took it." },
+            "request": {
+              "type": "object",
+              "description": "merged: the request, where one was read.",
+              "properties": { "number": { "type": "integer" }, "url": { "type": "string" }, "saysMergeRequest": { "type": "boolean" } }
+            }
+          },
+          "required": ["at", "why"]
+        },
+        "relisted": {
+          "type": "object",
+          "description": "shelf1: when it last came back to the list, which its place there counts from, and why: time, needsYou, failed, activity, replied or asked.",
+          "properties": { "at": { "type": "integer" }, "why": { "type": "string" } },
+          "required": ["at", "why"]
+        },
+        "failedAt": { "type": "integer", "description": "shelf1: when its last turn failed (epoch milliseconds); gone when the next one starts." },
         "coordinatorMerge": {
           "type": "object",
           "description": "A sub-thread's work merged into its coordinator's branch, as its last turn end (or land plan) left it. state is merged (every repo's work is on the coordinator's branch), conflicted (sent back to merge the coordinator's branch in and resolve), pending (waiting on a checkout) or nothing (no commits yet).",
@@ -4257,6 +4300,26 @@
       "required": ["workspaceDir", "threadId", "on"]
     },
     {
+      "type": "snoozeThread",
+      "description": "Put a thread and its sub-threads out of the main list until a time, or back with a null until (shelf1). A sub-thread stands for its top thread. Refused as badRequest for a time that is past or over a year away, and for an archived thread. Replies thread, the top thread's record.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "until": { "type": ["integer", "null"], "description": "Epoch milliseconds." }
+      },
+      "required": ["workspaceDir", "threadId", "until"]
+    },
+    {
+      "type": "tidyThread",
+      "description": "Tidy a thread and its sub-threads out of the main list, or back (shelf1). A sub-thread stands for its top thread. Refused as threadKept for one that always stays. Replies thread, the top thread's record.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "tidied": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "threadId", "tidied"]
+    },
+    {
       "type": "setCoordinator",
       "description": "Make an existing top-level thread a coordinator, as the operator asks (mkco1): its record gets coordinator, and a conversation already running is given the coordinator section of the briefing once, ahead of the operator's words at its next turn; a new conversation is briefed as a coordinator anyway. Refused for a sub-thread (one with parentId) and an archived thread; nothing changes on one already a coordinator. Never sent for an agent on its own. Replies thread.",
       "properties": {
@@ -6238,6 +6301,27 @@
         }
       },
       "required": ["workspaceDir", "threadId", "kind", "requests"]
+    },
+    {
+      "type": "threadsShelved",
+      "description": "The engine moved threads between the list and a shelf by itself (shelf1), told to every watchThreads connection.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "threadId": { "type": "string" },
+              "title": { "type": "string" },
+              "to": { "type": "string", "enum": ["tidied", "list"] },
+              "why": { "type": "string", "description": "tidied: merged or quiet. list: time, needsYou, failed or activity." }
+            },
+            "required": ["threadId", "title", "to", "why"]
+          }
+        }
+      },
+      "required": ["workspaceDir", "moved"]
     },
     {
       "type": "requestsMerged",

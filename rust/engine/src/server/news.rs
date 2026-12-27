@@ -191,6 +191,10 @@ impl Engine {
                 if quiet {
                     news.retain(|n| *n == News::NeedsYou);
                 }
+                // shelf1: what needs the operator ends a snooze now, not at the next tick.
+                if teammate.is_none() && news.iter().any(|n| *n != News::Finished) {
+                    eng.shelf_look(&workspace_path, &id, news.contains(&News::Failed)).await;
+                }
                 if !news.is_empty() {
                     let turn_ms = started.map(|at| at.elapsed().as_millis() as u64);
                     let st = eng.state.locked();

@@ -62,6 +62,7 @@ mod prompt_watch_tests;
 mod run_lifetime;
 mod runs;
 mod settings_tools;
+mod shelf;
 mod side_and_fork;
 mod sub_thread_turns;
 mod teammate_asks;
@@ -83,6 +84,8 @@ mod confirm_answers_tests;
 mod provider_race_tests;
 #[cfg(test)]
 mod run_lifetime_tests;
+#[cfg(test)]
+mod shelf_tests;
 #[cfg(test)]
 mod teammate_refs_tests;
 #[cfg(test)]
@@ -1140,6 +1143,7 @@ impl Engine {
         self.announce_git();
         tokio::spawn(self.clone().resume_queues());
         self.run_automations();
+        self.run_shelf();
         self.run_background_fetch();
         self.maybe_start_lan().await;
 
@@ -1770,6 +1774,8 @@ impl Engine {
             | "putThreadGroups"
             | "setLandOrder"
             | "watchThreadRequests"
+            | "snoozeThread"
+            | "tidyThread"
             | "setCoordinator"
             | "closeThreadRequest"
             | "setThreadProvider"
@@ -2260,6 +2266,7 @@ impl Engine {
             | "setThreadProvider" => self.write_thread(cid, kind, m, rid).await,
             "threadGroups" | "createThreadGroup" | "renameThreadGroup" | "deleteThreadGroup" | "moveThreadGroup" | "setThreadGroup"
             | "putThreadGroups" => self.thread_groups(cid, kind, m, rid).await,
+            "snoozeThread" | "tidyThread" => self.shelve_thread(cid, kind, m, rid).await,
             "closeThreadRequest" => self.close_thread_request(cid, m, rid).await,
             "deleteThread" => self.delete_thread(cid, m, rid).await,
             "previewThreadRemoval" => self.preview_thread_removal(cid, m, rid).await,
@@ -5182,6 +5189,7 @@ impl Engine {
             let st = self.state.locked();
             self.announce_thread(&st, given, &target.thread_id);
         }
+        self.shelf_wanted(given, workspace, &target.thread_id, "replied").await;
         let pane = crate::questions::pane_dir(target);
         if tokio::task::spawn_blocking(move || crate::goal::operator_spoke(&pane)).await.unwrap_or(false) {
             let st = self.state.locked();
@@ -5198,6 +5206,7 @@ impl Engine {
         }
         let sid = self.start_grok_turn(workspace, target, record, text).await?;
         self.note_turn_source(&target.thread_id, record);
+        self.shelf_turn_started(workspace, &target.thread_id).await;
         self.per_turn_chats.locked().insert(target.session_key());
         if !record.is_empty() {
             // The record names what the turn's process was started on.
@@ -6015,6 +6024,7 @@ impl Engine {
         self.note_turn_source(&target.thread_id, record);
         // New work: what the agent last filed as finished no longer stands.
         if thread && !joining {
+            self.shelf_turn_started(workspace, &target.thread_id).await;
             // A thread Stop all stopped counts against its outside agent's budget again.
             let (root, id) = (PathBuf::from(&self.config.data_root), target.thread_id.clone());
             if let Ok(Err(e)) = tokio::task::spawn_blocking(move || crate::outside_agents::resumed(&root, &id)).await {
@@ -6416,13 +6426,20 @@ impl Engine {
                 let (dir, ws, id) = (pane.clone(), workspace.clone(), target.thread_id.clone());
                 let filed = tokio::task::spawn_blocking(move || {
                     let asked = crate::thread_state::take(&dir, &id)?;
-                    crate::thread_state::apply(&ws, &id, &asked).ok()
+                    let filed = crate::thread_state::apply(&ws, &id, &asked).ok();
+                    Some((filed == Some(true), asked.state == "needs_you"))
                 })
-                .await;
+                .await
+                .ok()
+                .flatten();
+                // Asked now, whether or not the note says what an earlier one did.
+                if filed == Some((true, true)) {
+                    eng.shelf_wanted(&given, &workspace, &target.thread_id, "needsYou").await;
+                }
                 // `name_branch` renamed the thread's branch: its rows read it again.
                 let named = std::fs::remove_file(pane.join(crate::mcp_server::BRANCH_NAMED_FLAG)).is_ok();
                 let title_named = std::fs::remove_file(pane.join(crate::mcp_server::THREAD_NAMED_FLAG)).is_ok();
-                if matches!(filed, Ok(Some(true))) || named || title_named {
+                if filed.is_some_and(|(filed, _)| filed) || named || title_named {
                     let st = eng.state.locked();
                     eng.announce_thread(&st, &given, &target.thread_id);
                 }

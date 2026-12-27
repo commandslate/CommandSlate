@@ -947,8 +947,16 @@ pub const CAP_STOP_SUB_AGENT: &str = "agst1";
 /// computer.
 pub const CAP_PULL_REQUEST_REVIEW: &str = "prr1";
 
+/// Threads out of the main list: snoozeThread until a time, ended early when
+/// the thread newly needs the operator, and tidyThread, which the engine also
+/// does by itself as the settings tidyMergedThreads and tidyQuietDays say. Both
+/// are marks on the top thread's record (snoozed, tidied) that its sub-threads
+/// follow; nothing is archived, stopped or deleted. threadsShelved tells the
+/// apps what the engine moved.
+pub const CAP_THREAD_SHELF: &str = "shelf1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 152] = [
+pub const CAPABILITIES: [&str; 153] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1101,6 +1109,7 @@ pub const CAPABILITIES: [&str; 152] = [
     CAP_PULL_REQUEST_WATCH,
     CAP_STOP_SUB_AGENT,
     CAP_PULL_REQUEST_REVIEW,
+    CAP_THREAD_SHELF,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -1144,6 +1153,11 @@ pub const ERROR_BAD_REQUEST: &str = "badRequest";
 /// in-process layer leaves to a git that may write (branch, worktree, remote,
 /// symbolic-ref), or --output.
 pub const ERROR_NOT_A_GIT_READ: &str = "notAGitRead";
+
+/// tidyThread left the thread in the list. The message is why, for the client
+/// to word: archived, pinned, snoozed, working, waiting, watching, uncommitted,
+/// unpushed or unknown (a checkout could not be read).
+pub const ERROR_THREAD_KEPT: &str = "threadKept";
 
 /// No worktree was cut, and the thread was left as it was: the repo has no
 /// commits, its branch and the fallbacks are taken, or git refused. The message
@@ -1861,6 +1875,17 @@ pub mod request {
     /// Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each
     /// piece of news starts a turn. Replies thread.
     pub const WATCH_THREAD_REQUESTS: &str = "watchThreadRequests";
+
+    /// Put a thread and its sub-threads out of the main list until a time, or
+    /// back with a null until (shelf1). A sub-thread stands for its top thread.
+    /// Refused as badRequest for a time that is past or over a year away, and
+    /// for an archived thread. Replies thread, the top thread's record.
+    pub const SNOOZE_THREAD: &str = "snoozeThread";
+
+    /// Tidy a thread and its sub-threads out of the main list, or back
+    /// (shelf1). A sub-thread stands for its top thread. Refused as threadKept
+    /// for one that always stays. Replies thread, the top thread's record.
+    pub const TIDY_THREAD: &str = "tidyThread";
 
     /// Make an existing top-level thread a coordinator, as the operator asks
     /// (mkco1): its record gets coordinator, and a conversation already running
@@ -3045,6 +3070,10 @@ pub mod reply {
     /// requests opened (the app offers Close PR, closeThreadRequest). kind
     /// merged: its requests merged in order (a link, no undo).
     pub const THREAD_SHIPPED: &str = "threadShipped";
+
+    /// The engine moved threads between the list and a shelf by itself
+    /// (shelf1), told to every watchThreads connection.
+    pub const THREADS_SHELVED: &str = "threadsShelved";
 
     /// A merge plan merged at least one request, told to every app that shows
     /// the confirm cards once this engine has fetched every repo of

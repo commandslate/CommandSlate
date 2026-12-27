@@ -430,6 +430,18 @@ fn time_of(r: &Value, key: &str) -> Option<i64> {
     crate::questions::dart_time_ms(text(r, key)?)
 }
 
+/// When it last came back from being snoozed or tidied away (shelf1).
+fn relisted_at(r: &Value) -> Option<i64> {
+    r.get(crate::thread_shelf::RELISTED)?.get("at")?.as_i64()
+}
+
+/// Whether [thread]'s work looks landed from what is kept: its git counts or
+/// a request last read as merged. A hint, to be read again before acting on it.
+pub fn looks_merged(workspace: &str, thread: &str) -> bool {
+    let landed = GIT.locked().get(&(workspace.to_string(), thread.to_string())).is_some_and(|(git, _)| git.landed());
+    landed || ci_targets(workspace, thread).iter().any(|t| crate::ci::kept(t).and_then(|r| r.merge_request).is_some_and(|m| m.merged))
+}
+
 /// The list for [workspace]: one row per thread, in the sidebar's order
 /// (group, then newest first; a working thread by when it came under
 /// Working, so the newest arrival tops it). Archived rows come last.
@@ -475,10 +487,11 @@ pub fn rows(workspace: &str, records: &[Value], inputs: &Inputs, now: i64) -> Ve
         let watching = inputs.watching.get(id).filter(|_| !live.working && !archived);
         let working = live.working || watching.is_some();
         let last_working_at = hold.observe(id, working, now);
-        let touched_at = [last_working_at, time_of(record, "lastWorkedAt").or(time_of(record, "lastActiveAt")), time_of(record, "createdAt")]
-            .into_iter()
-            .flatten()
-            .max();
+        let touched_at =
+            [last_working_at, time_of(record, "lastWorkedAt").or(time_of(record, "lastActiveAt")), time_of(record, "createdAt"), relisted_at(record)]
+                .into_iter()
+                .flatten()
+                .max();
         let group = if archived {
             Group::Archived
         } else {

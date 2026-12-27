@@ -145,6 +145,7 @@ pub mod thread_namer;
 pub mod thread_refs;
 pub mod thread_removal;
 pub mod thread_setup;
+pub mod thread_shelf;
 pub mod thread_state;
 pub mod threads;
 pub mod threads_home;
