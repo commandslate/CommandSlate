@@ -17,7 +17,6 @@ use crate::threads::{read_threads, ChatTarget};
 use crate::transcript::{Record, RecordKind};
 use crate::worktrees::normalize_folder;
 
-use crate::threads::CHAT_PROVIDERS;
 /// A thread naming one is moved to Claude Code.
 const REMOVED_HARNESSES: [&str; 4] = ["kimi", "cursor", "opencode", "deepseek"];
 
@@ -94,7 +93,7 @@ pub fn resolve_link_chat(root: &Path, thread: &str) -> Result<Target, Unavailabl
     // The most recently written transcript is the provider in use: a provider
     // switch does not always write the record.
     let mut newest: Option<(std::time::SystemTime, &str)> = None;
-    for p in CHAT_PROVIDERS {
+    for p in crate::providers::every().map(|p| p.id) {
         if let Ok(modified) = std::fs::metadata(chat_for(p).transcript()).and_then(|m| m.modified()) {
             if newest.is_none_or(|(t, _)| modified > t) {
                 newest = Some((modified, p));
@@ -109,7 +108,7 @@ pub fn resolve_link_chat(root: &Path, thread: &str) -> Result<Target, Unavailabl
             None => "claude".into(),
         },
     };
-    if !CHAT_PROVIDERS.contains(&provider.as_str()) {
+    if !crate::providers::known(&provider) {
         return Err(Unavailable::ProviderUnsupported);
     }
     let target = Target { chat: chat_for(&provider), roots: browse_roots(record) };

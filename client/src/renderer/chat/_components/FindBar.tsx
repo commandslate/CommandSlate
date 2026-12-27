@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import type { ChatMessage } from "../../../engine/wire.ts";
+import type { FindAt } from "../../../shared/bridge.ts";
 import { l10n } from "../../l10n.ts";
 import { clearMatches, countOf, findInMessages, findRanges, hitOf, sameHits, showMatches, type FindHit } from "../_lib/find.ts";
 import styles from "./FindBar.module.scss";
@@ -18,11 +19,13 @@ export type Revealed = { el: HTMLElement; ids: string[] };
 export function FindBar(props: {
   within: RefObject<HTMLElement | null>;
   messages: ChatMessage[];
+  /** What it opens on: the words, and the message to go to first. */
+  at?: FindAt;
   search?: (query: string) => Promise<FindHit[] | null>;
   reveal: (id: string) => Promise<Revealed | null>;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(props.at?.query ?? "");
   const [hits, setHits] = useState<FindHit[]>([]);
   const [current, setCurrent] = useState(0);
   const count = countOf(hits);
@@ -31,6 +34,8 @@ export function FindBar(props: {
   const shown = useRef<Range | null>(null);
   const shownAt = useRef<{ row: HTMLElement; nth: number } | null>(null);
   const { search, messages, reveal, within } = props;
+  // The message to go to once the first hits are in.
+  const landing = useRef(props.at?.messageId);
 
   // Searched again as the chat grows, as there may be more by now.
   const searched = search ? undefined : messages;
@@ -43,7 +48,11 @@ export function FindBar(props: {
     const timer = setTimeout(async () => {
       const found = (search ? await search(query).catch(() => null) : null) ?? findInMessages(held.current, query);
       // The same hits keep their array: a reread as the chat grows must not bring the view back to the match.
-      if (live) setHits((was) => (sameHits(was, found) ? was : found));
+      if (!live) return;
+      const land = landing.current === undefined ? -1 : found.findIndex((h) => h.id === landing.current);
+      landing.current = undefined;
+      if (land > 0) setCurrent(countOf(found.slice(0, land)));
+      setHits((was) => (sameHits(was, found) ? was : found));
     }, 120);
     return () => {
       live = false;

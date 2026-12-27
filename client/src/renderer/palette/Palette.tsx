@@ -13,6 +13,7 @@ import { Note, Refusal } from "../ui/Text.tsx";
 import { PaletteKeys } from "./_components/PaletteKeys.tsx";
 import { ItemRow } from "./_components/PaletteRow.tsx";
 import { paletteItems } from "./_lib/items.tsx";
+import { useMessages } from "./_lib/messages.tsx";
 import { levelView, type Level } from "./_lib/pages.tsx";
 import { inSpace, noteRecent, rank, recentIds, type Item, type Make, type Scope } from "./_lib/rank.ts";
 import styles from "./Palette.module.scss";
@@ -43,7 +44,9 @@ export function Palette(props: { onClose: () => void }) {
   const sources = useRead(`hostRepos ${wantsRepos}`, async () => (wantsRepos ? hostRepos() : null));
   const view = useMemo(() => (level ? levelView(level, board, query, sources) : null), [level, board, query, sources]);
   const found = useMemo(() => rank(scoped ? inSpace(all, scoped.dir) : all, query, recentIds(scope)), [all, query, scope, scoped]);
-  const rows = view ? view.rows : found;
+  // The last answer stays under the rows while the next is read.
+  const { said, searching } = useMessages(board, level ? "" : query, scoped?.dir);
+  const rows = view ? view.rows : said ? [...found, ...said.items] : found;
   const selected = Math.min(at, rows.length - 1);
   const current = rows[selected];
 
@@ -73,7 +76,8 @@ export function Palette(props: { onClose: () => void }) {
 
   // A pick runs once the palette is gone, so what it opens takes the focus.
   const finish = (item: Item, run: () => void) => {
-    noteRecent(scope, (origin.current ?? item).id);
+    // What was said is found by its words, not picked again from the list.
+    if (item.kind !== "message") noteRecent(scope, (origin.current ?? item).id);
     props.onClose();
     run();
   };
@@ -136,7 +140,7 @@ export function Palette(props: { onClose: () => void }) {
     setAt((now) => (Math.min(now, count - 1) + step + count) % count);
   };
 
-  const empty = view ? view.empty : all.length === 0 ? l10n.paletteNothingYet : l10n.searchNoMatches;
+  const empty = view ? view.empty : all.length === 0 ? l10n.paletteNothingYet : searching ? l10n.paletteSearchingMessages : l10n.searchNoMatches;
 
   return (
     <div className={styles.scrim} onMouseDown={props.onClose}>
@@ -194,6 +198,7 @@ export function Palette(props: { onClose: () => void }) {
               <ItemRow key={item.id} item={item} plain={Boolean(level)} selected={index === selected} onPick={(shift) => pick(item, shift)} onHover={() => setAt(index)} />
             ))
           )}
+          {!view && said !== null && said.left > 0 && <Note>{l10n.paletteReadingThreads(said.left)}</Note>}
         </div>
 
         <PaletteKeys back={Boolean(level)} actions={hasActions} secondary={!level && current && "run" in current && current.runSecondary ? l10n.paletteNewThreadHere : undefined} />

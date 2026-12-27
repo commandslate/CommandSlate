@@ -7,10 +7,12 @@ import { app, clipboard, ClipboardItem, session, webContents, type WebContents }
 
 import { CHANNEL, type BridgeEvent } from "../../shared/bridge.ts";
 import { handle, on } from "../handlers.ts";
-import { IDLE_ACTIVITY, type BrowserControlJob, type BrowserControlResult, type BrowserControlResultRequest } from "../../shared/browserControl.ts";
+import { IDLE_ACTIVITY, type BrowserControlJob, type BrowserControlResult, type BrowserControlResultRequest, type BrowserPick } from "../../shared/browserControl.ts";
 import { AgentActivity } from "./activity.ts";
 import { ACTIONS, Driver, EMPTY_MESSAGE, STOPPED_MESSAGE } from "./driver.ts";
 import { PageSession } from "./page.ts";
+import { pickOn } from "./pick.ts";
+import { endPickScript } from "./scripts.ts";
 import { answerSizes } from "./sizes.ts";
 
 /** The Browser's cookie jar; only its pages are driven. */
@@ -149,6 +151,14 @@ export function serveBrowserDriver(answer: (body: BrowserControlResultRequest, e
     const png = image.toPNG();
     await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }) })]);
     return true;
+  });
+  handle(CHANNEL.browserPick, async (caller, id: number): Promise<BrowserPick | null> => {
+    const page = caller.kind === "window" ? pageFor(id, caller.sender) : null;
+    return page ? pickOn(page) : null;
+  });
+  on(CHANNEL.browserPickEnd, (caller, id: number) => {
+    const page = caller.kind === "window" ? pageFor(id, caller.sender) : null;
+    void page?.inWorld(endPickScript).catch(() => undefined);
   });
   // Every Browser page shares the one jar, so this clears it for all of them.
   handle(CHANNEL.browserClearData, async (_event, what: "cookies" | "cache") => {

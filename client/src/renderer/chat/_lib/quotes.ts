@@ -5,21 +5,22 @@
 // That text is what the transcript keeps, so a sent message's quotes are read
 // back out of it here.
 
-/** Where a quote was selected: a reply, or lines of a file as it is or as a turn changed it. */
-export type QuoteSource =
-  | { kind: "reply" }
-  | {
-      kind: "file" | "diff";
-      /** Inside its repo, as the agent would write it. */
-      path: string;
-      /** The repo's folder name. */
-      repo?: string;
-      /** The lines quoted, first and last; absent where the view has no line numbers. */
-      from?: number;
-      to?: number;
-      /** A diff's removed lines alone: the numbers are the file's before the change. */
-      old?: boolean;
-    };
+/** Lines of a file, as it is or as a turn changed it. */
+export type FileSource = {
+  kind: "file" | "diff";
+  /** Inside its repo, as the agent would write it. */
+  path: string;
+  /** The repo's folder name. */
+  repo?: string;
+  /** The lines quoted, first and last; absent where the view has no line numbers. */
+  from?: number;
+  to?: number;
+  /** A diff's removed lines alone: the numbers are the file's before the change. */
+  old?: boolean;
+};
+
+/** Where a quote was selected: a reply, a file's lines, or a page in the Browser. */
+export type QuoteSource = { kind: "reply" } | { kind: "page"; url: string } | FileSource;
 
 export type Quote = { source: QuoteSource; text: string; comment: string };
 
@@ -41,7 +42,7 @@ export function quotedText(text: string): string {
 }
 
 /** `path`, `path:12` or `path:12-18`. */
-export function pathWithLines(source: Exclude<QuoteSource, { kind: "reply" }>): string {
+export function pathWithLines(source: FileSource): string {
   const { path, from, to } = source;
   if (from === undefined) return path;
   return to === undefined || to === from ? `${path}:${from}` : `${path}:${from}-${to}`;
@@ -54,13 +55,18 @@ const OLD = ", before the change";
 /** The line over a quote, as the agent reads it. */
 function label(source: QuoteSource): string {
   if (source.kind === "reply") return `> Quote from ${REPLY}:`;
+  // An address may hold a backtick, which would end the code it is written in.
+  if (source.kind === "page") return `> Quote from the page \`${source.url.replaceAll("`", "%60")}\`:`;
   return `> Quote from ${source.kind === "diff" ? DIFF : ""}\`${pathWithLines(source)}\`${source.repo ? ` in ${source.repo}` : ""}${source.old ? OLD : ""}:`;
 }
 
 const LABEL = /^> Quote from (?:(your reply)|(the diff of )?`([^`\n]+)`(?: in (.+?))?(, before the change)?):$/;
+const PAGE = /^> Quote from the page `([^`\n]+)`:$/;
 const LINES = /^(.+?):(\d+)(?:-(\d+))?$/;
 
 function sourceOf(line: string): QuoteSource | null {
+  const page = PAGE.exec(line);
+  if (page) return { kind: "page", url: page[1]! };
   const read = LABEL.exec(line);
   if (!read) return null;
   if (read[1]) return { kind: "reply" };

@@ -1,7 +1,7 @@
 // Settings > Integrations on the engine's wire: the harness sign-ins
 // (hauth1), the agent CLI updater (cliup1) over this engine's chats and the
-// models on this computer (lmod1). Each
-// reads or starts its work off the runtime's threads; the long work goes on
+// models on this computer (lmod1), and the ACP agents the operator adds
+// (acpa1). Each reads or starts its work off the runtime's threads; the long work goes on
 // in the background and a client polls the reply's revision.
 
 use std::sync::{Arc, Weak};
@@ -9,6 +9,18 @@ use std::sync::{Arc, Weak};
 use serde_json::{Map, Value};
 
 use super::*;
+use crate::providers::added;
+
+/// Starts [agent] in an empty folder of the engine's own and asks what it offers.
+fn look_at(agent: &added::Agent, root: &Path) -> Result<added::Offers, String> {
+    let words = added::split(&agent.command)?;
+    let (program, args) = words.split_first().ok_or("Type the command that starts the agent.")?;
+    let program =
+        crate::providers::find_cli(program).ok_or(format!("{program} was not found on this computer. Install it, or give its whole path."))?;
+    let folder = root.join("acp-check");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    crate::antigravity_chat::look(&program.to_string_lossy(), args, &agent.variables(), &folder.to_string_lossy())
+}
 
 /// The updater's view of this engine's chats.
 struct ChatsHost {
@@ -179,6 +191,24 @@ impl Engine {
                     let models = crate::local_models::here();
                     models.act(text("action"), text("model"))?;
                     Ok(models.reply())
+                }
+                ("acpAgents", _) => Ok(added::reply()),
+                ("acpAgentAction", _) => {
+                    let text = |key: &str| m.get(key).and_then(Value::as_str).map(String::from);
+                    match text("action").as_deref() {
+                        Some("remove") => added::remove(&text("agentId").unwrap_or_default()),
+                        Some("save") => {
+                            let env = m.get("env").and_then(Value::as_object).into_iter().flatten();
+                            let typed = added::Typed {
+                                id: text("agentId"),
+                                name: text("name").unwrap_or_default(),
+                                command: text("command").unwrap_or_default(),
+                                env: env.map(|(name, value)| (name.clone(), value.as_str().map(String::from))).collect(),
+                            };
+                            added::save(typed, look_at)
+                        }
+                        _ => Err("unknown action".into()),
+                    }
                 }
                 (other, _) => Err(format!("unknown settings tool {other}")),
             }

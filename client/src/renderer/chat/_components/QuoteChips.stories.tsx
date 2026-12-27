@@ -37,6 +37,13 @@ export const Default: Story = {};
 /** One quote, as it lands from Cite. */
 export const One: Story = { args: { quotes: [REPLY] } };
 
+/** Something pointed at on a page in the Browser: its address, then what it is. */
+export const FromPage: Story = {
+  args: {
+    quotes: [{ id: "q-5", source: { kind: "page", url: "http://localhost:5173/settings?tab=billing" }, text: 'button "Save changes"\nSelector: #save\nHTML:\n<button id="save">Save changes</button>', comment: "" }],
+  },
+};
+
 /** A long path and a long first line are cut; the whole of each is its tooltip. */
 export const LongNames: Story = {
   args: {

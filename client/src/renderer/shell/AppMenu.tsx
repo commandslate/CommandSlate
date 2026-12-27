@@ -5,6 +5,7 @@ import { Palette } from "../palette/Palette.tsx";
 import { SearchModal } from "../search/SearchModal.tsx";
 import { WorktreesDialog } from "../source-control/_components/WorktreesDialog.tsx";
 import { closeAsking, drawMenu, menuState, showWorkspaceSettings, useStore } from "../store.ts";
+import { ImportConversationsDialog } from "../workspaces/ImportConversationsDialog.tsx";
 import { NewSpaceDialog } from "../workspaces/NewSpaceDialog.tsx";
 import { WorkspaceSettingsDialog } from "../workspaces/WorkspaceSettingsDialog.tsx";
 
@@ -26,6 +27,7 @@ export function AppMenu() {
   if (asking === "search") return <SearchModal onClose={closeAsking} />;
   if (asking === "worktrees") return <WorktreesDialog onClose={closeAsking} />;
   if (asking === "newSpace") return <NewSpaceDialog onClose={closeAsking} />;
+  if (asking === "importConversations") return <ImportConversationsDialog onClose={closeAsking} />;
   if (asking === "insights") {
     return (
       <Suspense fallback={null}>

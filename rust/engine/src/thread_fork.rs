@@ -127,6 +127,12 @@ pub fn replay_brief(provider: &str, transcript_text: &str) -> Option<String> {
     }
     let named = |key: &str| records[mark].from.as_ref().and_then(|f| f.get(key)).and_then(Value::as_str).unwrap_or_default();
     if records[mark].kind == RecordKind::Handoff {
+        // Brought in from the CLI itself (convi1): the brief says where it was held.
+        if records[mark].from.as_ref().and_then(|f| f.get("imported")) == Some(&Value::Bool(true)) {
+            let held = Some(named("cwd")).filter(|c| !c.is_empty()).map(|c| format!(", in {c}")).unwrap_or_default();
+            let agent = crate::handoff::name(provider);
+            return Some(crate::thread_brief::render("import/replay", &[("agent", agent), ("where", &held), ("transcript", &transcript)]));
+        }
         // A move between computers (tmove1) keeps the harness: the brief names the computer.
         let computer = named("computer");
         if !computer.is_empty() {

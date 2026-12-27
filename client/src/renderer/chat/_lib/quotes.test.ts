@@ -46,6 +46,9 @@ test("every kind of source reads back", () => {
     { kind: "file", path: "src/a.ts", repo: "my repo", from: 7, to: 9 },
     { kind: "diff", path: "src/a.ts" },
     { kind: "diff", path: "src/a.ts", repo: "acme-web", from: 1, to: 2, old: true },
+    // An address keeps its port and query, which are not line numbers.
+    { kind: "page", url: "http://localhost:5173/settings?tab=a#b" },
+    { kind: "page", url: "http://localhost:5173" },
     // A path with a colon of its own keeps it.
     { kind: "file", path: "notes/10:30 standup.md", from: 4, to: 5 },
   ];

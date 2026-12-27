@@ -4,6 +4,7 @@
 import { useCallback, useRef, useSyncExternalStore } from "react";
 
 import type {
+  ImportableConversation,
   Automation,
   DataRowsReply,
   ThreadBranchesReply,
@@ -69,7 +70,7 @@ import type {
 } from "../engine/wire.ts";
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
-import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
@@ -80,6 +81,7 @@ import {
   type BrowserControlJob,
   type BrowserControlNotice,
   type BrowserControlResult,
+  type BrowserPick,
 } from "../shared/browserControl.ts";
 import { toUrl } from "./browser/_lib/address.ts";
 import { holdsThread, routeBrowserControl } from "./browser/_lib/agentRoute.ts";
@@ -524,6 +526,8 @@ export type State = {
   asking: Asking | null;
   /** The page the palette opens on in place of its search; the search is one Backspace up from it. */
   palettePage: PalettePage | null;
+  /** The message a search landed on: its chat opens with find on it. */
+  chatFind: (FindAt & { threadId: string }) | null;
   /** The harnesses the engine knows, with what each offers. */
   providers: Provider[];
   /** The operator's Codex custom prompts, which a Codex chat offers as commands. */
@@ -790,6 +794,7 @@ let state: State = {
   keyCapturing: false,
   asking: null,
   palettePage: null,
+  chatFind: null,
   providers: [],
   codexPrompts: [],
   threadSkills: {},
@@ -3178,6 +3183,9 @@ export async function findInChat(query: string): Promise<{ id: string; count: nu
   return hits;
 }
 
+/** Closes the find a search opened. */
+export const closeChatFind = () => state.chatFind && set({ chatFind: null });
+
 /** Loads older pages until the open chat holds message [id]; false when it never comes. */
 export const loadChatTo = (id: string): Promise<boolean> => loadUntil(id, () => state.chat, () => loadOlderChat(20));
 
@@ -3558,7 +3566,7 @@ export function takePairLinkCode(): string | null {
   return code;
 }
 
-export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace";
+export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace" | "importConversations";
 export const askFor = (asking: Asking) => set({ asking, palettePage: null });
 export const closeAsking = () => set({ asking: null, palettePage: null });
 
@@ -3626,7 +3634,10 @@ export function forWorkspace(command: WorkspaceCommand): void {
 function runMenu(command: WorkspaceCommand): void {
   switch (command.kind) {
     case "thread":
-      return command.workspaceDir && command.workspaceDir !== state.workspaceDir ? openSpaceThread(command.workspaceDir, command.id) : selectThread(command.id);
+      if (command.workspaceDir && command.workspaceDir !== state.workspaceDir) openSpaceThread(command.workspaceDir, command.id);
+      else selectThread(command.id);
+      // After the thread, which opens with no find of its own.
+      return command.find && state.threadId === command.id ? set({ chatFind: { ...command.find, threadId: command.id } }) : undefined;
     case "teammate":
       return command.workspaceDir && command.workspaceDir !== state.workspaceDir ? openSpaceTeammate(command.workspaceDir, command.id) : selectTeammate(command.id);
     case "view":
@@ -3640,6 +3651,7 @@ function runMenu(command: WorkspaceCommand): void {
       return openNewSpace();
     case "worktrees":
     case "search":
+    case "importConversations":
       return askFor(command.kind);
     case "palette":
       return togglePalette();
@@ -4466,7 +4478,7 @@ function showThread(threadId: string, comparing: string | null = null): void {
     movedTo.clear();
   }
   prewarmed.clear();
-  set({ view: "thread", threadId, chat: state.chat?.threadId === threadId ? state.chat : null, checkouts: [], sendError: null, comparing });
+  set({ view: "thread", threadId, chat: state.chat?.threadId === threadId ? state.chat : null, checkouts: [], sendError: null, comparing, chatFind: null });
   void refreshThread();
 }
 
@@ -5146,6 +5158,19 @@ export async function forkThread(turnId: string): Promise<void> {
   } catch (e) {
     set({ sendError: actionFailed("threads", "Could not fork the thread", e) });
   }
+}
+
+/** The engine lists what was said in Claude Code and Codex outside this app, and makes threads of it (convi1). */
+export const importsConversations = (s: State): boolean => s.status?.capabilities?.includes("convi1") ?? false;
+
+/** The conversations that can be brought into the open space. Throws the engine's refusal. */
+export const importableConversations = () => ask({ type: "importableConversations", workspaceDir: state.workspaceDir ?? "" }, "importableConversations");
+
+/** Makes a thread of one in the open space and answers its id. Throws the engine's refusal. */
+export async function importConversation(from: ImportableConversation): Promise<string> {
+  const { thread } = await ask({ type: "importConversation", workspaceDir: state.workspaceDir ?? "", provider: from.provider, session: from.session }, "thread");
+  await loadThreads();
+  return thread.id;
 }
 
 /** What merging the fork [threadId] back would post: its agent's last words, for the operator to edit. Throws the engine's refusal. */
@@ -7056,6 +7081,16 @@ export async function makeCoordinator(threadId: string, title: string, workspace
 export async function setLandOrder(threadId: string, order: string[], workspaceDir: string | null = state.workspaceDir): Promise<void> {
   if (!workspaceDir) return;
   await ask({ type: "setLandOrder", workspaceDir, threadId, order }, "thread");
+  await rereadSpace(workspaceDir);
+}
+
+/** Whether [threadId]'s engine can watch its pull requests (prw1). */
+export const canWatchRequests = (s: State, threadId: string): boolean => capsOf(s, threadId).includes("prw1");
+
+/** Has the engine watch [threadId]'s pull requests and wake its agent when they change, or stop (prw1). */
+export async function watchThreadRequests(threadId: string, on: boolean, workspaceDir: string | null = state.workspaceDir): Promise<void> {
+  if (!workspaceDir) return;
+  await ask({ type: "watchThreadRequests", workspaceDir, threadId, on }, "thread");
   await rereadSpace(workspaceDir);
 }
 
@@ -8984,6 +9019,10 @@ export async function undoRewind(dismiss = false): Promise<void> {
   }
 }
 
+/** Attaches files to chat [chatKey]'s message, unsent, where its composer takes files. */
+export const attachToComposer = (chatKey: string, files: string[]): void =>
+  set({ refill: { chatKey, text: "", files, n: (state.refill?.n ?? 0) + 1 } });
+
 /** Adds words to the open thread's composer, after anything typed, and leaves them unsent. */
 export function refillComposer(text: string): void {
   const { threadId } = state;
@@ -9378,6 +9417,15 @@ export async function copyBrowserScreenshot(webContentsId: number): Promise<void
   if (copied) notify("success", [l10n.browserScreenshotCopied]);
   else notify("error", [l10n.browserScreenshotFailed]);
 }
+
+/** The chat beside [owner]'s Browser: the teammate's or the thread's own; null with neither open. */
+export const browserChat = (owner: string): string | null => owner.slice(owner.indexOf(":") + 1) || null;
+
+/** Lets the operator pick something on Browser page [webContentsId]; null when they gave up. */
+export const pickOnBrowserPage = (webContentsId: number): Promise<BrowserPick | null> => bridge.browserPick(webContentsId).catch(() => null);
+
+/** Ends a pick under way on Browser page [webContentsId]. */
+export const endBrowserPick = (webContentsId: number): void => bridge.browserPickEnd(webContentsId);
 
 /** Clears the Browser's cookies and site storage, or its cache, and says so. */
 export async function clearBrowserData(what: "cookies" | "cache"): Promise<void> {

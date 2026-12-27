@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Camera, Code, Copy, Cookie, Ellipsis, ExternalLink, MonitorSmartphone, RefreshCcw, RotateCw, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Code, Copy, Cookie, Ellipsis, ExternalLink, MonitorSmartphone, RefreshCcw, RotateCw, SquareDashedMousePointer, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { l10n } from "../../l10n.ts";
@@ -29,6 +29,8 @@ export function AddressBar(props: {
   };
   /** The switch into the Sizes canvas (the page at several device sizes) and back; absent where there is none. */
   sizes?: { on: boolean; onToggle: () => void };
+  /** Pointing at something on the page for the chat; absent where there is no chat to take it. */
+  pick?: { on: boolean; onToggle: () => void };
   onClearCookies: () => void;
   onClearCache: () => void;
 }) {
@@ -70,6 +72,18 @@ export function AddressBar(props: {
           onClick={props.sizes.onToggle}
         >
           <MonitorSmartphone size={15} />
+        </IconButton>
+      )}
+      {props.pick && (
+        <IconButton
+          title={props.pick.on ? l10n.browserPickStop : l10n.browserPick}
+          aria-label={props.pick.on ? l10n.browserPickStop : l10n.browserPick}
+          aria-pressed={props.pick.on}
+          disabled={!page}
+          data-action="browser-pick"
+          onClick={props.pick.onToggle}
+        >
+          <SquareDashedMousePointer size={15} />
         </IconButton>
       )}
       <IconButton title={l10n.browserCopyScreenshot} aria-label={l10n.browserCopyScreenshot} disabled={!page} data-action="browser-screenshot" onClick={page?.onScreenshot}>

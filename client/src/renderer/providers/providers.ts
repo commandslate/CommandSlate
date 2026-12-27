@@ -61,6 +61,12 @@ export function useProvider(id: string | undefined): Provider | undefined {
   return useStore((s) => s.providers.find((p) => p.id === id));
 }
 
+/** Whether the operator added this agent by its command (acpa1). It runs threads; it is no teammate and writes no titles or messages. */
+export const isAddedAgent = (id: string): boolean => id.startsWith("acp-");
+
+/** Why a picker for something other than a thread greys an added agent. */
+export const threadsOnly = (agent: Provider): string | undefined => (isAddedAgent(agent.id) ? l10n.acpAgents.threadsOnly(agent.name) : undefined);
+
 /** What to call a provider: the engine's name for it, else its id. */
 export function providerName(providers: Provider[], id: string | undefined): string {
   return providers.find((p) => p.id === id)?.name ?? id ?? "";

@@ -715,6 +715,21 @@
       "description": "Models that run on the engine's own computer through Ollama: localModels lists what is installed, what suits its memory and the downloads under way, and localModelAction downloads, cancels, deletes, or starts Ollama."
     },
     {
+      "value": "acpa1",
+      "x-rust": "CAP_ACP_AGENTS",
+      "description": "ACP agents the operator adds by their command: acpAgents lists them, and acpAgentAction adds or changes one, once it has been started and asked what it offers, or removes it. Each is then a provider like any other, with an id that begins acp-."
+    },
+    {
+      "value": "msrch1",
+      "x-rust": "CAP_MESSAGE_SEARCH",
+      "description": "searchMessages: the messages of every thread on this engine that hold what was typed."
+    },
+    {
+      "value": "convi1",
+      "x-rust": "CAP_CONVERSATION_IMPORT",
+      "description": "Conversations the operator had in Claude Code or Codex outside this app: importableConversations lists the ones on this computer, and importConversation makes a thread of one. The CLI's own session is only read."
+    },
+    {
       "value": "cliup1",
       "x-rust": "CAP_CLI_UPDATES",
       "description": "The agent CLI updater: each harness CLI checked once a day while agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a network failure), updated only when none of its chats is on a turn, and its idle chats restarted on the new version (cliUpdates); updateCli is Update now."
@@ -833,6 +848,11 @@
       "value": "nbr1",
       "x-rust": "CAP_NAME_THREAD_BRANCH",
       "description": "nameThreadBranch: the operator names a thread's branch from the app, as its agent's name_branch tool does: renamed while not on origin, or, once its work has landed, a fresh branch cut from the updated base in every worktree of the thread (the landed card's Start next change)."
+    },
+    {
+      "value": "prw1",
+      "x-rust": "CAP_PULL_REQUEST_WATCH",
+      "description": "watchThreadRequests: the engine watches a thread's PRs/MRs while a window hosts its space, and wakes its agent when a check fails, someone the repo trusts comments or reviews, a conflict with the target branch starts, or a request merges or closes. The record carries it as prWatch."
     }
   ],
   "x-error-codes": [
@@ -1141,6 +1161,54 @@
       },
       "required": ["name", "folder", "status"]
     },
+    "AcpAgent": {
+      "type": "object",
+      "description": "An ACP agent the operator added (acpa1).",
+      "properties": {
+        "id": { "type": "string", "description": "Its provider id, acp- and a slug of its first name; a rename keeps it." },
+        "name": { "type": "string" },
+        "command": { "type": "string" },
+        "variables": { "type": "array", "items": { "type": "string" }, "description": "The names of its environment variables. Their values stay on the engine's computer." },
+        "installed": { "type": "boolean", "description": "Its command was found on this machine." },
+        "models": { "type": "integer", "description": "How many models it offered when it was added; 0 when it gives no choice." }
+      },
+      "required": ["id", "name", "command", "variables", "installed", "models"]
+    },
+    "MessageHit": {
+      "type": "object",
+      "description": "A message that holds what was searched for (msrch1).",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "messageId": { "type": "string", "description": "Its id in the thread's chat, as readThreadChat gives it." },
+        "mine": { "type": "boolean", "description": "The operator said it; false is an agent's reply." },
+        "at": { "type": "integer", "description": "Epoch ms." },
+        "text": { "type": "string", "description": "The words around the match, on one line." },
+        "start": { "type": "integer", "description": "Where the match starts in text, in UTF-16 units." },
+        "end": { "type": "integer" },
+        "find": { "type": "string", "description": "What to look for in the thread to land on it: the query, or its longest word where its words are apart." }
+      },
+      "required": ["workspaceDir", "threadId", "messageId", "mine", "at", "text", "start", "end", "find"]
+    },
+    "ImportableConversation": {
+      "type": "object",
+      "description": "A conversation held in a CLI outside this app (convi1).",
+      "properties": {
+        "provider": { "type": "string", "description": "claude or codex." },
+        "session": { "type": "string", "description": "What importConversation names it by." },
+        "title": { "type": "string", "description": "The CLI's title for it, else the start of its first message." },
+        "cwd": { "type": "string", "description": "The folder it was held in; empty when the file does not say." },
+        "folder": { "type": "string", "description": "The space's folder that cwd is or is inside, which the thread would work in; absent when it is in none." },
+        "at": { "type": "integer", "description": "When it was last added to, epoch ms." },
+        "imported": {
+          "type": "object",
+          "description": "The newest thread already made from it.",
+          "properties": { "workspaceDir": { "type": "string" }, "threadId": { "type": "string" } },
+          "required": ["workspaceDir", "threadId"]
+        }
+      },
+      "required": ["provider", "session", "title", "cwd", "at"]
+    },
     "Provider": {
       "type": "object",
       "description": "A harness the engine knows: its CLI, its models and its reasoning levels.",
@@ -1252,6 +1320,16 @@
           },
           "required": ["threadId", "title"]
         },
+        "importedFrom": {
+          "type": "object",
+          "description": "convi1: the CLI's session this thread was made from (importConversation).",
+          "properties": {
+            "provider": { "type": "string" },
+            "session": { "type": "string" },
+            "at": { "type": "string" }
+          },
+          "required": ["provider", "session"]
+        },
         "movedFrom": {
           "type": "object",
           "description": "tmove1: the computer this thread was moved here from (importThread), and its id there.",
@@ -1308,6 +1386,7 @@
           "items": { "type": "string" },
           "description": "A coordinator's group's land order as the operator took it from a plan's suggestion (setLandOrder); absent for the order the threads were made in."
         },
+        "prWatch": { "type": "string", "description": "prw1: when the watch on its PRs/MRs was switched on; absent while it is off. The engine takes it off once every request it saw has merged or closed, or after 20 turns." },
         "coordinatorMerge": {
           "type": "object",
           "description": "A sub-thread's work merged into its coordinator's branch, as its last turn end (or land plan) left it. state is merged (every repo's work is on the coordinator's branch), conflicted (sent back to merge the coordinator's branch in and resolve), pending (waiting on a checkout) or nothing (no commits yet).",
@@ -2073,7 +2152,9 @@
             "to": { "type": "string", "description": "The provider it was moved to." },
             "computer": { "type": "string", "description": "tmove1: the thread was moved here from this computer (importThread); from and to are then the same provider." },
             "toComputer": { "type": "string", "description": "tmove1: this computer, as the one it was moved from calls it; absent when that one did not say." },
-            "project": { "type": "string", "description": "home1: the thread was moved into this project (moveThreadToSpace); from and to are then the same provider." }
+            "project": { "type": "string", "description": "home1: the thread was moved into this project (moveThreadToSpace); from and to are then the same provider." },
+            "imported": { "type": "boolean", "description": "convi1: the conversation was brought in from the CLI itself (importConversation); from and to are then the same provider." },
+            "cwd": { "type": "string", "description": "convi1: the folder it was held in." }
           },
           "required": ["from", "to"]
         },
@@ -4041,6 +4122,16 @@
       "required": ["workspaceDir", "threadId", "order"]
     },
     {
+      "type": "watchThreadRequests",
+      "description": "Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each piece of news starts a turn. Replies thread.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "on": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "threadId", "on"]
+    },
+    {
       "type": "setCoordinator",
       "description": "Make an existing top-level thread a coordinator, as the operator asks (mkco1): its record gets coordinator, and a conversation already running is given the coordinator section of the briefing once, ahead of the operator's words at its next turn; a new conversation is briefed as a coordinator anyway. Refused for a sub-thread (one with parentId) and an archived thread; nothing changes on one already a coordinator. Never sent for an agent on its own. Replies thread.",
       "properties": {
@@ -4576,6 +4667,50 @@
       "properties": {
         "action": { "type": "string", "enum": ["pull", "cancel", "delete", "start"] },
         "model": { "type": "string" }
+      },
+      "required": ["action"]
+    },
+    {
+      "type": "searchMessages",
+      "description": "The newest messages, the operator's and the agents' replies, that hold query in any thread of the engine's spaces, archived ones too (msrch1): its words together, or each somewhere in the message, case ignored, from three characters, forty at most and three of one thread. Read from a copy of the text in <data>/message-search.sqlite that follows the transcripts, so the first search of a long history can answer before it has read them all. Replies messagesFound.",
+      "properties": {
+        "query": { "type": "string" },
+        "workspaceDir": { "type": "string", "description": "Search this space alone." }
+      },
+      "required": ["query"]
+    },
+    {
+      "type": "importableConversations",
+      "description": "The conversations held in Claude Code and Codex on the engine's computer that can be brought into the space, newest first, five hundred at most (convi1). Ones a program ran, this app's among them, and sub-agents' are left out. Replies importableConversations.",
+      "properties": {
+        "workspaceDir": { "type": "string" }
+      },
+      "required": ["workspaceDir"]
+    },
+    {
+      "type": "importConversation",
+      "description": "Makes a thread of a conversation importableConversations listed (convi1), on the same provider, with its messages and steps, dated as it was, in the space's folder it was held in if there is one. Its first turn goes out in a fresh session briefed with the conversation; the CLI's own session is not touched. Replies thread, as createThread does.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "provider": { "type": "string" },
+        "session": { "type": "string" }
+      },
+      "required": ["workspaceDir", "provider", "session"]
+    },
+    {
+      "type": "acpAgents",
+      "description": "The ACP agents the operator added (acpa1). Replies acpAgents.",
+      "properties": {}
+    },
+    {
+      "type": "acpAgentAction",
+      "description": "Changes the ACP agents the operator added (acpa1): save starts the agent by command, asks what it offers (up to two minutes, since its command may download it first) and keeps it, as agentId when given, else as a new one; remove takes agentId off. Refused with why an agent can not be used. Replies acpAgents.",
+      "properties": {
+        "action": { "type": "string", "enum": ["save", "remove"] },
+        "agentId": { "type": "string" },
+        "name": { "type": "string" },
+        "command": { "type": "string", "description": "The command line that starts it in ACP mode: spaces part the words, quotes hold them together. No shell runs it." },
+        "env": { "type": "object", "description": "All its variables, by name: a string is the value, null keeps the one stored." }
       },
       "required": ["action"]
     },
@@ -5758,6 +5893,34 @@
         "moved": { "type": "object", "description": "moveThread's outcome: threadId, providerId, slotId, midTurn (the chat was mid-turn, so it moves on its next start, and the note went into its chat) and restarted (its idle chat was started again on the new account)." }
       },
       "required": ["revision", "providers"]
+    },
+    {
+      "type": "messagesFound",
+      "description": "The answer to searchMessages, newest first.",
+      "properties": {
+        "query": { "type": "string" },
+        "hits": { "type": "array", "items": { "$ref": "#/$defs/MessageHit" } },
+        "left": { "type": "integer", "description": "How many transcripts are still to be read; ask again while any are." }
+      },
+      "required": ["query", "hits", "left"]
+    },
+    {
+      "type": "importableConversations",
+      "description": "The answer to importableConversations.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "conversations": { "type": "array", "items": { "$ref": "#/$defs/ImportableConversation" } },
+        "more": { "type": "integer", "description": "How many older ones the list leaves out." }
+      },
+      "required": ["workspaceDir", "conversations", "more"]
+    },
+    {
+      "type": "acpAgents",
+      "description": "The answer to acpAgents and acpAgentAction.",
+      "properties": {
+        "agents": { "type": "array", "items": { "$ref": "#/$defs/AcpAgent" } }
+      },
+      "required": ["agents"]
     },
     {
       "type": "localModels",

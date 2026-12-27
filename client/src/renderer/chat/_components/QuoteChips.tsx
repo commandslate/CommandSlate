@@ -1,7 +1,7 @@
 // The passages cited into the composer, over the box: each says where it is
 // from and how it starts, takes a comment of its own, and can be taken off.
 // They go with the next message.
-import { FileDiff, MessageSquareQuote, X } from "lucide-react";
+import { FileDiff, Globe, MessageSquareQuote, X } from "lucide-react";
 
 import { l10n } from "../../l10n.ts";
 import { FileTypeMark } from "../../ui/FileTypeMark.tsx";
@@ -10,10 +10,11 @@ import { quoteWhere } from "../_lib/quoteWords.ts";
 import type { QuoteSource } from "../_lib/quotes.ts";
 import styles from "./QuoteChips.module.scss";
 
-/** A reply's speech mark, a diff's mark, or the file's own. */
+/** A reply's speech mark, a page's globe, a diff's mark, or the file's own. */
 export function QuoteMark(props: { source: QuoteSource; size?: number }) {
   const size = props.size ?? 13;
   if (props.source.kind === "reply") return <MessageSquareQuote size={size} />;
+  if (props.source.kind === "page") return <Globe size={size} />;
   if (props.source.kind === "diff") return <FileDiff size={size} />;
   return <FileTypeMark name={props.source.path} size={size} />;
 }

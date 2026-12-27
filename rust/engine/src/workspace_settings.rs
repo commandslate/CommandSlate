@@ -18,6 +18,8 @@ enum Kind {
     Text,
     /// One of these words.
     OneOf(&'static [&'static str]),
+    /// A provider here (`providers::get`).
+    Agent,
     Bool,
 }
 
@@ -37,7 +39,7 @@ pub const WATCH_END_ACTIONS: [&str; 3] = ["notify", "wake", "off"];
 const KEYS: [(&str, Kind); 15] = [
     // The agent, model and reasoning level new work here starts on; unset
     // follows each start's own rule (Claude, else the first that can run).
-    ("default_agent", Kind::OneOf(&crate::providers::IDS)),
+    ("default_agent", Kind::Agent),
     ("default_model", Kind::Text),
     ("default_effort", Kind::Text),
     // Whether the space's mirror shows on the computers it is paired with;
@@ -88,6 +90,7 @@ fn fits(kind: &Kind, value: &Value) -> bool {
     match (kind, value.as_str()) {
         (Kind::Text, Some(_)) => true,
         (Kind::OneOf(words), Some(word)) => words.contains(&word),
+        (Kind::Agent, Some(id)) => crate::providers::get(id).is_some(),
         _ => false,
     }
 }
@@ -159,12 +162,12 @@ pub fn question_timeout_seconds(workspace: &Path) -> Option<i64> {
 /// says can run here. None leaves the start to its own rule.
 pub fn usable_agent(stored: Option<&str>, ready: impl Fn(&str) -> bool) -> Option<&'static str> {
     let stored = stored?;
-    crate::threads::CHAT_PROVIDERS.into_iter().find(|id| *id == stored && ready(id))
+    crate::providers::get(stored).map(|p| p.id).filter(|id| ready(id))
 }
 
 /// Whether a harness can start a chat on this machine: a chat provider whose CLI is installed.
 pub fn ready_here(id: &str) -> bool {
-    crate::threads::CHAT_PROVIDERS.contains(&id) && crate::providers::get(id).is_some_and(|p| p.installed())
+    crate::providers::get(id).is_some_and(|p| p.installed())
 }
 
 /// The agent this space starts new work on when nothing names one, if it

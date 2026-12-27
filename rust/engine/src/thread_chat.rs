@@ -390,7 +390,12 @@ fn carry_claude_session(data_root: &Path, was: &Path, now: &Path, session: &str)
 
 /// [id]'s provider and where its CLI is.
 fn installed(id: &str) -> Result<(&'static providers::Provider, String), String> {
-    let provider = providers::get(id).ok_or_else(|| format!("a {id} chat cannot be started here yet"))?;
+    let provider = providers::get(id).ok_or_else(|| {
+        if providers::added::shaped(id) {
+            return "This thread's agent was removed. Add it again in Settings > Connections, or move the thread to another agent.".to_string();
+        }
+        format!("a {id} chat cannot be started here yet")
+    })?;
     let executable = provider.resolve().ok_or_else(|| format!("{} is not installed on this machine", provider.name))?;
     Ok((provider, executable.to_string_lossy().into_owned()))
 }
@@ -874,6 +879,9 @@ pub struct AntigravityTurn {
 pub fn antigravity_turn(data_root: &Path, workspace_dir: &Path, target: &ChatTarget, prompt: &str, wired: &Wired) -> Result<AntigravityTurn, String> {
     let (provider, executable) = installed(&target.provider)?;
     let (cwd, others) = home_and_others(workspace_dir, target)?;
+    if let Some(agent) = providers::added::agent(provider.id) {
+        return added_turn(data_root, workspace_dir, target, prompt, wired, (agent, provider, executable), (cwd, others));
+    }
     let account = crate::harness_account_hub::launch_account(data_root, provider.id, workspace_dir, &target.thread_id, None);
     let home = crate::antigravity_home::prepare(target, account.home.as_deref().map(Path::new))?;
     let resume = stored_session(workspace_dir, target).filter(|session| crate::antigravity_home::has_session(target, session));
@@ -892,10 +900,50 @@ pub fn antigravity_turn(data_root: &Path, workspace_dir: &Path, target: &ChatTar
         resume,
         words: owed_turn(None, wired.owed.clone(), prompt),
         briefed: owed_turn(wired.brief.as_ref().map(|(_, briefing)| briefing.clone()), wired.owed.clone(), prompt),
+        added: None,
     };
     let account = Some((account.slot, account.home.unwrap_or_default()));
     // No variable moves Antigravity's folder: the flag does.
     Ok(AntigravityTurn { launch: Launch { executable, args, cwd, account, on: Some(on), ..Launch::default() }, plan })
+}
+
+/// A turn of an ACP agent the operator added: its own command, in its own
+/// folder and sign-in, carrying on the conversation it last named. Its
+/// permission requests wait for the operator where the thread asks before tools.
+fn added_turn(
+    data_root: &Path,
+    workspace_dir: &Path,
+    target: &ChatTarget,
+    prompt: &str,
+    wired: &Wired,
+    (agent, provider, executable): (&providers::added::Agent, &'static providers::Provider, String),
+    (cwd, others): (String, Vec<String>),
+) -> Result<AntigravityTurn, String> {
+    let args = providers::added::split(&agent.command)?.into_iter().skip(1).collect();
+    let on = providers::pick(workspace_dir, &target.thread_id, provider);
+    let relay = wired.server.as_ref().and(wired.relay.clone()).map(|launch| {
+        let environment = crate::chat_mcp::environment(data_root, workspace_dir, target);
+        crate::chat_mcp::Server::Relay { launch, environment }
+    });
+    let mut stdio_servers = crate::antigravity_home::mcp_servers(relay.as_ref(), &wired.own);
+    stdio_servers.retain(|server| server.get("command").is_some());
+    let plan = crate::antigravity_chat::Plan {
+        model: on.model.clone().filter(|_| !agent.offers.models.is_empty()),
+        effort: on.effort.clone(),
+        cwd: cwd.clone(),
+        others,
+        servers: crate::antigravity_home::mcp_servers(wired.server.as_ref(), &wired.own),
+        resume: stored_session(workspace_dir, target),
+        words: owed_turn(None, wired.owed.clone(), prompt),
+        briefed: owed_turn(wired.brief.as_ref().map(|(_, briefing)| briefing.clone()), wired.owed.clone(), prompt),
+        added: Some(crate::antigravity_chat::Added {
+            model_option: agent.offers.model_option.clone(),
+            effort_option: agent.offers.effort_option.clone(),
+            stdio_servers,
+            asks: asks_before_tools(workspace_dir, &target.thread_id),
+        }),
+    };
+    Ok(AntigravityTurn { launch: Launch { executable, args, cwd, env: agent.variables(), on: Some(on), ..Launch::default() }, plan })
 }
 
 /// The chat as a stream-json process in the
@@ -1218,7 +1266,7 @@ fn read_line(provider: &str, line: &str, session: Option<&str>) -> (bool, bool, 
     let field = |key: &str| parsed.as_ref()?.get(key)?.as_str().map(String::from);
     let kind = field("type").unwrap_or_default();
     let filled = !line.trim().is_empty();
-    if provider == "antigravity" {
+    if providers::acp(provider) {
         // The driver passes only what the transcript keeps. A turn ends on
         // `session/prompt`'s answer or on any error answer; `session/new`'s
         // names the conversation.
@@ -1274,7 +1322,7 @@ fn failure_line(provider: &str, session: Option<&str>, why: &str) -> Option<Stri
     match provider {
         "codex" => Some(crate::codex_chat::failed_turn(session, why)),
         "grok" => Some(dart_json(&json!({"type": "error", "message": why}))),
-        "antigravity" => Some(crate::chat::antigravity::failed_turn(why)),
+        acp if providers::acp(acp) => Some(crate::chat::antigravity::failed_turn(why)),
         _ => None,
     }
 }
@@ -1283,7 +1331,7 @@ fn failure_line(provider: &str, session: Option<&str>, why: &str) -> Option<Stri
 /// ACP's `cancelled` stop reason, which the chat reads as a stopped turn.
 /// Claude and Codex are stopped over the pipe and say so themselves.
 fn stopped_line(provider: &str) -> Option<&'static str> {
-    matches!(provider, "grok" | "antigravity").then_some(STOPPED_LINE)
+    (provider == "grok" || providers::acp(provider)).then_some(STOPPED_LINE)
 }
 
 const STOPPED_LINE: &str = r#"{"jsonrpc":"2.0","id":null,"result":{"stopReason":"cancelled"}}"#;
@@ -1297,7 +1345,7 @@ fn turn_failed(provider: &str, line: &str) -> bool {
     match provider {
         "codex" => parsed.pointer("/params/turn/status").and_then(Value::as_str) == Some("failed"),
         "grok" => parsed.get("type").and_then(Value::as_str) == Some("error"),
-        "antigravity" => parsed.get("error").is_some_and(|e| !e.is_null()),
+        acp if providers::acp(acp) => parsed.get("error").is_some_and(|e| !e.is_null()),
         _ => parsed.get("is_error").and_then(Value::as_bool) == Some(true),
     }
 }

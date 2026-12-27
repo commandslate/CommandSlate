@@ -268,6 +268,9 @@ export const Composer = memo(function Composer(props: {
     const typedSoFar = draftFor(chatKey);
     // A rewound message comes back whole, in place of what was typed.
     if (refill.replace) setFiles(refill.files ?? []);
+    else if (refill.files && props.attach) add(refill.files);
+    // Files alone leave the words and the caret as they are.
+    if (!refill.replace && !refill.text) return;
     // Its quotes come back as chips, out of the text they were sent in.
     const back = refill.replace && props.quotes ? parseQuoted(refill.text) : null;
     if (back) keepQuotes(chatKey, back.quotes);

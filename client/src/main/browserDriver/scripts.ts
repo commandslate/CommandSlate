@@ -563,6 +563,186 @@ ${HELPERS}
 `;
 }
 
+/**
+ * Lets the operator point at the page: the element under the pointer is
+ * outlined, a click picks it, a drag picks a box, Escape gives up. Answers
+ * what was picked as a [BrowserPick] without its picture, or null. The
+ * page's own handlers hear none of it. A second run ends the first.
+ */
+export const pickScript = String.raw`
+(function () {
+${HELPERS}
+  if (S.endPick) S.endPick(null);
+  var DRAG = 6, HTML_MAX = 1500, TEXT_MAX = 400;
+  var STYLES = ['display', 'position', 'width', 'height', 'margin', 'padding', 'gap', 'color', 'background-color',
+    'font-family', 'font-size', 'font-weight', 'line-height', 'text-align', 'border', 'border-radius', 'box-shadow', 'opacity'];
+  var DULL = { 'static': 1, none: 1, normal: 1, '0px': 1, auto: 1, 'rgba(0, 0, 0, 0)': 1, start: 1 };
+  function selectorIn(el) {
+    var root = el.getRootNode(), parts = [];
+    function only(sel) { try { return root.querySelectorAll(sel).length === 1; } catch (e) { return false; } }
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (n.id && only('#' + CSS.escape(n.id))) { parts.unshift('#' + CSS.escape(n.id)); break; }
+      var id = n.getAttribute('data-testid');
+      if (id && only('[data-testid=' + JSON.stringify(id) + ']')) { parts.unshift('[data-testid=' + JSON.stringify(id) + ']'); break; }
+      var tag = CSS.escape(tagOf(n)), p = n.parentElement;
+      if (p) {
+        var same = Array.prototype.filter.call(p.children, function (c) { return c.tagName === n.tagName; });
+        if (same.length > 1) tag += ':nth-of-type(' + (same.indexOf(n) + 1) + ')';
+      }
+      parts.unshift(tag);
+      if (only(parts.join(' > '))) break;
+    }
+    return parts.join(' > ');
+  }
+  /* Through a shadow root or a frame, the holder's selector comes first. */
+  function selectorOf(el) {
+    var out = selectorIn(el);
+    for (var guard = 0; guard < 20; guard++) {
+      var root = el.getRootNode(), holder = root.host || null;
+      if (!holder) { try { holder = winOf(el) !== window ? winOf(el).frameElement : null; } catch (e) { holder = null; } }
+      if (!holder) break;
+      el = holder;
+      out = selectorIn(el) + ' >>> ' + out;
+    }
+    return out;
+  }
+  function htmlOf(el) {
+    var copy = el.cloneNode(true);
+    var all = [copy].concat(Array.prototype.slice.call(copy.querySelectorAll('*')));
+    all.forEach(function (n) {
+      var t = tagOf(n);
+      if (t === 'script' || t === 'style') n.textContent = '';
+      if (t === 'svg') n.innerHTML = '';
+      /* A form's hidden tokens and a password never leave the page. */
+      if (t === 'input' && /^(hidden|password)$/i.test(n.getAttribute('type') || '')) n.removeAttribute('value');
+      Array.prototype.slice.call(n.attributes || []).forEach(function (a) {
+        if (a.value.length > 200) n.setAttribute(a.name, a.value.slice(0, 200) + '…');
+      });
+    });
+    var html = copy.outerHTML.replace(/\n\s*\n+/g, '\n').trim();
+    return html.length > HTML_MAX ? html.slice(0, HTML_MAX) + '…' : html;
+  }
+  function boxOf(el) {
+    var r = el.getBoundingClientRect(), o = frameOffset(el);
+    return { x: r.left + o.x, y: r.top + o.y, width: r.width, height: r.height };
+  }
+  function holds(el, box) {
+    var b = boxOf(el);
+    return b.x <= box.x + 1 && b.y <= box.y + 1 && b.x + b.width >= box.x + box.width - 1 && b.y + b.height >= box.y + box.height - 1;
+  }
+
+  var host = document.createElement('div');
+  host.style.cssText = 'all:initial;position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;z-index:2147483647;cursor:crosshair;overflow:hidden';
+  var shade = host.attachShadow({ mode: 'closed' });
+  var mark = document.createElement('div');
+  mark.style.cssText = 'position:absolute;display:none;box-sizing:border-box;border:2px solid #3b82f6;background:rgba(59,130,246,.14);border-radius:3px;pointer-events:none';
+  var tip = document.createElement('div');
+  tip.style.cssText = 'position:absolute;display:none;max-width:320px;padding:3px 7px;border-radius:4px;background:#1d4ed8;color:#fff;font:12px/1.4 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none';
+  shade.appendChild(mark);
+  shade.appendChild(tip);
+
+  function hitAt(x, y) {
+    host.style.pointerEvents = 'none';
+    var hit = deepHit(x, y);
+    host.style.pointerEvents = 'auto';
+    return hit === host ? null : hit;
+  }
+  function draw(box, words) {
+    mark.style.display = 'block';
+    mark.style.left = box.x + 'px'; mark.style.top = box.y + 'px';
+    mark.style.width = box.width + 'px'; mark.style.height = box.height + 'px';
+    tip.style.display = words ? 'block' : 'none';
+    tip.textContent = words;
+    tip.style.left = Math.max(4, Math.min(box.x, innerWidth - 324)) + 'px';
+    tip.style.top = (box.y > 28 ? box.y - 26 : Math.min(box.y + box.height + 4, innerHeight - 26)) + 'px';
+  }
+
+  return new Promise(function (done) {
+    var from = null, over = null;
+    function dragged(e) {
+      if (!from || (Math.abs(e.clientX - from.x) < DRAG && Math.abs(e.clientY - from.y) < DRAG)) return null;
+      var x = Math.max(0, Math.min(from.x, e.clientX)), y = Math.max(0, Math.min(from.y, e.clientY));
+      return { x: x, y: y, width: Math.min(innerWidth, Math.max(from.x, e.clientX)) - x, height: Math.min(innerHeight, Math.max(from.y, e.clientY)) - y };
+    }
+    function move(e) {
+      var box = dragged(e);
+      if (box) return draw(box, Math.round(box.width) + ' × ' + Math.round(box.height));
+      over = hitAt(e.clientX, e.clientY);
+      if (over) draw(boxOf(over), describe(over));
+    }
+    function release(e) {
+      if (!from) return;
+      var region = dragged(e), el;
+      if (region) {
+        el = hitAt(region.x + region.width / 2, region.y + region.height / 2);
+        while (el && !holds(el, region) && parentOf(el)) el = parentOf(el);
+      } else el = hitAt(from.x, from.y);
+      from = null;
+      el = el || document.documentElement;
+      var cs = styleOf(el), box = region || boxOf(el), styles = [];
+      STYLES.forEach(function (name) {
+        var v = cs.getPropertyValue(name);
+        if (v && !DULL[v] && !/^0px none/.test(v)) styles.push(name + ': ' + v);
+      });
+      end({
+        url: location.href, title: norm(document.title, 200), region: !!region, element: describe(el), selector: selectorOf(el),
+        text: norm(el.innerText || '', TEXT_MAX), html: htmlOf(el), styles: styles.join('; '),
+        box: { x: box.x, y: box.y, width: box.width, height: box.height }, viewport: { width: innerWidth, height: innerHeight },
+      });
+    }
+    function onEvent(e) {
+      if (e.type === 'keydown' || e.type === 'keyup') {
+        if (e.key !== 'Escape') return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type === 'keydown') end(null);
+      else if (e.type === 'pointermove') move(e);
+      else if (e.type === 'pointerdown' && e.button === 0) from = { x: e.clientX, y: e.clientY };
+      else if (e.type === 'pointerup' && e.button === 0) release(e);
+    }
+    /* The page still scrolls, by the box under the pointer. */
+    function onWheel(e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      for (var n = hitAt(e.clientX, e.clientY); n; n = parentOf(n)) {
+        var cs = styleOf(n);
+        var y = e.deltaY && /auto|scroll/.test(cs.overflowY) && n.scrollHeight > n.clientHeight;
+        var x = e.deltaX && /auto|scroll/.test(cs.overflowX) && n.scrollWidth > n.clientWidth;
+        if (x || y) { n.scrollBy({ left: e.deltaX, top: e.deltaY, behavior: 'instant' }); break; }
+      }
+      if (!n) window.scrollBy({ left: e.deltaX, top: e.deltaY, behavior: 'instant' });
+      if (!from) move(e);
+    }
+    var HEARD = ['pointermove', 'pointerdown', 'pointerup', 'mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'keydown', 'keyup'];
+    function end(answer) {
+      if (S.endPick !== end) return;
+      S.endPick = null;
+      HEARD.forEach(function (name) { window.removeEventListener(name, onEvent, true); });
+      window.removeEventListener('wheel', onWheel, true);
+      /* The click that follows the release is still swallowed, and the outline is off the page before its picture is taken. */
+      function swallow(e) { e.preventDefault(); e.stopImmediatePropagation(); }
+      window.addEventListener('click', swallow, true);
+      mark.style.display = tip.style.display = 'none';
+      setTimeout(function () {
+        window.removeEventListener('click', swallow, true);
+        host.remove();
+        setTimeout(function () { done(answer); }, 50);
+      }, 50);
+    }
+    S.endPick = end;
+    HEARD.forEach(function (name) { window.addEventListener(name, onEvent, true); });
+    window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    document.documentElement.appendChild(host);
+    /* Over a dialog the page has open: the top layer is drawn in the order it was joined. */
+    if (host.showPopover) { host.popover = 'manual'; try { host.showPopover(); } catch (e) { /* the z-index still puts it over the page */ } }
+  });
+})();
+`;
+
+/** Ends a pick under way, as Escape does. */
+export const endPickScript = "window.__csAgent && window.__csAgent.endPick && window.__csAgent.endPick(null)";
+
 export const unmarkFileInputsScript = "document.querySelectorAll('[data-cs-upload]').forEach(function (e) { e.removeAttribute('data-cs-upload'); });";
 
 export const scrollStateScript =

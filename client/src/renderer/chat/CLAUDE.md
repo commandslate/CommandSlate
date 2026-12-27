@@ -60,7 +60,8 @@ draws what it sends.
   `data-cite`, in the chat or the deck), `QuoteChips` (waiting in the
   composer), `QuoteCards` (under a sent message). `_lib/quotes.ts` is the
   format they travel in, inside the message's text; `_lib/citeSelection.ts`
-  reads a selection as one.
+  reads a selection as one. Something pointed at on a Browser page comes in
+  as one too, with its picture attached (`browser/_lib/pick.ts`).
 - Pictures: `ChatImageGallery`, `ChatImageLightbox`.
 - Chrome: `FindBar`, `GoalBar`, `JumpToLatest`, `Divider`, `Shimmer`,
   `WakeWord`, `CompactionCard`, `ModelSwitchMarker` (under the first

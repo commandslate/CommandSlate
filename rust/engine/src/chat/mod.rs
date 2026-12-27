@@ -70,6 +70,10 @@ fn harness_parser(provider: &str) -> Option<ChatLineParser> {
             let mut p = antigravity::LineParser::new();
             Some(Box::new(move |l| p.parse_line(l)))
         }
+        added if crate::providers::added::shaped(added) => {
+            let mut p = antigravity::LineParser::added();
+            Some(Box::new(move |l| p.parse_line(l)))
+        }
         _ => None,
     }
 }

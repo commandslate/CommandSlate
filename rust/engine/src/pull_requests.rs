@@ -62,6 +62,8 @@ pub struct PullRequest {
     pub updated_at: Option<i64>,
     /// GitHub's review decision, in the wire's words.
     pub review: Option<&'static str>,
+    /// Whether it conflicts with its target branch; None while the host works that out.
+    pub conflicted: Option<bool>,
     pub checks: Vec<Check>,
     /// Checks on the target branch (`into`) after a merged request landed.
     pub target_checks: Vec<Check>,
@@ -100,6 +102,11 @@ impl PullRequest {
             into: text(&["baseRefName", "target_branch"]),
             updated_at: ci::time(entry, "updatedAt").or_else(|| ci::time(entry, "updated_at")),
             review,
+            conflicted: match text(&["mergeable"]).as_deref() {
+                Some("CONFLICTING") => Some(true),
+                Some("MERGEABLE") => Some(false),
+                _ => entry.get("has_conflicts").and_then(Value::as_bool),
+            },
             checks: ci::from_gh_rollup(entry.get("statusCheckRollup").unwrap_or(&Value::Null)),
             target_checks: Vec::new(),
         }
@@ -229,7 +236,8 @@ pub fn host_at(dir: &str, configured: Option<Host>) -> Option<Host> {
 
 /// The arguments that list [place]'s PRs/MRs.
 pub fn list_args(host: Host, branch: Option<&str>) -> Vec<String> {
-    const GH_FIELDS: &str = "number,title,url,state,isDraft,author,headRefName,baseRefName,updatedAt,mergedAt,reviewDecision,statusCheckRollup";
+    const GH_FIELDS: &str =
+        "number,title,url,state,isDraft,author,headRefName,baseRefName,updatedAt,mergedAt,mergeable,reviewDecision,statusCheckRollup";
     match (host, branch) {
         (Host::GitHub, Some(branch)) => {
             ci::args(&["pr", "list", "--head", branch, "--state", "all", "--limit", &BRANCH_LIMIT.to_string(), "--json", GH_FIELDS])

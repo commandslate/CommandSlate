@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { l10n } from "../l10n.ts";
 import {
   adoptBrowserPage,
+  browserChat,
   browserOwner,
   browserSizesOf,
   browserTabsOf,
@@ -16,6 +17,7 @@ import {
   clearBrowserData,
   clearBrowserPage,
   copyBrowserScreenshot,
+  endBrowserPick,
   fitBrowserPage,
   noteBrowserTab,
   setBrowserPage,
@@ -28,6 +30,7 @@ import { AgentOverlay } from "./_components/AgentOverlay.tsx";
 import { BlankPage } from "./_components/BlankPage.tsx";
 import { isThreadOwner, toUrl } from "./_lib/address.ts";
 import { frameCapFor, frameCapScript } from "./_lib/frameCap.ts";
+import { pickInto } from "./_lib/pick.ts";
 import { activeTab, type BrowserTab } from "./_lib/tabs.ts";
 import { ABORTED, onPage, type LoadFailure, type Webview } from "./_lib/webview.ts";
 import styles from "./Browser.module.scss";
@@ -161,6 +164,20 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
       return null;
     }
   };
+  // Pointing at the page for the chat, until something is picked, Escape, or the button again.
+  const chat = browserChat(owner);
+  const [picking, setPicking] = useState(false);
+  const pick = async (chatKey: string) => {
+    const id = pageId();
+    if (id === null) return;
+    if (picking) return endBrowserPick(id);
+    setPicking(true);
+    // Escape is the page's to hear, so its keys go there.
+    page.current?.focus();
+    await pickInto(chatKey, id);
+    setPicking(false);
+  };
+
   // Only the front page answers for the Browser: the one an agent drives.
   useEffect(() => {
     if (!isThreadOwner(owner) || !front) return;
@@ -214,6 +231,7 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
             : undefined
         }
         sizes={{ on: false, onToggle: () => toggleBrowserSizes(owner) }}
+        pick={chat ? { on: picking, onToggle: () => void pick(chat) } : undefined}
         onClearCookies={() => void clearBrowserData("cookies")}
         onClearCache={() => void clearBrowserData("cache")}
       />

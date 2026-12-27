@@ -11,7 +11,7 @@ working on your code and the things they work with. It brings together:
 - **Git and files**: in-app git (Source Control, History, worktrees, Ship)
   and a file explorer with a read-only viewer.
 - **More beside the chat**: the Browser (which agents can drive), issues,
-  the phone app link, and plugins.
+  and plugins.
 
 The app is the React desktop client (`client`, Electron) over
 `cs-engine` (`rust/engine`), which it talks to over the engine's wire

@@ -134,6 +134,7 @@ fn serve(data_root: &str, args: &[String]) -> i32 {
     }
     cs_engine::setup_queue::set_data_root(data_root);
     cs_engine::plugin_hooks::set_data_root(data_root);
+    cs_engine::providers::added::set_data_root(std::path::Path::new(data_root));
     if cfg!(target_os = "macos") && !cs_engine::disclaim::supported() {
         println!("[engine] no responsibility disclaim on this macOS - children bill to CommandSlate");
     }

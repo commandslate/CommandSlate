@@ -746,6 +746,22 @@ pub const CAP_HARNESS_ACCOUNTS: &str = "hacct1";
 /// and localModelAction downloads, cancels, deletes, or starts Ollama.
 pub const CAP_LOCAL_MODELS: &str = "lmod1";
 
+/// ACP agents the operator adds by their command: acpAgents lists them, and
+/// acpAgentAction adds or changes one, once it has been started and asked what
+/// it offers, or removes it. Each is then a provider like any other, with an id
+/// that begins acp-.
+pub const CAP_ACP_AGENTS: &str = "acpa1";
+
+/// searchMessages: the messages of every thread on this engine that hold what
+/// was typed.
+pub const CAP_MESSAGE_SEARCH: &str = "msrch1";
+
+/// Conversations the operator had in Claude Code or Codex outside this app:
+/// importableConversations lists the ones on this computer, and
+/// importConversation makes a thread of one. The CLI's own session is only
+/// read.
+pub const CAP_CONVERSATION_IMPORT: &str = "convi1";
+
 /// The agent CLI updater: each harness CLI checked once a day while
 /// agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a
 /// network failure), updated only when none of its chats is on a turn, and its
@@ -913,8 +929,14 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 /// of the thread (the landed card's Start next change).
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
+/// watchThreadRequests: the engine watches a thread's PRs/MRs while a window
+/// hosts its space, and wakes its agent when a check fails, someone the repo
+/// trusts comments or reviews, a conflict with the target branch starts, or a
+/// request merges or closes. The record carries it as prWatch.
+pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 146] = [
+pub const CAPABILITIES: [&str; 150] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1037,6 +1059,9 @@ pub const CAPABILITIES: [&str; 146] = [
     CAP_HARNESS_AUTH,
     CAP_HARNESS_ACCOUNTS,
     CAP_LOCAL_MODELS,
+    CAP_ACP_AGENTS,
+    CAP_MESSAGE_SEARCH,
+    CAP_CONVERSATION_IMPORT,
     CAP_CLI_UPDATES,
     CAP_OUTSIDE_AGENTS,
     CAP_OUTSIDE_ENDPOINT,
@@ -1061,6 +1086,7 @@ pub const CAPABILITIES: [&str; 146] = [
     CAP_PROMPT_WATCH,
     CAP_THREAD_SHIP,
     CAP_NAME_THREAD_BRANCH,
+    CAP_PULL_REQUEST_WATCH,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -1811,6 +1837,10 @@ pub mod request {
     /// thread.
     pub const SET_LAND_ORDER: &str = "setLandOrder";
 
+    /// Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each
+    /// piece of news starts a turn. Replies thread.
+    pub const WATCH_THREAD_REQUESTS: &str = "watchThreadRequests";
+
     /// Make an existing top-level thread a coordinator, as the operator asks
     /// (mkco1): its record gets coordinator, and a conversation already running
     /// is given the coordinator section of the briefing once, ahead of the
@@ -2178,6 +2208,38 @@ pub mod request {
     /// background, cancel stops its download or puts its failure away, delete
     /// removes it, start starts Ollama. Replies localModels.
     pub const LOCAL_MODEL_ACTION: &str = "localModelAction";
+
+    /// The newest messages, the operator's and the agents' replies, that hold
+    /// query in any thread of the engine's spaces, archived ones too (msrch1):
+    /// its words together, or each somewhere in the message, case ignored, from
+    /// three characters, forty at most and three of one thread. Read from a
+    /// copy of the text in <data>/message-search.sqlite that follows the
+    /// transcripts, so the first search of a long history can answer before it
+    /// has read them all. Replies messagesFound.
+    pub const SEARCH_MESSAGES: &str = "searchMessages";
+
+    /// The conversations held in Claude Code and Codex on the engine's computer
+    /// that can be brought into the space, newest first, five hundred at most
+    /// (convi1). Ones a program ran, this app's among them, and sub-agents' are
+    /// left out. Replies importableConversations.
+    pub const IMPORTABLE_CONVERSATIONS: &str = "importableConversations";
+
+    /// Makes a thread of a conversation importableConversations listed
+    /// (convi1), on the same provider, with its messages and steps, dated as it
+    /// was, in the space's folder it was held in if there is one. Its first
+    /// turn goes out in a fresh session briefed with the conversation; the
+    /// CLI's own session is not touched. Replies thread, as createThread does.
+    pub const IMPORT_CONVERSATION: &str = "importConversation";
+
+    /// The ACP agents the operator added (acpa1). Replies acpAgents.
+    pub const ACP_AGENTS: &str = "acpAgents";
+
+    /// Changes the ACP agents the operator added (acpa1): save starts the agent
+    /// by command, asks what it offers (up to two minutes, since its command
+    /// may download it first) and keeps it, as agentId when given, else as a
+    /// new one; remove takes agentId off. Refused with why an agent can not be
+    /// used. Replies acpAgents.
+    pub const ACP_AGENT_ACTION: &str = "acpAgentAction";
 
     /// The agent CLI updater's state for each harness (cliup1). Replies
     /// cliUpdates.
@@ -2861,6 +2923,15 @@ pub mod reply {
     /// kind with its arguments, worded by the client. No credential and no
     /// pasted code is ever in it.
     pub const HARNESS_ACCOUNTS: &str = "harnessAccounts";
+
+    /// The answer to searchMessages, newest first.
+    pub const MESSAGES_FOUND: &str = "messagesFound";
+
+    /// The answer to importableConversations.
+    pub const IMPORTABLE_CONVERSATIONS: &str = "importableConversations";
+
+    /// The answer to acpAgents and acpAgentAction.
+    pub const ACP_AGENTS: &str = "acpAgents";
 
     /// The answer to localModels and localModelAction: whether Ollama runs, is
     /// stopped or is not installed; whether Slate, the agent that runs the

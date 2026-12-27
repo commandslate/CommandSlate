@@ -1,7 +1,7 @@
 // What the renderer can ask of the main process. The renderer never opens a
 // socket: the engine connection lives in main, and this is its whole door.
 import type { Reply, Request, ThreadListRow, ThreadRecord } from "../engine/wire.ts";
-import type { BrowserActivity, BrowserControlJob, BrowserControlResult } from "./browserControl.ts";
+import type { BrowserActivity, BrowserControlJob, BrowserControlResult, BrowserPick } from "./browserControl.ts";
 import type { InstalledPlugin, PluginHostCall, PluginToolCall, PluginToolResult, WorkspaceRepo } from "./plugins.ts";
 
 /** A point on the screen, in the OS's points. */
@@ -275,12 +275,16 @@ export type MenuCommand =
   | { kind: "repoSurface"; folder: string; surface: RepoSurface };
 
 /** What the workspace window runs: a menu item, or a palette pick made in a popped thread's window. */
+/** A message of a chat, and what to find in it. */
+export type FindAt = { messageId: string; query: string };
+
 export type WorkspaceCommand =
   | MenuCommand
-  /** [workspaceDir]: a thread or bot of another space, which opens first. */
-  | { kind: "thread"; id: string; workspaceDir?: string }
+  /** [workspaceDir]: a thread or bot of another space, which opens first. [find]: the message to land on, and the words lit in it. */
+  | { kind: "thread"; id: string; workspaceDir?: string; find?: FindAt }
   | { kind: "teammate"; id: string; workspaceDir?: string }
   | { kind: "view"; view: "team" | "insights" }
+  | { kind: "importConversations" }
   | { kind: "newThread"; repos?: string[] };
 
 /** What a new terminal starts with on this machine. */
@@ -629,6 +633,10 @@ export interface Bridge {
   browserViewportFit(webContentsId: number): void;
   /** Copies what the Browser page shows to the clipboard as an image; false when there was nothing to take. */
   browserCopyScreenshot(webContentsId: number): Promise<boolean>;
+  /** Lets the operator click an element of the Browser page, or drag a box on it; null when they gave up. */
+  browserPick(webContentsId: number): Promise<BrowserPick | null>;
+  /** Ends a pick under way, which answers null. */
+  browserPickEnd(webContentsId: number): void;
   /** Clears the Browser's cookies and site storage, or its cache, for every page in it. */
   browserClearData(what: "cookies" | "cache"): Promise<void>;
   /** The overlay's state as it stands, for a Browser that mounts after the agent started. */
@@ -740,6 +748,8 @@ export const CHANNEL = {
   browserAgentStop: "cs:browser-agent-stop",
   browserViewportFit: "cs:browser-viewport-fit",
   browserCopyScreenshot: "cs:browser-copy-screenshot",
+  browserPick: "cs:browser-pick",
+  browserPickEnd: "cs:browser-pick-end",
   browserClearData: "cs:browser-clear-data",
   browserActivity: "cs:browser-activity",
   plugins: "cs:plugins",

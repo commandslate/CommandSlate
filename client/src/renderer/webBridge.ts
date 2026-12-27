@@ -269,6 +269,8 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     browserAgentStop: () => undefined,
     browserViewportFit: () => undefined,
     browserCopyScreenshot: async () => false,
+    browserPick: async () => null,
+    browserPickEnd: () => undefined,
     browserClearData: async () => undefined,
     browserActivity: () => call(CHANNEL.browserActivity),
     plugins: () => call(CHANNEL.plugins),

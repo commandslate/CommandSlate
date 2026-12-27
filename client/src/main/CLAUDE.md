@@ -111,6 +111,8 @@ Protocol.
   world for the driver's scripts.
 - `driver.ts`: one agent action, as trusted CDP input.
 - `scripts.ts`: the scripts run in the isolated world.
+- `pick.ts`: the operator pointing at the page for the chat (an element, or
+  a dragged box), with its picture. No agent action reaches it.
 - `sizes.ts`: `browser_sizes`. The window opens the Browser's Sizes canvas
   and names each frame's page; this waits for each to load and screenshots
   each one at its own CSS size (clipped with `captureBeyondViewport`, since

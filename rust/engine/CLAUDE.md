@@ -633,6 +633,17 @@ over a protocol, never through FFI.
   the CLI. The agents' `pull_requests`, `pull_request_log` and
   `pull_request_failures` (`src/mcp_server/pull_requests.rs`) read the same
   for the pane's thread, or any workspace repo by name.
+- `prw1` (`src/pr_watch.rs`, `src/server/pr_watch.rs`): `watchThreadRequests`
+  has a thread's PRs/MRs watched, off until the operator asks. The
+  automations tick looks at each watched thread every two minutes (slower
+  while its host cannot be read), never while it is on a turn, and wakes it
+  with one note: failed checks once the rest settle, a conflict, a comment or
+  review, a merge or close. News starts a turn unattended, so only authors
+  the repo trusts count (GitHub's association or an installed app, GitLab's
+  Developer role) and never the operator's own login, which the agents share;
+  their words go in quoted. What was told is in the thread's `pr-watch.json`,
+  written after the note arrives. The watch ends itself after the last
+  request does, or after 20 turns.
 - `runt1` (`src/run_tools.rs`, `src/server/runs.rs`): Run Tools across a
   workspace. `runTargets` is `cli_host::targets` for each repo's main
   checkout, then each open thread's worktrees; `runStart` starts one (or a
@@ -987,6 +998,32 @@ over a protocol, never through FFI.
   `pane-tuning.json` as `PaneTuningStore` does, refused as `threadsBusy`
   while an app window has the workspace open. A pick takes effect when the
   chat is next started, by the app or by `run1`.
+- `msrch1` (`src/message_search.rs`): `searchMessages` finds the operator's
+  words and the agents' replies across every space's threads. The text is
+  copied off the transcripts into `<data root>/message-search.sqlite`, which
+  holds nothing of its own and can be deleted: each search first brings it up
+  to date by size and time, and drops what a removed thread said. A pass past
+  400 ms goes on alone, and `left` tells the client to ask again.
+- `convi1` (`src/conversation_import.rs`): `importableConversations` lists
+  the sessions in Claude Code's and Codex's own homes, leaving out those a
+  program ran (`entrypoint` `sdk*`, Codex `exec` and this app's originator),
+  and `importConversation` makes a thread of one. The session file is only
+  read: its lines are turned into a transcript the harness's own parser
+  reads, ending in a `handoff` mark with `imported`, so the first turn goes
+  out in a fresh session with `prompts/import/replay.md`. A session is named
+  by its file's stem and looked up among the files found, never as a path.
+- `acpa1` (`src/providers/added.rs`): agents the operator adds by their
+  command, any that speaks the Agent Client Protocol and can load or resume
+  a session. Kept in `<data root>/acp-agents.json` (0600; `acpAgents` names
+  their variables and never answers the values), as ids `acp-<slug>`.
+  `acpAgentAction` starts an agent once (`antigravity_chat::look`) and keeps
+  it only once it answers, with the models and reasoning levels it offered.
+  `providers::get` finds them after `ALL`; a turn runs as Antigravity's does,
+  a process each, with `Plan.added` for what differs: options by the names
+  the agent gave them, MCP servers over stdio where it takes no HTTP, and
+  its permission requests as approval cards while the workspace asks. They
+  run threads only: teammates and quick calls stay on the built-in ones. A
+  thread on a removed agent still answers `threadTuning`, so it can be moved.
 - `lmod1` (`src/local_models.rs`): the models Ollama runs on this computer,
   which Slate uses. `localModels` answers whether Ollama runs, what is
   installed (and whether it can call tools), what suits the memory, and the

@@ -216,3 +216,31 @@ export const NarrowedToASpace: Story = {
     await expect(context.canvasElement.querySelector("[data-palette-scope]")).not.toBeNull();
   },
 };
+
+/** Messages that hold what is typed, after every other row; the engine is still reading older threads. */
+export const Messages: Story = {
+  parameters: mocked({
+    store: { status: { ...READY, capabilities: [...(READY.capabilities ?? []), "msrch1"] } },
+    bridge: {
+      ask: {
+        searchMessages: ({ query }) => ({
+          type: "messagesFound",
+          query,
+          left: 12,
+          hits: BOARD.threads!.slice(0, 2).map((thread, i) => ({
+            workspaceDir: SAMPLE_DIR,
+            threadId: thread.id,
+            messageId: `m-${i}`,
+            mine: i === 0,
+            at: 0,
+            text: "…move the bucket to Redis so every replica counts the same requests",
+            start: 10,
+            end: 16,
+            find: query,
+          })),
+        }),
+      },
+    },
+  }),
+  play: typing("bucket"),
+};

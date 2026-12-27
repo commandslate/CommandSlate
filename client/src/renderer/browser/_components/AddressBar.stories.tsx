@@ -54,6 +54,12 @@ export const LongAddress: Story = {
   args: { canGoBack: true, url: "https://docs.example.com/reference/api/v2/keys/rate-limits?section=headers&tab=retry-after&utm_source=storybook#the-retry-after-header" },
 };
 
+/** Beside a chat: something on the page can be pointed at for it. */
+export const Pick: Story = { args: { pick: { on: false, onToggle: fn() } } };
+
+/** Pointing: the button is held down until a pick or Escape. */
+export const Picking: Story = { args: { pick: { on: true, onToggle: fn() } } };
+
 /** With the Sizes switch, off: the page shows at one size. */
 export const SizesOff: Story = { args: { sizes: { on: false, onToggle: fn() } } };
 

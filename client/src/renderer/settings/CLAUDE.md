@@ -62,7 +62,8 @@ section.
   text; sync under Advanced), Local models (`LocalModelsSection`: the
   models Ollama runs for Slate: installed, downloading, suggested),
   Connections (`ConnectionsSection`: `IntegrationsSection`,
-  `GitHostsSection` and `OutsideAgentsSection` as parts; `PerComputer`
+  `AcpAgentsGroup` (acpa1: agents added by their command, checked before
+  they are kept), `GitHostsSection` and `OutsideAgentsSection` as parts; `PerComputer`
   puts the paired computer picker over it and over Local models; the agent CLI updater heads `IntegrationsSection`; `GitHostsSection`
   is a card for git (install, then name and email) and one per host CLI
   with its install and sign-in steps and Check now), Plugins (`PluginsSection`: plugins are called plugins

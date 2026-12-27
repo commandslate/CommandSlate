@@ -58,6 +58,26 @@
   }
 }
 
+/* A message: its words take the slack, and the thread it is in follows. */
+.said {
+  .label {
+    flex: 1 1 0;
+    max-width: none;
+    font-weight: 400;
+  }
+
+  .detail {
+    flex: 0 1 auto;
+    max-width: 30%;
+  }
+}
+
+.lit {
+  background: var(--cs-accent-subtle);
+  color: var(--cs-accent-text);
+  border-radius: 2px;
+}
+
 /* The space a thread or bot is in: its tile and its name, quiet, in a fixed column so the tiles line up. */
 .space {
   flex: none;

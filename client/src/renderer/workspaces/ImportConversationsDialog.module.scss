@@ -1,0 +1,93 @@
+@use "../styles/mixins" as *;
+
+.lead {
+  margin-block: calc(-1 * var(--cs-space-sm)) var(--cs-space-lg);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--cs-space-sm);
+  margin-block-end: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+
+  > input {
+    inline-size: 100%;
+  }
+}
+
+.list {
+  block-size: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-alt);
+
+  > p {
+    padding: var(--cs-space-xl);
+    text-align: center;
+  }
+}
+
+.reading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-sm);
+  padding: var(--cs-space-xl);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+/* Tick, agent, what it is, then how its import went. Rows out of sight cost no layout. */
+.row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--cs-space-md);
+  min-block-size: 48px;
+  padding-block: var(--cs-space-sm);
+  padding-inline: var(--cs-space-lg);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 48px;
+  transition: background-color var(--cs-motion-fast) ease;
+
+  & + & {
+    border-block-start: 1px solid var(--cs-border);
+  }
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.ticked,
+.ticked:hover {
+  background: var(--cs-accent-subtle);
+}
+
+.what {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  @include truncate;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-primary);
+}
+
+.facts {
+  @include truncate;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.done {
+  color: var(--cs-success-text);
+}

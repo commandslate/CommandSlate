@@ -206,6 +206,9 @@ export const CAPABILITIES = [
   "hauth1",
   "hacct1",
   "lmod1",
+  "acpa1",
+  "msrch1",
+  "convi1",
   "cliup1",
   "out1",
   "out2",
@@ -230,6 +233,7 @@ export const CAPABILITIES = [
   "prompt1",
   "ship1",
   "nbr1",
+  "prw1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -492,6 +496,103 @@ export type PreflightRepoResult = {
 };
 
 /**
+ * An ACP agent the operator added (acpa1).
+ */
+export type AcpAgent = {
+  /**
+   * Its provider id, acp- and a slug of its first name; a rename keeps it.
+   */
+  id: string;
+  name: string;
+  command: string;
+  /**
+   * The names of its environment variables. Their values stay on the engine's
+   * computer.
+   */
+  variables: string[];
+  /**
+   * Its command was found on this machine.
+   */
+  installed: boolean;
+  /**
+   * How many models it offered when it was added; 0 when it gives no choice.
+   */
+  models: number;
+};
+
+/**
+ * A message that holds what was searched for (msrch1).
+ */
+export type MessageHit = {
+  workspaceDir: string;
+  threadId: string;
+  /**
+   * Its id in the thread's chat, as readThreadChat gives it.
+   */
+  messageId: string;
+  /**
+   * The operator said it; false is an agent's reply.
+   */
+  mine: boolean;
+  /**
+   * Epoch ms.
+   */
+  at: number;
+  /**
+   * The words around the match, on one line.
+   */
+  text: string;
+  /**
+   * Where the match starts in text, in UTF-16 units.
+   */
+  start: number;
+  end: number;
+  /**
+   * What to look for in the thread to land on it: the query, or its longest
+   * word where its words are apart.
+   */
+  find: string;
+};
+
+/**
+ * A conversation held in a CLI outside this app (convi1).
+ */
+export type ImportableConversation = {
+  /**
+   * claude or codex.
+   */
+  provider: string;
+  /**
+   * What importConversation names it by.
+   */
+  session: string;
+  /**
+   * The CLI's title for it, else the start of its first message.
+   */
+  title: string;
+  /**
+   * The folder it was held in; empty when the file does not say.
+   */
+  cwd: string;
+  /**
+   * The space's folder that cwd is or is inside, which the thread would work
+   * in; absent when it is in none.
+   */
+  folder?: string;
+  /**
+   * When it was last added to, epoch ms.
+   */
+  at: number;
+  /**
+   * The newest thread already made from it.
+   */
+  imported?: {
+    workspaceDir: string;
+    threadId: string;
+  };
+};
+
+/**
  * A harness the engine knows: its CLI, its models and its reasoning levels.
  */
 export type Provider = {
@@ -687,6 +788,14 @@ export type ThreadRecord = {
     at?: string;
   };
   /**
+   * convi1: the CLI's session this thread was made from (importConversation).
+   */
+  importedFrom?: {
+    provider: string;
+    session: string;
+    at?: string;
+  };
+  /**
    * tmove1: the computer this thread was moved here from (importThread), and
    * its id there.
    */
@@ -785,6 +894,12 @@ export type ThreadRecord = {
    * suggestion (setLandOrder); absent for the order the threads were made in.
    */
   landOrder?: string[];
+  /**
+   * prw1: when the watch on its PRs/MRs was switched on; absent while it is
+   * off. The engine takes it off once every request it saw has merged or
+   * closed, or after 20 turns.
+   */
+  prWatch?: string;
   /**
    * A sub-thread's work merged into its coordinator's branch, as its last turn
    * end (or land plan) left it. state is merged (every repo's work is on the
@@ -2051,6 +2166,15 @@ export type ChatMessage = {
      * and to are then the same provider.
      */
     project?: string;
+    /**
+     * convi1: the conversation was brought in from the CLI itself
+     * (importConversation); from and to are then the same provider.
+     */
+    imported?: boolean;
+    /**
+     * convi1: the folder it was held in.
+     */
+    cwd?: string;
   };
   /**
    * readThreadChat only, on a relay message. The operator made the thread a
@@ -5709,6 +5833,21 @@ export type SetLandOrderRequest = {
 };
 
 /**
+ * Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each piece
+ * of news starts a turn. Replies thread.
+ */
+export type WatchThreadRequestsRequest = {
+  type: "watchThreadRequests";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId: string;
+  on: boolean;
+};
+
+/**
  * Make an existing top-level thread a coordinator, as the operator asks
  * (mkco1): its record gets coordinator, and a conversation already running is
  * given the coordinator section of the briefing once, ahead of the operator's
@@ -6817,6 +6956,100 @@ export type LocalModelActionRequest = {
   id?: number;
   action: "pull" | "cancel" | "delete" | "start";
   model?: string;
+};
+
+/**
+ * The newest messages, the operator's and the agents' replies, that hold query
+ * in any thread of the engine's spaces, archived ones too (msrch1): its words
+ * together, or each somewhere in the message, case ignored, from three
+ * characters, forty at most and three of one thread. Read from a copy of the
+ * text in <data>/message-search.sqlite that follows the transcripts, so the
+ * first search of a long history can answer before it has read them all.
+ * Replies messagesFound.
+ */
+export type SearchMessagesRequest = {
+  type: "searchMessages";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  query: string;
+  /**
+   * Search this space alone.
+   */
+  workspaceDir?: string;
+};
+
+/**
+ * The conversations held in Claude Code and Codex on the engine's computer that
+ * can be brought into the space, newest first, five hundred at most (convi1).
+ * Ones a program ran, this app's among them, and sub-agents' are left out.
+ * Replies importableConversations.
+ */
+export type ImportableConversationsRequest = {
+  type: "importableConversations";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+};
+
+/**
+ * Makes a thread of a conversation importableConversations listed (convi1), on
+ * the same provider, with its messages and steps, dated as it was, in the
+ * space's folder it was held in if there is one. Its first turn goes out in a
+ * fresh session briefed with the conversation; the CLI's own session is not
+ * touched. Replies thread, as createThread does.
+ */
+export type ImportConversationRequest = {
+  type: "importConversation";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  provider: string;
+  session: string;
+};
+
+/**
+ * The ACP agents the operator added (acpa1). Replies acpAgents.
+ */
+export type AcpAgentsRequest = {
+  type: "acpAgents";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+};
+
+/**
+ * Changes the ACP agents the operator added (acpa1): save starts the agent by
+ * command, asks what it offers (up to two minutes, since its command may
+ * download it first) and keeps it, as agentId when given, else as a new one;
+ * remove takes agentId off. Refused with why an agent can not be used. Replies
+ * acpAgents.
+ */
+export type AcpAgentActionRequest = {
+  type: "acpAgentAction";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  action: "save" | "remove";
+  agentId?: string;
+  name?: string;
+  /**
+   * The command line that starts it in ACP mode: spaces part the words, quotes
+   * hold them together. No shell runs it.
+   */
+  command?: string;
+  /**
+   * All its variables, by name: a string is the value, null keeps the one
+   * stored.
+   */
+  env?: Record<string, unknown>;
 };
 
 /**
@@ -8952,6 +9185,7 @@ export type Request =
   | SetThreadGroupRequest
   | PutThreadGroupsRequest
   | SetLandOrderRequest
+  | WatchThreadRequestsRequest
   | SetCoordinatorRequest
   | CloseThreadRequestRequest
   | DeleteThreadRequest
@@ -9014,6 +9248,11 @@ export type Request =
   | HarnessAccountActionRequest
   | LocalModelsRequest
   | LocalModelActionRequest
+  | SearchMessagesRequest
+  | ImportableConversationsRequest
+  | ImportConversationRequest
+  | AcpAgentsRequest
+  | AcpAgentActionRequest
   | CliUpdatesRequest
   | UpdateCliRequest
   | OutsideAgentsRequest
@@ -9445,6 +9684,52 @@ export type HarnessAccountsReply = {
    * and restarted (its idle chat was started again on the new account).
    */
   moved?: Record<string, unknown>;
+};
+
+/**
+ * The answer to searchMessages, newest first.
+ */
+export type MessagesFoundReply = {
+  type: "messagesFound";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  query: string;
+  hits: MessageHit[];
+  /**
+   * How many transcripts are still to be read; ask again while any are.
+   */
+  left: number;
+};
+
+/**
+ * The answer to importableConversations.
+ */
+export type ImportableConversationsReply = {
+  type: "importableConversations";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  conversations: ImportableConversation[];
+  /**
+   * How many older ones the list leaves out.
+   */
+  more: number;
+};
+
+/**
+ * The answer to acpAgents and acpAgentAction.
+ */
+export type AcpAgentsReply = {
+  type: "acpAgents";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  agents: AcpAgent[];
 };
 
 /**
@@ -12706,6 +12991,9 @@ export type Reply =
   | HarnessUsageReply
   | HarnessAuthReply
   | HarnessAccountsReply
+  | MessagesFoundReply
+  | ImportableConversationsReply
+  | AcpAgentsReply
   | LocalModelsReply
   | CliUpdatesReply
   | OutsideAgentsReply

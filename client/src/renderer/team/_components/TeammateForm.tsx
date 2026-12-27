@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import type { TeammateSettings } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
 import { ModelPicker } from "../../providers/ModelPicker.tsx";
-import { picked, useSpaceTuning, type TuningPick } from "../../providers/providers.ts";
+import { picked, threadsOnly, useSpaceTuning, type TuningPick } from "../../providers/providers.ts";
 import { closeTeamForm, saveTeammate, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Checkbox } from "../../ui/Checkbox.tsx";
@@ -125,7 +125,7 @@ export function TeammateForm(props: { teammate: TeammateSettings | null; role?: 
 
         <div className={styles.look}>
           <span className={styles.label}>{l10n.teamModel}</span>
-          <ModelPicker oneAgent={!everyHarness} tuning={provider ? tuning : null} onPick={pickModel} />
+          <ModelPicker barred={threadsOnly} oneAgent={!everyHarness} tuning={provider ? tuning : null} onPick={pickModel} />
         </div>
         {askedReadOnly && (
           <p className={styles.note} data-note="harness-read-only">

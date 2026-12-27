@@ -67,7 +67,7 @@ impl Env {
     /// its CLI is installed.
     pub fn live() -> Env {
         fn ready(id: &str) -> bool {
-            threads::CHAT_PROVIDERS.contains(&id) && crate::providers::get(id).is_some_and(|p| p.installed())
+            crate::providers::get(id).is_some_and(|p| p.installed())
         }
         Env {
             ready: Box::new(ready),
@@ -97,7 +97,7 @@ pub fn harness_model(wire: Option<&str>) -> (String, Option<String>) {
         return (DEFAULT_HARNESS.into(), Some(t.into()));
     };
     let (head, tail) = (&t[..cut], t[cut + 1..].trim());
-    if !threads::CHAT_PROVIDERS.contains(&head) || tail.is_empty() {
+    if crate::providers::get(head).is_none() || tail.is_empty() {
         return (DEFAULT_HARNESS.into(), Some(t.into()));
     }
     (head.into(), Some(tail.into()))
@@ -727,7 +727,7 @@ pub fn harness_options(env: &Env, workspace: Option<&Path>) -> Vec<Value> {
 /// run, else Claude.
 fn harness_rows(env: &Env, preferred: Option<&str>) -> Vec<HarnessRow> {
     let ids: Vec<&'static str> =
-        std::iter::once(DEFAULT_HARNESS).chain(threads::CHAT_PROVIDERS.iter().copied().filter(|id| *id != DEFAULT_HARNESS)).collect();
+        std::iter::once(DEFAULT_HARNESS).chain(crate::providers::every().map(|p| p.id).filter(|id| *id != DEFAULT_HARNESS)).collect();
     let usable = crate::workspace_settings::usable_agent(preferred, |id| (env.ready)(id));
     let default = usable.or_else(|| ids.iter().copied().find(|id| (env.ready)(id))).unwrap_or(DEFAULT_HARNESS);
     ids.into_iter()

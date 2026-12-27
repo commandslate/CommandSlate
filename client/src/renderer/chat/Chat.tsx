@@ -4,7 +4,7 @@
 // Each part is one small file in _components/ with its stylesheet beside
 // it; _lib/ holds the logic that is not a component. To restyle a part,
 // open its .module.scss: nothing about it is styled anywhere else.
-import { Fragment, memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import type { ChatMessage, ChatSubAgent, ChatTurnEnd, OperatorQuestion, RepoRequest as RepoAsked, RewindNotice, ThreadGoal, ToolApproval, WorkflowRun } from "../../engine/wire.ts";
 import { RewindBar } from "./_components/RewindBar.tsx";
@@ -37,6 +37,7 @@ import { ChatPluginsContext } from "./_lib/chatPlugins.ts";
 import { PendingSendsContext } from "./_lib/pendingContext.ts";
 import { pendingMessageId, withPending, type PendingSend } from "./_lib/pendingSends.ts";
 import { latestChatPluginSaves } from "./_lib/steps.ts";
+import type { FindAt } from "../../shared/bridge.ts";
 import { FindBar, type Revealed } from "./_components/FindBar.tsx";
 import type { FindHit } from "./_lib/find.ts";
 import { SubAgentDialog } from "./_components/SubAgentDialog.tsx";
@@ -143,6 +144,9 @@ export function Chat(props: {
   onLoadTo?: (id: string) => Promise<boolean>;
   /** Searches the whole chat, loaded or not; null where it cannot. */
   onFind?: (query: string) => Promise<FindHit[] | null>;
+  /** The message a search across threads landed on: find opens on it. */
+  findAt?: FindAt;
+  onFindClosed?: () => void;
   /** Sends the transcript does not show yet, each a bubble after the messages (wake1). */
   pending?: readonly PendingSend[];
   /** Retry and Edit on a Not sent bubble. */
@@ -179,6 +183,12 @@ export function Chat(props: {
     [onLoadTo],
   );
   const [finding, setFinding] = useState(false);
+  const { findAt } = props;
+  useEffect(() => {
+    if (!findAt) return;
+    setFinding(true);
+    return () => setFinding(false);
+  }, [findAt]);
   // Find searches the words put away too, so an open find shows every step.
   const chosen = useToolSteps();
   const fullWidth = useSetting("chatFullWidth");
@@ -234,13 +244,14 @@ export function Chat(props: {
       {finding && (
         // Keyed apart from the tray beside it, which is keyed by the chat too.
         <FindBarSlot
-          key={`find:${props.chatKey}`}
+          key={`find:${props.chatKey}:${findAt?.messageId ?? ""}`}
+          at={findAt}
           streamFromStore={props.streamFromStore}
           messages={propMessages}
           within={chat}
           search={props.onFind}
           reveal={reveal}
-          onClose={() => setFinding(false)}
+          onClose={() => (setFinding(false), props.onFindClosed?.())}
         />
       )}
       <ChatExtrasContext.Provider value={extras}>
@@ -379,10 +390,11 @@ const FindBarSlot = memo(function FindBarSlot(props: {
   streamFromStore?: boolean;
   messages: ChatMessage[];
   within: RefObject<HTMLDivElement | null>;
+  at?: FindAt;
   search?: (query: string) => Promise<FindHit[] | null>;
   reveal: (id: string) => Promise<Revealed | null>;
   onClose: () => void;
 }) {
   const storeMessages = useStore((s) => (props.streamFromStore ? (s.chat?.messages ?? EMPTY_MESSAGES) : EMPTY_MESSAGES));
-  return <FindBar within={props.within} messages={props.streamFromStore ? storeMessages : props.messages} search={props.search} reveal={props.reveal} onClose={props.onClose} />;
+  return <FindBar at={props.at} within={props.within} messages={props.streamFromStore ? storeMessages : props.messages} search={props.search} reveal={props.reveal} onClose={props.onClose} />;
 });

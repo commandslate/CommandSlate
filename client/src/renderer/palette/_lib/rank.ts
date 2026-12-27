@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 /** Declaration order is the tie-break when two rows rank the same, so a thread beats a command of the same name. */
-export const KINDS = ["space", "thread", "teammate", "project", "surface", "command"] as const;
+export const KINDS = ["space", "thread", "teammate", "project", "surface", "command", "message"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export type Tone = "neutral" | "needsYou" | "working";
@@ -49,6 +49,8 @@ export type Item = {
   id: string;
   kind: Kind;
   label: string;
+  /** The part of the label that matched, for a message: from and to. */
+  lit?: readonly [number, number];
   icon: ReactNode;
   /** A quieter line beside the label: a thread's repos, a project's path. */
   detail?: string;

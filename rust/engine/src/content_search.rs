@@ -72,12 +72,12 @@ pub fn search(dir: &str, files: &[String], query: &str) -> (Vec<Value>, bool) {
 
 /// Where [needle], already lowercase, starts in [line] whatever its case.
 /// Lowercasing can change a character's length, so the walk is by character.
-fn find_lowercase(line: &str, needle: &str) -> Option<usize> {
+pub fn find_lowercase(line: &str, needle: &str) -> Option<usize> {
     line.char_indices().map(|(at, _)| at).find(|at| matched_len(line, *at, needle, false) > 0)
 }
 
 /// How many bytes of [line] from [at] spell [needle]; zero when they do not.
-fn matched_len(line: &str, at: usize, needle: &str, exact: bool) -> usize {
+pub fn matched_len(line: &str, at: usize, needle: &str, exact: bool) -> usize {
     if exact {
         return if line[at..].starts_with(needle) { needle.len() } else { 0 };
     }
