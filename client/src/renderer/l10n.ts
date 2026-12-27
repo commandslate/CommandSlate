@@ -974,6 +974,8 @@ export const l10n = {
           : update.waitingOn
             ? `This needs engine ${update.to}. The update is waiting because ${update.waitingOn}. Try again once it's done, or click “Updating engine” in the bottom bar to finish it now.`
             : `The engine is updating to ${update.to}. Try again in a moment.`,
+    engineBehindSource:
+      "This copy runs from source, and its engine is older than this window. Quit CommandSlate, then stop the engine, rebuild it and start again: the commands are in README.md, under Development.",
     engineBehindThere: (computer: string) => `CommandSlate on ${computer} is older than on this computer and can't do this yet. Update it there, then try again.`,
     engineRestartNeeded: (version: string) => `Engine ${version} ready`,
     engineRestartTip: "This engine can't update in place, so it restarts once nothing is running. Click to restart it now.",

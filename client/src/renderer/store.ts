@@ -2279,6 +2279,7 @@ async function withElsewhereRefs(body: RequestBody, to: string): Promise<Request
 /** Why the engine at [environmentId] (this computer's unless given) can't do what this window asks: it is older, and may be updating now. */
 function engineBehind(environmentId = "local"): string {
   if (environmentId !== "local") return l10n.update.engineBehindThere(state.environments.find((e) => e.id === environmentId)?.name ?? l10n.environments.remoteHost);
+  if (state.status?.fromSource && !state.status.update) return l10n.update.engineBehindSource;
   return l10n.update.engineBehind(state.status?.update);
 }
 

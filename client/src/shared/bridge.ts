@@ -28,6 +28,8 @@ export type EngineStatus = {
   capabilities?: string[];
   /** An update of the engine to this app's build, under way; absent when it is on this build. */
   update?: EngineUpdate;
+  /** This app runs from source, where nothing replaces an older engine: it is rebuilt by hand. */
+  fromSource?: boolean;
 };
 
 /** The engine update under way (`main/engineUpgrade.ts`), as the bottom bar and the tray show it. */

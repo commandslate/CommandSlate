@@ -117,8 +117,19 @@ version and each file's SHA-512. The nightly is the same layout under
 
 ```bash
 cd client && npm ci
-npm run dev            # the app, with the engine built for it
+(cd ../rust/engine && cargo build --release)
+npm run dev            # the app, on the engine just built
 npm run check && npm test
+```
+
+The engine keeps running after the app quits, and neither `npm run dev` nor
+`npm start` rebuilds it. After pulling changes, quit the app, then stop the
+engine (this ends its running agents and terminals) and rebuild it, from
+`client`. On Windows the file is `cs-engine.exe`.
+
+```bash
+../rust/engine/target/release/cs-engine stop
+cd ../rust/engine && cargo build --release
 ```
 
 The engine, CommandSlateMCP (`cs-engine mcp`) included: `cd rust/engine &&
