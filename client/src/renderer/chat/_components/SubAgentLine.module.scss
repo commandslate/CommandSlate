@@ -1,0 +1,102 @@
+@use "../../styles/mixins" as *;
+
+.lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.line {
+  @include row;
+  inline-size: 100%;
+  min-block-size: 28px;
+  gap: var(--cs-space-md);
+  padding: 2px var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-text-base);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+}
+
+.icon {
+  flex: none;
+  color: var(--cs-text-tertiary);
+}
+
+/* What it was asked comes first: the words after it give way. */
+.title {
+  @include truncate;
+  flex: 0 1 auto;
+  max-inline-size: 60%;
+  color: var(--cs-text-primary);
+
+  /* The count at the end is a pointer, not news: no louder than the words after it. */
+  [data-quiet] > & {
+    color: var(--cs-text-secondary);
+  }
+}
+
+.preview {
+  @include truncate;
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.time {
+  flex: none;
+  font-size: var(--cs-text-tiny);
+  font-variant-numeric: tabular-nums;
+  color: var(--cs-text-tertiary);
+}
+
+.mark {
+  flex: none;
+  color: var(--cs-state-idle);
+
+  &[data-state="working"] {
+    color: var(--cs-state-working);
+    animation: spin 0.9s linear infinite;
+  }
+
+  &[data-state="done"] {
+    color: var(--cs-state-done);
+  }
+
+  &[data-state="error"] {
+    color: var(--cs-state-error);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark[data-state="working"] {
+    animation: none;
+  }
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  transition: transform var(--cs-motion-fast);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+}
+
+/* Indented to the title, so what opens reads as belonging to its line. */
+.opened {
+  @include inset-block;
+  margin-block: var(--cs-space-sm) var(--cs-space-md);
+  margin-inline: 26px 0;
+  padding: var(--cs-space-lg);
+}

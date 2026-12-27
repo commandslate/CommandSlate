@@ -576,6 +576,8 @@ export type State = {
   deckUnseen: Record<string, DeckNews[]>;
   /** Which run each Workflows tab shows, by thread id or `teammate:<id>`. Never saved. */
   workflowsFocus: Record<string, WorkflowsFocus>;
+  /** The sub-agent whose conversation each thread's Agents tab has open, by thread id. Never saved. */
+  subAgentOpen: Record<string, string | undefined>;
   /** What the open teammate's deck reads: its scratch folder, its own repos, then the workspace's other folders (work3). */
   teammateCheckouts: Checkout[];
   /** Each teammate's own deck width, by `<workspace dir>\n<teammate id>`; one without opens at the thread deck's. */
@@ -822,6 +824,7 @@ let state: State = {
   deckTerminals: {},
   deckUnseen: {},
   workflowsFocus: {},
+  subAgentOpen: {},
   teammateCheckouts: [],
   teammateWidths: savedTeammateWidths(),
   terminalOpen: false,
@@ -8070,6 +8073,39 @@ export async function workflowAgent(runId: string, agentId: string, owner: Workf
   } catch (e) {
     recordQuiet("chat", "Could not read a workflow agent's transcript", e);
     return null;
+  }
+}
+
+// ------------------------------------------------------------ sub-agents
+
+/** The sub-agent opened in the open thread's Agents tab; none while it lists them all. */
+export const openSubAgentOf = (s: State): string | undefined => (s.threadId ? s.subAgentOpen[s.threadId] : undefined);
+
+/** The Agents tab in front, on sub-agent [id]'s conversation or on them all: a click on a line in the chat, or on a row there. */
+export function showSubAgent(id?: string): void {
+  const { threadId } = state;
+  if (!threadId) return;
+  set({ subAgentOpen: { ...state.subAgentOpen, [threadId]: id } });
+  showSurface("agents");
+}
+
+/** From a conversation back to every sub-agent. */
+export function closeSubAgent(): void {
+  if (state.threadId) set({ subAgentOpen: { ...state.subAgentOpen, [state.threadId]: undefined } });
+}
+
+/** Whether the open thread's engine can stop one sub-agent (agst1). */
+export const canStopSubAgent = (s: State): boolean => capsOf(s, s.threadId).includes("agst1");
+
+/** Stops one sub-agent; the chat's turn and its other agents go on. */
+export async function stopSubAgent(agentId: string): Promise<void> {
+  const { workspaceDir, threadId } = state;
+  if (!workspaceDir || !threadId) return;
+  try {
+    await ask({ type: "stopSubAgent", workspaceDir, threadId, agentId }, "ok");
+    chatMoved();
+  } catch (e) {
+    reportFailure("chat", l10n.subAgentStopFailed, e);
   }
 }
 

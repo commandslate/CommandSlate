@@ -39,9 +39,10 @@ draws what it sends.
   `ThinkingStep`, `PlanChecklist`, `TodoList`, `BuildCard`, `CommandCard`,
   `TurnChanges`, `TurnStatus` (with `WorkingSpheres`, its mark while a
   turn works), `UsageFooter`, `CancelledRow`.
-- Sub-agents and workflows: `SubAgentCard`, `SubAgentGroupCard`,
-  `SubAgentHeading`, `SubAgentLogRow`, `SubAgentOutput`, `SubAgentTray`,
-  `SubAgentDialog`, `WorkflowRunCard`.
+- Sub-agents and workflows: `SubAgentLine` (one line per agent
+  where it was started, and one at the end of the chat counting those that
+  still work; a click opens its conversation in the deck's Agents tab, `sub-agents/`),
+  `SubAgentLogRow`, `SubAgentOutput`, `WorkflowRunCard`.
 - A coordinator's sub-threads: `SubThreadsCard` (one live card, pinned over
   the composer while any works, settled into the timeline after), fed by
   `_lib/subThreadGroup.tsx` and worded by `_lib/subThreads.ts`. A

@@ -2273,7 +2273,7 @@
       "description": "One Claude Code Workflow call's run (wf1): folded from the CLI's task progress, then from the run's journal.jsonl, agent transcripts and output file. Times are epoch milliseconds.",
       "properties": {
         "id": { "type": "string", "description": "The Workflow call's id." },
-        "messageId": { "type": "string", "description": "The step message the call crossed as, where its card goes." },
+        "messageId": { "type": "string", "description": "The step message the call crossed as, where its line goes." },
         "taskId": { "type": "string" },
         "runId": { "type": "string" },
         "name": { "type": "string" },

@@ -127,7 +127,7 @@ function mergeTurns(older: ChatTurnEnd[] | undefined, newer: ChatTurnEnd[] | und
 
 /**
  * Both lists of sub-agents as one, each id once: the latest copy, where it
- * first came. The tray and the Agents window key by id, and a repeated id
+ * first came. The Agents panel keys by id, and a repeated id
  * there leaks rows the way a repeated key does anywhere in React.
  */
 export function mergeAgents(older: ChatSubAgent[] | undefined, newer: ChatSubAgent[] | undefined): ChatSubAgent[] | undefined {

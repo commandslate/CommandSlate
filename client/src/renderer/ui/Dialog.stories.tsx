@@ -127,10 +127,10 @@ export const Wide: Story = {
 
 /** Nearly the whole window, switched from wide by its header button. */
 export const Full: Story = {
-  args: { title: l10n.subAgentsTitle(2), wide: true, full: true },
+  args: { title: "Sample window", wide: true, full: true },
   render: function Render(args) {
     const [full, setFull] = useState(args.full ?? false);
-    const label = full ? l10n.subAgentsExitFullScreen : l10n.subAgentsFullScreen;
+    const label = full ? "Exit full screen" : "Full screen";
     return (
       <Dialog
         {...args}
@@ -141,7 +141,7 @@ export const Full: Story = {
           </IconButton>
         }
       >
-        <DialogBody>{l10n.subAgentsNone}</DialogBody>
+        <DialogBody>{"Nothing here yet."}</DialogBody>
       </Dialog>
     );
   },
@@ -170,7 +170,7 @@ export const LongTitle: Story = {
   args: {
     title: l10n.closeThreadTitle("A sample thread whose title is long enough to need a second line in the dialog"),
     actions: (
-      <IconButton title={l10n.subAgentsFullScreen} aria-label={l10n.subAgentsFullScreen}>
+      <IconButton title="Full screen" aria-label="Full screen">
         <Expand size={14} />
       </IconButton>
     ),

@@ -2402,7 +2402,7 @@ export type WorkflowRun = {
    */
   id: string;
   /**
-   * The step message the call crossed as, where its card goes.
+   * The step message the call crossed as, where its line goes.
    */
   messageId?: string;
   taskId?: string;

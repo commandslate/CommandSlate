@@ -1,5 +1,5 @@
-// What the sub-agent card, the group card, the tray and the Agents window
-// say about an agent, read off the engine's `subAgents`.
+// What a sub-agent's line in the chat and the Agents panel say about it,
+// read off the engine's `subAgents`.
 import { createContext, useContext } from "react";
 
 import type { ChatMessage, ChatSubAgent } from "../../../engine/wire.ts";
@@ -12,8 +12,6 @@ type SubAgentStatus = ChatSubAgent["status"];
 
 /** This long without output reads as "No recent output", never as a stall. */
 const QUIET_AFTER_MS = 60_000;
-/** A settled agent stays in the tray this long. */
-const TRAY_LINGER_MS = 5000;
 
 /** Paused reads as working: its turn ended, but the job may not have. */
 export const isRunning = (status: SubAgentStatus): boolean => status === "running" || status === "paused";
@@ -79,7 +77,8 @@ export const statusOf = (agent: ChatSubAgent | undefined, step?: ChatMessage): S
 export function splitAnswer(agent: ChatSubAgent | undefined, step?: ChatMessage): { feed: ChatMessage[]; result?: string } {
   const feed = agent?.feed ?? [];
   const status = statusOf(agent, step);
-  const answer = agent?.answer ?? (step?.resultIsError ? undefined : step?.result);
+  // Its step's result stands in only for an agent the engine no longer keeps: for one in the background it is the launch's own words.
+  const answer = agent ? agent.answer : step?.resultIsError ? undefined : step?.result;
   if (isRunning(status) || !answer?.trim()) return { feed };
   const at = feed.findLastIndex((m) => m.kind === "assistant");
   if (at >= 0 && feed[at]!.text.trim() === answer.trim()) return { feed: [...feed.slice(0, at), ...feed.slice(at + 1)], result: answer };
@@ -91,20 +90,26 @@ export function tokensUsed(agent: ChatSubAgent | undefined): string | undefined 
   return agent?.tokens ? l10n.subAgentTokens(tokenCount(agent.tokens)) : undefined;
 }
 
-/** What an agent's header line says, for the card, the tray and the Agents window alike. */
-export function heading(agent: ChatSubAgent | undefined, step: ChatMessage | undefined, now: number) {
+/** Who it is and how it stands, its name first: `Explore`, `haiku`, `Working`, `5 tools`, `1m 38s`. */
+export function facts(agent: ChatSubAgent | undefined, step: ChatMessage | undefined, now: number): string[] {
   const status = statusOf(agent, step);
-  return {
-    ...naming(agent, step),
-    word: agent && isRunning(status) ? reading(agent, now) : statusWord(status),
-    state: dotState(status),
-    tools: agent?.toolCalls ?? 0,
-    tokens: tokensUsed(agent),
-    elapsed: agent && elapsed(agent, now),
-  };
+  const tools = agent?.toolCalls ?? 0;
+  return [
+    naming(agent, step).name,
+    agent?.model,
+    agent && isRunning(status) ? reading(agent, now) : statusWord(status),
+    tools > 0 ? l10n.subAgentTools(tools) : undefined,
+    tokensUsed(agent),
+    agent && elapsed(agent, now),
+  ].filter((f): f is string => Boolean(f));
 }
 
-/** Markdown as one line of plain text, for a closed card's preview. */
+/** Its line's tooltip: what it was asked, whole, over its facts. */
+export function summary(agent: ChatSubAgent | undefined, step: ChatMessage | undefined, now: number): string {
+  return [naming(agent, step).description, facts(agent, step, now).join(" · ")].filter(Boolean).join("\n");
+}
+
+/** Markdown as one line of plain text, for a line's preview. */
 export function plainText(markdown: string): string {
   return markdown
     .replace(/```[\s\S]*?```/g, " ")
@@ -129,27 +134,18 @@ export function planProgress(agent: ChatSubAgent): string | undefined {
   return `${todos.filter((t) => t.status === "completed").length}/${todos.length}`;
 }
 
-/** What the tray holds: every running agent, and each settled one for a moment after, unless closed. */
-export function trayAgents(agents: ChatSubAgent[], now: number, hidden: ReadonlySet<string>, keep?: string): ChatSubAgent[] {
-  return agents.filter(
-    (a) => isRunning(a.status) || a.id === keep || (!hidden.has(a.id) && a.endedAt !== undefined && now - a.endedAt < TRAY_LINGER_MS),
-  );
+/** The words after its name: its plan's step or last tool while it works, else how its result begins. */
+export function preview(agent: ChatSubAgent | undefined, result: string | undefined): string | undefined {
+  if (agent?.status === "paused" && agent.answer) return plainText(agent.answer);
+  if (agent && isRunning(agent.status)) return [planProgress(agent), doing(agent)].filter(Boolean).join(" · ") || l10n.subAgentWaiting;
+  // A stopped agent's result can be only what it was asked, which its line says already.
+  const words = result && plainText(result);
+  return words && words !== agent?.description ? words : undefined;
 }
 
-/** When the next settled agent leaves the tray, so it can redraw then. */
-export function nextTrayExpiry(agents: ChatSubAgent[], now: number, hidden: ReadonlySet<string>): number | undefined {
-  let next: number | undefined;
-  for (const a of agents) {
-    if (isRunning(a.status) || a.endedAt === undefined || hidden.has(a.id)) continue;
-    const at = a.endedAt + TRAY_LINGER_MS;
-    if (at > now && (next === undefined || at < next)) next = at;
-  }
-  return next;
-}
+/** The chat's agents for the lines in its timeline, and what opens the Agents panel, on one's conversation or on them all: absent where there is no panel. */
+type SubAgentsInChat = { byMessage: ReadonlyMap<string, ChatSubAgent>; open?: (id?: string) => void };
 
-/** The chat's agents for the cards in its timeline, and how one is opened in the Agents window. */
-type SubAgentsInChat = { byMessage: ReadonlyMap<string, ChatSubAgent>; open: (id?: string) => void };
-
-export const SubAgentsContext = createContext<SubAgentsInChat>({ byMessage: new Map(), open: () => {} });
+export const SubAgentsContext = createContext<SubAgentsInChat>({ byMessage: new Map() });
 
 export const useSubAgents = (): SubAgentsInChat => useContext(SubAgentsContext);

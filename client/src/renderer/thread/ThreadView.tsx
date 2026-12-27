@@ -56,6 +56,7 @@ import {
   rewindThread,
   setGoal,
   undoRewind,
+  showSubAgent,
   showWorkflowRun,
   stopThread,
   unqueue,
@@ -442,6 +443,7 @@ export function ThreadView() {
           subAgents={subAgents}
           workflowRuns={workflowRuns}
           onOpenWorkflowRun={showWorkflowRun}
+          onOpenSubAgent={showSubAgent}
           changes={listed?.turns}
           rewind={canRewind ? rewindActions : undefined}
           rewound={rewind}

@@ -40,8 +40,6 @@ import { latestChatPluginSaves } from "./_lib/steps.ts";
 import type { FindAt } from "../../shared/bridge.ts";
 import { FindBar, type Revealed } from "./_components/FindBar.tsx";
 import type { FindHit } from "./_lib/find.ts";
-import { SubAgentDialog } from "./_components/SubAgentDialog.tsx";
-import { SubAgentTray } from "./_components/SubAgentTray.tsx";
 import { BackgroundWorkStrip } from "./_components/BackgroundWorkStrip.tsx";
 import { Timeline, type TimelineHandle } from "./_components/Timeline.tsx";
 import { ChatExtrasContext, NO_EXTRAS, type ChatExtras } from "./_lib/chatExtras.ts";
@@ -118,12 +116,14 @@ export function Chat(props: {
   turnCount?: number;
   /** Output tokens the running turn has streamed. */
   turnOutputTokens?: number;
-  /** The sub-agents the chat started, for their cards, the tray and the Agents window. */
+  /** The sub-agents the chat started, for their lines. */
   subAgents?: ChatSubAgent[];
   /** The Claude Code workflow runs the chat launched, for their cards. */
   workflowRuns?: WorkflowRun[];
   /** Shows a run in the deck's Workflows tab, from its card. */
   onOpenWorkflowRun?: (runId: string) => void;
+  /** Opens a sub-agent's conversation beside the chat, or the list of them all; without it a sub-agent's line opens in place. */
+  onOpenSubAgent?: (id?: string) => void;
   /** The finished turns that changed files: a thread's own chat has them. */
   changes?: Turn[];
   /** A teammate's chat, which shows every step whatever Settings says. */
@@ -193,15 +193,12 @@ export function Chat(props: {
   const chosen = useToolSteps();
   const fullWidth = useSetting("chatFullWidth");
   const steps = props.teammate || finding ? "expanded" : chosen;
-  // The Agents window, and the agent it opens on; `null` while it is shut.
-  const [agentsWindow, setAgentsWindow] = useState<{ id?: string } | null>(null);
-  const subAgents = props.subAgents ?? [];
   const inChat = useMemo(
     () => ({
       byMessage: new Map((props.subAgents ?? []).flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))),
-      open: (id?: string) => setAgentsWindow({ id }),
+      open: props.onOpenSubAgent,
     }),
-    [props.subAgents],
+    [props.subAgents, props.onOpenSubAgent],
   );
   const { rewind, working, onStop } = props;
   const rewinding = useMemo(() => (rewind ? { ...rewind, working, stop: onStop } : null), [rewind, working, onStop]);
@@ -242,7 +239,7 @@ export function Chat(props: {
   return (
     <div className={styles.chat} data-part="chat" data-full-width={fullWidth || undefined} ref={chat} onKeyDown={onKeyDown}>
       {finding && (
-        // Keyed apart from the tray beside it, which is keyed by the chat too.
+        // Keyed apart from what is beside it, keyed by the chat too.
         <FindBarSlot
           key={`find:${props.chatKey}:${findAt?.messageId ?? ""}`}
           at={findAt}
@@ -285,14 +282,12 @@ export function Chat(props: {
       </RewindContext.Provider>
       </ChatExtrasContext.Provider>
       {/* Every key here is namespaced, and a caller's node (proposal,
-          needs) sits in its own keyed Fragment: a sibling sharing a key with the
-          tray made React leak a copy of the tray on every redraw. */}
-      <SubAgentTray key={`tray:${props.chatKey}`} agents={subAgents} onOpenAll={inChat.open} />
+          needs) sits in its own keyed Fragment: siblings sharing a key make React
+          leak a copy of one on every redraw. */}
       {props.subThreads?.pinned && <Fragment key={`sub-threads:${props.chatKey}`}>{props.subThreads.node}</Fragment>}
       <ChatExtrasContext.Provider value={extras}>
         <BackgroundWorkStrip key={`background-work:${props.chatKey}`} />
       </ChatExtrasContext.Provider>
-      {agentsWindow && <SubAgentDialog agents={subAgents} initialId={agentsWindow.id} onClose={() => setAgentsWindow(null)} />}
       <UsageFooter turns={props.turns} turnCount={props.turnCount} />
       {props.onUndoRewind && props.onDismissRewind && <RewindBar notice={props.rewound} onUndo={props.onUndoRewind} onDismiss={props.onDismissRewind} />}
       {props.onAnswer && <Approval waiting={props.approvals ?? []} onAnswer={props.onAnswer} dialog={props.approvalDialog} />}
