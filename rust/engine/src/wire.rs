@@ -486,6 +486,14 @@ pub const CAP_TEAMMATE_AUTOMATIONS: &str = "tauto1";
 /// runs a data folder's automations.
 pub const CAP_AUTOMATIONS_UNATTENDED: &str = "tauto2";
 
+/// An automation may start on an incoming HTTP POST (when: {on: "webhook"}).
+/// The engine listens on 127.0.0.1 alone, and only while such an automation
+/// with a secret could run. teammateWebhook reads its address, state and
+/// delivery log, and replaceWebhookSecret makes its secret, told that once. A
+/// delivery is a run on the teammate's Home; its body is given to the agent as
+/// data.
+pub const CAP_WEBHOOKS: &str = "thook1";
+
 /// Mods start teammate turns: teammateTrigger asks for one from a mod that
 /// lists bot.trigger in contributes.hooks, run only when the mod is in the
 /// teammate's triggerSources (a matching bot.trigger automation's prompt leads
@@ -968,7 +976,7 @@ pub const CAP_THREAD_SHELF: &str = "shelf1";
 pub const CAP_FILE_EDIT: &str = "fedit1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 155] = [
+pub const CAPABILITIES: [&str; 156] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1050,6 +1058,7 @@ pub const CAPABILITIES: [&str; 155] = [
     CAP_TEAMMATE_MEMORY,
     CAP_TEAMMATE_AUTOMATIONS,
     CAP_AUTOMATIONS_UNATTENDED,
+    CAP_WEBHOOKS,
     CAP_TEAMMATE_TRIGGERS,
     CAP_SIDE_QUESTION,
     CAP_SIDE_CHATS,
@@ -2720,6 +2729,16 @@ pub mod request {
     /// What a teammate's Home shows (tauto1). Replies teammateHome.
     pub const TEAMMATE_HOME: &str = "teammateHome";
 
+    /// A webhook automation's address, state and last deliveries (thook1).
+    /// Refused as badRequest for an automation of another kind. Replies
+    /// teammateWebhook.
+    pub const TEAMMATE_WEBHOOK: &str = "teammateWebhook";
+
+    /// Give a webhook automation a new secret, its first or in place of the one
+    /// it had, which stops working at once (thook1). Replies teammateWebhook
+    /// with the secret, which is never told again.
+    pub const REPLACE_WEBHOOK_SECRET: &str = "replaceWebhookSecret";
+
     /// Pause or resume one of a teammate's automations (tauto1). A resumed
     /// schedule starts from now: what it missed while paused does not run.
     /// Replies teammateHome.
@@ -3355,6 +3374,9 @@ pub mod reply {
     /// lastRun), its runs and refused triggers newest first, and the threads it
     /// started.
     pub const TEAMMATE_HOME: &str = "teammateHome";
+
+    /// The answer to teammateWebhook and replaceWebhookSecret (thook1).
+    pub const TEAMMATE_WEBHOOK: &str = "teammateWebhook";
 
     /// The answer to teammateTrigger: started (with the run's id) or refused
     /// (kept on the teammate's Home).

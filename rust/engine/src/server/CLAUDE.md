@@ -20,6 +20,7 @@ across an `await`.
 - `turn_queue.rs`: queued turns (queue2).
 - `automations.rs`: the tick that starts teammates' automations, window or not, and settles their runs.
 - `pr_review.rs`: reading, drafting and submitting the operator's review of a pull request (prr1).
+- `webhooks.rs`: the webhook listener and what a delivery queues (thook1).
 - `pr_watch.rs`: when a watched thread's pull requests are looked at, and waking it (prw1).
 - `news.rs`: agent news for client notifications (news1).
 

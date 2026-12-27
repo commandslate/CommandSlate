@@ -165,6 +165,7 @@ export const CAPABILITIES = [
   "tmem1",
   "tauto1",
   "tauto2",
+  "thook1",
   "ttrig1",
   "btw1",
   "side1",
@@ -3688,9 +3689,9 @@ export type TeammateSettings = {
  * A turn a teammate takes on its own (tauto1). when is {every:
  * hourly|daily|weekdays|weekly, at: "HH:MM" (":MM" for hourly), day:
  * "mon"…"sun" for weekly}, {cron: five fields, local time}, or {on:
- * thread.finished|thread.blocked|check.failed|file.changed|bot.trigger} with
- * thread (one thread id) for the thread events, path (absolute, else under the
- * teammate's first folder) for file.changed and source for bot.trigger.
+ * thread.finished|thread.blocked|check.failed|file.changed|bot.trigger|webhook}
+ * with thread (one thread id) for the thread events, path (absolute, else under
+ * the teammate's first folder) for file.changed and source for bot.trigger.
  */
 export type Automation = {
   /**
@@ -3742,6 +3743,26 @@ export type AutomationRun = {
    * Slots missed besides this one, which did not run.
    */
   skipped?: number;
+};
+
+/**
+ * One line of a webhook's log, newest first (the last 20): waiting for the
+ * teammate, started, dropped (the automation was paused or changed first),
+ * duplicate (its delivery id was seen), badSecret, tooMany (over 30 a minute)
+ * or full (20 were waiting). Never the secret or the body.
+ */
+export type WebhookDelivery = {
+  id?: string;
+  atMs: number;
+  outcome: "waiting" | "started" | "dropped" | "duplicate" | "badSecret" | "tooMany" | "full";
+  /**
+   * The sender's name for what happened, e.g. GitHub's push.
+   */
+  event?: string;
+  /**
+   * How many of the same refusal in a row; absent for one.
+   */
+  times?: number;
 };
 
 /**
@@ -8843,6 +8864,37 @@ export type TeammateHomeRequest = {
 };
 
 /**
+ * A webhook automation's address, state and last deliveries (thook1). Refused
+ * as badRequest for an automation of another kind. Replies teammateWebhook.
+ */
+export type TeammateWebhookRequest = {
+  type: "teammateWebhook";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  teammateId: string;
+  automationId: string;
+};
+
+/**
+ * Give a webhook automation a new secret, its first or in place of the one it
+ * had, which stops working at once (thook1). Replies teammateWebhook with the
+ * secret, which is never told again.
+ */
+export type ReplaceWebhookSecretRequest = {
+  type: "replaceWebhookSecret";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  teammateId: string;
+  automationId: string;
+};
+
+/**
  * Pause or resume one of a teammate's automations (tauto1). A resumed schedule
  * starts from now: what it missed while paused does not run. Replies
  * teammateHome.
@@ -9768,6 +9820,8 @@ export type Request =
   | TeammateMemoryRequest
   | SaveTeammateMemoryRequest
   | TeammateHomeRequest
+  | TeammateWebhookRequest
+  | ReplaceWebhookSecretRequest
   | SetTeammateAutomationRequest
   | RunTeammateAutomationRequest
   | TeammateTriggerRequest
@@ -11773,6 +11827,32 @@ export type TeammateHomeReply = {
 };
 
 /**
+ * The answer to teammateWebhook and replaceWebhookSecret (thook1).
+ */
+export type TeammateWebhookReply = {
+  type: "teammateWebhook";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  automationId: string;
+  /**
+   * Where to POST, on this computer; absent without a secret.
+   */
+  address?: string;
+  /**
+   * off: its workspace is not one automations run in now, or another engine
+   * runs them. portTaken: another program has its port.
+   */
+  state: "listening" | "off" | "paused" | "noSecret" | "portTaken";
+  /**
+   * replaceWebhookSecret only, this once.
+   */
+  secret?: string;
+  deliveries: WebhookDelivery[];
+};
+
+/**
  * The answer to teammateTrigger: started (with the run's id) or refused (kept
  * on the teammate's Home).
  */
@@ -13611,6 +13691,7 @@ export type Reply =
   | TeammateRecordReply
   | TeammateMemoryReply
   | TeammateHomeReply
+  | TeammateWebhookReply
   | TeammateTriggeredReply
   | ThreadBranchesReply
   | ThreadBranchNamedReply

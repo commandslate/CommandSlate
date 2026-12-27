@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 use super::*;
 use crate::async_client::AsyncClient;
 use crate::mod_events;
-use crate::team_automations::{self as auto, Fire, HomeState, Look, SeenThread};
+use crate::team_automations::{self as auto, now_ms, Fire, HomeState, Look, SeenThread};
 
 const TICK: Duration = Duration::from_secs(30);
 
@@ -48,10 +48,6 @@ pub(super) struct DueRun {
     ws: PathBuf,
     teammate: String,
     pub(super) fire: Fire,
-}
-
-fn now_ms() -> i64 {
-    chrono::Utc::now().timestamp_millis()
 }
 
 fn mtime_ms(path: &str) -> Option<i64> {
@@ -112,14 +108,18 @@ impl Engine {
         let eng = self.clone();
         tokio::spawn(async move {
             let mut done = eng.done.subscribe();
+            eng.sync_webhooks().await;
             loop {
                 tokio::select! {
                     _ = tokio::time::sleep(TICK) => {}
+                    // A webhook came in, or an automation changed.
+                    _ = eng.automations_wake.notified() => {}
                     _ = done.changed() => {}
                 }
                 if *done.borrow() {
                     break;
                 }
+                eng.sync_webhooks().await;
                 eng.automations_tick().await;
             }
         });
@@ -295,8 +295,15 @@ impl Engine {
                         log(format!("automations of {id}: {why}"));
                     }
                 }
+                let (hook, dropped) = state.next_hook(&list);
+                if !dropped.is_empty() {
+                    let kept = auto::update(&ws, id, |s| dropped.iter().filter(|h| s.settle_hook(h, "dropped")).count());
+                    if let Err(why) = kept {
+                        log(format!("webhooks of {id}: {why}"));
+                    }
+                }
                 // One a tick: the next waits until this one's turn is over.
-                if let Some(fire) = fires.into_iter().next() {
+                if let Some(fire) = fires.into_iter().next().or(hook) {
                     if self.mate_free(&ws, id) && !HomeState::read(&ws, id).is_running(None) {
                         out.push(DueRun { given: given.clone(), ws: ws.clone(), teammate: id.to_string(), fire });
                     }
@@ -435,6 +442,7 @@ impl Engine {
                 "setTeammateAutomation" => {
                     let paused = paused.ok_or((ERROR_BAD_REQUEST, "paused is missing".to_string()))?;
                     auto::set_paused(&w, &t, &a, paused).map_err(|e| (ERROR_BAD_REQUEST, e))?;
+                    eng.automations_wake.notify_one();
                     Ok(None)
                 }
                 "runTeammateAutomation" => {
@@ -454,6 +462,7 @@ impl Engine {
                         slot_ms: None,
                         late: false,
                         skipped: 0,
+                        hook: None,
                         progress,
                     }))
                 }
@@ -533,10 +542,10 @@ impl Engine {
         if fire.skipped > 0 {
             entry["skipped"] = json!(fire.skipped);
         }
-        let (aid, progress, who, dir) = (a.id.clone(), fire.progress.clone(), teammate.clone(), ws.clone());
+        let (aid, progress, who, dir, hook) = (a.id.clone(), fire.progress.clone(), teammate.clone(), ws.clone(), fire.hook.clone());
         let claimed = tokio::task::spawn_blocking(move || {
             auto::update(&dir, &who, |s| {
-                if s.is_running(Some(&aid)) {
+                if s.is_running(Some(&aid)) || hook.is_some_and(|h| !s.settle_hook(&h, "started")) {
                     return false;
                 }
                 s.push_run(entry);

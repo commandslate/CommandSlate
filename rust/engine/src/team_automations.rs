@@ -4,8 +4,8 @@
 //! prompt its turn carries, and `when` it runs - a schedule (`every` hourly,
 //! daily, weekdays or weekly at a local time, or a five-field `cron`) or a
 //! local event (`on`: a thread it started finishing or blocking, a failed
-//! check on one, a file changing, or a mod's `bot.trigger`). `paused` holds
-//! one. What has run is kept in `team/<id>/home.json` ([HomeState]): the
+//! check on one, a file changing, a mod's `bot.trigger`, or a `webhook`,
+//! `crate::webhooks`). `paused` holds one. What has run is kept in `team/<id>/home.json` ([HomeState]): the
 //! schedule's last slot, each run and its result, and the triggers refused
 //! by who-can-ask. Only the engine writes it.
 //!
@@ -26,12 +26,18 @@ use serde_json::{json, Map, Value};
 use crate::team::{scope_of, HOME_STATE};
 
 /// The events an automation can wait on.
-pub const EVENTS: [&str; 5] = ["thread.finished", "thread.blocked", "check.failed", "file.changed", "bot.trigger"];
+pub const EVENTS: [&str; 6] = ["thread.finished", "thread.blocked", "check.failed", "file.changed", "bot.trigger", crate::webhooks::EVENT];
 
 /// The most runs and refusals a Home keeps.
 const KEPT_RUNS: usize = 50;
 const KEPT_REFUSED: usize = 30;
 const KEPT_ASKS: usize = 10;
+
+/// Webhook deliveries: how many wait for a teammate at once, and per
+/// automation the log and the delivery ids remembered.
+const WAITING_HOOKS: usize = 20;
+const KEPT_DELIVERIES: usize = 20;
+const KEPT_SEEN: usize = 500;
 
 /// A run started this long after its slot is a catch-up.
 pub const LATE_MS: i64 = 3 * 60_000;
@@ -192,6 +198,10 @@ impl Automation {
     /// mod's trigger comes from the app, so nothing is waited for without it.
     pub fn waits(&self) -> bool {
         !self.paused && !matches!(&self.when, When::Event { on, .. } if on == "bot.trigger")
+    }
+
+    pub fn is_webhook(&self) -> bool {
+        matches!(&self.when, When::Event { on, .. } if on == crate::webhooks::EVENT)
     }
 }
 
@@ -411,6 +421,8 @@ pub struct Fire {
     pub slot_ms: Option<i64>,
     pub late: bool,
     pub skipped: usize,
+    /// The webhook delivery it answers, taken off the queue as it starts.
+    pub hook: Option<String>,
     /// Its progress once it has run.
     pub progress: Map<String, Value>,
 }
@@ -464,6 +476,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                         slot_ms: Some(d.slot_ms),
                         late: d.late,
                         skipped: d.skipped,
+                        hook: None,
                         progress,
                     });
                 }
@@ -497,6 +510,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                     slot_ms: None,
                     late: false,
                     skipped: 0,
+                    hook: None,
                     progress,
                 });
             }
@@ -541,6 +555,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                     slot_ms: None,
                     late: false,
                     skipped: 0,
+                    hook: None,
                     progress,
                 });
             }
@@ -563,10 +578,11 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                     slot_ms: None,
                     late: false,
                     skipped: 0,
+                    hook: None,
                     progress,
                 });
             }
-            // A mod's trigger arrives from outside the tick.
+            // A mod's trigger and a webhook arrive from outside the tick.
             When::Event { .. } => {
                 if fresh {
                     quiet.push((a.id.clone(), progress));
@@ -751,6 +767,9 @@ impl HomeState {
         if let Some(all) = self.0.get_mut("automations").and_then(Value::as_object_mut) {
             all.retain(|id, _| ids.contains(&id.as_str()));
         }
+        if let Some(all) = self.0.get_mut("webhooks").and_then(Value::as_object_mut) {
+            all.retain(|id, _| ids.contains(&id.as_str()));
+        }
     }
 
     fn push(&mut self, key: &str, entry: Value, kept: usize) {
@@ -815,6 +834,129 @@ impl HomeState {
         self.0.insert("asks".into(), Value::Array(list));
         Some(first)
     }
+
+    // Webhook deliveries (thook1): `hooks` is the queue, oldest first, and
+    // `webhooks` each automation's log and the delivery ids it has seen.
+
+    fn webhook(&mut self, automation: &str) -> Option<&mut Map<String, Value>> {
+        let all = self.0.entry("webhooks").or_insert_with(|| json!({})).as_object_mut()?;
+        all.entry(automation).or_insert_with(|| json!({})).as_object_mut()
+    }
+
+    /// Keeps [entry] at the top of [automation]'s log. The same refusal again
+    /// is counted on the last line, so nobody can push the rest out with it.
+    pub fn note_delivery(&mut self, automation: &str, entry: Map<String, Value>) {
+        let Some(hook) = self.webhook(automation) else { return };
+        let mut log = hook.get("log").and_then(Value::as_array).cloned().unwrap_or_default();
+        let outcome = entry.get("outcome").and_then(Value::as_str).unwrap_or_default().to_string();
+        let refusal = !matches!(outcome.as_str(), "waiting" | "started" | "dropped");
+        match log.first_mut().and_then(Value::as_object_mut).filter(|top| refusal && top.get("outcome") == entry.get("outcome")) {
+            Some(top) => {
+                let times = top.get("times").and_then(Value::as_u64).unwrap_or(1);
+                top.extend(entry);
+                top.insert("times".into(), json!(times + 1));
+            }
+            None => log.insert(0, Value::Object(entry)),
+        }
+        log.truncate(KEPT_DELIVERIES);
+        hook.insert("log".into(), Value::Array(log));
+    }
+
+    pub fn deliveries(&self, automation: &str) -> Vec<Value> {
+        let log = self.0.get("webhooks").and_then(|w| w.get(automation)).and_then(|w| w.get("log"));
+        log.and_then(Value::as_array).cloned().unwrap_or_default()
+    }
+
+    /// Queues [hook] unless its delivery id was seen before or too many wait.
+    /// The id is kept with the queue, in one write, so neither is lost alone.
+    pub fn queue_hook(&mut self, hook: Hook) -> Taken {
+        use sha2::Digest;
+        let entry = |outcome| crate::webhooks::log_entry(outcome, hook.event.as_deref(), hook.at_ms);
+        let seen_as = hook.delivery.map(|id| {
+            let sum = sha2::Sha256::digest(id.as_bytes());
+            json!(sum.iter().take(12).map(|b| format!("{b:02x}")).collect::<String>())
+        });
+        let mut seen = self.webhook(hook.automation).and_then(|w| w.get("seen")).and_then(Value::as_array).cloned().unwrap_or_default();
+        if seen_as.as_ref().is_some_and(|id| seen.contains(id)) {
+            self.note_delivery(hook.automation, entry("duplicate"));
+            return Taken::Duplicate;
+        }
+        let mut waiting = self.list("hooks");
+        if waiting.len() >= WAITING_HOOKS {
+            self.note_delivery(hook.automation, entry("full"));
+            return Taken::Full;
+        }
+        let id = fresh_id("hook");
+        waiting.push(json!({"id": id, "automationId": hook.automation, "event": hook.event, "body": hook.body, "atMs": hook.at_ms}));
+        self.0.insert("hooks".into(), Value::Array(waiting));
+        if let (Some(id), Some(webhook)) = (seen_as, self.webhook(hook.automation)) {
+            seen.push(id);
+            let over = seen.len().saturating_sub(KEPT_SEEN);
+            seen.drain(..over);
+            webhook.insert("seen".into(), Value::Array(seen));
+        }
+        let mut entry = entry("waiting");
+        entry.insert("id".into(), json!(id));
+        self.note_delivery(hook.automation, entry);
+        Taken::Queued
+    }
+
+    /// Takes delivery [id] off the queue, its log line now [outcome]; false when it is not there.
+    pub fn settle_hook(&mut self, id: &str, outcome: &str) -> bool {
+        let mut waiting = self.list("hooks");
+        let Some(at) = waiting.iter().position(|h| h.get("id").and_then(Value::as_str) == Some(id)) else { return false };
+        let hook = waiting.remove(at);
+        self.0.insert("hooks".into(), Value::Array(waiting));
+        let automation = hook.get("automationId").and_then(Value::as_str).unwrap_or_default();
+        let log = self.webhook(automation).and_then(|w| w.get_mut("log")).and_then(Value::as_array_mut);
+        if let Some(line) = log.and_then(|l| l.iter_mut().find(|l| l.get("id").and_then(Value::as_str) == Some(id))) {
+            line["outcome"] = json!(outcome);
+        }
+        true
+    }
+
+    /// The run the oldest delivery starts, and the deliveries whose automation
+    /// is paused, changed or gone, which start nothing.
+    pub fn next_hook(&self, automations: &[Automation]) -> (Option<Fire>, Vec<String>) {
+        let mut dropped = Vec::new();
+        for hook in self.list("hooks") {
+            let said = |k: &str| hook.get(k).and_then(Value::as_str);
+            let Some(id) = said("id") else { continue };
+            let Some(a) = automations.iter().find(|a| Some(a.id.as_str()) == said("automationId") && a.is_webhook() && !a.paused) else {
+                dropped.push(id.to_string());
+                continue;
+            };
+            let fire = Fire {
+                automation: a.clone(),
+                trigger: crate::webhooks::EVENT.into(),
+                detail: crate::webhooks::detail(said("event"), said("body").unwrap_or_default()),
+                slot_ms: None,
+                late: false,
+                skipped: 0,
+                hook: Some(id.to_string()),
+                progress: self.progress(&a.id),
+            };
+            return (Some(fire), dropped);
+        }
+        (None, dropped)
+    }
+}
+
+/// A delivery that proved its secret, to be queued.
+pub struct Hook<'a> {
+    pub automation: &'a str,
+    pub event: Option<String>,
+    pub body: &'a str,
+    /// The sender's name for it, where it gives one.
+    pub delivery: Option<&'a str>,
+    pub at_ms: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Taken {
+    Queued,
+    Duplicate,
+    Full,
 }
 
 /// `triggerSources` checked: mod ids, trimmed, each once.
@@ -868,7 +1010,11 @@ pub fn trigger_fire(record: &Map<String, Value>, state: &HomeState, source: &str
     let progress = state.progress(&automation.id);
     let trigger = if event.is_empty() { format!("bot.trigger: {source}") } else { format!("bot.trigger: {source} {event}") };
     let detail: String = text.chars().take(TRIGGER_TEXT_CHARS).collect();
-    Fire { automation, trigger, detail, slot_ms: None, late: false, skipped: 0, progress }
+    Fire { automation, trigger, detail, slot_ms: None, late: false, skipped: 0, hook: None, progress }
+}
+
+pub fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
 }
 
 /// A fresh id for a run or refusal.

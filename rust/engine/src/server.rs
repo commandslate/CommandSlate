@@ -74,6 +74,7 @@ mod threads_home;
 mod tunnels;
 mod turn_queue;
 mod upgrade;
+mod webhooks;
 mod worktree_clean;
 pub use upgrade::{handoff_format_line, handoff_formats_line, HANDOFF_FORMAT};
 #[cfg(test)]
@@ -296,6 +297,9 @@ pub struct Engine {
     outside_gate: outside_endpoint::StartGate,
     /// Held while this engine runs the data root's automations (`automations`).
     automations_lock: Mutex<Option<std::fs::File>>,
+    /// Asks for an automations tick now.
+    automations_wake: tokio::sync::Notify,
+    webhooks: tokio::sync::Mutex<webhooks::Listening>,
     /// Lands under way or settled this session, by id (`thread land`).
     lands: Mutex<HashMap<String, lands::Land>>,
     /// ship1: by thread id, whether the turn its chat is answering came from
@@ -1023,6 +1027,8 @@ impl Engine {
             outside: Mutex::new(outside_endpoint::OutsideHost::default()),
             outside_gate: outside_endpoint::StartGate::new(()),
             automations_lock: Mutex::default(),
+            automations_wake: tokio::sync::Notify::new(),
+            webhooks: tokio::sync::Mutex::default(),
             lands: Mutex::new(HashMap::new()),
             operator_turns: Mutex::new(HashMap::new()),
             state: Mutex::new(State::default()),
@@ -1988,6 +1994,8 @@ impl Engine {
             | "stopTeammate"
             | "clearTeammateChat"
             | "teammateHome"
+            | "teammateWebhook"
+            | "replaceWebhookSecret"
             | "setTeammateAutomation"
             | "runTeammateAutomation"
             | "teammateTrigger"
@@ -2569,6 +2577,7 @@ impl Engine {
             "teammateHome" | "setTeammateAutomation" | "runTeammateAutomation" | "teammateTrigger" | "answerRefusedTrigger" => {
                 self.home_request(cid, kind, m, rid).await
             }
+            "teammateWebhook" | "replaceWebhookSecret" => self.webhook_request(cid, kind, m, rid).await,
             _ => {}
         }
     }

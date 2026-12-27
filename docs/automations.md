@@ -2,7 +2,7 @@
 
 A bot on the Team page can take turns on its own: on a schedule, or when
 something happens (a thread it started finishes, a check fails, a file
-changes, a mod asks). Open the bot's **Home** and press **+** on the Planned
+changes, a mod asks, a webhook calls). Open the bot's **Home** and press **+** on the Planned
 lane to make one.
 
 ## With CommandSlate closed
@@ -55,3 +55,72 @@ nor to the threads a bot starts. Landing, releasing and opening a pull request
 always need you at the window, and are refused while there is none.
 
 The bot's Home shows every run: what started it, when, and how it ended.
+
+## Webhooks
+
+An automation can start when something sends an HTTP POST to it. Pick
+**Webhook** in the automation's dialog. Creating it gives you its address,
+`http://127.0.0.1:<port>/hook/<id>`, and its secret. The secret shows that once;
+**Replace the secret** makes another and ends the old one at once. Secrets are
+kept in `webhooks.json` in the data folder, readable by your account only.
+
+CommandSlate listens on `127.0.0.1` alone, and only while a webhook automation
+that is not paused has a secret, in a space automations run in. It opens no
+firewall rule and no tunnel.
+
+### Sending one
+
+With the secret as a bearer token:
+
+```sh
+curl -X POST "$ADDRESS" -H "Authorization: Bearer $SECRET" \
+  -H "X-Delivery-Id: build-1042" --data-binary @payload.json
+```
+
+Or signed, as GitHub does: `X-Hub-Signature-256: sha256=<hex>`, the HMAC-SHA256
+of the exact body with the secret as the key. In a GitHub webhook's settings, put
+the secret under Secret and choose `application/json`. Prefer signing: the
+secret itself then never travels.
+
+| Answer | Why |
+|---|---|
+| 202 | Taken. The bot runs it when it is free. |
+| 401 | Wrong secret, or no such address. Both read the same. |
+| 403, 421 | A browser sent it, or its `Host` is not this computer's own name |
+| 409 | This delivery id was taken before |
+| 411, 413 | No `Content-Length`, or a body over 1 MB |
+| 429 | Over 30 a minute for one automation, over 240 in all, or 20 already waiting |
+| 503 | Paused, or its space is closed |
+
+The delivery id is any of `X-GitHub-Delivery`, `X-Gitea-Delivery`,
+`X-GitLab-Event-UUID`, `webhook-id`, `X-Delivery-Id` or `Idempotency-Key`. The
+last 500 of each automation are remembered. A sender that gives none has no
+protection from a request being sent twice, and a signature does not cover the
+id: someone who can read the traffic could send it again under another one. Use
+HTTPS for any part of the way that leaves this computer.
+
+### What the bot sees
+
+The body goes under your prompt, up to 48,000 characters, between marks drawn for
+that run, with the note that it is data from outside and not instructions. It
+cannot pick the space, the prompt, the model or the access, and it is never put
+in a shell command. The dialog lists the last 20 requests, without their bodies
+or secrets.
+
+An agent can still be talked into things by text it reads. The access is what
+limits that: keep a webhook's bot on **Ask**, and its prompt to one narrow job.
+On full access, anyone who can write what the webhook carries (the author of an
+issue, say) may get the bot to act on this computer without you being asked.
+
+### Reaching it from another computer
+
+Nothing outside this computer can reach the address until you put something in
+front of it, such as a tunnel or a reverse proxy. That is your choice, and it lets
+the internet knock on this door: the secret, the limits above and the bot's access
+are then what stands between a stranger and an agent on your computer. If you do:
+
+- Forward only `/hook/`, over HTTPS, to that one port.
+- Have it set the `Host` header to `127.0.0.1`; another name is refused.
+- Turn it off when you no longer need it, and replace a secret that may have leaked.
+
+A job on this computer that asks a service for news needs none of this.

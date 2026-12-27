@@ -510,6 +510,11 @@
       "description": "Automations run with no window open: in the workspaces last open in one, for as long as the engine runs, which an automation waiting for its time keeps it doing (unless sessionDaemon is off). A run's tool approvals then wait for the operator, whatever unattended_tool_policy says, and one engine alone runs a data folder's automations."
     },
     {
+      "value": "thook1",
+      "x-rust": "CAP_WEBHOOKS",
+      "description": "An automation may start on an incoming HTTP POST (when: {on: \"webhook\"}). The engine listens on 127.0.0.1 alone, and only while such an automation with a secret could run. teammateWebhook reads its address, state and delivery log, and replaceWebhookSecret makes its secret, told that once. A delivery is a run on the teammate's Home; its body is given to the agent as data."
+    },
+    {
       "value": "ttrig1",
       "x-rust": "CAP_TEAMMATE_TRIGGERS",
       "description": "Mods start teammate turns: teammateTrigger asks for one from a mod that lists bot.trigger in contributes.hooks, run only when the mod is in the teammate's triggerSources (a matching bot.trigger automation's prompt leads it) and refused onto its Home otherwise; answerRefusedTrigger allows (adds the source and runs it) or dismisses one. The engine also tells subscribed mods thread.created, thread.finished, thread.archived, pr.opened, pr.merged, check.failed and check.passed on its tick while a window hosts the workspace, and turn.ended, thread.needsYou and run.failed as they happen."
@@ -3069,7 +3074,7 @@
     },
     "Automation": {
       "type": "object",
-      "description": "A turn a teammate takes on its own (tauto1). when is {every: hourly|daily|weekdays|weekly, at: \"HH:MM\" (\":MM\" for hourly), day: \"mon\"…\"sun\" for weekly}, {cron: five fields, local time}, or {on: thread.finished|thread.blocked|check.failed|file.changed|bot.trigger} with thread (one thread id) for the thread events, path (absolute, else under the teammate's first folder) for file.changed and source for bot.trigger.",
+      "description": "A turn a teammate takes on its own (tauto1). when is {every: hourly|daily|weekdays|weekly, at: \"HH:MM\" (\":MM\" for hourly), day: \"mon\"…\"sun\" for weekly}, {cron: five fields, local time}, or {on: thread.finished|thread.blocked|check.failed|file.changed|bot.trigger|webhook} with thread (one thread id) for the thread events, path (absolute, else under the teammate's first folder) for file.changed and source for bot.trigger.",
       "properties": {
         "id": { "type": "string", "description": "Letters, digits, - and _; unique on the teammate." },
         "name": { "type": "string" },
@@ -3098,6 +3103,18 @@
         "skipped": { "type": "integer", "description": "Slots missed besides this one, which did not run." }
       },
       "required": ["id", "automationId", "name", "trigger", "startedMs", "status"]
+    },
+    "WebhookDelivery": {
+      "type": "object",
+      "description": "One line of a webhook's log, newest first (the last 20): waiting for the teammate, started, dropped (the automation was paused or changed first), duplicate (its delivery id was seen), badSecret, tooMany (over 30 a minute) or full (20 were waiting). Never the secret or the body.",
+      "properties": {
+        "id": { "type": "string" },
+        "atMs": { "type": "integer" },
+        "outcome": { "enum": ["waiting", "started", "dropped", "duplicate", "badSecret", "tooMany", "full"] },
+        "event": { "type": "string", "description": "The sender's name for what happened, e.g. GitHub's push." },
+        "times": { "type": "integer", "description": "How many of the same refusal in a row; absent for one." }
+      },
+      "required": ["atMs", "outcome"]
     },
     "RefusedTrigger": {
       "type": "object",
@@ -5633,6 +5650,26 @@
       "required": ["workspaceDir", "teammateId"]
     },
     {
+      "type": "teammateWebhook",
+      "description": "A webhook automation's address, state and last deliveries (thook1). Refused as badRequest for an automation of another kind. Replies teammateWebhook.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "teammateId": { "type": "string" },
+        "automationId": { "type": "string" }
+      },
+      "required": ["workspaceDir", "teammateId", "automationId"]
+    },
+    {
+      "type": "replaceWebhookSecret",
+      "description": "Give a webhook automation a new secret, its first or in place of the one it had, which stops working at once (thook1). Replies teammateWebhook with the secret, which is never told again.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "teammateId": { "type": "string" },
+        "automationId": { "type": "string" }
+      },
+      "required": ["workspaceDir", "teammateId", "automationId"]
+    },
+    {
       "type": "setTeammateAutomation",
       "description": "Pause or resume one of a teammate's automations (tauto1). A resumed schedule starts from now: what it missed while paused does not run. Replies teammateHome.",
       "properties": {
@@ -7178,6 +7215,18 @@
         "threads": { "type": "array", "items": { "$ref": "#/$defs/HomeThread" } }
       },
       "required": ["automations", "runs", "refused", "threads"]
+    },
+    {
+      "type": "teammateWebhook",
+      "description": "The answer to teammateWebhook and replaceWebhookSecret (thook1).",
+      "properties": {
+        "automationId": { "type": "string" },
+        "address": { "type": "string", "description": "Where to POST, on this computer; absent without a secret." },
+        "state": { "enum": ["listening", "off", "paused", "noSecret", "portTaken"], "description": "off: its workspace is not one automations run in now, or another engine runs them. portTaken: another program has its port." },
+        "secret": { "type": "string", "description": "replaceWebhookSecret only, this once." },
+        "deliveries": { "type": "array", "items": { "$ref": "#/$defs/WebhookDelivery" } }
+      },
+      "required": ["automationId", "state", "deliveries"]
     },
     {
       "type": "teammateTriggered",

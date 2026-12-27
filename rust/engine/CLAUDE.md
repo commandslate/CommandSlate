@@ -87,7 +87,7 @@ over a protocol, never through FFI.
   `src/slatectl_catalog.rs` is the catalog and the wire constants, kept by
   hand.
 - It advertises every capability the daemon does: `pipe1`, `pace1`,
-  `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and five of its own.
+  `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and six of its own.
 - `try1` (`threads::keep_attempt`): one task given to several agents at
   once. Each attempt is an ordinary thread made by `createThread` with the
   same `attemptGroup`, the client's id; the engine only keeps the mark.
@@ -191,6 +191,19 @@ over a protocol, never through FFI.
   asks for one through a request land, which the operator always confirms.
   `teammateHome` reads what the Home shows (`home_json`);
   `setTeammateAutomation` and `runTeammateAutomation` act on one.
+- `thook1` (`src/webhooks.rs`, `server/webhooks.rs`): an automation started by
+  an HTTP POST (`when: {on: "webhook"}`). A listener of its own on 127.0.0.1,
+  on a kept port, up only while an unpaused webhook automation with a secret
+  is in `automation_spaces` and this engine holds the automations lock
+  (`sync_webhooks`, each tick and on `automations_wake`). Triggers and secrets
+  are in `<data>/webhooks.json` (0600); the wire tells a secret once, in
+  `replaceWebhookSecret`'s answer. Loopback `Host` only, no `Origin` or
+  `Sec-Fetch-*`, 1 MB, 10 s, 16 connections; `X-Hub-Signature-256` or a bearer,
+  constant time, and one answer for an unknown trigger and a wrong secret. A
+  delivery is queued in `home.json` with its hashed delivery id in one write
+  and started by the tick. Its body goes only through `webhooks::detail`
+  (random marks, `$name` and `@path` escaped so neither the chat nor a CLI
+  acts on them); nothing in a request picks more than the trigger.
 - `ttrig1` (`server/automations.rs`, `src/mod_events.rs`): mods and
   teammates. `teammateTrigger` comes from a mod that lists `bot.trigger`
   in `contributes.hooks` (the app sets `source` to its id); it runs only

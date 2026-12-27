@@ -156,6 +156,7 @@ pub mod turn_changes;
 pub mod usage;
 pub mod user_plugins;
 pub mod wake;
+pub mod webhooks;
 pub mod wire;
 pub mod workflow_runs;
 pub mod workspace_folders;
