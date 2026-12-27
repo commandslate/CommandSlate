@@ -7,27 +7,15 @@ import type { Answer, HostFileTarget, RequestBody } from "../shared/bridge.ts";
 import type { State } from "./store.ts";
 
 // A stand-in for a paired host that takes files (files1): what is sent to
-// it lands under its own paths, and its checkout files are read and written
-// by getFile and putFile.
+// it lands under its own paths.
 const LOCAL_SPACE = "/Users/me/workspaces/acme";
 const HOST_SPACE = "/home/me/workspaces/acme-1";
 const asked: { body: RequestBody; env: string | undefined }[] = [];
 const sent: { env: string; local: string; target: HostFileTarget }[] = [];
-const hostFiles = new Map<string, Uint8Array>();
 let sendFails = false;
 
 const ask = (body: RequestBody, env?: string): Promise<Answer> => {
   asked.push({ body, env });
-  const b = body as unknown as Record<string, string>;
-  if (body.type === "getFile") {
-    const file = hostFiles.get(`${b.repo}/${b.path}`);
-    if (!file) return Promise.resolve({ ok: false, reason: "no such file in the checkout" });
-    return Promise.resolve({ ok: true, reply: { type: "fileData", size: file.length, offset: 0, data: Buffer.from(file).toString("base64") } } as Answer);
-  }
-  if (body.type === "putFile") {
-    hostFiles.set(`${b.repo}/${b.path}`, new Uint8Array(Buffer.from(b.data!, "base64")));
-    return Promise.resolve({ ok: true, reply: { type: "filePut", path: b.path, size: 0 } } as Answer);
-  }
   return Promise.resolve({ ok: true, reply: { type: "ok" } } as Answer);
 };
 const sendToHost = (env: string, local: string, target: HostFileTarget) => {
@@ -45,7 +33,7 @@ Object.assign(window, {
   }),
 });
 const store = await import("./store.ts");
-const { ask: askEngine, getState, hostFileAt, readHostText, sendIntoHostFolder, writeHostText } = store;
+const { ask: askEngine, editSourceAt, getState, hostFileAt, sendIntoHostFolder } = store;
 
 const onRemoteThread = (capabilities: string[]) =>
   Object.assign(getState(), {
@@ -100,21 +88,15 @@ test("a file that cannot be sent stops the turn with why, and an older host is n
   assert.equal(asked.length, 0, "the turn never went with paths only this computer has");
 });
 
-test("a markdown file of the thread's checkout there is read and saved there, whatever its letters", async () => {
-  onRemoteThread(["files1"]);
-  reset();
-  hostFiles.set("app/docs/notes.md", new TextEncoder().encode("# Café ☕"));
-  const file = hostFileAt(getState(), "app", "docs/notes.md");
-  assert.deepEqual(file, { environmentId: "env-laptop", hostName: "Laptop", source: { workspaceDir: HOST_SPACE, threadId: "t-remote", repo: "app", path: "docs/notes.md" } });
-  assert.equal(await readHostText(file!), "# Café ☕");
-  assert.equal(await writeHostText(file!, "# Café ☕ — edited"), null);
-  assert.equal(new TextDecoder().decode(hostFiles.get("app/docs/notes.md")), "# Café ☕ — edited");
-  const put = asked.find((a) => a.body.type === "putFile");
-  assert.equal(put?.env, "env-laptop");
-  assert.equal((put?.body as { replace?: boolean }).replace, true);
+test("a file of the thread's checkout there is named by its computer and its space there, never as one here", async () => {
+  onRemoteThread(["files1", "fedit1"]);
+  const source = { workspaceDir: HOST_SPACE, threadId: "t-remote", repo: "app", path: "docs/notes.md" };
+  assert.deepEqual(hostFileAt(getState(), "app", "docs/notes.md"), { environmentId: "env-laptop", hostName: "Laptop", source });
+  assert.deepEqual(editSourceAt(getState(), "app", "docs/notes.md"), { ...source, environmentId: "env-laptop" });
 
   onRemoteThread([]);
   assert.equal(hostFileAt(getState(), "app", "docs/notes.md"), null, "an older host's files are not offered");
+  assert.equal(editSourceAt(getState(), "app", "docs/notes.md")?.environmentId, "env-laptop", "still that computer's, which the main process refuses to edit");
 });
 
 test("files dropped on a folder of the thread there go into it, each under its own name", async () => {

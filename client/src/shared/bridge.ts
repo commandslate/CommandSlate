@@ -348,6 +348,21 @@ export type HostFileSource = {
   path: string;
 };
 
+/** A file of a checkout to edit: on this computer, or with [environmentId] on that paired one. */
+export type EditSource = HostFileSource & { environmentId?: string };
+/** How a file's text is written, which a save keeps. */
+export type TextFormat = { encoding: "utf8" | "utf16le" | "utf16be"; bom: boolean; eol: "\n" | "\r\n" | "\r" };
+/** Why a file is not edited: it holds no text, is over the size limit, is in no encoding this keeps, is gone, is not in the checkout, is on a computer too old to save safely, or could not be read or written. */
+export type EditRefusal = "binary" | "tooLarge" | "encoding" | "missing" | "outside" | "hostTooOld" | "failed";
+/**
+ * A file read to be edited. Its text has `\n` line ends whatever the file's
+ * are, and [version] names the bytes it was read from; `same` answers a read
+ * of the version the caller already has.
+ */
+export type EditableRead = { kind: "text"; text: string; version: string; format: TextFormat } | { kind: "same" } | { kind: "refused"; why: EditRefusal; os?: string };
+/** A save, or why not: `changed` when the file is not the version the edit began from, with what is there now. */
+export type EditableSaved = { ok: true; version: string } | { ok: false; why: "changed"; now: EditableRead } | { ok: false; why: EditRefusal; os?: string };
+
 /** What a composer holds, as it is set aside: its words, its files by path, its quotes, the threads it refers to and its modes. */
 export type PromptDraft = {
   text: string;
@@ -541,10 +556,16 @@ export interface Bridge {
   stashPrompt(draft: PromptDraft): Promise<PromptKept>;
   /** Takes a prompt off the stash: back in a composer, or, with [deleteFiles], for good. */
   unstashPrompt(id: string, deleteFiles: boolean): Promise<boolean>;
-  /** A markdown or SVG file's text as it is on disk; null for any other file, or one too large or not UTF-8. */
-  readEditable(path: string): Promise<string | null>;
-  /** Writes a markdown or SVG file's text; when it could not, the file's name and the OS's words. */
-  saveEditable(path: string, text: string): Promise<{ ok: true } | { ok: false; name: string; os?: string }>;
+  /** A text file of a checkout as it is on disk, to edit; [known] is the version the page already shows. */
+  readEditable(source: EditSource, known?: string): Promise<EditableRead>;
+  /**
+   * Writes [text] over the file while it is still version [expect]; with null
+   * it makes the file again, only where none is, in [format]. Never writes
+   * over a version the page has not named.
+   */
+  saveEditable(source: EditSource, text: string, expect: string | null, format: TextFormat): Promise<EditableSaved>;
+  /** The files this window holds unsaved edits of, by name, so closing it asks first. */
+  unsavedEdits(names: string[]): void;
   /** A file an agent showed in its chat as the chat's card previews it; only a file in a chat's own `shown/` folder is read. */
   /** With [environmentId], the file is one a chat on that computer shows (env1): it is fetched from there, and read from this computer's copy. */
   readShown(path: string, environmentId?: string): Promise<ShownRead>;
@@ -741,6 +762,7 @@ export const CHANNEL = {
   unstashPrompt: "cs:unstash-prompt",
   readEditable: "cs:read-editable",
   saveEditable: "cs:save-editable",
+  unsavedEdits: "cs:unsaved-edits",
   readShown: "cs:read-shown",
   openShown: "cs:open-shown",
   saveShownCopy: "cs:save-shown-copy",

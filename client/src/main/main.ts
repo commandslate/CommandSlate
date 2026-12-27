@@ -56,6 +56,7 @@ import { placePopped, type Rect } from "./poppedPlacement.ts";
 import { dragOutVerdict } from "./dragOut.ts";
 import { serveEditableFiles } from "./editableFiles.ts";
 import { createPromptStash } from "./promptStash.ts";
+import { holdsEdits, mayDropEdits, serveUnsavedEdits } from "./unsavedEdits.ts";
 import { attachEditContextMenu } from "./editContextMenu.ts";
 import { attachWebviewContextMenu } from "./webviewContextMenu.ts";
 import { limitBrowserPermissions } from "./browserPermissions.ts";
@@ -892,7 +893,12 @@ handle(CHANNEL.unstashPrompt, async (_, id: unknown, deleteFiles: unknown) => {
   if (gone) send({ type: "promptStash" });
   return gone;
 });
-serveEditableFiles();
+serveEditableFiles(
+  (body) => envManager.ask(undefined, body, 30_000),
+  askHost,
+  (environmentId) => envManager.listStatuses().find((e) => e.id === environmentId)?.capabilities?.includes("fedit1") ?? false,
+);
+serveUnsavedEdits();
 serveScratchPages(dataDir);
 servePlugins(dataDir, send, (event) => {
   if (!live(mainWindow)) return false;
@@ -1102,9 +1108,19 @@ function openWindow(popped?: { key: string; workspaceDir: string; bounds: Rect; 
       writeFileSync(shot.replace(/\.png$/, "-popped.png"), image.toPNG());
     }, 5000);
   }
-  if (popped) return window;
+  // After the tray, which only hides the window: its edits stay.
+  const askFirst = (event: Electron.Event) => {
+    if (event.defaultPrevented || quitting || !holdsEdits(window)) return;
+    event.preventDefault();
+    void mayDropEdits(window).then((may) => may && live(window) && window.close());
+  };
+  if (popped) {
+    window.on("close", askFirst);
+    return window;
+  }
   mainWindow = window;
   window.on("close", (event) => closeToTray(window, event));
+  window.on("close", askFirst);
   // Closing the workspace window closes the threads popped out of it.
   window.on("closed", () => {
     for (const other of poppedWindows.values()) if (live(other)) other.close();
@@ -1217,6 +1233,7 @@ app.whenReady().then(() => {
     updateEngine: updateEngineNow,
   });
   startUpdates({
+    mayLeave: () => mayDropEdits(),
     // On unless switched off.
     installAtStart: storedSetting("autoUpdateOnStart") !== false,
     keepsSessions: () => storedSetting("sessionDaemon") !== false,
@@ -1286,6 +1303,11 @@ async function endAgents(): Promise<void> {
 
 let ending = false;
 app.on("before-quit", (event) => {
+  // Asked before the agents are ended, so staying leaves everything as it was.
+  if (holdsEdits()) {
+    event.preventDefault();
+    return void mayDropEdits().then((may) => may && app.quit());
+  }
   quitting = true;
   if (ending || storedSetting("sessionDaemon") !== false || !engine) return;
   event.preventDefault();

@@ -64,7 +64,13 @@ agents, the Browser, the menu bar, operator prompts) must refuse a tab.
   `prompt-stash/`, the one thing kept here and not in the engine: they belong
   to this app's boxes, whichever computer a thread runs on. It never drops one
   unasked, and copies pasted files out of the temp folder.
-- `editableFiles.ts`: the Explorer's markdown/SVG read and save.
+- `editableFiles.ts`: the Explorer's read and save of a thread's text files,
+  here or on a paired host. The folder comes from the engine, never the page.
+- `checkoutText.ts`: the file rules under it: inside the checkout after links
+  resolve, no `.git`, encoding and line endings kept, written only while the
+  file is the one that was read.
+- `unsavedEdits.ts`: which windows hold unsaved edits, asked before a window
+  closes, the app quits or an update restarts it.
 - `loginItem.ts`: opening the app at sign-in (Settings > Environments), which
   brings a shared computer back after a restart. The OS's own switch on macOS
   and Windows; on Linux the autostart launcher `autostartEntry.ts` words.

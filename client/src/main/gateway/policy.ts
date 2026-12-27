@@ -100,6 +100,8 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.localNetworkAccess, "unknown"],
   [CHANNEL.menu, undefined],
   [CHANNEL.capture, false],
+  // A tab's own page asks before it closes over unsaved edits.
+  [CHANNEL.unsavedEdits, undefined],
   [CHANNEL.popOut, undefined],
   [CHANNEL.dragOut, false],
   [CHANNEL.putBack, undefined],

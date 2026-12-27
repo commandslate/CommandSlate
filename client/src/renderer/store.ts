@@ -73,7 +73,7 @@ import type {
 } from "../engine/wire.ts";
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
-import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, EditSource, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
@@ -4403,6 +4403,18 @@ export function hostFileAt(s: State, repo: string, path: string): HostFile | nul
   return { environmentId: host.environmentId, hostName: host.hostName, source: { workspaceDir: host.workspaceDir, threadId: s.threadId!, repo, path } };
 }
 
+/** [repo]/[path] in the deck on screen, for the Explorer's editor, on whichever computer it is; null with no deck to name it by. */
+export function editSourceAt(s: State, repo: string, path: string): EditSource | null {
+  if (!s.workspaceDir) return null;
+  if (onHub(s)) return s.hubFolder ? { workspaceDir: s.workspaceDir, folder: s.hubFolder, repo, path } : null;
+  if (onTeam(s)) return s.teammateId ? { workspaceDir: s.workspaceDir, teammateId: s.teammateId, repo, path } : null;
+  if (!s.threadId) return null;
+  const host = s.remoteThreadHosts[s.threadId];
+  return host
+    ? { workspaceDir: host.workspaceDir, threadId: s.threadId, repo, path, environmentId: host.environmentId }
+    : { workspaceDir: s.workspaceDir, threadId: s.threadId, repo, path };
+}
+
 /** This computer's copy of [file], fetched from its computer, to open or reveal here; null (said) when it could not be had. */
 export async function keptCopyOf(file: HostFile): Promise<string | null> {
   const kept = await bridge.copyFromHost(file.environmentId, file.source, "keep").catch(() => null);
@@ -4415,35 +4427,6 @@ export async function saveHostCopy(file: HostFile): Promise<void> {
   const saved = await bridge.copyFromHost(file.environmentId, file.source, "save").catch(() => undefined);
   if (saved) notify("success", [l10n.environments.savedCopy(leaf(file.source.path))]);
   else if (saved === undefined) notify("error", [l10n.environments.copyFailed(leaf(file.source.path), file.hostName)]);
-}
-
-/** The largest text read or written in place on another computer: as the Explorer edits one here. */
-const HOST_TEXT_MAX = 1536 * 1024;
-
-/** [file]'s text as its computer has it; null when it is not UTF-8, too large, or cannot be read. */
-export async function readHostText(file: HostFile): Promise<string | null> {
-  try {
-    const got = await ask({ type: "getFile", ...file.source, offset: 0 }, "fileData", file.environmentId);
-    if (got.size > HOST_TEXT_MAX) return null;
-    const bytes = Uint8Array.from(atob(got.data), (c) => c.charCodeAt(0));
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return null;
-  }
-}
-
-/** Writes [text] over [file] on its computer; the reason when it could not. */
-export async function writeHostText(file: HostFile, text: string): Promise<string | null> {
-  const bytes = new TextEncoder().encode(text);
-  if (bytes.length > HOST_TEXT_MAX) return l10n.environments.couldNotSend(leaf(file.source.path), file.hostName, "too large");
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  try {
-    await ask({ type: "putFile", ...file.source, replace: true, offset: 0, data: btoa(binary) }, "filePut", file.environmentId);
-    return null;
-  } catch (e) {
-    return failureReason(e);
-  }
 }
 
 /**

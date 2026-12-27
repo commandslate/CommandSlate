@@ -9,7 +9,7 @@ working on your code and the things they work with. It brings together:
   teammates.
 - **Terminals**: terminal and run sessions held by the engine.
 - **Git and files**: in-app git (Source Control, History, worktrees, Ship)
-  and a file explorer with a read-only viewer.
+  and a file explorer that views files and edits text files.
 - **More beside the chat**: the Browser (which agents can drive), issues,
   and plugins.
 

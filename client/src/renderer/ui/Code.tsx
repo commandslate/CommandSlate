@@ -13,7 +13,8 @@ const HIGHLIGHT_LINE_MAX_CHARS = 2_000;
 /** LRU cache for highlighted single lines so repeated diff renders are O(1). */
 const lineCache = new TextCache<ReactNode>(4000);
 
-const languageOf = (fileName: string) => fileName.split(".").at(-1)?.toLowerCase() ?? "";
+/** The language the highlighter is asked for: the name's extension. */
+export const languageOf = (fileName: string) => fileName.split(".").at(-1)?.toLowerCase() ?? "";
 
 /**
  * A piece of code coloured alone, by the language its file's name ends in;

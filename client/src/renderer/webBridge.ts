@@ -200,8 +200,10 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     promptStash: () => call(CHANNEL.promptStash),
     stashPrompt: (draft) => call(CHANNEL.stashPrompt, draft),
     unstashPrompt: (id, deleteFiles) => call(CHANNEL.unstashPrompt, id, deleteFiles),
-    readEditable: (path) => call(CHANNEL.readEditable, path),
-    saveEditable: (path, text) => call(CHANNEL.saveEditable, path, text),
+    readEditable: (source, known) => call(CHANNEL.readEditable, source, known),
+    saveEditable: (source, text, expect, format) => call(CHANNEL.saveEditable, source, text, expect, format),
+    // A tab asks for itself as it closes (explorer/_lib/edits.ts).
+    unsavedEdits: () => undefined,
     readShown: async (path, environmentId) => {
       const read = await call<ShownRead>(CHANNEL.readShown, path, environmentId);
       return read.kind === "url" ? { kind: "url", url: localUrl(read.url) } : read;

@@ -1325,13 +1325,42 @@ export const l10n = {
   closeAll: "Close All",
   showPreview: "Show the preview",
   showSource: "Show the source",
-  // A markdown or SVG file's Preview / Edit switch and its save.
+  // A file's Preview (or View) / Edit switch and its save.
+  fileView: "View",
+  fileSourceOf: (name: string) => `The source of ${name}`,
   filePreview: "Preview",
   fileEdit: "Edit",
   fileSave: (shortcut: string) => `Save (${shortcut})`,
   fileSaved: "Saved.",
   fileCouldNotSave: (name: string, os?: string) => (os ? `Could not save "${name}": ${os}` : `Could not save "${name}".`),
   fileDismissStatus: "Dismiss",
+  /** Why a file is not edited here. */
+  fileRefused: {
+    binary: "This file is not text, so it cannot be edited here",
+    tooLarge: "This file is over 1.5 MB, so it cannot be edited here",
+    encoding: "This file is not UTF-8 or marked UTF-16, so editing it here could corrupt it",
+    missing: "This file is no longer there",
+    outside: "This file is outside the checkout or belongs to git, so it cannot be edited here",
+    hostTooOld: "Update CommandSlate on the thread's computer to edit its files from here",
+    failed: "This file could not be opened for editing",
+  },
+  /** The file changed under unsaved edits. */
+  fileChanged: "This file was changed on disk while you were editing it.",
+  fileDeleted: "This file was deleted or moved while you were editing it.",
+  fileNowRefused: "This file was replaced while you were editing it by one that cannot be edited here. Copy your text to keep it.",
+  fileTakeTheirs: "Discard Mine and Load It",
+  fileKeepMine: "Overwrite With Mine",
+  fileMakeAgain: "Save It Again",
+  fileDiscard: "Discard Mine",
+  fileUnsaved: (name: string) => `${name} has unsaved changes`,
+  /** Closing a tab over unsaved edits, and closing a window or the app over them. */
+  unsaved: {
+    title: (n: number) => (n === 1 ? "A file has unsaved changes" : `${n} files have unsaved changes`),
+    more: (n: number) => (n === 1 ? "and 1 more" : `and ${n} more`),
+    body: (names: string) => `${names}: the changes are lost if you close without saving.`,
+    drop: "Close Without Saving",
+    keep: "Keep Editing",
+  },
   openContainingFolder: "Open the folder it is in",
   /** A page in a teammate's scratch folder, served from this machine into its deck's Browser. */
   openPageInDeck: "Open the page in the Browser",
