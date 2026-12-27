@@ -9,6 +9,8 @@
 // one ("Authentication required" while nobody is signed in), and the engine
 // writes one into the transcript for a turn that never reached the CLI.
 
+use std::collections::HashSet;
+
 use serde_json::{json, Value};
 
 use super::acp::{decode_acp_line, is_json_rpc, parse_acp_transcript_line, AcpMessage, SubAgentRouter};
@@ -23,6 +25,8 @@ pub const LOGIN_COMMAND: &str = "agy acp --login";
 pub struct LineParser {
     /// An agent the operator added (acpa1): plain ACP, with none of `agy`'s own names.
     added: bool,
+    /// The tool calls an added agent has opened.
+    opened: HashSet<String>,
     sub_agents: SubAgentRouter,
     /// The newest `usage_update`: tokens in the context, and its size.
     context: Option<(Value, Value)>,
@@ -44,7 +48,7 @@ impl LineParser {
         let Some(mut message) = decode_acp_line(line) else {
             return Vec::new();
         };
-        if let Some(events) = error_events(&message, (!self.added).then_some(LOGIN_COMMAND)) {
+        if let Some(events) = error_events(&message, self.added) {
             return events;
         }
         if let Some(update) = message.params.as_mut().and_then(|p| p.get_mut("update")).and_then(Value::as_object_mut) {
@@ -54,6 +58,16 @@ impl LineParser {
                     self.context = figure("used").zip(figure("size")).or(self.context.take());
                 }
                 Some("tool_call" | "tool_call_update") if !self.added => neutral_tool(update),
+                Some(kind @ ("tool_call" | "tool_call_update")) => {
+                    let first = non_empty(update.get("toolCallId")).is_some_and(|id| self.opened.insert(id.to_string()));
+                    // A call refused before it ran may come as its failure alone.
+                    if first && kind == "tool_call_update" && non_empty(update.get("title")).is_some() {
+                        update.insert("sessionUpdate".into(), json!("tool_call"));
+                    }
+                    if let Some(name) = added_tool_name(update) {
+                        update.insert("name".into(), json!(name));
+                    }
+                }
                 _ => {}
             }
         }
@@ -87,6 +101,20 @@ fn mcp_name(name: &str) -> Option<String> {
         None => rest.split_once('_')?,
     };
     (!server.is_empty() && !tool.is_empty()).then(|| format!("mcp__{server}__{tool}"))
+}
+
+/// The name an added agent's call goes by where its title is words for a
+/// person, so the step reads as that tool and CommandSlate's own ones keep
+/// their cards: Goose says it in `_meta`, Gemini CLI leads an MCP call's id
+/// with it.
+fn added_tool_name(update: &Object) -> Option<String> {
+    let ours = crate::chat_mcp::SERVER_NAME;
+    let goose = update.get("_meta").and_then(|m| m.pointer("/goose/toolCall/toolName")).and_then(Value::as_str);
+    if let Some(name) = goose.filter(|name| !name.is_empty()) {
+        return Some(if name.contains("__") { format!("mcp__{name}") } else { name.to_string() });
+    }
+    let (name, _) = str_of(update.get("toolCallId"))?.split_once("__")?;
+    mcp_name(name).filter(|_| name.starts_with(&format!("mcp_{ours}_")))
 }
 
 /// A value `agy` may hand over as JSON text of itself: `"\"push_branches\""`
@@ -214,7 +242,7 @@ fn command_result(update: &mut Object) {
 /// The words of an error answer, its `data` detail after them when it has one.
 pub fn error_message(message: &AcpMessage) -> Option<String> {
     let error = message.error.as_ref().filter(|_| message.is_response())?;
-    let mut words = non_empty(error.get("message")).unwrap_or("The agent answered with an error.").to_string();
+    let mut words = inner_words(non_empty(error.get("message")).unwrap_or("The agent answered with an error."));
     let detail = match error.get("data") {
         Some(Value::String(s)) => Some(s.trim().to_string()),
         Some(Value::Object(m)) => non_empty(m.get("message").or(m.get("details"))).map(|s| s.trim().to_string()),
@@ -226,12 +254,33 @@ pub fn error_message(message: &AcpMessage) -> Option<String> {
     Some(words)
 }
 
+/// [said] itself, or the message inside when it is the JSON text of an API's
+/// error, which may hold another in turn.
+fn inner_words(said: &str) -> String {
+    let mut words = said.trim().to_string();
+    for _ in 0..4 {
+        let Ok(body) = serde_json::from_str::<Value>(&words) else { break };
+        let body = body.get(0).unwrap_or(&body);
+        let Some(inner) = non_empty(body.pointer("/error/message").or(body.get("message"))) else { break };
+        words = inner.trim().to_string();
+    }
+    words
+}
+
+/// Whether an error answer is a sign-in the agent needs: by its words, or by
+/// ACP's own code for it where the agent was [added] and words it its own way.
+pub fn wants_sign_in(message: &AcpMessage, added: bool) -> bool {
+    const AUTH_REQUIRED: i64 = -32000;
+    let code = message.error.as_ref().and_then(|e| e.get("code")).and_then(Value::as_i64);
+    (added && code == Some(AUTH_REQUIRED)) || error_message(message).is_some_and(|words| looks_like_auth_required(&words))
+}
+
 /// An error answer as the turn's end: a sign-in it needs, a usage limit, or
 /// a fatal error.
-fn error_events(message: &AcpMessage, login: Option<&str>) -> Option<Vec<ChatEvent>> {
+fn error_events(message: &AcpMessage, added: bool) -> Option<Vec<ChatEvent>> {
     let words = error_message(message)?;
-    let first = if looks_like_auth_required(&words) {
-        ChatEvent::AuthRequiredError { message: words, login_command: login.map(String::from) }
+    let first = if wants_sign_in(message, added) {
+        ChatEvent::AuthRequiredError { message: words, login_command: (!added).then(|| LOGIN_COMMAND.into()) }
     } else if let Some(limit) = usage_limit::from_text(&words) {
         ChatEvent::UsageLimitNotice(limit)
     } else {
@@ -377,6 +426,37 @@ mod tests {
             ChatEvent::AuthRequiredError { login_command: Some(c), .. } if c == LOGIN_COMMAND
         ));
         assert!(matches!(&events[1], ChatEvent::TurnComplete { usage: None }));
+    }
+
+    #[test]
+    fn an_added_agents_calls_and_refusals_read_as_what_they_are() {
+        let mut parser = LineParser::added();
+        let update = |body: Value| json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": body}}).to_string();
+        let name = |events: &[ChatEvent]| match &events[0] {
+            ChatEvent::ToolUseStarted { name, .. } => name.clone(),
+            other => panic!("{other:?}"),
+        };
+        // Goose 1.64 and Gemini CLI 0.74 title a call for a person and name the tool elsewhere.
+        let goose = json!({"sessionUpdate": "tool_call", "toolCallId": "c1", "title": "commandslate-mcp: show in chat · /x",
+            "_meta": {"goose": {"toolCall": {"toolName": "commandslate-mcp__show_in_chat"}}}});
+        assert_eq!(name(&parser.parse_line(&update(goose))), "mcp__commandslate-mcp__show_in_chat");
+        let gemini = json!({"sessionUpdate": "tool_call", "title": "show_in_chat(path: /x)", "kind": "other",
+            "toolCallId": "mcp_commandslate-mcp_show_in_chat__mcp_commandslate-mcp_show_in_chat_1_0"});
+        assert_eq!(name(&parser.parse_line(&update(gemini))), "mcp__commandslate-mcp__show_in_chat");
+        // A write outside its workspace comes as the failure alone.
+        let refused = parser.parse_line(&update(
+            json!({"sessionUpdate": "tool_call_update", "toolCallId": "c2", "title": "write_file", "kind": "edit", "status": "failed"}),
+        ));
+        assert!(matches!(&refused[1], ChatEvent::ToolResult { is_error: true, .. }), "{refused:?}");
+
+        // Its own words for a sign-in, under ACP's code; an API's error as JSON text.
+        let signed_out =
+            parser.parse_line(r#"{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Gemini API key is missing or not configured."}}"#);
+        assert!(matches!(&signed_out[0], ChatEvent::AuthRequiredError { login_command: None, .. }));
+        let inner = json!({"error": {"code": 400, "message": "API key not valid."}}).to_string();
+        let line =
+            json!({"jsonrpc": "2.0", "id": 3, "error": {"code": 400, "message": json!({"error": {"message": inner}}).to_string()}}).to_string();
+        assert!(matches!(&parser.parse_line(&line)[0], ChatEvent::BackendError { message, .. } if message == "API key not valid."));
     }
 
     #[test]
