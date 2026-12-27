@@ -2544,6 +2544,7 @@ export const l10n = {
   importConversations: {
     command: "Import conversations from Claude Code or Codex",
     title: (space: string) => `Import conversations into ${space}`,
+    titleThreads: "Import conversations into Threads",
     lead: "Each becomes a thread you can carry on here. The original stays in Claude Code or Codex, unchanged.",
     search: "Search by title or folder",
     reading: "Looking for conversations…",

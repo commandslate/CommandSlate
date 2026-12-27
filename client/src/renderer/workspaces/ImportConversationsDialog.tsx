@@ -27,7 +27,8 @@ const keyOf = (c: ImportableConversation) => `${c.provider}:${c.session}`;
  * refusal stays on its row.
  */
 export function ImportConversationsDialog(props: { onClose: () => void }) {
-  const space = useStore((s) => s.workspaces.find((w) => w.workspaceDir === s.workspaceDir)?.label);
+  const into = useStore((s) => s.workspaces.find((w) => w.workspaceDir === s.workspaceDir));
+  const space = into?.label;
   const home = useStore((s) => s.machine?.home);
   const [found, setFound] = useState<{ conversations: ImportableConversation[]; more: number } | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
@@ -90,7 +91,7 @@ export function ImportConversationsDialog(props: { onClose: () => void }) {
   };
 
   return (
-    <Dialog wide title={l10n.importConversations.title(space ?? "")} onClose={props.onClose}>
+    <Dialog wide title={into?.threadsHome ? l10n.importConversations.titleThreads : l10n.importConversations.title(space ?? "")} onClose={props.onClose}>
       <p className={styles.lead}>{l10n.importConversations.lead}</p>
       <div className={styles.tools}>
         <Field autoFocus type="search" value={query} placeholder={l10n.importConversations.search} aria-label={l10n.importConversations.search} data-field="import-search" onChange={(e) => setQuery(e.target.value)} />

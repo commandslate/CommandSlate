@@ -475,8 +475,8 @@ export function Sidebar() {
       settings: () => showWorkspaceSettings(dir),
       remove: () => setRemoving(space),
       cleanUp: engineUp ? () => setCleaning(space) : undefined,
-      // They are this computer's, so not for a space whose threads run on another.
-      importConversations: canImport && !space.mirroredFrom ? () => enter(dir, () => askFor("importConversations")) : undefined,
+      // They are this computer's, so not for a space whose threads run on another; the Mod Space holds mods, not work.
+      importConversations: canImport && !space.mirroredFrom && !space.modSpace ? () => enter(dir, () => askFor("importConversations")) : undefined,
       sharing:
         canShare && !space.mirroredFrom && dir in spaceSharing
           ? { value: spaceSharing[dir] ?? null, shown: shownOnReady(dir, spaceSharing[dir] ?? null), set: (next) => void setSpaceSharing(dir, next).catch(() => undefined) }
@@ -813,7 +813,11 @@ export function Sidebar() {
               thread is unpinned and an archived one comes back. */}
           <DropZone zone="list" active={dragged !== undefined && Boolean(dragged.pinned || dragged.archivedAt || draggedGroup || draggedShelf)} onDrop={dropOnList} className={styles.scroll}>
             {showsHome && (
-              <ThreadsSection count={homeRows.length} onNew={() => void startProjectlessThread()}>
+              <ThreadsSection
+                count={homeRows.length}
+                onNew={() => void startProjectlessThread()}
+                onImport={canImport && homeDir ? () => enter(homeDir, () => askFor("importConversations")) : undefined}
+              >
                 {homeRows.map((row) => rowWithSubs(row, homeOnScreen ? undefined : homeDir))}
               </ThreadsSection>
             )}

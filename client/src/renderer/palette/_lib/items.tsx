@@ -246,7 +246,7 @@ function commands(s: State): Item[] {
         ]
       : []),
     // It asks about the open space, so there has to be one.
-    ...(importsConversations(s) && s.workspaceDir
+    ...(importsConversations(s) && s.workspaceDir && !s.workspaces.find((w) => w.workspaceDir === s.workspaceDir)?.modSpace
       ? [command("importConversations", l10n.importConversations.command, <Import size={ICON} />, () => forWorkspace({ kind: "importConversations" }))]
       : []),
     // On the thread in front, or the coordinator it is under.
