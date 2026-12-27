@@ -188,7 +188,7 @@ export const ABORTED: ChatSubAgent = subAgent({
   feed: [toolCall("ab-1", "Bash", "npm run bench", { at: ago(590), took: 30, result: "^C" })],
 });
 
-/** The step an agent's card sits at: its spawning call, finished once the agent is. */
+/** The step an agent's line sits at: its spawning call, finished once the agent is. */
 export function spawnStep(agent: ChatSubAgent, at = agent.startedAt ?? ago(60)): ChatMessage {
   const settled = agent.status !== "running" && agent.status !== "paused";
   return toolCall(agent.messageId ?? `step-${agent.id}`, "Task", agent.description ?? "", {
@@ -205,11 +205,11 @@ export const LONG_FEED: ChatMessage[] = Array.from({ length: 42 }, (_, i) =>
   toolCall(`long-${i}`, i % 3 === 0 ? "Grep" : "Read", i % 3 === 0 ? `handler${i}` : `src/routes/route${i}.ts`, { at: ago(600 - i * 12), took: 0.2 + (i % 5) / 10, result: `match ${i}` }),
 );
 
-/** The chat's agents, by the step each card sits at, as Chat provides them; opening the Agents window logs as `open`. */
+/** The chat's agents, by the step each line sits at, as Chat provides them; opening one logs as `open`. */
 export const withSubAgents =
   (agents: ChatSubAgent[]): Decorator =>
   (Story) => (
-    <SubAgentsContext.Provider value={{ byMessage: new Map(agents.flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))), open: action("open") }}>
+    <SubAgentsContext.Provider value={{ byMessage: new Map(agents.flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))), provider: () => "claude", open: action("open") }}>
       <Story />
     </SubAgentsContext.Provider>
   );

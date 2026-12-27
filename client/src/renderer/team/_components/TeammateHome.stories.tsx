@@ -48,6 +48,7 @@ const meta = {
   args: {
     lanes: LANES,
     memory: MEMORY,
+    runsWhenClosed: true,
     onOpen: fn(),
     onDismiss: fn(),
     onPause: fn(),
@@ -64,9 +65,10 @@ type Story = StoryObj<typeof meta>;
 /** A busy bot: a question, a proposal and a refused trigger wait on you. */
 export const Busy: Story = {};
 
-/** A new bot: every lane empty, its memory not written yet. */
+/** A new bot: every lane empty, its memory not written yet, and its agents stop with the app. */
 export const Empty: Story = {
   args: {
+    runsWhenClosed: false,
     lanes: { needsYou: [], inProgress: [], planned: [], closed: [] },
     memory: { memory: "", canUndoMemory: false },
   },

@@ -667,7 +667,8 @@ impl Engine {
         let Some((client, _events)) = AsyncClient::connect(&self.config.data_root).await else {
             return Answer::error("unavailable", crate::slatectl_catalog::APP_NOT_OPEN);
         };
-        let open = self.outside_open();
+        // Its automations run with no window open, and need their verbs then too.
+        let open = self.automation_spaces();
         let mut hosts = Verbs::hosts(&client, &open).await;
         if hosts.is_empty() {
             return Answer::error("unavailable", NO_WORKSPACE);
@@ -1034,8 +1035,8 @@ impl Engine {
             return Answer::error("invalid", format!("Unknown option {unknown}. Options: {}.", known.join(", ")));
         }
         let repos = match parent {
-            Some((_, p)) if c.strings("repo").is_empty() => Verbs::parent_repos(host, p),
-            _ => match Verbs::start_repos(host, c) {
+            Some((_, p)) if c.strings("repo").is_empty() => Verbs::parent_repos(p),
+            _ => match Verbs::start_repos(host, c, parent.map(|(_, p)| p)) {
                 Ok(repos) => repos,
                 Err(refusal) => return refusal,
             },
@@ -1225,7 +1226,7 @@ impl Engine {
             Ok(h) => h,
             Err(refusal) => return refusal,
         };
-        match Verbs::start_repos(host, c) {
+        match Verbs::start_repos(host, c, None) {
             Ok(repos) if repos.is_empty() => {
                 return Answer::error("invalid", "Attempts are compared by their changes, so name a repo for them to work in.");
             }
@@ -3596,11 +3597,16 @@ impl Verbs {
     /// The repos a start names, as folder leaves; with none
     /// named, the repo the caller's folder is in, else the workspace's only
     /// one. `all` names every repo. A workspace with no projects starts a
-    /// thread with none.
-    fn start_repos(host: &Host, c: &Call) -> Result<Vec<String>, Answer> {
-        let names: Vec<String> = host.folders.iter().map(|f| leaf(f)).collect();
+    /// thread with none. Under [parent], the coordinator's own repos can be
+    /// named too.
+    fn start_repos(host: &Host, c: &Call, parent: Option<&Value>) -> Result<Vec<String>, Answer> {
+        let folders = match parent {
+            Some(p) => plan::sub_thread_folders(p, &host.folders),
+            None => host.folders.clone(),
+        };
+        let names: Vec<String> = folders.iter().map(|f| leaf(f)).collect();
         let named = c.strings("repo");
-        if host.folders.is_empty() {
+        if folders.is_empty() {
             if named.is_empty() {
                 return Ok(Vec::new());
             }
@@ -3705,16 +3711,16 @@ impl Verbs {
             .then(|| format!("[Report from sub-thread \"{title}\" ({caller_id})]"))
     }
 
-    /// The coordinator's repos, as the workspace names them.
-    fn parent_repos(host: &Host, parent: &Value) -> Vec<String> {
-        let on: Vec<String> = folders_of(parent).iter().map(|f| crate::worktrees::normalize_folder(f)).collect();
-        host.folders.iter().filter(|f| on.contains(&crate::worktrees::normalize_folder(f))).map(|f| leaf(f)).collect()
+    /// The coordinator's repos by name, whether or not the workspace lists them.
+    fn parent_repos(parent: &Value) -> Vec<String> {
+        plan::sub_thread_folders(parent, &[]).iter().map(|f| leaf(f)).collect()
     }
 
     /// The branch the coordinator works on in repo [repo_leaf]: its
     /// worktree's, else the checkout's own.
     fn parent_branch(host: &Host, parent: &Value, repo_leaf: &str) -> Option<String> {
-        let folder = host.folders.iter().find(|f| leaf(f).eq_ignore_ascii_case(repo_leaf))?;
+        let folders = plan::sub_thread_folders(parent, &host.folders);
+        let folder = folders.iter().find(|f| leaf(f).eq_ignore_ascii_case(repo_leaf))?;
         let want = crate::worktrees::normalize_folder(folder);
         let worktree = parent
             .get("worktrees")
@@ -4094,6 +4100,20 @@ mod tests {
         let (_, lead) = Verbs::find_parent(&hosts, &from(Some("t-lead"), "", json!({})), ".").ok().unwrap();
         assert_eq!(lead["coordinator"], true);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_projectless_coordinators_repo_goes_to_its_sub_threads() {
+        let mut h = twin("home", "t-lead", ["t-a", "t-b"]);
+        h.folders.clear();
+        let lead = json!({"id": "t-lead", "folders": ["/repos/command-slate"],
+                          "worktrees": [{"folder": "/repos/command-slate", "branch": "feature/lead"}]});
+        assert_eq!(Verbs::parent_repos(&lead), ["command-slate"]);
+        assert_eq!(Verbs::parent_branch(&h, &lead, "command-slate").as_deref(), Some("feature/lead"));
+        let named = from(None, "", json!({"repo": "command-slate"}));
+        assert_eq!(Verbs::start_repos(&h, &named, Some(&lead)).ok().unwrap(), ["command-slate"]);
+        assert_eq!(refused(Verbs::start_repos(&h, &from(None, "", json!({"repo": "other"})), Some(&lead))).status, "invalid");
+        assert_eq!(refused(Verbs::start_repos(&h, &named, None)).status, "invalid", "only its sub-threads reach it");
     }
 
     /// Two workspaces with one name and the same repo, each with a

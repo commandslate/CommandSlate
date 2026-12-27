@@ -74,7 +74,8 @@ export function electronTokenVault(safeStorage?: {
   };
 }
 
-function writePrivateAtomic(path: string, body: string): void {
+/** Writes [body] to [path] whole or not at all, readable by this account only. */
+export function writePrivateAtomic(path: string, body: string): void {
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, body, { encoding: "utf8", mode: 0o600 });
   if (process.platform !== "win32") {
@@ -93,7 +94,7 @@ function writePrivateAtomic(path: string, body: string): void {
  * starts clean without writing over the pairings it held: they can be
  * recovered by hand rather than silently lost.
  */
-function readJson(path: string): unknown {
+export function readJson(path: string): unknown {
   let body: string;
   try {
     body = readFileSync(path, "utf8");

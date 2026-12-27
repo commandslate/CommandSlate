@@ -16,6 +16,7 @@ test("each kind of when comes back as it was saved", () => {
     { on: "thread.finished" },
     { on: "file.changed", path: "SPEC.md" },
     { on: "bot.trigger", source: "issues" },
+    { on: "webhook" },
   ]) {
     assert.deepEqual(whenOf(draftOf(auto("a", when))), when);
   }

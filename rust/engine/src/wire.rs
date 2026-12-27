@@ -472,12 +472,27 @@ pub const CAP_TEAMMATE_MEMORY: &str = "tmem1";
 
 /// A teammate's automations and Home: saveTeammate takes automations (a
 /// schedule or a local event each, checked), the engine starts them as turns in
-/// the teammate's own chat only while a window hosts the workspace (a missed
-/// slot runs once, marked late), teammateHome reads what its Home shows,
+/// the teammate's own chat (a missed slot runs once, marked late; with no
+/// window open too with tauto2), teammateHome reads what its Home shows,
 /// setTeammateAutomation pauses or resumes one and runTeammateAutomation starts
 /// one now (teammateBusy while it is at work). A run moves the Team watch
 /// (teamChanged).
 pub const CAP_TEAMMATE_AUTOMATIONS: &str = "tauto1";
+
+/// Automations run with no window open: in the workspaces last open in one, for
+/// as long as the engine runs, which an automation waiting for its time keeps
+/// it doing (unless sessionDaemon is off). A run's tool approvals then wait for
+/// the operator, whatever unattended_tool_policy says, and one engine alone
+/// runs a data folder's automations.
+pub const CAP_AUTOMATIONS_UNATTENDED: &str = "tauto2";
+
+/// An automation may start on an incoming HTTP POST (when: {on: "webhook"}).
+/// The engine listens on 127.0.0.1 alone, and only while such an automation
+/// with a secret could run. teammateWebhook reads its address, state and
+/// delivery log, and replaceWebhookSecret makes its secret, told that once. A
+/// delivery is a run on the teammate's Home; its body is given to the agent as
+/// data.
+pub const CAP_WEBHOOKS: &str = "thook1";
 
 /// Mods start teammate turns: teammateTrigger asks for one from a mod that
 /// lists bot.trigger in contributes.hooks, run only when the mod is in the
@@ -935,8 +950,33 @@ pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 /// request merges or closes. The record carries it as prWatch.
 pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
 
+/// stopSubAgent, and readThreadChat's subAgents carrying canStop: one sub-agent
+/// stopped alone.
+pub const CAP_STOP_SUB_AGENT: &str = "agst1";
+
+/// Reviewing a PR/MR in the app: pullRequestReview reads its files with their
+/// patches, its threads and the operator's kept draft; pullRequestDraft changes
+/// the draft (line comments, summary, replies), kept on disk until the host has
+/// it; pullRequestViewed ticks a file; submitPullRequestReview and
+/// replyPullRequest post as the operator, once, and only for a client on this
+/// computer.
+pub const CAP_PULL_REQUEST_REVIEW: &str = "prr1";
+
+/// Threads out of the main list: snoozeThread until a time, ended early when
+/// the thread newly needs the operator, and tidyThread, which the engine also
+/// does by itself as the settings tidyMergedThreads and tidyQuietDays say. Both
+/// are marks on the top thread's record (snoozed, tidied) that its sub-threads
+/// follow; nothing is archived, stopped or deleted. threadsShelved tells the
+/// apps what the engine moved.
+pub const CAP_THREAD_SHELF: &str = "shelf1";
+
+/// putFile takes expect: a checkout file is written over only while it is still
+/// the one that was read, whole and with its mode kept, so another computer's
+/// app can edit it.
+pub const CAP_FILE_EDIT: &str = "fedit1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 150] = [
+pub const CAPABILITIES: [&str; 156] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1017,6 +1057,8 @@ pub const CAPABILITIES: [&str; 150] = [
     CAP_TEAMMATE_ACCESS,
     CAP_TEAMMATE_MEMORY,
     CAP_TEAMMATE_AUTOMATIONS,
+    CAP_AUTOMATIONS_UNATTENDED,
+    CAP_WEBHOOKS,
     CAP_TEAMMATE_TRIGGERS,
     CAP_SIDE_QUESTION,
     CAP_SIDE_CHATS,
@@ -1087,6 +1129,10 @@ pub const CAPABILITIES: [&str; 150] = [
     CAP_THREAD_SHIP,
     CAP_NAME_THREAD_BRANCH,
     CAP_PULL_REQUEST_WATCH,
+    CAP_STOP_SUB_AGENT,
+    CAP_PULL_REQUEST_REVIEW,
+    CAP_THREAD_SHELF,
+    CAP_FILE_EDIT,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -1130,6 +1176,11 @@ pub const ERROR_BAD_REQUEST: &str = "badRequest";
 /// in-process layer leaves to a git that may write (branch, worktree, remote,
 /// symbolic-ref), or --output.
 pub const ERROR_NOT_A_GIT_READ: &str = "notAGitRead";
+
+/// tidyThread left the thread in the list. The message is why, for the client
+/// to word: archived, pinned, snoozed, working, waiting, watching, uncommitted,
+/// unpushed or unknown (a checkout could not be read).
+pub const ERROR_THREAD_KEPT: &str = "threadKept";
 
 /// No worktree was cut, and the thread was left as it was: the repo has no
 /// commits, its branch and the fallbacks are taken, or git refused. The message
@@ -1546,6 +1597,13 @@ pub mod request {
     /// when the run is not working in a running Claude Code chat. Replies ok.
     pub const STOP_WORKFLOW: &str = "stopWorkflow";
 
+    /// Stop one of a thread's sub-agents (agst1; its canStop) and leave the
+    /// chat's turn and its other agents running: Claude Code's stop_task
+    /// control request for the agent's task, on the live chat's stdin. Its
+    /// status follows from what Claude Code reports. Refused as chatUnavailable
+    /// when it is not working in a running Claude Code chat. Replies ok.
+    pub const STOP_SUB_AGENT: &str = "stopSubAgent";
+
     /// The usage-limit card's wait (ulim1): the turn the limit stopped goes
     /// again, conversation intact, when the account resets, at once with now,
     /// or the wait is called off with cancel. The card's phase reads waiting
@@ -1840,6 +1898,17 @@ pub mod request {
     /// Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each
     /// piece of news starts a turn. Replies thread.
     pub const WATCH_THREAD_REQUESTS: &str = "watchThreadRequests";
+
+    /// Put a thread and its sub-threads out of the main list until a time, or
+    /// back with a null until (shelf1). A sub-thread stands for its top thread.
+    /// Refused as badRequest for a time that is past or over a year away, and
+    /// for an archived thread. Replies thread, the top thread's record.
+    pub const SNOOZE_THREAD: &str = "snoozeThread";
+
+    /// Tidy a thread and its sub-threads out of the main list, or back
+    /// (shelf1). A sub-thread stands for its top thread. Refused as threadKept
+    /// for one that always stays. Replies thread, the top thread's record.
+    pub const TIDY_THREAD: &str = "tidyThread";
 
     /// Make an existing top-level thread a coordinator, as the operator asks
     /// (mkco1): its record gets coordinator, and a conversation already running
@@ -2490,6 +2559,36 @@ pub mod request {
     /// of the thread or the folder. Replies pullRequestComments.
     pub const PULL_REQUEST_COMMENTS: &str = "pullRequestComments";
 
+    /// Read a PR/MR for review (prr1): files, patches, viewed ticks, threads
+    /// and the kept draft, its comments placed on the changes as they are now.
+    /// Replies pullRequestReview.
+    pub const PULL_REQUEST_REVIEW: &str = "pullRequestReview";
+
+    /// Read one file's patch with git, for one the host withheld as too large
+    /// (prr1); fetches the request's commits when they are not here. Replies
+    /// pullRequestFile.
+    pub const PULL_REQUEST_FILE: &str = "pullRequestFile";
+
+    /// Change the operator's kept review draft (prr1), any of: put adds a line
+    /// comment or replaces the one with its id, remove takes one away, summary
+    /// and reply set those texts. Nothing goes to the host. Replies
+    /// pullRequestDraft.
+    pub const PULL_REQUEST_DRAFT: &str = "pullRequestDraft";
+
+    /// Tick or untick a file as viewed (prr1): GitHub's own tick, or kept here
+    /// on GitLab, which has none. Replies pullRequestDraft.
+    pub const PULL_REQUEST_VIEWED: &str = "pullRequestViewed";
+
+    /// Post the kept draft as one review under the operator's name (prr1). The
+    /// operator's click only: refused from another device, while one is going,
+    /// when the draft is not at rev, and when the request is not at head.
+    /// Replies pullRequestSent.
+    pub const SUBMIT_PULL_REQUEST_REVIEW: &str = "submitPullRequestReview";
+
+    /// Post the kept reply to one review thread under the operator's name
+    /// (prr1), under submitPullRequestReview's rules. Replies pullRequestSent.
+    pub const REPLY_PULL_REQUEST: &str = "replyPullRequest";
+
     /// What each of the workspace's checkouts can run (runt1): its repos' main
     /// checkouts, then each open thread's worktrees. Replies runTargets.
     pub const RUN_TARGETS: &str = "runTargets";
@@ -2629,6 +2728,16 @@ pub mod request {
 
     /// What a teammate's Home shows (tauto1). Replies teammateHome.
     pub const TEAMMATE_HOME: &str = "teammateHome";
+
+    /// A webhook automation's address, state and last deliveries (thook1).
+    /// Refused as badRequest for an automation of another kind. Replies
+    /// teammateWebhook.
+    pub const TEAMMATE_WEBHOOK: &str = "teammateWebhook";
+
+    /// Give a webhook automation a new secret, its first or in place of the one
+    /// it had, which stops working at once (thook1). Replies teammateWebhook
+    /// with the secret, which is never told again.
+    pub const REPLACE_WEBHOOK_SECRET: &str = "replaceWebhookSecret";
 
     /// Pause or resume one of a teammate's automations (tauto1). A resumed
     /// schedule starts from now: what it missed while paused does not run.
@@ -2995,6 +3104,10 @@ pub mod reply {
     /// merged: its requests merged in order (a link, no undo).
     pub const THREAD_SHIPPED: &str = "threadShipped";
 
+    /// The engine moved threads between the list and a shelf by itself
+    /// (shelf1), told to every watchThreads connection.
+    pub const THREADS_SHELVED: &str = "threadsShelved";
+
     /// A merge plan merged at least one request, told to every app that shows
     /// the confirm cards once this engine has fetched every repo of
     /// workspaceDir (syncRemote's rules: fetch, fast-forward only). The app has
@@ -3261,6 +3374,9 @@ pub mod reply {
     /// lastRun), its runs and refused triggers newest first, and the threads it
     /// started.
     pub const TEAMMATE_HOME: &str = "teammateHome";
+
+    /// The answer to teammateWebhook and replaceWebhookSecret (thook1).
+    pub const TEAMMATE_WEBHOOK: &str = "teammateWebhook";
 
     /// The answer to teammateTrigger: started (with the run's id) or refused
     /// (kept on the teammate's Home).
@@ -3562,4 +3678,20 @@ pub mod reply {
 
     /// The answer to readShownFile (env1).
     pub const SHOWN_FILE_DATA: &str = "shownFileData";
+
+    /// The answer to pullRequestReview (prr1): the request, or why it could not
+    /// be read.
+    pub const PULL_REQUEST_REVIEW: &str = "pullRequestReview";
+
+    /// The answer to pullRequestFile (prr1): the patch from its first @@, or
+    /// why it could not be read.
+    pub const PULL_REQUEST_FILE: &str = "pullRequestFile";
+
+    /// The answer to pullRequestDraft and pullRequestViewed (prr1): the draft
+    /// as it is kept now, or why the change was not made.
+    pub const PULL_REQUEST_DRAFT: &str = "pullRequestDraft";
+
+    /// The answer to submitPullRequestReview and replyPullRequest (prr1), with
+    /// the draft as it is kept after.
+    pub const PULL_REQUEST_SENT: &str = "pullRequestSent";
 }

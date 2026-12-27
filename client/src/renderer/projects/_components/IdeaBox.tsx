@@ -2,7 +2,9 @@ import { Folder, Paperclip } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 
 import { FileChips } from "../../chat/_components/FileChips.tsx";
+import { StashMenu } from "../../chat/_components/StashMenu.tsx";
 import { extensionOf } from "../../chat/_lib/attachments.ts";
+import { stashDraft, takeStashed, useStash } from "../../chat/_lib/stash.ts";
 import { l10n } from "../../l10n.ts";
 import { AccessChip } from "../../providers/AccessPicker.tsx";
 import { ModelPicker } from "../../providers/ModelPicker.tsx";
@@ -14,7 +16,9 @@ import { HINT_FOCUS_IDLE, hintFocus } from "../_lib/hintFocus.ts";
 import type { Tuning, TuningPick } from "../../providers/providers.ts";
 import { useHubTuning } from "../_lib/hubTuning.ts";
 import { candidates, completed, mentionAt, mentionEndingAt, mentionSpans, newFolderName, without, type Mention } from "../../lib/mention.ts";
+import { chordLabel, triggered, useBindings } from "../../lib/keybindings.ts";
 import { leaf } from "../../lib/paths.ts";
+import type { StashedPrompt } from "../../../shared/bridge.ts";
 import { MentionList } from "../../ui/MentionList.tsx";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
 import { DictationButton } from "../../voice/DictationButton.tsx";
@@ -342,6 +346,51 @@ export function IdeaBox(props: {
   };
   const start = () => void startOn(selectedEnv);
 
+  const stashed = useStash();
+  const [stashRequests, setStashRequests] = useState(0);
+  const stashing = useRef(false);
+  const stashChord = chordLabel(useBindings().chords.stashPrompt, useStore((s) => s.machine?.platform));
+  const canStash = (idea.text.trim() !== "" || idea.files.length > 0) && !starting && creating === null;
+
+  /** Sets the box's words, files and tagged repos aside, as `Composer`'s stash does. False when it was not. */
+  const stash = async (): Promise<boolean> => {
+    if (!canStash || stashing.current) return false;
+    stashing.current = true;
+    try {
+      const { text, files, repos } = idea;
+      if (!(await stashDraft({ text, files, quotes: [], refs: [], repos, workspaceDir: workspaceDir ?? undefined }))) return false;
+      // What was typed or attached while it was written stays.
+      const now = getState().idea;
+      if (now.text === text) setIdea({ text: "", repos: now.repos.filter((repo) => !repos.includes(repo)) });
+      setIdea({ files: now.files.filter((path) => !files.includes(path)) });
+      setMention(null);
+      skills.close();
+      return true;
+    } finally {
+      stashing.current = false;
+    }
+  };
+
+  /** Why this box cannot hold all of [prompt], so it stays in the stash. */
+  const refuses = (prompt: StashedPrompt): string | null => {
+    if (prompt.files.length > 0 && filesStayHere) return l10n.stash.noFiles;
+    if (prompt.quotes.length > 0) return l10n.stash.noQuotes;
+    return prompt.refs.length > 0 ? l10n.stash.noThreads : null;
+  };
+
+  /** Puts [prompt] in the box: what the box held is stashed first, and [prompt] leaves the stash last. */
+  const restore = async (prompt: StashedPrompt) => {
+    if (refuses(prompt) !== null || (canStash && !(await stash()))) return;
+    const now = getState().idea;
+    const text = now.text ? `${now.text}\n${prompt.text}` : prompt.text;
+    const repos = noRepos ? [] : (prompt.repos ?? []).filter((repo) => props.folders.includes(repo) && !now.repos.includes(repo));
+    caret.current = text.length;
+    setIdea({ text, repos: [...now.repos, ...repos] });
+    attachToIdea(prompt.files);
+    area.current?.focus();
+    await takeStashed(prompt);
+  };
+
   const pushAndRetry = async () => {
     if (!preflightIssue?.pushableFolder) return;
     setPushing(true);
@@ -373,6 +422,13 @@ export function IdeaBox(props: {
     : undefined;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!e.nativeEvent.isComposing && triggered("stashPrompt", e)) {
+      e.preventDefault();
+      if (canStash) return void stash();
+      // One comes straight back; of several, or one this box cannot take, the list says which.
+      if (stashed.length === 1 && refuses(stashed[0]!) === null) return void restore(stashed[0]!);
+      return setStashRequests((n) => n + 1);
+    }
     if (skills.onKeyDown(e)) return;
     if (mention) {
       if (e.key === "Escape") return setMention(null);
@@ -483,6 +539,17 @@ export function IdeaBox(props: {
           >
             <Paperclip size={16} />
           </IconButton>
+          <StashMenu
+            atStart
+            prompts={stashed}
+            canStash={canStash}
+            chord={stashChord}
+            refuses={refuses}
+            onStash={() => void stash().then(() => area.current?.focus())}
+            onRestore={(prompt) => void restore(prompt)}
+            onRemove={(prompt) => window.commandslate.unstashPrompt(prompt.id, true)}
+            openRequests={stashRequests}
+          />
           <DictationButton session={dictation} onTranscript={dictated} />
           {/* A new project's code layout sits in the box's own bar, beside the paperclip and the mic. */}
           {newProject && <LayoutPicker layout={layout} onChange={setLayout} />}

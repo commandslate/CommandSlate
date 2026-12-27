@@ -151,7 +151,7 @@ static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Runs [change] on the workspace's records in one write transaction and
 /// stores what it leaves. Nothing is stored when it refuses.
-fn change_threads<R>(workspace_dir: &Path, change: impl FnOnce(&mut Vec<Value>) -> Result<R, WriteError>) -> Result<R, WriteError> {
+pub(crate) fn change_threads<R>(workspace_dir: &Path, change: impl FnOnce(&mut Vec<Value>) -> Result<R, WriteError>) -> Result<R, WriteError> {
     let _held = WRITES.locked();
     let (root, workspace) = crate::db::place_of(workspace_dir);
     let mut refused = None;
@@ -362,6 +362,8 @@ pub fn archive_thread(workspace_dir: &Path, thread_id: &str, archived: bool) -> 
     let record = change_threads(workspace_dir, |records| {
         let at = position_of(records, thread_id)?;
         archive_subtree(records, at, archived, &now);
+        // shelf1: one brought back is in the list, and stays a while.
+        records[at] = crate::thread_shelf::set_down(records[at].take(), !archived, crate::questions::now_ms());
         Ok(records[at].clone())
     })?;
     // tgrp1: an archived thread leaves its group, so it comes back ungrouped.
@@ -451,7 +453,9 @@ pub fn pin_thread(workspace_dir: &Path, thread_id: &str, pinned: bool) -> Result
         if pinned && archived {
             archive_subtree(records, at, false, "");
         }
-        records[at] = pinned_record(records[at].take(), pinned);
+        let record = pinned_record(records[at].take(), pinned);
+        // shelf1: pinned, it is wanted in the list; unpinned, quiet counts from now.
+        records[at] = crate::thread_shelf::set_down(record, !pinned, crate::questions::now_ms());
         Ok(records[at].clone())
     })
 }

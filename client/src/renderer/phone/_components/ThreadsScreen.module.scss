@@ -1,0 +1,92 @@
+@use "../../styles/mixins" as *;
+
+.screen {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: calc(var(--cs-space-xl) + var(--phone-top, env(safe-area-inset-top))) calc(var(--cs-space-xxl) + env(safe-area-inset-bottom));
+  padding-inline: max(var(--cs-space-xl), env(safe-area-inset-left)) max(var(--cs-space-xl), env(safe-area-inset-right));
+
+  h1 {
+    margin-block: 0 var(--cs-space-xl);
+    font-size: var(--cs-text-display);
+    line-height: 1.15;
+  }
+}
+
+.empty {
+  color: var(--cs-text-secondary);
+}
+
+.part {
+  margin-block-end: var(--cs-space-xxl);
+
+  h2 {
+    margin-block: 0 var(--cs-space-md);
+    color: var(--cs-text-secondary);
+    font-size: var(--cs-text-large);
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-xl);
+    background: var(--cs-surface);
+    list-style: none;
+    overflow: hidden;
+  }
+
+  li + li {
+    border-block-start: 1px solid var(--cs-border);
+  }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--cs-space-xs) var(--cs-space-lg);
+  align-items: baseline;
+  align-content: center;
+  inline-size: 100%;
+  min-block-size: 60px;
+  padding-block: var(--cs-space-lg);
+  padding-inline: var(--cs-space-xl);
+  text-align: start;
+
+  &:active {
+    background: var(--cs-pressed);
+  }
+}
+
+.title {
+  @include truncate;
+  font-weight: 500;
+}
+
+.when {
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-base);
+}
+
+.about {
+  @include truncate;
+  grid-column: 1 / -1;
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-large);
+
+  span + span::before {
+    content: " · ";
+  }
+}
+
+.state {
+  color: var(--cs-state-working);
+
+  [data-waiting] & {
+    color: var(--cs-state-waiting);
+    font-weight: 500;
+  }
+}

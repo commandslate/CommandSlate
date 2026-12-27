@@ -1,60 +1,24 @@
 @use "../../styles/mixins" as *;
 
 .panel {
-  @include soft-card;
-  overflow: hidden;
-
-  /* On a page of its own: no box, no rules, quiet sentence-case labels, room between the parts. */
-  &[data-flat] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cs-space-xxl);
-    background: none;
-    border: 0;
-    border-radius: 0;
-    overflow: visible;
-
-    .section {
-      padding: 0;
-      border-top: 0;
-    }
-
-    .label {
-      font-size: var(--cs-text-small);
-      font-weight: 500;
-      letter-spacing: 0;
-      text-transform: none;
-      color: var(--cs-text-tertiary);
-    }
-
-    .brief,
-    .briefFull {
-      font-size: var(--cs-text-base);
-      line-height: 1.55;
-    }
-  }
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xxl);
 }
 
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--cs-space-sm);
-  padding: var(--cs-space-md) var(--cs-space-lg);
-
-  & + & {
-    border-top: 1px solid $soft-rule;
-  }
 }
 
-/* A small-caps label over each part. */
+/* A quiet label over each part. */
 .label {
   display: flex;
   align-items: center;
   gap: var(--cs-space-sm);
-  font-size: var(--cs-text-tiny);
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
+  font-size: var(--cs-text-small);
+  font-weight: 500;
   color: var(--cs-text-tertiary);
 
   &[data-tone="passed"] > svg {
@@ -69,7 +33,8 @@
 .brief {
   @include selectable;
   margin: 0;
-  font-size: var(--cs-text-small);
+  font-size: var(--cs-text-base);
+  line-height: 1.55;
   color: var(--cs-text-secondary);
   white-space: pre-wrap;
   display: -webkit-box;
@@ -81,7 +46,8 @@
 .briefFull {
   @include selectable;
   margin: 0;
-  font-size: var(--cs-text-small);
+  font-size: var(--cs-text-base);
+  line-height: 1.55;
   color: var(--cs-text-secondary);
   white-space: pre-wrap;
 }

@@ -182,6 +182,8 @@ A coordinator and the sub-threads it starts (`rust/engine/src/thread_brief.rs`; 
 | `teammate_ask_no_reply.md` | inside it, as `back`: the asker wants nothing back | - |
 | `teammate_answer.md` | the asker's turn carrying the answer (`rust/engine/src/team_asks.rs`) | `from`, `text` |
 | `teammate_answer_took_over.md` | the same, after a `take_over`: the job is the teammate's now | `from`, `text` |
+| `automation_turn.md` | a teammate's turn started by one of its automations (`rust/engine/src/team_automations.rs`) | `name`, `trigger`, `late`, `prompt`, `detail` |
+| `webhook_payload.md` | inside it, as the end of `detail`: what a webhook sent, marked as data from outside (`rust/engine/src/webhooks.rs`) | `mark`, `cut`, `event`, `payload` |
 | `mod_thread.md` | ahead of the brief of a thread a teammate starts with `start_thread`'s `mod` (`rust/engine/src/mcp_server/builder.rs`) | - |
 
 ### `teammates/brief/`

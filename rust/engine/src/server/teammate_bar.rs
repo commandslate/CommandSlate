@@ -34,6 +34,9 @@ impl Engine {
         if let (Ok((_, workspace, true)), Some(id)) = (&done, &mate) {
             self.retire_teammate_chats(&given, workspace, id);
         }
+        if done.is_ok() {
+            self.automations_wake.notify_one();
+        }
         // Access is the running chat's at once: no need to end it.
         if let (Ok((_, workspace, _)), Some(id), Some(on)) = (&done, &mate, full_access) {
             self.set_teammate_access(workspace, id, on);

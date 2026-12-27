@@ -45,8 +45,10 @@ import { HostTunnels, type Forwarded } from "./hostTunnels.ts";
 import { localNetworkAccess } from "./localNetwork.ts";
 import { sshConfigHosts } from "./sshTargets.ts";
 import { loginItem, setLoginItem } from "./loginItem.ts";
+import { refreshService, serviceState, setService, thisHost, type ServiceSpec } from "./backgroundService.ts";
 import { serveBrowserDriver } from "./browserDriver/serve.ts";
 import { isBrowserControlNotice } from "../shared/browserControl.ts";
+import type { PhoneAction } from "../shared/phone.ts";
 import { APP_LINK_SCHEME, isAppLink, pairingCodeOf } from "../shared/pairingLink.ts";
 import { captureWindow } from "./capture.ts";
 import { createGateway } from "./gateway/gateway.ts";
@@ -54,6 +56,8 @@ import { handle, on, registry, windowOf, type Caller } from "./handlers.ts";
 import { placePopped, type Rect } from "./poppedPlacement.ts";
 import { dragOutVerdict } from "./dragOut.ts";
 import { serveEditableFiles } from "./editableFiles.ts";
+import { createPromptStash } from "./promptStash.ts";
+import { holdsEdits, mayDropEdits, serveUnsavedEdits } from "./unsavedEdits.ts";
 import { attachEditContextMenu } from "./editContextMenu.ts";
 import { attachWebviewContextMenu } from "./webviewContextMenu.ts";
 import { limitBrowserPermissions } from "./browserPermissions.ts";
@@ -65,6 +69,8 @@ import { dropPluginFile, safeDropName } from "./pluginDrops.ts";
 import { keepPluginMediaAnonymous } from "./pluginMedia.ts";
 import { countWindowDrags, serveDiagnostics } from "./diagnostics.ts";
 import { serveNotices } from "./notices.ts";
+import { linkFeed } from "./phone/link.ts";
+import { createPhone } from "./phone/phone.ts";
 import { serveStarRepo } from "./starRepo.ts";
 import { servePlugins } from "./plugins/serve.ts";
 import { serveScratchPages } from "./scratchPages.ts";
@@ -92,6 +98,15 @@ const gateway = createGateway({
   rendererDir: join(here, "renderer"),
   answerLocal: (request) => answerLocal(dataDir, request),
   portFile: join(dataDir, "gateway.json"),
+  log: (line) => console.log(line),
+});
+
+/** The operator's threads on their own phone, over their own Tailscale network (`phone/`); off until Settings turns it on. */
+const phone = createPhone({
+  dataDir,
+  pageDir: join(here, "phone"),
+  link: (feed) => linkFeed(dataDir, feed),
+  changed: (status) => send({ type: "phone", status }),
   log: (line) => console.log(line),
 });
 
@@ -167,6 +182,14 @@ const bundledBuildId = () => (bundledBuildIdAsked ??= bundledEngine ? buildIdOf(
 const appEngineFolder = engineFolder(app.getVersion(), appImageBuildId);
 /** Where this build's engine runs from: out of an AppImage's mount, which goes when the app quits. */
 const appEngine = bundledEngine && app.isPackaged ? stableEngine(bundledEngine, dataDir, appEngineFolder) : bundledEngine;
+/**
+ * The engine started at sign-in (`backgroundService.ts`), for an installed app;
+ * CS_BACKGROUND_SERVICE=1 lets a test's app have it, on a stand-in systemctl.
+ * An installed one follows this app's engine before the last one's copy is deleted.
+ */
+const backgroundSpec: ServiceSpec | null =
+  appEngine && (app.isPackaged || process.env.CS_BACKGROUND_SERVICE === "1") ? { dataDir, executable: appEngine, appVersion: app.getVersion() } : null;
+if (backgroundSpec) refreshService(backgroundSpec, thisHost()).catch((e: Error) => console.warn(`[engine] the background service was not updated: ${e.message}`));
 /** A packaged app keeps the engine on its own build; a dev run (or CS_ENGINE_AUTO_UPGRADE=1) leaves it be. */
 const keeper = keepEngineCurrent({
   appVersion: app.getVersion(),
@@ -411,6 +434,7 @@ const supervisor = Effect.runFork(
           sendTo({ type: "notice", reply: event.reply }, threadSubs.get(tid));
         } else {
           send({ type: "notice", reply: event.reply });
+          phone.heard(event.reply);
         }
       }
     },
@@ -590,6 +614,9 @@ const SLOW_ASKS: ReadonlySet<string> = new Set([
   "pullRequests",
   "pullRequestLog",
   "pullRequestComments",
+  "pullRequestReview",
+  "pullRequestFile",
+  "pullRequestViewed",
   "findWorkspaceIcon",
   "prepareMirroredRepos",
   "shipPlan",
@@ -597,9 +624,10 @@ const SLOW_ASKS: ReadonlySet<string> = new Set([
   "importConversation",
 ]);
 /** Requests that push, pull or open a request (git over the network and then the host's CLI) or start an added agent that may download itself first: half a minute cuts these short on a slow link. */
-const NETWORK_WRITES: ReadonlySet<string> = new Set(["ship", "gitWrite", "prepareThreadMove", "finishThreadMove", "abortThreadMove", "dropMovedThreads", "acpAgentAction"]);
+const NETWORK_WRITES: ReadonlySet<string> = new Set(["ship", "gitWrite", "prepareThreadMove", "finishThreadMove", "abortThreadMove", "dropMovedThreads", "acpAgentAction", "submitPullRequestReview", "replyPullRequest"]);
 /** A thread move's push waits on the operator's confirm card (up to ten minutes) and its import fetches every branch. */
 const LONG_ASKS: ReadonlySet<string> = new Set(["cloneRepo", "prepareMirroredRepos", "pushThreadMove", "importThread"]);
+handle(CHANNEL.phone, (_, action: PhoneAction) => phone.do(action));
 handle(CHANNEL.environments, () => envManager.listStatuses());
 handle(CHANNEL.pairEnvironment, (_, code: string, name?: string) => envManager.pairWithCode(code, name));
 handle(CHANNEL.renameEnvironment, (_, id: string, name: string) => envManager.rename(id, name));
@@ -629,6 +657,8 @@ handle(CHANNEL.addSshTarget, (_, request: SshTargetRequest, name?: string) =>
 );
 handle(CHANNEL.loginItem, () => loginItem());
 handle(CHANNEL.setLoginItem, (_, on: boolean) => setLoginItem(on === true));
+handle(CHANNEL.backgroundService, () => (backgroundSpec ? serviceState(backgroundSpec, thisHost()) : { supported: false, on: false }));
+handle(CHANNEL.setBackgroundService, (_, on: boolean) => (backgroundSpec ? setService(on === true, backgroundSpec, thisHost()) : { supported: false, on: false }));
 handle(CHANNEL.spaceEnvironmentDefaults, () => envManager.spaceDefaults());
 handle(CHANNEL.setSpaceEnvironmentDefault, (_, spaceKey: string, environmentId: string) => {
   envManager.setSpaceDefault(spaceKey, environmentId);
@@ -861,7 +891,25 @@ serveBrowserDriver(async (body, environmentId) => {
   if (!connected) return;
   await Effect.runPromise(connected.ask(body, 30_000).pipe(Effect.catch(() => Effect.void)));
 });
-serveEditableFiles();
+const promptStash = createPromptStash(dataDir);
+void promptStash.sweep().catch(() => undefined);
+handle(CHANNEL.promptStash, () => promptStash.list());
+handle(CHANNEL.stashPrompt, async (_, draft: unknown) => {
+  const kept = await promptStash.keep(draft);
+  if (kept.ok) send({ type: "promptStash" });
+  return kept;
+});
+handle(CHANNEL.unstashPrompt, async (_, id: unknown, deleteFiles: unknown) => {
+  const gone = await promptStash.remove(String(id), deleteFiles === true);
+  if (gone) send({ type: "promptStash" });
+  return gone;
+});
+serveEditableFiles(
+  (body) => envManager.ask(undefined, body, 30_000),
+  askHost,
+  (environmentId) => envManager.listStatuses().find((e) => e.id === environmentId)?.capabilities?.includes("fedit1") ?? false,
+);
+serveUnsavedEdits();
 serveScratchPages(dataDir);
 servePlugins(dataDir, send, (event) => {
   if (!live(mainWindow)) return false;
@@ -1071,9 +1119,19 @@ function openWindow(popped?: { key: string; workspaceDir: string; bounds: Rect; 
       writeFileSync(shot.replace(/\.png$/, "-popped.png"), image.toPNG());
     }, 5000);
   }
-  if (popped) return window;
+  // After the tray, which only hides the window: its edits stay.
+  const askFirst = (event: Electron.Event) => {
+    if (event.defaultPrevented || quitting || !holdsEdits(window)) return;
+    event.preventDefault();
+    void mayDropEdits(window).then((may) => may && live(window) && window.close());
+  };
+  if (popped) {
+    window.on("close", askFirst);
+    return window;
+  }
   mainWindow = window;
   window.on("close", (event) => closeToTray(window, event));
+  window.on("close", askFirst);
   // Closing the workspace window closes the threads popped out of it.
   window.on("closed", () => {
     for (const other of poppedWindows.values()) if (live(other)) other.close();
@@ -1151,6 +1209,7 @@ app.whenReady().then(() => {
     return { bytes: Buffer.from(base64, "base64"), stamp, unchanged: unchanged === true };
   });
   envManager.startAll();
+  phone.start();
   // Asleep, the hosts' sockets died quietly and their backoff grew long: woken, each is tried at once.
   powerMonitor.on("resume", () => void envManager.wake());
   powerMonitor.on("unlock-screen", () => void envManager.wake());
@@ -1185,6 +1244,7 @@ app.whenReady().then(() => {
     updateEngine: updateEngineNow,
   });
   startUpdates({
+    mayLeave: () => mayDropEdits(),
     // On unless switched off.
     installAtStart: storedSetting("autoUpdateOnStart") !== false,
     keepsSessions: () => storedSetting("sessionDaemon") !== false,
@@ -1254,6 +1314,11 @@ async function endAgents(): Promise<void> {
 
 let ending = false;
 app.on("before-quit", (event) => {
+  // Asked before the agents are ended, so staying leaves everything as it was.
+  if (holdsEdits()) {
+    event.preventDefault();
+    return void mayDropEdits().then((may) => may && app.quit());
+  }
   quitting = true;
   if (ending || storedSetting("sessionDaemon") !== false || !engine) return;
   event.preventDefault();
@@ -1264,5 +1329,6 @@ app.on("will-quit", () => {
   envManager.stopAll();
   hostTunnels.closeAll();
   void gateway.stop();
+  phone.quit();
   Effect.runFork(Fiber.interrupt(supervisor));
 });

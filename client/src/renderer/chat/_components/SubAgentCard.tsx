@@ -1,71 +1,42 @@
-import { ChevronDown, Expand } from "lucide-react";
-import { useState } from "react";
-
-import type { ChatMessage } from "../../../engine/wire.ts";
-import { l10n } from "../../l10n.ts";
+import type { ChatMessage, ChatSubAgent } from "../../../engine/wire.ts";
 import { useNow } from "../../lib/time.ts";
-import { IconButton } from "../../ui/IconButton.tsx";
-import { isRunning, splitAnswer, statusOf, useSubAgents } from "../_lib/subAgents.ts";
+import { ModelLogo } from "../../providers/ProviderLogo.tsx";
+import { modelName, providerName, useProvider } from "../../providers/providers.ts";
+import { useStore } from "../../store.ts";
+import { facts, isRunning, naming, preview, splitAnswer, statusOf, useSubAgents } from "../_lib/subAgents.ts";
 import styles from "./SubAgentCard.module.scss";
-import { SubAgentOutput } from "./SubAgentOutput.tsx";
-import { SubAgentRow } from "./SubAgentRow.tsx";
 
-/**
- * A sub-agent the agent started, where its spawning call was: one quiet
- * card holding its two-line row (what it was asked, who it is, what it is
- * doing or what it found), the same height working or done. Opened, its
- * brief, log and answer under the row. In a group it sits in the group's
- * card, without one of its own.
- */
-export function SubAgentCard(props: { step: ChatMessage; grouped?: boolean }) {
-  const { byMessage, open: openWindow } = useSubAgents();
-  const agent = byMessage.get(props.step.id);
-  const status = statusOf(agent, props.step);
-  const running = isRunning(status);
-  const now = useNow(running && agent?.startedAt !== undefined);
-  const [open, setOpen] = useState(false);
-  const { feed, result } = splitAnswer(agent, props.step);
+/** The provider that runs an agent, and its model by name when it said which. */
+export function useAgentMaker(agent: ChatSubAgent | undefined, step?: ChatMessage): { id: string; model?: string } {
+  const { provider } = useSubAgents();
+  const id = provider(agent?.startedAt ?? step?.at);
+  const known = useProvider(id);
+  return { id, model: agent?.model && modelName(known, agent.model) };
+}
+
+/** The mark of what runs an agent. */
+export function SubAgentLogo(props: { agent?: ChatSubAgent; step?: ChatMessage; size?: number }) {
+  const { id } = useAgentMaker(props.agent, props.step);
+  return <ModelLogo agent={id} model={props.agent?.model} size={props.size} />;
+}
+
+/** What an agent's one line has no room for, on hover: all it was asked, what runs it, how it stands and what it is doing or found. */
+export function SubAgentCard(props: { agent?: ChatSubAgent; step?: ChatMessage }) {
+  const { agent, step } = props;
+  const now = useNow(isRunning(statusOf(agent, step)));
+  const { id, model } = useAgentMaker(agent, step);
+  const providers = useStore((s) => s.providers);
+  const { name, description } = naming(agent, step);
+  const words = preview(agent, splitAnswer(agent, step).result);
   return (
-    <div className={styles.card} data-item="sub-agent" data-grouped={props.grouped || undefined}>
-      <SubAgentRow
-        step={props.step}
-        agent={agent}
-        now={now}
-        onClick={() => setOpen(!open)}
-        end={
-          <span className={styles.actions}>
-            {agent && (
-              <IconButton
-                title={l10n.subAgentOpenAll}
-                aria-label={l10n.subAgentOpenAll}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openWindow(agent.id);
-                }}
-              >
-                <Expand size={13} />
-              </IconButton>
-            )}
-            <IconButton
-              className={styles.chevron}
-              aria-expanded={open}
-              aria-label={l10n.subAgentToggle}
-              data-action="sub-agent-toggle"
-              onClick={(e) => {
-                e.stopPropagation();
-                setOpen(!open);
-              }}
-            >
-              <ChevronDown size={14} />
-            </IconButton>
-          </span>
-        }
-      />
-      {open && (
-        <div className={styles.opened}>
-          <SubAgentOutput flat brief={agent?.prompt} feed={feed} result={result} running={running} failed={status === "failed"} />
-        </div>
-      )}
+    <div className={styles.card} data-part="sub-agent-card">
+      <span className={styles.title}>{description ?? name}</span>
+      <span className={styles.maker}>
+        <ModelLogo agent={id} model={agent?.model} size={13} />
+        {[providerName(providers, id), model, description && name].filter(Boolean).join(" · ")}
+      </span>
+      <span className={styles.facts}>{facts(agent, step, now).join(" · ")}</span>
+      {words && <p className={styles.words}>{words}</p>}
     </div>
   );
 }

@@ -87,7 +87,7 @@ over a protocol, never through FFI.
   `src/slatectl_catalog.rs` is the catalog and the wire constants, kept by
   hand.
 - It advertises every capability the daemon does: `pipe1`, `pace1`,
-  `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and four of its own.
+  `meta1`, `stats1`, `par1`, `stage1` and `bmcp1`, and a hundred and six of its own.
 - `try1` (`threads::keep_attempt`): one task given to several agents at
   once. Each attempt is an ordinary thread made by `createThread` with the
   same `attemptGroup`, the client's id; the engine only keeps the mark.
@@ -170,9 +170,17 @@ over a protocol, never through FFI.
   watch (`team::home_files`).
 - `tauto1` (`src/team_automations.rs`, `server/automations.rs`): a
   teammate's `automations` in `team.json` (a schedule as cron, or a local
-  event) start turns in its own chat. A tick every 30 s runs them only for
-  the workspaces a window hosts (`outside_open`); a missed slot runs once,
-  marked late, and a new, changed or resumed one starts from now. The
+  event) start turns in its own chat. A tick every 30 s runs them, window or
+  not (`tauto2`): in the workspaces a window hosts, else those the last one
+  had open (`automation_spaces`, kept in `<data>/automation-spaces.json`). An
+  engine with one to wait for does not idle out (`automations_waiting`), and
+  only the holder of `<data>/automations.lock` runs any. A run and its slot
+  are claimed on the Home before the turn is sent, so none starts twice; one
+  cut short settles as failed. Its tool approvals wait for the operator
+  whatever `unattended_tool_policy` says (`news.rs` `waits_for_operator`). A
+  missed slot runs once, marked late, and a new, changed or resumed one
+  starts from now; clock changes are `Cron::next_after`'s. `docs/automations.md`
+  is the operator's page. The
   events: `thread.finished` and `thread.blocked` from the threads it
   started, `check.failed` from their branches' CI (`ci::take_due` paces the
   reads; read only for a teammate with such an automation), `file.changed`
@@ -183,6 +191,19 @@ over a protocol, never through FFI.
   asks for one through a request land, which the operator always confirms.
   `teammateHome` reads what the Home shows (`home_json`);
   `setTeammateAutomation` and `runTeammateAutomation` act on one.
+- `thook1` (`src/webhooks.rs`, `server/webhooks.rs`): an automation started by
+  an HTTP POST (`when: {on: "webhook"}`). A listener of its own on 127.0.0.1,
+  on a kept port, up only while an unpaused webhook automation with a secret
+  is in `automation_spaces` and this engine holds the automations lock
+  (`sync_webhooks`, each tick and on `automations_wake`). Triggers and secrets
+  are in `<data>/webhooks.json` (0600); the wire tells a secret once, in
+  `replaceWebhookSecret`'s answer. Loopback `Host` only, no `Origin` or
+  `Sec-Fetch-Site`, 1 MB, 10 s, 16 connections; `X-Hub-Signature-256` or a bearer,
+  constant time, and one answer for an unknown trigger and a wrong secret. A
+  delivery is queued in `home.json` with its hashed delivery id in one write
+  and started by the tick. Its body goes only through `webhooks::detail`
+  (random marks, `$name` and `@path` escaped so neither the chat nor a CLI
+  acts on them); nothing in a request picks more than the trigger.
 - `ttrig1` (`server/automations.rs`, `src/mod_events.rs`): mods and
   teammates. `teammateTrigger` comes from a mod that lists `bot.trigger`
   in `contributes.hooks` (the app sets `source` to its id); it runs only
@@ -472,6 +493,9 @@ over a protocol, never through FFI.
   `runsChanged` tells the threads watchers one started or ended, and
   `browser open`/`close` is `previewRequest` to them (unavailable when no
   client watches). The `thread` verbs go through the engine's own wire.
+  A sub-thread takes its repos from its coordinator's record
+  (`link_thread_plan::sub_thread_folders`), so a coordinator with no
+  project hands on the repos added to it.
 - Diagram mode (`server.rs`, `turn_queue.rs`): `chatTurn` and `queueTurn`
   take `diagram: true` beside `research: true`; the
   `prompts/diagram-mode/brief.md` brief goes in front of the agent's copy
@@ -633,6 +657,22 @@ over a protocol, never through FFI.
   the CLI. The agents' `pull_requests`, `pull_request_log` and
   `pull_request_failures` (`src/mcp_server/pull_requests.rs`) read the same
   for the pane's thread, or any workspace repo by name.
+- `prr1` (`src/pr_review.rs`, `src/pr_review_draft.rs`, `src/server/pr_review.rs`):
+  the operator reviewing a PR/MR in the app. The draft (line comments,
+  summary, replies, GitLab's viewed ticks) is one file a request in the
+  workspace's `pr-reviews/`, written before a change is answered. Each read
+  places its comments on the changes as they are now, by their lines' text;
+  one that fits no more is kept, marked and never sent. A submit is for the
+  draft (`rev`) and commit (`head`) that were on screen, one at a time, and
+  notes itself in the draft before the host is asked: when the host never
+  answers, the next read asks it whether it has the review before anything
+  can be sent again. GitHub gets one `POST /pulls/N/reviews`; GitLab draft
+  notes published together, then the approval, and is refused while the
+  operator has other draft notes there. Request changes is not offered on
+  GitLab, whose REST API has none. **Posting is the operator's click alone**:
+  it is refused over the LAN listener, and no agent tool or `slatectl`
+  command may call `submitPullRequestReview` or `replyPullRequest`. What
+  people wrote reaches the CLI as JSON on stdin.
 - `prw1` (`src/pr_watch.rs`, `src/server/pr_watch.rs`): `watchThreadRequests`
   has a thread's PRs/MRs watched, off until the operator asks. The
   automations tick looks at each watched thread every two minutes (slower
@@ -693,6 +733,22 @@ over a protocol, never through FFI.
   broadcasts only when it wrote. The app (`syncThreadGroups` in the
   client's store) reads every copy of a mirrored space and puts the newest
   over the older ones.
+- `shelf1` (`src/thread_shelf.rs`, `src/server/shelf.rs`): threads out of
+  the main list. `snoozeThread` puts a top thread and its sub-threads away
+  until a time (`snoozed` on the top thread's record, epoch ms, so a time
+  zone moves nothing); `tidyThread` does it for good until something moves
+  (`tidied`, with `why`), and the engine does it by itself by the settings
+  `tidyMergedThreads` and `tidyQuietDays`. Only marks on the record: nothing
+  is ever ended, archived or deleted, and coming back leaves `relisted` with
+  its why. `run_shelf` looks every 20 s against the wall clock (a slept or
+  shut computer wakes them late, never not at all) and tidies every ten
+  minutes. A snooze ends early for something new that waits on the operator,
+  a failed turn or the operator's own words, never for an agent merely
+  working. `candidates` and `tidy` hold every "never tidied" rule; one that
+  cannot be read counts as a reason to keep the thread. A new way for a
+  thread to be busy or to hold unsaved work must be added there.
+  `threadsShelved` tells the windows what moved; `threadList`'s groups are
+  unchanged, so the client places rows by the record's marks.
 - `subrm1` (`src/thread_removal.rs`, served in `server.rs`): closing or
   archiving a thread takes its whole subtree (`threads::descendants`,
   parents before children); a sub-thread alone takes only its own, and
@@ -1021,9 +1077,13 @@ over a protocol, never through FFI.
   `providers::get` finds them after `ALL`; a turn runs as Antigravity's does,
   a process each, with `Plan.added` for what differs: options by the names
   the agent gave them, MCP servers over stdio where it takes no HTTP, and
-  its permission requests as approval cards while the workspace asks. They
+  its permission requests as approval cards while the workspace asks. An
+  agent that opens in a mode that never asks (Goose's `auto`) is then moved
+  to its asking one before the prompt, and a refusal ends the turn
+  (`asking_mode`, by the names agents use, since ACP fixes none). They
   run threads only: teammates and quick calls stay on the built-in ones. A
   thread on a removed agent still answers `threadTuning`, so it can be moved.
+  What was tried with real agents: `docs/acp-agents.md`.
 - `lmod1` (`src/local_models.rs`): the models Ollama runs on this computer,
   which Slate uses. `localModels` answers whether Ollama runs, what is
   installed (and whether it can call tools), what suits the memory, and the

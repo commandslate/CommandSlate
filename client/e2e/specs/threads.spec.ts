@@ -380,22 +380,18 @@ test("sub-agent: one agent runs one sub-agent and relays its answer", async ({},
   await shows(page.locator("[data-message=user]").filter({ hasText: "Task tool" }), 30_000);
   threads.subAgent = await openThreadId(page);
 
-  const card = page.locator("[data-item=sub-agent]");
+  const card = page.locator("[data-row] [data-item=sub-agent]");
   await shows(card.first());
-  await slate.step(info, "The sub-agent's card, while it runs");
+  await slate.step(info, "The sub-agent's line, while it runs");
   await turnEnds(page, SUB_AGENT.answer);
   // Exactly one sub-agent, and it reads finished as soon as its answer is in, not a minute later.
   await expect(card).toHaveCount(1);
   await expect(card.locator("[data-state]").first()).toHaveAttribute("data-state", "done", { timeout: 10_000 });
   await slate.step(info, `Sub-agent done; the agent relayed ${SUB_AGENT.answer}`);
-  // Its card opens on what it was asked and what it answered.
-  // Opened again if it shut: the card can be drawn anew just after its turn ends, which closes it.
-  const output = card.first().locator("[data-part=sub-agent-output]");
-  await expect(async () => {
-    if ((await output.count()) === 0) await card.first().locator("[data-action=sub-agent-toggle]").first().click();
-    await expect(output).toContainText("10 and 7", { timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  await slate.step(info, "The sub-agent's card, opened on its brief and answer");
+  // Its line opens its conversation in the Agents tab: what it was asked and what it answered.
+  await card.first().locator("[data-action=sub-agent-open]").click();
+  await expect(page.locator("[data-part=sub-agent-conversation]")).toContainText("10 and 7", { timeout: 10_000 });
+  await slate.step(info, "The sub-agent's conversation, in the Agents tab");
 });
 
 test("sub-thread: a coordinator runs one sub-thread that reports back", async ({}, info) => {

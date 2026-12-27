@@ -486,6 +486,8 @@ type MenuSubProps = {
   icon?: ReactNode;
   "data-action"?: string;
   disabled?: boolean;
+  /** One letter that opens it while its menu is open, as a MenuItem's chooses it. */
+  shortcut?: string;
   /** Its rows: MenuItem, MenuSeparator and MenuSub, as a menu's own. */
   children: ReactNode;
 };
@@ -540,6 +542,7 @@ export function MenuSub(props: MenuSubProps) {
         aria-expanded={open}
         disabled={props.disabled}
         data-action={props["data-action"]}
+        data-shortcut={props.shortcut?.toLowerCase()}
         data-open={open ? "" : undefined}
         // Kept from the ContextMenu around it, which shuts on any click.
         onClick={(e) => (e.stopPropagation(), show())}
@@ -550,6 +553,11 @@ export function MenuSub(props: MenuSubProps) {
       >
         {props.icon && <span className={styles.icon}>{props.icon}</span>}
         <span className={styles.subLabel}>{props.label}</span>
+        {props.shortcut && (
+          <kbd className={styles.shortcut} aria-hidden>
+            {props.shortcut.toUpperCase()}
+          </kbd>
+        )}
         <ChevronRight size={14} className={styles.chevron} />
       </button>
       {open && (

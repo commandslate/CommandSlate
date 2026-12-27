@@ -3,7 +3,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent
 
 import type { ThreadRef } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
-import { modifiedEnterLabel, triggered } from "../../lib/keybindings.ts";
+import { chordLabel, modifiedEnterLabel, triggered, useBindings } from "../../lib/keybindings.ts";
 import { candidates, MAX_REFS, mentionAt, threadCandidates, without, type Mention, type ThreadOption, type ThreadState } from "../../lib/mention.ts";
 import { leaf } from "../../lib/paths.ts";
 import { PluginComposerButtons, usePluginComposer } from "../../plugins/_components/PluginComposer.tsx";
@@ -11,15 +11,18 @@ import { runSlash } from "../../plugins/_lib/composerPoints.ts";
 import type { ComposerHandle } from "../../plugins/_lib/composers.ts";
 import { pluginsState, type CardTarget } from "../../plugins/_lib/plugins.ts";
 import type { PluginSlash } from "../../plugins/_lib/points.ts";
-import { fileOnDisk, notify, pickFiles, queuedEditable, useStore, type QueuedTurn } from "../../store.ts";
+import { fileOnDisk, getState, notify, pickFiles, queuedEditable, useStore, type QueuedTurn } from "../../store.ts";
 import { Confirm } from "../../ui/Confirm.tsx";
 import { cx } from "../../ui/cx.ts";
 import { MentionList, type MentionThread, type MentionTone } from "../../ui/MentionList.tsx";
+import type { StashedPrompt } from "../../../shared/bridge.ts";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
 import { DictationButton, MicrophoneMenuButton } from "../../voice/DictationButton.tsx";
 import { extensionOf } from "../_lib/attachments.ts";
-import { draftFor, keepDraft, keepQuotes, useQuotes } from "../_lib/drafts.ts";
-import { parseQuoted, withQuotes } from "../_lib/quotes.ts";
+import { draftFor, keepDraft, keepQuotes, quotesFor, useQuotes } from "../_lib/drafts.ts";
+import { parseQuoted, withQuotes, type Quote } from "../_lib/quotes.ts";
+import { onEdgeLine, placeOf, type Recall, type Sent } from "../_lib/recall.ts";
+import { stashDraft, takeStashed, useStash } from "../_lib/stash.ts";
 import { argumentAt, argumentMatches, invocation, matches, slashQueryAt, type ArgumentAt, type ArgumentOption, type SlashCommand } from "../_lib/slash.ts";
 import { pickSkill, skillMatches, skillQueryAt, type SkillAt, type SkillOption } from "../_lib/skills.ts";
 import { SlashList } from "./SlashList.tsx";
@@ -29,6 +32,7 @@ import { PlusChips } from "./PlusChips.tsx";
 import { QuoteChips } from "./QuoteChips.tsx";
 import { PlusMenu } from "./PlusMenu.tsx";
 import { QueuedMessages, type QueueActions, type QueueBox } from "./QueuedMessages.tsx";
+import { StashMenu } from "./StashMenu.tsx";
 import { ThreadChips } from "./ThreadChips.tsx";
 import { ComposerSnow } from "./ComposerSnow.tsx";
 
@@ -57,7 +61,10 @@ export type SendExtras = { research?: boolean; diagram?: boolean; other?: boolea
  * The box a message is typed into: the text, a row of controls under it, and
  * a quiet line of facts under the box.
  * Enter sends and Shift+Enter breaks the line. What is typed and not sent
- * is kept per chat. Up, in an empty box, brings back the last message sent.
+ * is kept per chat. Up, in an empty box, brings back the last message sent,
+ * and Up and Down then go through the ones before it, back to the empty box.
+ * A chord sets the whole draft aside in the stash (`StashMenu`), and in an
+ * empty box brings one back.
  * While the agent is on a turn an empty box offers Stop, and a message sent
  * then waits above the box for the turn to end, or goes into the reply
  * under way: Enter does the one the setting picks and Ctrl+Enter (Cmd+Enter
@@ -106,8 +113,8 @@ export const Composer = memo(function Composer(props: {
   quotes?: boolean;
   /** The + menu stands in for the paperclip; `agents` offers Claude Code's agents in it. */
   plus?: { agents: boolean };
-  /** The operator's last message in this chat, for Up to recall. */
-  lastSent?: string;
+  /** The operator's messages in this chat, for Up and Down to go through. */
+  recall?: Recall;
   /** The agent is on a turn. */
   working?: boolean;
   /** Stops that turn. Absent where a chat cannot be stopped. */
@@ -163,6 +170,14 @@ export const Composer = memo(function Composer(props: {
   const area = useRef<HTMLTextAreaElement>(null);
   const queueBox = useRef<QueueBox>(null);
   const platform = useStore((s) => s.machine?.platform);
+  /** The box's text drawn again at its width, which sizes it. */
+  const mirror = useRef<HTMLDivElement>(null);
+  /** The sent message the box shows, while Up and Down go through them. */
+  const recalled = useRef<Sent | null>(null);
+  const stashed = useStash();
+  const [stashRequests, setStashRequests] = useState(0);
+  const stashing = useRef(false);
+  const stashChord = chordLabel(useBindings().chords.stashPrompt, platform);
   /** Where the caret goes once a mention has been taken out of the text. */
   const caret = useRef<number | null>(null);
 
@@ -178,6 +193,7 @@ export const Composer = memo(function Composer(props: {
     setSlash(null);
     setArgument(null);
     setSkill(null);
+    recalled.current = null;
     if (props.takesCaret !== false) area.current?.focus();
   }, [chatKey]);
 
@@ -188,14 +204,16 @@ export const Composer = memo(function Composer(props: {
     }
   }, [text]);
 
+  /** What the box holds now, for an answer that lands later: a plugin's, a page of older messages, the stash's. */
+  const current = useRef({ chatKey, text });
+  current.current = { chatKey, text };
+
   const type = (next: string) => {
+    current.current = { chatKey, text: next };
     setText(next);
     keepDraft(chatKey, next);
   };
 
-  /** What the box holds now, for a plugin's answer that lands later. */
-  const current = useRef({ chatKey, text });
-  current.current = { chatKey, text };
   /** What a plugin this box invoked may do with it (cs.composer); always this render's. */
   const handle: ComposerHandle = {
     chatKey: () => current.current.chatKey,
@@ -428,6 +446,106 @@ export const Composer = memo(function Composer(props: {
     return sent;
   };
 
+  /** Whether the box shows the message last recalled, as it was sent. */
+  const recalling = () => recalled.current !== null && current.current.text === recalled.current.text;
+
+  /** Shows a sent message, or with null the empty box the going back began from. */
+  const show = (sent: Sent | null) => {
+    recalled.current = sent;
+    caret.current = sent?.text.length ?? 0;
+    type(sent?.text ?? "");
+  };
+
+  /** Up: the message before the one shown, reading older pages for it where there are any. */
+  const recallOlder = async () => {
+    const { recall } = props;
+    if (!recall) return;
+    const from = recalling() ? recalled.current : null;
+    const box = current.current;
+    for (let held = -1; ; ) {
+      const sent = recall.sent();
+      const at = from ? placeOf(sent, from) : sent.length;
+      if (at > 0) return show(sent[at - 1]!);
+      // The chat's start, or a page that brought nothing.
+      if (!recall.older || sent.length === held) return;
+      held = sent.length;
+      await recall.older();
+      // The operator went on while the page was read.
+      if (current.current.chatKey !== box.chatKey || current.current.text !== box.text) return;
+    }
+  };
+
+  /** Down: the message after the one shown, and after the last the empty box. */
+  const recallNewer = () => {
+    const sent = props.recall?.sent() ?? [];
+    const at = placeOf(sent, recalled.current!);
+    show(at < 0 ? null : (sent[at + 1] ?? null));
+  };
+
+  const holds = !empty || refs.length > 0;
+
+  /** Sets what the box holds aside. False when it was not, which is said, or when the operator went to another chat meanwhile. */
+  const stash = async (): Promise<boolean> => {
+    if (!holds || sending || asking !== null || stashing.current) return false;
+    stashing.current = true;
+    try {
+      const { workspaceDir, threads } = getState();
+      const from = threads.find((t) => t.id === chatKey)?.title;
+      const kept = await stashDraft({ text, files, quotes: quotes.map(({ id: _id, ...quote }) => quote), refs, research, diagram, workspaceDir: workspaceDir ?? undefined, from: from ?? undefined });
+      if (!kept) return false;
+      // What was typed or picked while it was written stays; a draft left for another chat is emptied where it is kept.
+      if (current.current.chatKey !== chatKey) {
+        if (draftFor(chatKey) === text) keepDraft(chatKey, "");
+        keepQuotes(chatKey, []);
+        return false;
+      }
+      if (current.current.text === text) type("");
+      setFiles((have) => have.filter((file) => !files.includes(file)));
+      setRefs((have) => have.filter((ref) => !refs.includes(ref)));
+      if (quotes.length > 0) keepQuotes(chatKey, quotesFor(chatKey).filter((quote) => !quotes.some((each) => each.id === quote.id)));
+      setResearch(false);
+      setDiagram(false);
+      setMention(null);
+      setSlash(null);
+      setArgument(null);
+      setSkill(null);
+      return true;
+    } finally {
+      stashing.current = false;
+    }
+  };
+
+  /** Why this box cannot hold all of [prompt]: part of it would be lost, so it stays in the stash. */
+  const refuses = (prompt: StashedPrompt): string | null => {
+    if (prompt.files.length > 0 && !props.attach) return l10n.stash.noFiles;
+    if (prompt.quotes.length > 0 && !props.quotes) return l10n.stash.noQuotes;
+    if (prompt.refs.length > 0 && (!props.threads || prompt.workspaceDir !== getState().workspaceDir)) return l10n.stash.noThreads;
+    return null;
+  };
+
+  /**
+   * Puts [prompt] in the box. What the box held is stashed first, and
+   * [prompt] leaves the stash last, so at every step both are somewhere.
+   */
+  const restore = async (prompt: StashedPrompt) => {
+    if (refuses(prompt) !== null || (holds && !(await stash()))) return;
+    // Words typed while the draft was being stashed stay, ahead of the prompt's.
+    const typedSoFar = current.current.text;
+    const next = typedSoFar ? `${typedSoFar}\n${prompt.text}` : prompt.text;
+    recalled.current = null;
+    caret.current = next.length;
+    type(next);
+    add(prompt.files);
+    setRefs((have) => [...have, ...prompt.refs.filter((ref) => !have.some((each) => each.threadId === ref.threadId))]);
+    if (prompt.quotes.length > 0) keepQuotes(chatKey, [...quotesFor(chatKey), ...(prompt.quotes as Quote[])]);
+    if (props.plus) {
+      setResearch(prompt.research === true);
+      setDiagram(prompt.diagram === true);
+    }
+    area.current?.focus();
+    await takeStashed(prompt);
+  };
+
   // A file attached twice is one file.
   const add = (paths: string[]) => setFiles((have) => [...have, ...paths.filter((path) => !have.includes(path))]);
 
@@ -471,6 +589,13 @@ export const Composer = memo(function Composer(props: {
         e.preventDefault();
         return props.queueActions.onSendNow(oldest);
       }
+    }
+    if (!e.nativeEvent.isComposing && triggered("stashPrompt", e)) {
+      e.preventDefault();
+      if (holds) return void stash();
+      // One comes straight back; of several, or one this box cannot take, the list says which.
+      if (stashed.length === 1 && refuses(stashed[0]!) === null) return void restore(stashed[0]!);
+      return setStashRequests((n) => n + 1);
     }
     if (skill !== null && skilled.length > 0) {
       if (e.key === "Escape") return setSkill(null);
@@ -528,9 +653,17 @@ export const Composer = memo(function Composer(props: {
       if (other && empty && props.queueActions?.canSendNow) props.queueActions.onSendAllNow?.();
       else void send(other);
     }
-    if (e.key === "ArrowUp" && text === "" && props.lastSent) {
+    // Up and Down go through the sent messages from an empty box, or from one unchanged since it was recalled, and only where the caret has no line left to move to.
+    const plain = !e.nativeEvent.isComposing && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
+    const at = e.currentTarget.selectionStart;
+    if (!plain || at !== e.currentTarget.selectionEnd || !props.recall) return;
+    if (e.key === "ArrowUp" && (text === "" || recalling()) && onEdgeLine(mirror.current, text, at, "first")) {
       e.preventDefault();
-      type(props.lastSent);
+      void recallOlder();
+    }
+    if (e.key === "ArrowDown" && text !== "" && recalling() && onEdgeLine(mirror.current, text, at, "last")) {
+      e.preventDefault();
+      recallNewer();
     }
   };
 
@@ -605,7 +738,7 @@ export const Composer = memo(function Composer(props: {
             </div>
           )}
           <div className={styles.field}>
-            <div className={styles.mirror} aria-hidden>
+            <div className={styles.mirror} aria-hidden ref={mirror}>
               {/* A last empty line still takes its height. */}
               {`${text}​`}
             </div>
@@ -650,6 +783,16 @@ export const Composer = memo(function Composer(props: {
                   buttonClassName={styles.pluginButton}
                 />
               )}
+              <StashMenu
+                prompts={stashed}
+                canStash={holds && !sending && asking === null}
+                chord={stashChord}
+                refuses={refuses}
+                onStash={() => void stash().then(() => area.current?.focus())}
+                onRestore={(prompt) => void restore(prompt)}
+                onRemove={(prompt) => window.commandslate.unstashPrompt(prompt.id, true)}
+                openRequests={stashRequests}
+              />
               <DictationButton session={dictation} onTranscript={dictated} />
               <MicrophoneMenuButton />
             </div>

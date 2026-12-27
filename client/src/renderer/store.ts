@@ -31,6 +31,7 @@ import type {
   Teammate,
   TeammateChatReply,
   TeammateHomeReply,
+  TeammateWebhookReply,
   TeammateMemoryReply,
   TeammateProposal,
   TeammateSettings,
@@ -47,6 +48,9 @@ import type {
   ThreadListGit,
   ThreadChecksRepo,
   PullRequestComment,
+  PullRequestDraftComment,
+  PullRequestReplyDraft,
+  PullRequestVerdict,
   PullRequestsRepo,
   CiCheck,
   CiState,
@@ -70,7 +74,7 @@ import type {
 } from "../engine/wire.ts";
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
-import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, EditSource, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
@@ -113,6 +117,7 @@ import { coalesce } from "./lib/coalesce.ts";
 import { type SyncMode, syncMode } from "./lib/syncMode.ts";
 import { steady } from "./lib/steady.ts";
 import { watchAsWorking } from "./sidebar/rowStatus.ts";
+import type { Shelf } from "./sidebar/shelves.ts";
 import { untilDone } from "./lib/untilDone.ts";
 import { steerMode, steersFor, type Steer, type SteerMode } from "./lib/steerMode.ts";
 import { titleOf } from "./lib/title.ts";
@@ -576,6 +581,8 @@ export type State = {
   deckUnseen: Record<string, DeckNews[]>;
   /** Which run each Workflows tab shows, by thread id or `teammate:<id>`. Never saved. */
   workflowsFocus: Record<string, WorkflowsFocus>;
+  /** The sub-agent whose conversation each thread's Agents tab has open, by thread id. Never saved. */
+  subAgentOpen: Record<string, string | undefined>;
   /** What the open teammate's deck reads: its scratch folder, its own repos, then the workspace's other folders (work3). */
   teammateCheckouts: Checkout[];
   /** Each teammate's own deck width, by `<workspace dir>\n<teammate id>`; one without opens at the thread deck's. */
@@ -619,6 +626,10 @@ export type State = {
   /** The window's width in CSS pixels, so after the UI scale, as the fit of the panels reads it. */
   windowWidth: number;
   showArchived: boolean;
+  /** The one of Snoozed and Tidied away open at the list's foot (shelf1). */
+  openShelf: Shelf | null;
+  /** The thread the snooze dialog asks about; null while it is closed. */
+  snoozing: { threadId: string; workspaceDir: string } | null;
   /** Each resizable panel's width or height in pixels. */
   sizes: Record<PanelName, number>;
   /** Which bottom bar segments show, and in what order; this machine's own. */
@@ -822,6 +833,7 @@ let state: State = {
   deckTerminals: {},
   deckUnseen: {},
   workflowsFocus: {},
+  subAgentOpen: {},
   teammateCheckouts: [],
   teammateWidths: savedTeammateWidths(),
   terminalOpen: false,
@@ -843,6 +855,8 @@ let state: State = {
   flyout: null,
   windowWidth: typeof window === "undefined" ? 1280 : window.innerWidth,
   showArchived: false,
+  openShelf: null,
+  snoozing: null,
   sizes: savedSizes(),
   bottomBar: savedBar(),
   runningSessionCount: 0,
@@ -2059,7 +2073,7 @@ async function hostBrowserControl(environmentId: string, notice: BrowserControlN
 }
 
 /** The notices a host sends about its threads that this window acts on as it does its own engine's. */
-const REMOTE_NOTICES: ReadonlySet<string> = new Set(["threadChatUpdate", "threadRecords", "threadChatChanged", "chatWake", "agentNews", "runsChanged", "terminalStarted", "sideQuestionChanged", "sideChatsChanged", "exited", "previewRequest"]);
+const REMOTE_NOTICES: ReadonlySet<string> = new Set(["threadChatUpdate", "threadRecords", "threadChatChanged", "chatWake", "agentNews", "runsChanged", "terminalStarted", "sideQuestionChanged", "sideChatsChanged", "exited", "previewRequest", "threadsShelved"]);
 
 /**
  * A notice from [environmentId] as this window reads it, or null when it is
@@ -2703,6 +2717,25 @@ export async function readPullRequestComments(scope: PullRequestScope, repo: str
   const { comments, error } = await ask({ type: "pullRequestComments", workspaceDir, ...scope, repo, number }, "pullRequestComments");
   return { comments, error };
 }
+
+/** Whether [threadId]'s engine, or this computer's for a folder, reviews PRs/MRs (prr1). */
+export const canReviewRequests = (s: State, threadId: string | null): boolean => capsOf(s, threadId).includes("prr1");
+
+/** The operator's review of PR/MR [number] of [repo] in [scope] (prr1). Submitting and replying post in public: only a click may call them. */
+export function requestReviewer(scope: PullRequestScope, repo: string, number: number) {
+  const at = { workspaceDir: state.workspaceDir ?? "", ...scope, repo, number };
+  return {
+    read: () => ask({ type: "pullRequestReview", ...at }, "pullRequestReview"),
+    file: (path: string) => ask({ type: "pullRequestFile", ...at, path }, "pullRequestFile"),
+    draft: (change: DraftChange) => ask({ type: "pullRequestDraft", ...at, ...change }, "pullRequestDraft"),
+    viewed: (path: string, sign: string, viewed: boolean) => ask({ type: "pullRequestViewed", ...at, path, sign, viewed }, "pullRequestDraft"),
+    submit: (verdict: PullRequestVerdict["verdict"], rev: number, head: string) =>
+      ask({ type: "submitPullRequestReview", ...at, verdict, rev, head }, "pullRequestSent"),
+    reply: (discussion: string, rev: number) => ask({ type: "replyPullRequest", ...at, discussion, rev }, "pullRequestSent"),
+  };
+}
+
+export type DraftChange = { put?: PullRequestDraftComment; remove?: string; summary?: string; reply?: PullRequestReplyDraft };
 
 /** The workspace whose shells this window has taken back after a reload or relaunch, once. */
 let adoptedIn: string | null = null;
@@ -4371,6 +4404,18 @@ export function hostFileAt(s: State, repo: string, path: string): HostFile | nul
   return { environmentId: host.environmentId, hostName: host.hostName, source: { workspaceDir: host.workspaceDir, threadId: s.threadId!, repo, path } };
 }
 
+/** [repo]/[path] in the deck on screen, for the Explorer's editor, on whichever computer it is; null with no deck to name it by. */
+export function editSourceAt(s: State, repo: string, path: string): EditSource | null {
+  if (!s.workspaceDir) return null;
+  if (onHub(s)) return s.hubFolder ? { workspaceDir: s.workspaceDir, folder: s.hubFolder, repo, path } : null;
+  if (onTeam(s)) return s.teammateId ? { workspaceDir: s.workspaceDir, teammateId: s.teammateId, repo, path } : null;
+  if (!s.threadId) return null;
+  const host = s.remoteThreadHosts[s.threadId];
+  return host
+    ? { workspaceDir: host.workspaceDir, threadId: s.threadId, repo, path, environmentId: host.environmentId }
+    : { workspaceDir: s.workspaceDir, threadId: s.threadId, repo, path };
+}
+
 /** This computer's copy of [file], fetched from its computer, to open or reveal here; null (said) when it could not be had. */
 export async function keptCopyOf(file: HostFile): Promise<string | null> {
   const kept = await bridge.copyFromHost(file.environmentId, file.source, "keep").catch(() => null);
@@ -4383,35 +4428,6 @@ export async function saveHostCopy(file: HostFile): Promise<void> {
   const saved = await bridge.copyFromHost(file.environmentId, file.source, "save").catch(() => undefined);
   if (saved) notify("success", [l10n.environments.savedCopy(leaf(file.source.path))]);
   else if (saved === undefined) notify("error", [l10n.environments.copyFailed(leaf(file.source.path), file.hostName)]);
-}
-
-/** The largest text read or written in place on another computer: as the Explorer edits one here. */
-const HOST_TEXT_MAX = 1536 * 1024;
-
-/** [file]'s text as its computer has it; null when it is not UTF-8, too large, or cannot be read. */
-export async function readHostText(file: HostFile): Promise<string | null> {
-  try {
-    const got = await ask({ type: "getFile", ...file.source, offset: 0 }, "fileData", file.environmentId);
-    if (got.size > HOST_TEXT_MAX) return null;
-    const bytes = Uint8Array.from(atob(got.data), (c) => c.charCodeAt(0));
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return null;
-  }
-}
-
-/** Writes [text] over [file] on its computer; the reason when it could not. */
-export async function writeHostText(file: HostFile, text: string): Promise<string | null> {
-  const bytes = new TextEncoder().encode(text);
-  if (bytes.length > HOST_TEXT_MAX) return l10n.environments.couldNotSend(leaf(file.source.path), file.hostName, "too large");
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  try {
-    await ask({ type: "putFile", ...file.source, replace: true, offset: 0, data: btoa(binary) }, "filePut", file.environmentId);
-    return null;
-  } catch (e) {
-    return failureReason(e);
-  }
 }
 
 /**
@@ -4616,6 +4632,16 @@ export async function saveAutomations(automations: Automation[]): Promise<void> 
   if (!workspaceDir || !teammateId) return;
   await ask({ type: "saveTeammate", workspaceDir, teammateId, values: { automations } }, "teammateRecord");
   if (state.teammateId === teammateId) await loadTeammateHome();
+}
+
+/** One of the open teammate's webhook automations: its address, state and last requests (thook1). */
+export function teammateWebhook(automationId: string): Promise<TeammateWebhookReply> {
+  return ask({ type: "teammateWebhook", workspaceDir: state.workspaceDir ?? "", teammateId: state.teammateId ?? "", automationId }, "teammateWebhook");
+}
+
+/** Gives a webhook automation a new secret, which the answer alone carries. */
+export function replaceWebhookSecret(automationId: string): Promise<TeammateWebhookReply> {
+  return ask({ type: "replaceWebhookSecret", workspaceDir: state.workspaceDir ?? "", teammateId: state.teammateId ?? "", automationId }, "teammateWebhook");
 }
 
 /** Allows a refused trigger on the open teammate's Home (its source may ask from now on, and it runs) or dismisses it. */
@@ -4885,7 +4911,7 @@ export type QueuedTurn = { id?: string; text: string; files: string[]; command?:
 export const queuedEditable = (turn: QueuedTurn): boolean => !turn.command && turn.payload === undefined && !turn.text.startsWith("/");
 
 /** The open thread's harness, by its provider id. */
-const openProvider = (s: State): string | undefined => s.chat?.provider || s.threads.find((t) => t.id === s.threadId)?.provider;
+export const openProvider = (s: State): string | undefined => s.chat?.provider || s.threads.find((t) => t.id === s.threadId)?.provider;
 
 /** How the open thread's harness takes a message mid-reply, by the engine's word (`steer1`) or its name. */
 export const openSteer = (s: State): Steer => steerMode(openProvider(s), s.providers, openCaps(s));
@@ -7047,6 +7073,63 @@ export async function pinThread(threadId: string, pinned: boolean, workspaceDir:
   await rereadSpace(workspaceDir);
 }
 
+/** Whether [threadId]'s engine keeps threads out of the main list (shelf1). */
+export const canShelve = (s: State, threadId: string): boolean => capsOf(s, threadId).includes("shelf1");
+
+/** One of shelf1's writes; the engine's reason for keeping a thread where it is comes up as a notice, never as a failure. */
+async function moveShelved(workspaceDir: string, body: RequestBody, failed: string): Promise<void> {
+  try {
+    await ask(body, "thread");
+  } catch (e) {
+    const kept = e instanceof Refused && e.code === "threadKept" ? l10n.shelf.kept[e.message] : undefined;
+    if (kept) return notify("warning", [kept]);
+    return reportFailure("threads", failed, e);
+  }
+  await rereadSpace(workspaceDir);
+}
+
+/** Puts [threadId] and its sub-threads out of the list until [until] (epoch ms), or back in it with null. */
+export async function snoozeThread(threadId: string, until: number | null, workspaceDir: string | null = state.workspaceDir): Promise<void> {
+  if (workspaceDir) await moveShelved(workspaceDir, { type: "snoozeThread", workspaceDir, threadId, until }, until === null ? l10n.shelf.backFailed : l10n.shelf.snoozeFailed);
+}
+
+/** Tidies [threadId] and its sub-threads out of the list, or brings them back. */
+export async function tidyThread(threadId: string, tidied: boolean, workspaceDir: string | null = state.workspaceDir): Promise<void> {
+  if (workspaceDir) await moveShelved(workspaceDir, { type: "tidyThread", workspaceDir, threadId, tidied }, tidied ? l10n.shelf.tidyFailed : l10n.shelf.backFailed);
+}
+
+export const askSnooze = (threadId: string, workspaceDir: string | null = state.workspaceDir) => workspaceDir && set({ snoozing: { threadId, workspaceDir } });
+export const closeSnoozeAsk = () => set({ snoozing: null });
+
+/**
+ * What the engine moved by itself: a snooze that ran out, and the threads it
+ * tidied away, with why. One that came back since it needs the operator, or
+ * failed, has its own notice.
+ */
+function shelvedNotice(reply: Extract<Reply, { type: "threadsShelved" }>): void {
+  if (!HOST_WINDOW) return;
+  const { workspaceDir } = reply;
+  const words = l10n.shelf;
+  const named = (title: string) => title || l10n.untitled;
+  const back = reply.moved.find((m) => m.to === "list" && m.why === "time");
+  if (back) notify("success", [words.back(named(back.title))], undefined, { label: words.open, run: () => openSpaceThread(workspaceDir, back.threadId) });
+  const tidied = reply.moved.filter((m) => m.to === "tidied");
+  const first = tidied[0];
+  if (!first) return;
+  if (tidied.length === 1) {
+    const say = first.why === "merged" ? words.tidiedMerged : words.tidiedQuiet;
+    return notify("success", [say(named(first.title))], undefined, { label: words.undo, run: () => void tidyThread(first.threadId, false, workspaceDir) });
+  }
+  const merged = tidied.filter((m) => m.why === "merged").length;
+  notify("success", [words.tidiedMany(tidied.length, merged, tidied.length - merged)], undefined, {
+    label: words.show,
+    run: () => {
+      if (workspaceDir !== state.workspaceDir) selectWorkspace(workspaceDir);
+      set({ openShelf: "tidied", showArchived: false });
+    },
+  });
+}
+
 /**
  * Whether the thread menu offers Make coordinator on [thread] (mkco1): a
  * top-level thread, not archived and not a coordinator already. A sub-thread
@@ -8073,6 +8156,39 @@ export async function workflowAgent(runId: string, agentId: string, owner: Workf
   }
 }
 
+// ------------------------------------------------------------ sub-agents
+
+/** The sub-agent opened in the open thread's Agents tab; none while it lists them all. */
+export const openSubAgentOf = (s: State): string | undefined => (s.threadId ? s.subAgentOpen[s.threadId] : undefined);
+
+/** The Agents tab in front, on sub-agent [id]'s conversation or on them all: a click on a line in the chat, or on a row there. */
+export function showSubAgent(id?: string): void {
+  const { threadId } = state;
+  if (!threadId) return;
+  set({ subAgentOpen: { ...state.subAgentOpen, [threadId]: id } });
+  showSurface("agents");
+}
+
+/** From a conversation back to every sub-agent. */
+export function closeSubAgent(): void {
+  if (state.threadId) set({ subAgentOpen: { ...state.subAgentOpen, [state.threadId]: undefined } });
+}
+
+/** Whether the open thread's engine can stop one sub-agent (agst1). */
+export const canStopSubAgent = (s: State): boolean => capsOf(s, s.threadId).includes("agst1");
+
+/** Stops one sub-agent; the chat's turn and its other agents go on. */
+export async function stopSubAgent(agentId: string): Promise<void> {
+  const { workspaceDir, threadId } = state;
+  if (!workspaceDir || !threadId) return;
+  try {
+    await ask({ type: "stopSubAgent", workspaceDir, threadId, agentId }, "ok");
+    chatMoved();
+  } catch (e) {
+    reportFailure("chat", l10n.subAgentStopFailed, e);
+  }
+}
+
 /** The title bar's show button: the shut deck with the tabs it had; else on the Projects hub its Source Control; else what it last showed, else the Explorer (a teammate's: its Explorer, else its Browser). */
 export function showDeck(): void {
   // What an agent opened while it was shut comes to the front, the latest of it.
@@ -8562,7 +8678,9 @@ if (typeof window !== "undefined") {
   subscribeStore(send);
   send();
 }
-export const toggleArchived = () => set({ showArchived: !state.showArchived });
+// The list's foot holds one open drawer at a time.
+export const toggleArchived = () => set({ showArchived: !state.showArchived, openShelf: null });
+export const toggleShelf = (shelf: Shelf) => set({ openShelf: state.openShelf === shelf ? null : shelf, showArchived: false });
 
 /** `git <args>` in [dir], reads only; stdout decoded as text. */
 export async function gitRead(dir: string, args: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {
@@ -9883,6 +10001,7 @@ bridge.onEvent((event) => {
       // Another computer mirrored a space here, or took one away: the list is the engine's, read again.
       else if (reply.type === "workspacesChanged") void loadWorkspaces();
       else if (turnsChanged(reply)) return;
+      else if (reply.type === "threadsShelved") shelvedNotice(reply);
       else if (reply.type === "agentNews") void agentNews(reply);
       else if (reply.type === "terminalStarted" && reply.workspaceDir === state.workspaceDir) void terminalStarted(reply.threadId, reply.sessionId, reply.paneId);
       else if (reply.type === "runsChanged" && reply.workspaceDir === state.workspaceDir) {

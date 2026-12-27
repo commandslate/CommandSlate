@@ -55,12 +55,14 @@ mod outside_endpoint;
 mod outside_loop_tests;
 mod phone_threads;
 mod plugins;
+mod pr_review;
 mod pr_watch;
 #[cfg(test)]
 mod prompt_watch_tests;
 mod run_lifetime;
 mod runs;
 mod settings_tools;
+mod shelf;
 mod side_and_fork;
 mod sub_thread_turns;
 mod teammate_asks;
@@ -72,6 +74,7 @@ mod threads_home;
 mod tunnels;
 mod turn_queue;
 mod upgrade;
+mod webhooks;
 mod worktree_clean;
 pub use upgrade::{handoff_format_line, handoff_formats_line, HANDOFF_FORMAT};
 #[cfg(test)]
@@ -82,6 +85,8 @@ mod confirm_answers_tests;
 mod provider_race_tests;
 #[cfg(test)]
 mod run_lifetime_tests;
+#[cfg(test)]
+mod shelf_tests;
 #[cfg(test)]
 mod teammate_refs_tests;
 #[cfg(test)]
@@ -290,6 +295,11 @@ pub struct Engine {
     /// and the sign-ins waiting on the operator.
     outside: Mutex<outside_endpoint::OutsideHost>,
     outside_gate: outside_endpoint::StartGate,
+    /// Held while this engine runs the data root's automations (`automations`).
+    automations_lock: Mutex<Option<std::fs::File>>,
+    /// Asks for an automations tick now.
+    automations_wake: tokio::sync::Notify,
+    webhooks: tokio::sync::Mutex<webhooks::Listening>,
     /// Lands under way or settled this session, by id (`thread land`).
     lands: Mutex<HashMap<String, lands::Land>>,
     /// ship1: by thread id, whether the turn its chat is answering came from
@@ -947,6 +957,33 @@ fn error(id: &Option<Value>, message: &str) -> Value {
     with_id(msg(json!({"type": "error", "message": message})), id)
 }
 
+/// The checkouts whose PRs/MRs a thread, or else a folder, shows.
+fn request_places(root: &Path, ws: &Path, thread_id: &str, folder: &str) -> Result<Vec<crate::pull_requests::Place>, (&'static str, String)> {
+    let reads = git::Reads { native: crate::settings::native_git_probes(root), local_base: crate::workspace_settings::diff_base_local(ws) };
+    // A thread's places carry its branches; a folder's carry none, so its repo's open ones are listed.
+    if !thread_id.is_empty() {
+        let records = threads::read_threads(ws).map_err(|e| (ERROR_THREADS_UNREADABLE, e))?;
+        let record = records
+            .iter()
+            .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id))
+            .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
+        Ok(crate::thread_list::ci_targets_of(&git::thread_checkouts(record, reads))
+            .into_iter()
+            .map(|t| crate::pull_requests::Place { repo: t.repo, dir: t.dir, branch: Some(t.branch) })
+            .collect())
+    } else {
+        let record = threads::folder_record(root, ws, folder).map_err(|e| (ERROR_BAD_REQUEST, e))?;
+        Ok(git::thread_checkouts(&record, reads)
+            .iter()
+            .filter(|c| c.get("error").is_none())
+            .filter_map(|c| {
+                let (folder, path) = (c.get("folder").and_then(Value::as_str)?, c.get("path").and_then(Value::as_str)?);
+                Some(crate::pull_requests::Place { repo: crate::link_snapshot::folder_leaf(folder), dir: path.to_string(), branch: None })
+            })
+            .collect())
+    }
+}
+
 fn coded_error(id: &Option<Value>, code: &str, message: &str) -> Value {
     with_id(msg(json!({"type": "error", "code": code, "message": message})), id)
 }
@@ -989,6 +1026,9 @@ impl Engine {
             browser_waits: Mutex::new(browser_serve::BrowserWaits::default()),
             outside: Mutex::new(outside_endpoint::OutsideHost::default()),
             outside_gate: outside_endpoint::StartGate::new(()),
+            automations_lock: Mutex::default(),
+            automations_wake: tokio::sync::Notify::new(),
+            webhooks: tokio::sync::Mutex::default(),
             lands: Mutex::new(HashMap::new()),
             operator_turns: Mutex::new(HashMap::new()),
             state: Mutex::new(State::default()),
@@ -1112,6 +1152,7 @@ impl Engine {
         self.announce_git();
         tokio::spawn(self.clone().resume_queues());
         self.run_automations();
+        self.run_shelf();
         self.run_background_fetch();
         self.maybe_start_lan().await;
 
@@ -1742,6 +1783,8 @@ impl Engine {
             | "putThreadGroups"
             | "setLandOrder"
             | "watchThreadRequests"
+            | "snoozeThread"
+            | "tidyThread"
             | "setCoordinator"
             | "closeThreadRequest"
             | "setThreadProvider"
@@ -1777,6 +1820,12 @@ impl Engine {
             | "pullRequests"
             | "pullRequestLog"
             | "pullRequestComments"
+            | "pullRequestReview"
+            | "pullRequestFile"
+            | "pullRequestDraft"
+            | "pullRequestViewed"
+            | "submitPullRequestReview"
+            | "replyPullRequest"
             | "runTargets"
             | "runList"
             | "runStart"
@@ -1878,6 +1927,7 @@ impl Engine {
             | "prewarmChat"
             | "stopThread"
             | "stopWorkflow"
+            | "stopSubAgent"
             | "resumeAtUsageReset"
             | "signInMcpServer"
             | "stopBackgroundWork"
@@ -1944,6 +1994,8 @@ impl Engine {
             | "stopTeammate"
             | "clearTeammateChat"
             | "teammateHome"
+            | "teammateWebhook"
+            | "replaceWebhookSecret"
             | "setTeammateAutomation"
             | "runTeammateAutomation"
             | "teammateTrigger"
@@ -2209,6 +2261,9 @@ impl Engine {
             "threadList" => self.thread_list(cid, m, rid).await,
             "threadChecks" | "ciFailures" => self.thread_checks(cid, kind, m, rid).await,
             "pullRequests" | "pullRequestLog" | "pullRequestComments" => self.pull_requests(cid, kind, m, rid).await,
+            "pullRequestReview" | "pullRequestFile" | "pullRequestDraft" | "pullRequestViewed" | "submitPullRequestReview" | "replyPullRequest" => {
+                self.pull_request_review(cid, kind, m, rid).await
+            }
             "runTargets" | "runList" | "runStart" | "runStop" | "runRestart" | "runDismiss" => self.run_tools(cid, kind, m, rid).await,
             "sendToThread" => self.send_to_thread(cid, m, rid).await,
             "createThread"
@@ -2222,6 +2277,7 @@ impl Engine {
             | "setThreadProvider" => self.write_thread(cid, kind, m, rid).await,
             "threadGroups" | "createThreadGroup" | "renameThreadGroup" | "deleteThreadGroup" | "moveThreadGroup" | "setThreadGroup"
             | "putThreadGroups" => self.thread_groups(cid, kind, m, rid).await,
+            "snoozeThread" | "tidyThread" => self.shelve_thread(cid, kind, m, rid).await,
             "closeThreadRequest" => self.close_thread_request(cid, m, rid).await,
             "deleteThread" => self.delete_thread(cid, m, rid).await,
             "previewThreadRemoval" => self.preview_thread_removal(cid, m, rid).await,
@@ -2314,6 +2370,7 @@ impl Engine {
             "prewarmChat" => self.prewarm_chat(cid, m, rid).await,
             "stopThread" => self.stop_thread(cid, m, rid).await,
             "stopWorkflow" => self.stop_workflow(cid, m, rid).await,
+            "stopSubAgent" => self.stop_sub_agent(cid, m, rid).await,
             "resumeAtUsageReset" | "signInMcpServer" => self.chat_notices_request(cid, kind, m, rid).await,
             "stopBackgroundWork" | "backgroundWorkOutput" => self.chat_work_request(cid, kind, m, rid).await,
             "readChatImage" => self.read_chat_image(cid, m, rid).await,
@@ -2520,6 +2577,7 @@ impl Engine {
             "teammateHome" | "setTeammateAutomation" | "runTeammateAutomation" | "teammateTrigger" | "answerRefusedTrigger" => {
                 self.home_request(cid, kind, m, rid).await
             }
+            "teammateWebhook" | "replaceWebhookSecret" => self.webhook_request(cid, kind, m, rid).await,
             _ => {}
         }
     }
@@ -3354,29 +3412,7 @@ impl Engine {
         let (comments, number) = (kind == "pullRequestComments", m.get("number").and_then(Value::as_i64).unwrap_or(0));
         let answer = tokio::task::spawn_blocking(move || -> Result<Value, (&'static str, String)> {
             let ws = threads::known_workspace(&root, &dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
-            let reads = git::Reads { native: crate::settings::native_git_probes(&root), local_base: crate::workspace_settings::diff_base_local(&ws) };
-            // A thread's places carry its branches; a folder's carry none, so its repo's open ones are listed.
-            let places: Vec<crate::pull_requests::Place> = if !thread_id.is_empty() {
-                let records = threads::read_threads(&ws).map_err(|e| (ERROR_THREADS_UNREADABLE, e))?;
-                let record = records
-                    .iter()
-                    .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id.as_str()))
-                    .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
-                crate::thread_list::ci_targets_of(&git::thread_checkouts(record, reads))
-                    .into_iter()
-                    .map(|t| crate::pull_requests::Place { repo: t.repo, dir: t.dir, branch: Some(t.branch) })
-                    .collect()
-            } else {
-                let record = threads::folder_record(&root, &ws, &folder).map_err(|e| (ERROR_BAD_REQUEST, e))?;
-                git::thread_checkouts(&record, reads)
-                    .iter()
-                    .filter(|c| c.get("error").is_none())
-                    .filter_map(|c| {
-                        let (folder, path) = (c.get("folder").and_then(Value::as_str)?, c.get("path").and_then(Value::as_str)?);
-                        Some(crate::pull_requests::Place { repo: crate::link_snapshot::folder_leaf(folder), dir: path.to_string(), branch: None })
-                    })
-                    .collect()
-            };
+            let places = request_places(&root, &ws, &thread_id, &folder)?;
             let configured = crate::ci::configured_host(&ws);
             if comments {
                 let place = places.iter().find(|p| p.repo == repo).ok_or_else(|| (ERROR_BAD_REQUEST, format!("no repo {repo} here")))?;
@@ -5165,6 +5201,7 @@ impl Engine {
             let st = self.state.locked();
             self.announce_thread(&st, given, &target.thread_id);
         }
+        self.shelf_wanted(given, workspace, &target.thread_id, "replied").await;
         let pane = crate::questions::pane_dir(target);
         if tokio::task::spawn_blocking(move || crate::goal::operator_spoke(&pane)).await.unwrap_or(false) {
             let st = self.state.locked();
@@ -5181,6 +5218,7 @@ impl Engine {
         }
         let sid = self.start_grok_turn(workspace, target, record, text).await?;
         self.note_turn_source(&target.thread_id, record);
+        self.shelf_turn_started(workspace, &target.thread_id).await;
         self.per_turn_chats.locked().insert(target.session_key());
         if !record.is_empty() {
             // The record names what the turn's process was started on.
@@ -5998,6 +6036,7 @@ impl Engine {
         self.note_turn_source(&target.thread_id, record);
         // New work: what the agent last filed as finished no longer stands.
         if thread && !joining {
+            self.shelf_turn_started(workspace, &target.thread_id).await;
             // A thread Stop all stopped counts against its outside agent's budget again.
             let (root, id) = (PathBuf::from(&self.config.data_root), target.thread_id.clone());
             if let Ok(Err(e)) = tokio::task::spawn_blocking(move || crate::outside_agents::resumed(&root, &id)).await {
@@ -6172,6 +6211,40 @@ impl Engine {
         let line = crate::workflow_runs::stop_task_line(SEQ.fetch_add(1, Ordering::SeqCst), &task);
         self.input(&mut st, &sid, line.as_bytes());
         crate::workflow_runs::mark_stopped(&target.transcript(), &run);
+        self.reply(&st, cid, ok(&rid));
+    }
+
+    /// Stop on one sub-agent: `stop_task` for its task, written to the chat's
+    /// stdin. The CLI's own report of its end is what shows it stopped.
+    async fn stop_sub_agent(self: &Arc<Self>, cid: u64, m: &Map<String, Value>, rid: Option<Value>) {
+        static SEQ: AtomicU64 = AtomicU64::new(1);
+        let agent = m.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
+        let target = match self.chat_target(m).await {
+            Ok(target) => target,
+            Err((code, e)) => {
+                let st = self.state.locked();
+                self.reply(&st, cid, coded_error(&rid, code, &e));
+                return;
+            }
+        };
+        let (eng, t) = (self.clone(), target.clone());
+        let task = tokio::task::spawn_blocking(move || {
+            let cache = eng.chat_cache_of(&t).ok()?;
+            let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
+            cache.fold().sub_agent_task(&agent)
+        })
+        .await
+        .ok()
+        .flatten();
+        let sid = self.live_chat(&target);
+        let mut st = self.state.locked();
+        let (Some(sid), Some(task)) = (sid.filter(|_| target.takes_stdin_turns()), task) else {
+            let why = "the agent is not working in a running Claude Code chat";
+            self.reply(&st, cid, coded_error(&rid, ERROR_CHAT_UNAVAILABLE, why));
+            return;
+        };
+        let line = crate::workflow_runs::stop_task_line(SEQ.fetch_add(1, Ordering::SeqCst), &task);
+        self.input(&mut st, &sid, line.as_bytes());
         self.reply(&st, cid, ok(&rid));
     }
 
@@ -6365,13 +6438,20 @@ impl Engine {
                 let (dir, ws, id) = (pane.clone(), workspace.clone(), target.thread_id.clone());
                 let filed = tokio::task::spawn_blocking(move || {
                     let asked = crate::thread_state::take(&dir, &id)?;
-                    crate::thread_state::apply(&ws, &id, &asked).ok()
+                    let filed = crate::thread_state::apply(&ws, &id, &asked).ok();
+                    Some((filed == Some(true), asked.state == "needs_you"))
                 })
-                .await;
+                .await
+                .ok()
+                .flatten();
+                // Asked now, whether or not the note says what an earlier one did.
+                if filed == Some((true, true)) {
+                    eng.shelf_wanted(&given, &workspace, &target.thread_id, "needsYou").await;
+                }
                 // `name_branch` renamed the thread's branch: its rows read it again.
                 let named = std::fs::remove_file(pane.join(crate::mcp_server::BRANCH_NAMED_FLAG)).is_ok();
                 let title_named = std::fs::remove_file(pane.join(crate::mcp_server::THREAD_NAMED_FLAG)).is_ok();
-                if matches!(filed, Ok(Some(true))) || named || title_named {
+                if filed.is_some_and(|(filed, _)| filed) || named || title_named {
                     let st = eng.state.locked();
                     eng.announce_thread(&st, &given, &target.thread_id);
                 }
@@ -8764,6 +8844,7 @@ impl Engine {
                     if step.keep {
                         recorder.line(line.seq, &line.bytes);
                     }
+                    step.say.into_iter().for_each(|extra| recorder.extra(extra));
                     write = step.write;
                     turn_over |= step.done;
                 } else if let Some(codex) = session.codex.as_mut() {
@@ -9176,7 +9257,8 @@ impl Engine {
 
     /// Exits after the idle period with nothing held. Disconnects alone never
     /// stop it, and neither does quiet while this computer is shared: its
-    /// paired clients reach it only while it runs (env1).
+    /// paired clients reach it only while it runs (env1). Nor while an
+    /// automation waits for its time, looked at again each idle period.
     fn arm_idle(self: &Arc<Self>, st: &mut State) {
         st.idle_gen += 1;
         if st.draining || st.shut_down || !st.sessions.is_empty() || !st.conns.is_empty() {
@@ -9189,7 +9271,16 @@ impl Engine {
         let eng = self.clone();
         let idle = self.config.idle_shutdown;
         tokio::spawn(async move {
-            tokio::time::sleep(idle).await;
+            loop {
+                tokio::time::sleep(idle).await;
+                if eng.state.locked().idle_gen != gen {
+                    return;
+                }
+                let looking = eng.clone();
+                if !tokio::task::spawn_blocking(move || looking.automations_waiting()).await.unwrap_or(false) {
+                    break;
+                }
+            }
             let mut st = eng.state.locked();
             if st.idle_gen != gen || !st.sessions.is_empty() || !st.conns.is_empty() || eng.lan.locked().config.enabled {
                 return;

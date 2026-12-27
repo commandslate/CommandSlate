@@ -65,6 +65,9 @@ const DEFAULTS = {
   autoSyncRemotes: true,
   /** The engine fetches every linked repo on its own clock while a window is open (rust/engine/src/background_fetch.rs). */
   backgroundFetch: true,
+  /** shelf1: which finished threads the engine moves out of the list (rust/engine/src/settings.rs keeps the same defaults). */
+  tidyMergedThreads: true,
+  tidyQuietDays: 30,
   agentCliAutoUpdate: true,
   eventLogEnabled: false,
   autoUpdateOnStart: true,

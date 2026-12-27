@@ -60,11 +60,27 @@ agents, the Browser, the menu bar, operator prompts) must refuse a tab.
 - `diagnostics.ts`: the Settings > Diagnostics log file and its rotation.
 - `editors.ts`: opening a checkout or file in VS Code, a JetBrains IDE, the
   file manager or a terminal.
-- `editableFiles.ts`: the Explorer's markdown/SVG read and save.
+- `promptStash.ts`: the drafts set aside from composers, in the data folder's
+  `prompt-stash/`, the one thing kept here and not in the engine: they belong
+  to this app's boxes, whichever computer a thread runs on. It never drops one
+  unasked, and copies pasted files out of the temp folder.
+- `editableFiles.ts`: the Explorer's read and save of a thread's text files,
+  here or on a paired host. The folder comes from the engine, never the page.
+- `checkoutText.ts`: the file rules under it: inside the checkout after links
+  resolve, no `.git`, encoding and line endings kept, written only while the
+  file is the one that was read.
+- `unsavedEdits.ts`: which windows hold unsaved edits, asked before a window
+  closes, the app quits or an update restarts it.
 - `loginItem.ts`: opening the app at sign-in (Settings > Environments), which
   brings a shared computer back after a restart. The OS's own switch on macOS
   and Windows; on Linux the autostart launcher `autostartEntry.ts` words.
   Packaged builds only.
+- `backgroundService.ts`: the engine alone started at sign-in, for
+  automations (Settings > Agents): a systemd user unit, a launch agent or a
+  Run entry per data folder. Off by default. Its state is read from the
+  system, turning it off removes all of it, and a start points it at the
+  engine this build ships before old copies are pruned. It never stops a
+  running engine. See `docs/automations.md`.
 - `nearbyPairing.ts`: finding sharing computers on the network (UDP) and
   pairing with one by matching six digits, with no code carried between them.
   `environmentManager.ts` holds the pairing under way and stores it only once
@@ -100,6 +116,29 @@ or headless use.
 
 `CS_DESKTOP_GATEWAY_FILE` makes Open in Browser write the address to that
 file instead of opening a browser, for scripted checks.
+
+## phone/
+
+Settings > Environments > Your phone: the operator's threads on their own
+phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
+gets the bridge, only the five asks of `PHONE_VERBS` (`shared/phone.ts`).
+See `docs/phone.md`.
+
+- `phone.ts`: turning it on and off, the 60-second recheck, and the one
+  `PhoneStatus` Settings draws.
+- `server.ts`: the HTTP side, on 127.0.0.1 only. Checks Host against the
+  tailnet address, refuses Funnel, checks Origin, JSON and the phone's cookie,
+  and streams events from a POST. It answers nobody while the address is unknown.
+- `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
+  and refuses one with any other field. Add nothing here that reaches a
+  terminal, a file, a setting, git, an agent's access or "always allow".
+- `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
+  which never starts an engine). An approval's id carries a digest of the tool
+  use, so a yes is only for what was on the phone's screen.
+- `pairing.ts`, `phonesStore.ts`: the single-use code and the digits; the
+  phones in `<data>/phone/phones.json`, as hashes of their keys.
+- `tailscale.ts`: the `tailscale` command, only ever to read its status and to
+  add or take away this app's own Serve entry. Never `funnel`, `up` or `reset`.
 
 ## browserDriver/
 
@@ -141,8 +180,10 @@ microphone and takes the skip words out.
 
 ## Tests
 
-`engineUpgrade.test.ts`, `registry.test.ts`, `gateway/server.test.ts` (the
+`engineUpgrade.test.ts`, `backgroundService.test.ts` (on a stand-in
+system), `registry.test.ts`, `gateway/server.test.ts` (the
 token, Host, Origin and loopback checks against a real server),
-`gateway/policy.test.ts`, `contextMenuItems.test.ts` and
+`gateway/policy.test.ts`, `phone/*.test.ts` (pairing, expiry, revoke, Host
+and Origin, the allow-list, the Serve entry), `contextMenuItems.test.ts` and
 `voice/whisperDirs.test.ts`, run by `npm test`
 in `client/`.

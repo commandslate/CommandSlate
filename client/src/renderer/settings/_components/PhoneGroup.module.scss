@@ -1,0 +1,39 @@
+@use "../../styles/mixins" as *;
+
+.command {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  inline-size: 100%;
+}
+
+.page {
+  color: var(--cs-accent-text);
+  font-size: var(--cs-text-small);
+}
+
+// The code beside its words, above them where there is no room.
+.scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cs-space-xl);
+}
+
+.scanWords {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  min-inline-size: 12rem;
+}
+
+// Black on white in every theme: some cameras do not read one inverted.
+.qr {
+  flex: none;
+  inline-size: 220px;
+  block-size: 220px;
+  border-radius: var(--cs-radius-md);
+  background: white;
+  fill: black;
+}

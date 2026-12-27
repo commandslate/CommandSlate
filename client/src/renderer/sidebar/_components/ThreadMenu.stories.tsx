@@ -93,5 +93,16 @@ export const MoveLeftUnfinished: Story = {
   parameters: moves(),
 };
 
+const SHELF = { store: sidebarStore({ openInApps: APPS, status: { ...SIDEBAR_STATUS, capabilities: [...SIDEBAR_STATUS.capabilities, "shelf1"] } }) };
+
+/** On an engine that keeps threads out of the list (shelf1): Snooze, with its times, and Tidy away. */
+export const Shelves: Story = { args: { live: false }, parameters: mocked(SHELF) };
+
+/** Snoozed: Unsnooze, saying when it would come back. */
+export const Snoozed: Story = {
+  args: { thread: { ...THREAD_WORKING, snoozed: { until: Date.now() + 7_200_000, at: Date.now() } }, live: false },
+  parameters: mocked({ store: { ...SHELF.store, threads: [{ ...THREAD_WORKING, snoozed: { until: Date.now() + 7_200_000, at: Date.now() } }] } }),
+};
+
 /** An engine without pins or branch merges: no Pin, Merge a branch or Delete. */
 export const OlderEngine: Story = { parameters: mocked({ store: { status: SAMPLE_STATUS, openInApps: [] } }) };

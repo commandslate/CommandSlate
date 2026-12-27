@@ -69,8 +69,7 @@ export function FeedRow(props: { message: ChatMessage; running: boolean }) {
 
 /**
  * An opened agent: what it was asked, its log of steps and words, and its
- * answer, each a section of one panel. The card, the tray and the Agents
- * window all show it.
+ * answer. The Agents panel shows it, and a line with no panel to open.
  */
 export function SubAgentOutput(props: {
   brief?: string;
@@ -78,35 +77,35 @@ export function SubAgentOutput(props: {
   result?: string;
   running: boolean;
   failed: boolean;
-  /** Plain content on the page, not a boxed panel: for a window that is about this agent alone. */
-  flat?: boolean;
 }) {
   const [all, setAll] = useState(false);
   const { feed } = props;
   const hidden = all ? 0 : Math.max(0, feed.length - FEED_WINDOW);
   return (
-    <div className={styles.panel} data-part="sub-agent-output" data-flat={props.flat || undefined}>
+    <div className={styles.panel} data-part="sub-agent-output">
       {props.brief && (
         <Section label={l10n.subAgentBrief}>
           <Brief text={props.brief} />
         </Section>
       )}
-      <Section label={l10n.subAgentOutput}>
-        {feed.length === 0 ? (
-          <p className={styles.empty}>{props.running ? l10n.subAgentWaiting : l10n.subAgentNoOutput}</p>
-        ) : (
-          <div className={styles.log}>
-            {hidden > 0 && (
-              <button className={styles.link} onClick={() => setAll(true)}>
-                {l10n.subAgentShowEarlier(hidden)}
-              </button>
-            )}
-            {feed.slice(hidden).map((m) => (
-              <FeedRow key={m.id} message={m} running={props.running} />
-            ))}
-          </div>
-        )}
-      </Section>
+      {(feed.length > 0 || !props.result) && (
+        <Section label={l10n.subAgentOutput}>
+          {feed.length === 0 ? (
+            <p className={styles.empty}>{props.running ? l10n.subAgentWaiting : l10n.subAgentNoOutput}</p>
+          ) : (
+            <div className={styles.log}>
+              {hidden > 0 && (
+                <button className={styles.link} onClick={() => setAll(true)}>
+                  {l10n.subAgentShowEarlier(hidden)}
+                </button>
+              )}
+              {feed.slice(hidden).map((m) => (
+                <FeedRow key={m.id} message={m} running={props.running} />
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
       {props.result && (
         <Section
           label={props.failed ? l10n.subAgentFailed : l10n.subAgentResult}

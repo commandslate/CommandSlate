@@ -61,6 +61,8 @@ section.
   `WriterPicker` tiles for who writes commit messages and pull request
   text; sync under Advanced), Local models (`LocalModelsSection`: the
   models Ollama runs for Slate: installed, downloading, suggested),
+  Environments (`EnvironmentsSection`: targets, this computer as a target, then
+  `PhoneGroup`, which keeps no app setting: `main/phone/` holds its state),
   Connections (`ConnectionsSection`: `IntegrationsSection`,
   `AcpAgentsGroup` (acpa1: agents added by their command, checked before
   they are kept), `GitHostsSection` and `OutsideAgentsSection` as parts; `PerComputer`

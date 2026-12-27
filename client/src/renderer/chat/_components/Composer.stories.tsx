@@ -69,7 +69,7 @@ const meta = {
     quotes: { control: "boolean" },
     plus: { control: "object" },
     working: { control: "boolean" },
-    lastSent: { control: "text" },
+    recall: { control: false },
     queued: { control: "object" },
     repos: { control: "object" },
     threads: { control: "object" },

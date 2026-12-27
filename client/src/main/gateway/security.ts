@@ -38,12 +38,17 @@ const names = (port: number): string[] => [`127.0.0.1:${port}`, `localhost:${por
 
 /** Whether a request's Host header names this server. */
 export function hostAllowed(host: string | undefined, port: number): boolean {
-  return typeof host === "string" && names(port).includes(host.toLowerCase());
+  return named(host, names(port));
+}
+
+/** Whether a Host or Origin header is one of [allowed], which are lower case. */
+export function named(header: string | undefined, allowed: readonly string[]): boolean {
+  return typeof header === "string" && allowed.includes(header.toLowerCase());
 }
 
 /** Whether a WebSocket's Origin is a page this server served; a missing one is refused, since every browser sends it. */
 export function originAllowed(origin: string | undefined, port: number): boolean {
-  return typeof origin === "string" && names(port).some((name) => origin.toLowerCase() === `http://${name}`);
+  return named(origin, names(port).map((name) => `http://${name}`));
 }
 
 /** The token a tab offered among its subprotocols; null when it offered none. */

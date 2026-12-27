@@ -1,0 +1,81 @@
+@use "../../styles/mixins" as *;
+
+/* A bar over the Archive's, opening into a scroll of its own that gives way
+   before the list does. */
+.shelf {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  max-block-size: 45%;
+  padding-block-start: var(--cs-space-xs);
+
+  /* Open, the same faint wash as the open Archive: a drawer, not more list. */
+  &[data-open] {
+    background: color-mix(in srgb, var(--cs-text-primary) 2.5%, transparent);
+  }
+}
+
+.bar {
+  @include row;
+  @include nav-row;
+  container-type: inline-size;
+  flex: none;
+  gap: var(--cs-space-md);
+  padding-block: 0;
+  padding-inline: 10px var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+
+  &:hover {
+    background: var(--cs-hover);
+    color: var(--cs-text-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+
+  svg {
+    flex: none;
+  }
+}
+
+.name {
+  flex: none;
+  font-weight: 500;
+}
+
+/* It goes first where the list is narrow. */
+.note {
+  @include truncate;
+  min-inline-size: 0;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+
+  @container (inline-size < 220px) {
+    display: none;
+  }
+}
+
+/* One chevron that turns: right while folded, down while open. */
+.chevron {
+  rotate: -90deg;
+  transition: rotate var(--cs-motion-slow) ease-out;
+
+  [aria-expanded="true"] & {
+    rotate: 0deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.list {
+  @include scroll-y;
+  min-block-size: 0;
+  padding-block-end: var(--cs-space-xs);
+}

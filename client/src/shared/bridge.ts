@@ -3,6 +3,7 @@
 import type { Reply, Request, ThreadListRow, ThreadRecord } from "../engine/wire.ts";
 import type { BrowserActivity, BrowserControlJob, BrowserControlResult, BrowserPick } from "./browserControl.ts";
 import type { InstalledPlugin, PluginHostCall, PluginToolCall, PluginToolResult, WorkspaceRepo } from "./plugins.ts";
+import type { PhoneAction, PhoneStatus } from "./phone.ts";
 
 /** A point on the screen, in the OS's points. */
 export type ScreenPoint = { x: number; y: number };
@@ -119,6 +120,8 @@ export type BridgeEvent =
   | { type: "notice"; reply: Reply; environmentId?: string }
   | { type: "menu"; command: WorkspaceCommand }
   /** The keys of the threads and teammates in windows of their own, whenever one pops out or goes back. */
+  /** The prompt stash changed, here or in another window. */
+  | { type: "promptStash" }
   | { type: "popped"; threads: string[] }
   /** A system notification was clicked; `target` is what it was posted for. */
   | { type: "noticeClicked"; target: string }
@@ -128,6 +131,8 @@ export type BridgeEvent =
   | { type: "pairLink"; code: string }
   /** Adding a target over SSH moved on to [step]. */
   | { type: "sshTargetStep"; step: SshTargetStep }
+  /** Phone access moved: a phone asks to pair, connected, or was removed. App windows only. */
+  | { type: "phone"; status: PhoneStatus }
   /** A voice download's progress; [total] is null when the size is unknown. */
   | { type: "voiceDownload"; key: string; received: number; total: number | null }
   /** How many warm whisper servers are loading their model, across the app. */
@@ -343,6 +348,45 @@ export type HostFileSource = {
   path: string;
 };
 
+/** A file of a checkout to edit: on this computer, or with [environmentId] on that paired one. */
+export type EditSource = HostFileSource & { environmentId?: string };
+/** How a file's text is written, which a save keeps. */
+export type TextFormat = { encoding: "utf8" | "utf16le" | "utf16be"; bom: boolean; eol: "\n" | "\r\n" | "\r" };
+/** Why a file is not edited: it holds no text, is over the size limit, is in no encoding this keeps, is gone, is not in the checkout, is on a computer too old to save safely, or could not be read or written. */
+export type EditRefusal = "binary" | "tooLarge" | "encoding" | "missing" | "outside" | "hostTooOld" | "failed";
+/**
+ * A file read to be edited. Its text has `\n` line ends whatever the file's
+ * are, and [version] names the bytes it was read from; `same` answers a read
+ * of the version the caller already has.
+ */
+export type EditableRead = { kind: "text"; text: string; version: string; format: TextFormat } | { kind: "same" } | { kind: "refused"; why: EditRefusal; os?: string };
+/** A save, or why not: `changed` when the file is not the version the edit began from, with what is there now. */
+export type EditableSaved = { ok: true; version: string } | { ok: false; why: "changed"; now: EditableRead } | { ok: false; why: EditRefusal; os?: string };
+
+/** What a composer holds, as it is set aside: its words, its files by path, its quotes, the threads it refers to and its modes. */
+export type PromptDraft = {
+  text: string;
+  files: string[];
+  /** `Quote`s, as the composer's `_lib/quotes.ts` has them. */
+  quotes: object[];
+  refs: { threadId: string; title: string }[];
+  /** The folders a new thread's box had tagged. */
+  repos?: string[];
+  research?: boolean;
+  diagram?: boolean;
+  /** The space it was written in: its thread references mean nothing in another. */
+  workspaceDir?: string;
+  /** The title of the chat it was written in. */
+  from?: string;
+};
+export type StashedPrompt = PromptDraft & {
+  id: string;
+  at: number;
+  /** Those of its files that are not on disk any more. */
+  missing?: string[];
+};
+export type PromptKept = { ok: true; id: string } | { ok: false; why: "full" | "empty" | "failed"; os?: string };
+
 /** An app on this machine that a checkout or a file opens in. */
 export type OpenInApp = {
   id: string;
@@ -386,13 +430,15 @@ export type BridgeCapabilities = {
   readonly dropPaths: boolean;
   /** Right-click menus are the OS's own (`showContextMenu`), not the page's; see `nativeMenusOn`. */
   readonly nativeMenus: boolean;
+  /** Phone access and pairing a phone (Settings > Environments). */
+  readonly phones: boolean;
 };
 
 /** An app window's: everything but native menus, which the preload turns on per platform (`nativeMenusOn`). */
-export const APP_WINDOW_CAPABILITIES: BridgeCapabilities = { tab: false, browserPanel: true, voice: true, windows: true, updates: true, dropPaths: true, nativeMenus: false };
+export const APP_WINDOW_CAPABILITIES: BridgeCapabilities = { tab: false, browserPanel: true, voice: true, windows: true, updates: true, dropPaths: true, nativeMenus: false, phones: true };
 
 /** A browser tab's. */
-export const BROWSER_TAB_CAPABILITIES: BridgeCapabilities = { tab: true, browserPanel: false, voice: false, windows: false, updates: false, dropPaths: false, nativeMenus: false };
+export const BROWSER_TAB_CAPABILITIES: BridgeCapabilities = { tab: true, browserPanel: false, voice: false, windows: false, updates: false, dropPaths: false, nativeMenus: false, phones: false };
 
 /**
  * Whether an app window's right-click menus are native: the one platform
@@ -495,17 +541,35 @@ export interface Bridge {
   /** Remembered default Run-on environment id per space key (env1). */
   spaceEnvironmentDefaults(): Promise<Record<string, string>>;
   setSpaceEnvironmentDefault(spaceKey: string, environmentId: string): Promise<void>;
+  /** Phone access: does [action] and answers with where it stands; null in a browser tab. */
+  phone(action: PhoneAction): Promise<PhoneStatus | null>;
   /** Whether the app opens when the operator signs in to this computer, which keeps a shared computer reachable after a restart. */
   loginItem(): Promise<{ supported: boolean; on: boolean }>;
   setLoginItem(on: boolean): Promise<{ supported: boolean; on: boolean }>;
+  /** Whether the engine starts when the operator signs in, so automations run before the app is opened. */
+  backgroundService(): Promise<{ supported: boolean; on: boolean }>;
+  /** Rejects with the system's own words when it refuses. */
+  setBackgroundService(on: boolean): Promise<{ supported: boolean; on: boolean }>;
   /** Redraws the menu bar from what the window now shows. */
   menu(state: MenuState): void;
   /** Pictures the asking window into a PNG under the temp folder and copies it; false when it could not. */
   capture(): Promise<boolean>;
-  /** A markdown or SVG file's text as it is on disk; null for any other file, or one too large or not UTF-8. */
-  readEditable(path: string): Promise<string | null>;
-  /** Writes a markdown or SVG file's text; when it could not, the file's name and the OS's words. */
-  saveEditable(path: string, text: string): Promise<{ ok: true } | { ok: false; name: string; os?: string }>;
+  /** The prompts set aside from composers, newest first, across windows and restarts. */
+  promptStash(): Promise<StashedPrompt[]>;
+  /** Sets a draft aside; a full stash refuses it. */
+  stashPrompt(draft: PromptDraft): Promise<PromptKept>;
+  /** Takes a prompt off the stash: back in a composer, or, with [deleteFiles], for good. */
+  unstashPrompt(id: string, deleteFiles: boolean): Promise<boolean>;
+  /** A text file of a checkout as it is on disk, to edit; [known] is the version the page already shows. */
+  readEditable(source: EditSource, known?: string): Promise<EditableRead>;
+  /**
+   * Writes [text] over the file while it is still version [expect]; with null
+   * it makes the file again, only where none is, in [format]. Never writes
+   * over a version the page has not named.
+   */
+  saveEditable(source: EditSource, text: string, expect: string | null, format: TextFormat): Promise<EditableSaved>;
+  /** The files this window holds unsaved edits of, by name, so closing it asks first. */
+  unsavedEdits(names: string[]): void;
   /** A file an agent showed in its chat as the chat's card previews it; only a file in a chat's own `shown/` folder is read. */
   /** With [environmentId], the file is one a chat on that computer shows (env1): it is fetched from there, and read from this computer's copy. */
   readShown(path: string, environmentId?: string): Promise<ShownRead>;
@@ -697,8 +761,12 @@ export const CHANNEL = {
   input: "cs:input",
   menu: "cs:menu",
   capture: "cs:capture",
+  promptStash: "cs:prompt-stash",
+  stashPrompt: "cs:stash-prompt",
+  unstashPrompt: "cs:unstash-prompt",
   readEditable: "cs:read-editable",
   saveEditable: "cs:save-editable",
+  unsavedEdits: "cs:unsaved-edits",
   readShown: "cs:read-shown",
   openShown: "cs:open-shown",
   saveShownCopy: "cs:save-shown-copy",
@@ -781,9 +849,12 @@ export const CHANNEL = {
   cancelNearbyPairing: "cs:environment-nearby-cancel",
   sshHosts: "cs:environment-ssh-hosts",
   addSshTarget: "cs:environment-ssh-add",
+  phone: "cs:phone",
   localNetworkAccess: "cs:local-network-access",
   loginItem: "cs:login-item",
   setLoginItem: "cs:login-item-set",
+  backgroundService: "cs:background-service",
+  setBackgroundService: "cs:background-service-set",
   spaceEnvironmentDefaults: "cs:environment-space-defaults",
   setSpaceEnvironmentDefault: "cs:environment-set-space-default",
   event: "cs:event",

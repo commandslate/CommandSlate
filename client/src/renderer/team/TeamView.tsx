@@ -271,6 +271,7 @@ export function TeamView() {
             key={`${mate.id}~${outside}`}
             chatKey={`${mate.id}~${outside}`}
             messages={agentMessages}
+            provider={agentChat?.provider ?? harness}
             workflowRuns={agentRuns}
             onOpenWorkflowRun={openRun}
             working={agentChat?.working ?? false}
@@ -288,6 +289,7 @@ export function TeamView() {
           chatKey={mate.id}
           pluginTarget={`teammate:${mate.id}`}
           messages={messages}
+          provider={harness}
           workflowRuns={chat?.workflowRuns}
           onOpenWorkflowRun={openRun}
           working={chat?.working ?? false}

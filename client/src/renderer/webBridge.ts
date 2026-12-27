@@ -190,14 +190,22 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     cancelNearbyPairing: (pairingId) => call(CHANNEL.cancelNearbyPairing, pairingId),
     sshHosts: () => call(CHANNEL.sshHosts),
     addSshTarget: (request, name) => call(CHANNEL.addSshTarget, request, name),
+    phone: () => call(CHANNEL.phone),
     loginItem: () => call(CHANNEL.loginItem),
     setLoginItem: (on) => call(CHANNEL.setLoginItem, on),
+    backgroundService: () => call(CHANNEL.backgroundService),
+    setBackgroundService: (on) => call(CHANNEL.setBackgroundService, on),
     spaceEnvironmentDefaults: () => call(CHANNEL.spaceEnvironmentDefaults),
     setSpaceEnvironmentDefault: (spaceKey, environmentId) => call(CHANNEL.setSpaceEnvironmentDefault, spaceKey, environmentId),
     menu: () => undefined,
     capture: async () => false,
-    readEditable: (path) => call(CHANNEL.readEditable, path),
-    saveEditable: (path, text) => call(CHANNEL.saveEditable, path, text),
+    promptStash: () => call(CHANNEL.promptStash),
+    stashPrompt: (draft) => call(CHANNEL.stashPrompt, draft),
+    unstashPrompt: (id, deleteFiles) => call(CHANNEL.unstashPrompt, id, deleteFiles),
+    readEditable: (source, known) => call(CHANNEL.readEditable, source, known),
+    saveEditable: (source, text, expect, format) => call(CHANNEL.saveEditable, source, text, expect, format),
+    // A tab asks for itself as it closes (explorer/_lib/edits.ts).
+    unsavedEdits: () => undefined,
     readShown: async (path, environmentId) => {
       const read = await call<ShownRead>(CHANNEL.readShown, path, environmentId);
       return read.kind === "url" ? { kind: "url", url: localUrl(read.url) } : read;

@@ -1,0 +1,23 @@
+@use "../../styles/mixins" as *;
+
+.digits {
+  display: flex;
+  gap: var(--cs-space-sm);
+
+  span {
+    @include mono;
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 56px;
+    border: 1px solid var(--cs-border-strong);
+    border-radius: var(--cs-radius-md);
+    background: var(--cs-surface);
+    font-size: var(--cs-text-headline);
+    font-weight: 600;
+  }
+
+  span:nth-child(3) {
+    margin-inline-end: var(--cs-space-lg);
+  }
+}

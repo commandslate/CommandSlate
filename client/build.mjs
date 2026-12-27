@@ -1,9 +1,9 @@
-// Builds the three bundles Electron loads: main, preload and the renderer.
+// Builds the three bundles Electron loads (main, preload and the renderer), and the phone page.
 import { resolve } from "node:path";
 
 import { build } from "vite";
 
-import { buildAppleSpeech, buildKokoroSidecar, buildMainAndPreload, here, renderer } from "./bundles.mjs";
+import { buildAppleSpeech, buildKokoroSidecar, buildMainAndPreload, buildPhonePage, here, renderer } from "./bundles.mjs";
 
 // Always React's production build. Vite builds for whatever NODE_ENV says, and
 // a shell inside a dev window has `development` (see dev.mjs), which would
@@ -30,3 +30,4 @@ await build({
     cssTarget: "chrome156",
   },
 });
+await buildPhonePage();

@@ -29,7 +29,7 @@ enum Kind {
 /// value is. Keys the app does not offer stay listed so a settings.json
 /// that holds them still loads and saves; each one nothing reads is marked
 /// Unread.
-const KEYS: [(&str, Kind); 59] = [
+const KEYS: [(&str, Kind); 61] = [
     ("themeMode", Kind::Text),
     ("themeId", Kind::Text),
     ("colorVision", Kind::Text),
@@ -111,6 +111,10 @@ const KEYS: [(&str, Kind); 59] = [
     ("eventLogEnabled", Kind::Bool),
     ("autoUpdateOnStart", Kind::Bool),
     ("earlyBuilds", Kind::Bool),
+    // Threads tidied out of the list (thread_shelf): once their requests merge (on unless switched off),
+    // and after this many days quiet (0 is never).
+    (TIDY_MERGED, Kind::Bool),
+    (TIDY_QUIET_DAYS, Kind::Number),
     // The GitHub star prompt's counters and outcome (renderer/starPrompt.ts).
     ("starPrompt", Kind::Object),
 ];
@@ -228,6 +232,24 @@ pub fn closes_agent_runs_on_exit(data_root: &Path) -> bool {
     stored(data_root).ok().and_then(|all| all.get("closeAgentRunsOnExit")?.as_bool()).unwrap_or(true)
 }
 
+pub const TIDY_MERGED: &str = "tidyMergedThreads";
+pub const TIDY_QUIET_DAYS: &str = "tidyQuietDays";
+pub const TIDY_QUIET_DAYS_DEFAULT: i64 = 30;
+
+/// When a thread is tidied out of the list (shelf1). A settings file that
+/// cannot be read tidies nothing.
+pub fn tidy_rules(data_root: &Path) -> crate::thread_shelf::Rules {
+    let Ok(all) = stored(data_root) else {
+        return crate::thread_shelf::Rules { merged: false, quiet_days: None };
+    };
+    let days = match all.get(TIDY_QUIET_DAYS).and_then(Value::as_f64) {
+        // Under a day is off, never sooner than asked.
+        Some(days) => (days.is_finite() && days >= 1.0).then(|| (days as i64).min(3650)),
+        None => Some(TIDY_QUIET_DAYS_DEFAULT),
+    };
+    crate::thread_shelf::Rules { merged: all.get(TIDY_MERGED).and_then(Value::as_bool).unwrap_or(true), quiet_days: days }
+}
+
 pub const AGENT_RUN_IDLE: &str = "agentRunIdleMinutes";
 pub const AGENT_RUN_IDLE_DEFAULT_MINUTES: f64 = 20.0;
 
@@ -283,6 +305,11 @@ pub const BACKGROUND_FETCH: &str = "backgroundFetch";
 /// `backgroundFetch`, on unless switched off.
 pub fn background_fetch(data_root: &Path) -> bool {
     stored(data_root).ok().and_then(|all| all.get(BACKGROUND_FETCH)?.as_bool()).unwrap_or(true)
+}
+
+/// `sessionDaemon` ("Agents keep working after you close the app"), on unless switched off.
+pub fn keeps_agents_running(data_root: &Path) -> bool {
+    stored(data_root).ok().and_then(|all| all.get("sessionDaemon")?.as_bool()).unwrap_or(true)
 }
 
 /// `autoSyncRemotes` ("Keep repos up to date"), on unless switched off: off,

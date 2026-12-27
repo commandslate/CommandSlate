@@ -88,7 +88,7 @@ export const QuietWorking: Story = { args: { steps: "quiet", messages: [...FAILE
 /** Quiet keeps a fatal error and a stopped turn in sight. */
 export const QuietErrors: Story = { args: { steps: "quiet", messages: ERROR_TURNS, turns: [] } };
 
-/** The live turn: two sub-agents at work in one group card, and the turn's running clock. */
+/** The live turn: two sub-agents at work, and the turn's running clock. */
 /** Collapsed, a command still running: it stays out of the fold as its own step, the fold counts the steps before it, and the line under it names the command with no tokens. */
 export const CommandRunning: Story = { args: { messages: [...FINISHED_TURN, ...RUNNING_STEP_TURN], working: true, turnOutputTokens: 1_700 } };
 
@@ -97,7 +97,7 @@ export const Working: Story = { args: { messages: [...FINISHED_TURN, ...LIVE_TUR
 /** Waiting on the operator to allow a tool use. */
 export const AwaitingApproval: Story = { args: { ...Working.args, awaitingApproval: true } };
 
-/** One settled sub-agent's card in its turn. */
+/** One settled sub-agent's line in its turn. */
 export const WithSubAgent: Story = { args: { messages: REVIEW_TURN } };
 
 /** A turn that changed files leaves a row with the ways into its diff. */

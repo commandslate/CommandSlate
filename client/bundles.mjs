@@ -7,6 +7,7 @@ import { basename, resolve } from "node:path";
 
 import react from "@vitejs/plugin-react";
 import { build } from "esbuild";
+import { build as buildPage } from "vite";
 
 import { removeModuleTyping, writeAllModuleTypings, writeModuleTyping } from "./tool/scss-types.mjs";
 
@@ -201,11 +202,38 @@ function scssTypes() {
   };
 }
 
+// A class reads as its file and name in DevTools, e.g. `UserMessage_bubble`.
+// Two stylesheets must not share a file name, or their classes collide.
+const css = { modules: { generateScopedName: (name, file) => `${basename(file).replace(/\.module\.scss.*$/, "")}_${name}` } };
+
 export const renderer = {
   root: resolve(here, "src/renderer"),
   base: "./",
   plugins: [designTokens(), scssTypes(), iconPacks(), react(), fileTypeMarks()],
-  // A class reads as its file and name in DevTools, e.g. `UserMessage_bubble`.
-  // Two stylesheets must not share a file name, or their classes collide.
-  css: { modules: { generateScopedName: (name, file) => `${basename(file).replace(/\.module\.scss.*$/, "")}_${name}` } },
+  css,
 };
+
+/**
+ * The page a paired phone opens (`src/main/phone/`), in dist/phone: a bundle
+ * of its own, since it carries none of the app and runs in the phone's
+ * browser rather than Electron's.
+ */
+export async function buildPhonePage() {
+  // The oldest that draw light-dark() themselves; see build.mjs for what a rewrite of it breaks.
+  const target = ["safari17.5", "ios17.5", "chrome123", "firefox120"];
+  // React's production build, as in build.mjs; a dev server started after this has a NODE_ENV of its own.
+  const was = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  await buildPage({
+    root: resolve(here, "src/renderer/phone"),
+    configFile: false,
+    base: "./",
+    plugins: [designTokens(), react()],
+    css,
+    mode: "production",
+    logLevel: "warn",
+    build: { outDir: resolve(here, "dist/phone"), emptyOutDir: true, target, cssTarget: target },
+  });
+  if (was === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = was;
+}

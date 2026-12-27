@@ -1,0 +1,87 @@
+@use "../../styles/mixins" as *;
+
+/* The type is `ui/Code.module.scss`'s, so View and Edit put a line in the same place. */
+.editor {
+  @include mono;
+  flex: 1 0 auto;
+  display: flex;
+  min-inline-size: max-content;
+  font-size: var(--cs-text-small);
+  line-height: 1.55;
+
+  &[data-wrap] {
+    min-inline-size: 0;
+  }
+}
+
+.numbers {
+  position: sticky;
+  inset-inline-start: 0;
+  /* Over the text, which scrolls sideways under it. */
+  z-index: 2;
+  flex: none;
+  min-inline-size: 44px;
+  margin: 0;
+  padding: var(--cs-space-md);
+  font: inherit;
+  text-align: end;
+  user-select: none;
+  color: var(--cs-text-tertiary);
+  background: var(--cs-surface);
+  border-inline-end: 1px solid var(--cs-border);
+}
+
+.field {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+}
+
+/* The two lie in one cell, which the drawn text sizes. */
+.input,
+.drawn {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: var(--cs-space-md) var(--cs-space-xl) var(--cs-space-md) var(--cs-space-lg);
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  tab-size: 2;
+  white-space: pre;
+
+  [data-wrap] & {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.input {
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--cs-text-primary);
+
+  &::selection {
+    color: transparent;
+  }
+}
+
+/* Over the box, so a selection does not hide it; clicks go through. */
+.drawn {
+  @include code-tokens;
+  z-index: 1;
+  min-inline-size: 0;
+  pointer-events: none;
+  color: var(--cs-text-primary);
+
+  /* A bold or slanted letter may be wider than its twin in the box. */
+  :global([class^="hljs"]) {
+    font-weight: inherit;
+    font-style: inherit;
+  }
+}

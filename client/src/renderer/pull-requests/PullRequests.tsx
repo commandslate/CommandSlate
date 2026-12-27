@@ -11,20 +11,21 @@
 import { Bell, GitPullRequest, LoaderCircle, RefreshCw, Send, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { noteText, type CiCheck } from "../ci/ci.ts";
+import { noteText, requestRef, type CiCheck } from "../ci/ci.ts";
 import { CliSetup, cliSetup } from "../ci/CliSetup.tsx";
 import { CiButton } from "../ci/CiButton.tsx";
 import { CiHead } from "../ci/CiHead.tsx";
 import { useFading, useNow } from "../ci/useNow.ts";
 import { useRequestsMoved } from "../ci/useRequestsMoved.ts";
 import { l10n } from "../l10n.ts";
-import { canWatchRequests, fixChecksInThread, hasPullRequests, pullRequestScopeKey, readPullRequestComments, readPullRequestLog, readPullRequests, sendCiFailures, useStore, watchThreadRequests, type CheckFailure, type PullRequestScope } from "../store.ts";
+import { canReviewRequests, canWatchRequests, fixChecksInThread, hasPullRequests, pullRequestScopeKey, readPullRequestComments, readPullRequestLog, readPullRequests, sendCiFailures, useStore, watchThreadRequests, type CheckFailure, type PullRequestScope } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
 import { Note, Refusal } from "../ui/Text.tsx";
 import { RequestCard } from "./_components/RequestCard.tsx";
 import { awaitingChecks, failuresOf, hasRunningChecks, openFailures, tallyRequests, type PullRequest, type PullRequestsRepo } from "./_lib/requests.ts";
+import { ReviewDialog } from "./review/ReviewDialog.tsx";
 import styles from "./PullRequests.module.scss";
 
 /** How often the open panel reads again while a check runs, and once all have settled. */
@@ -77,6 +78,8 @@ function Listed(props: { scopeKey: string }) {
   const onThread = "threadId" in scope;
   const threadId = onThread ? scope.threadId : null;
   const watchable = useStore((s) => threadId !== null && canWatchRequests(s, threadId));
+  const reviewable = useStore((s) => canReviewRequests(s, threadId));
+  const [reviewing, setReviewing] = useState<{ repo: string; number: number; reference: string; title: string; at?: string } | null>(null);
   const watched = useStore((s) => !!s.threads.find((t) => t.id === threadId)?.prWatch);
   const [repos, setRepos] = useState<PullRequestsRepo[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -267,12 +270,30 @@ function Listed(props: { scopeKey: string }) {
                   }}
                   readLog={(url, failed) => readPullRequestLog(scope, repo.repo, url, failed)}
                   readComments={request.number === undefined ? undefined : () => readPullRequestComments(scope, repo.repo, request.number!)}
+                  onReview={
+                    reviewable && request.number !== undefined
+                      ? (at) => setReviewing({ repo: repo.repo, number: request.number!, reference: requestRef(request), title: request.title, at })
+                      : undefined
+                  }
                 />
               );
             })}
           </section>
         ))}
       </div>
+      {reviewing && (
+        <ReviewDialog
+          key={`${reviewing.repo}#${reviewing.number}`}
+          scopeKey={props.scopeKey}
+          scope={scope}
+          {...reviewing}
+          now={now}
+          onClose={() => {
+            setReviewing(null);
+            void reread();
+          }}
+        />
+      )}
     </div>
   );
 }

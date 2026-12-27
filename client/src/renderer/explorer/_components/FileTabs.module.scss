@@ -43,6 +43,15 @@
   min-width: 0;
 }
 
+.unsaved {
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-start: 2px;
+  border-radius: 50%;
+  background: var(--cs-accent);
+}
+
 /* Keeps its room while hidden, so pointing at a tab does not shift the rest. */
 .close {
   flex: none;

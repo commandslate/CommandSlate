@@ -4,35 +4,54 @@
 //! prompt its turn carries, and `when` it runs - a schedule (`every` hourly,
 //! daily, weekdays or weekly at a local time, or a five-field `cron`) or a
 //! local event (`on`: a thread it started finishing or blocking, a failed
-//! check on one, a file changing, or a mod's `bot.trigger`). `paused` holds
-//! one. What has run is kept in `team/<id>/home.json` ([HomeState]): the
+//! check on one, a file changing, a mod's `bot.trigger`, or a `webhook`,
+//! `crate::webhooks`). `paused` holds one. What has run is kept in `team/<id>/home.json` ([HomeState]): the
 //! schedule's last slot, each run and its result, and the triggers refused
 //! by who-can-ask. Only the engine writes it.
 //!
-//! A schedule runs only while the app is open. A slot missed while it was
-//! closed runs once when it opens, however many were missed; the first look
-//! at a new or changed schedule starts from then, never from the past.
+//! A schedule runs while the engine does, app window or not. A slot missed
+//! while the computer was off or asleep runs once when it is back, however
+//! many were missed; the first look at a new or changed schedule starts from
+//! then, never from the past. Clock changes are [Cron::next_after]'s and
+//! [CLOCK_SLACK_MS]'s.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
 use serde_json::{json, Map, Value};
 
 use crate::team::{scope_of, HOME_STATE};
 
 /// The events an automation can wait on.
-pub const EVENTS: [&str; 5] = ["thread.finished", "thread.blocked", "check.failed", "file.changed", "bot.trigger"];
+pub const EVENTS: [&str; 6] = ["thread.finished", "thread.blocked", "check.failed", "file.changed", "bot.trigger", crate::webhooks::EVENT];
 
 /// The most runs and refusals a Home keeps.
 const KEPT_RUNS: usize = 50;
 const KEPT_REFUSED: usize = 30;
 const KEPT_ASKS: usize = 10;
 
+/// Webhook deliveries: how many wait for a teammate at once, and per
+/// automation the log and the delivery ids remembered.
+const WAITING_HOOKS: usize = 20;
+const KEPT_DELIVERIES: usize = 20;
+const KEPT_SEEN: usize = 500;
+
 /// A run started this long after its slot is a catch-up.
 pub const LATE_MS: i64 = 3 * 60_000;
+
+/// How far a schedule's last slot may lie in the future before it counts as a
+/// clock that was wrong: within it the schedule waits, so a small correction
+/// never runs a slot twice; past it, it starts again from now.
+pub const CLOCK_SLACK_MS: i64 = 3_600_000;
+
+/// How long a run may be claimed without its turn being taken, and how long a
+/// taken one may show neither work nor reply, before it counts as interrupted
+/// (the engine or the computer stopped under it).
+pub const CLAIM_MS: i64 = 2 * 60_000;
+pub const INTERRUPTED_MS: i64 = 5 * 60_000;
 
 /// A five-field cron spec as sets of the values each field allows.
 #[derive(Clone, Debug, PartialEq)]
@@ -100,7 +119,7 @@ impl Cron {
         Ok(Cron { minutes, hours, days, months, weekdays, any_day, any_weekday })
     }
 
-    fn matches<T: TimeZone>(&self, t: &DateTime<T>) -> bool {
+    fn matches(&self, t: &NaiveDateTime) -> bool {
         let day = self.days.contains(&t.day());
         let weekday = self.weekdays.contains(&t.weekday().num_days_from_sunday());
         // As cron has it: with both restricted, either one will do.
@@ -114,17 +133,45 @@ impl Cron {
     }
 
     /// The first minute after [after] it runs at, within a year and a day.
+    ///
+    /// Where the clocks change, a schedule that names its hours keeps them: a
+    /// time the clocks skip runs at the first minute after the gap, and one
+    /// they repeat runs the first time only. One for every hour goes by the
+    /// hours that pass.
     pub fn next_after<T: TimeZone>(&self, after: &DateTime<T>) -> Option<DateTime<T>> {
-        let mut t = after.clone() + chrono::Duration::seconds(60 - after.second() as i64);
-        t = t.with_nanosecond(0)?;
+        self.next_until(after, None)
+    }
+
+    /// [next_after], looking no further than [until].
+    fn next_until<T: TimeZone>(&self, after: &DateTime<T>, until: Option<&DateTime<T>>) -> Option<DateTime<T>> {
+        let minute = chrono::Duration::minutes(1);
+        let named_hours = self.hours.len() < 24;
+        // By instants alone: a repeated local time names no single one to set fields on.
+        let into = chrono::Duration::seconds(after.second() as i64) + chrono::Duration::nanoseconds(after.nanosecond() as i64);
+        let mut t = after.clone() + minute - into;
+        let mut before = (t.clone() - minute).naive_local();
         for _ in 0..(367 * 24 * 60) {
-            if self.matches(&t) {
+            if until.is_some_and(|until| t > *until) {
+                return None;
+            }
+            let local = t.naive_local();
+            let skipped = (local - before).num_minutes() - 1;
+            if named_hours && (1..=24 * 60).contains(&skipped) && (1..=skipped).any(|n| self.matches(&(before + minute * n as i32))) {
                 return Some(t);
             }
-            t += chrono::Duration::minutes(1);
+            if self.matches(&local) && !(named_hours && is_repeat(&t, &local)) {
+                return Some(t);
+            }
+            before = local;
+            t += minute;
         }
         None
     }
+}
+
+/// Whether [t], whose local time is [local], is the second time the clocks show it.
+fn is_repeat<T: TimeZone>(t: &DateTime<T>, local: &NaiveDateTime) -> bool {
+    matches!(t.timezone().from_local_datetime(local), chrono::MappedLocalTime::Ambiguous(first, _) if first != *t)
 }
 
 /// What an automation waits for.
@@ -144,6 +191,18 @@ pub struct Automation {
     pub paused: bool,
     /// The record's `when`, to tell a changed schedule.
     pub key: String,
+}
+
+impl Automation {
+    /// Whether it waits for a time or an event the engine sees by itself. A
+    /// mod's trigger comes from the app, so nothing is waited for without it.
+    pub fn waits(&self) -> bool {
+        !self.paused && !matches!(&self.when, When::Event { on, .. } if on == "bot.trigger")
+    }
+
+    pub fn is_webhook(&self) -> bool {
+        matches!(&self.when, When::Event { on, .. } if on == crate::webhooks::EVENT)
+    }
 }
 
 fn hh_mm(at: &str) -> Result<(u32, u32), String> {
@@ -276,16 +335,11 @@ pub struct Due {
 /// collapses into one run, the newest.
 pub fn due<T: TimeZone>(cron: &Cron, from_ms: i64, now: &DateTime<T>) -> Option<Due> {
     let tz = now.timezone();
-    let from = tz.timestamp_millis_opt(from_ms).single()?;
-    let first = cron.next_after(&from)?;
-    if first > *now {
-        return None;
-    }
+    // A year of misses says no more than the last one does.
+    let from = tz.timestamp_millis_opt(from_ms.max(now.timestamp_millis() - 366 * 24 * 3_600_000)).single()?;
+    let first = cron.next_until(&from, Some(now))?;
     let (mut slot, mut skipped) = (first.clone(), 0);
-    while let Some(next) = cron.next_after(&slot) {
-        if next > *now || skipped > 100_000 {
-            break;
-        }
+    while let Some(next) = cron.next_until(&slot, Some(now)) {
         slot = next;
         skipped += 1;
     }
@@ -367,6 +421,8 @@ pub struct Fire {
     pub slot_ms: Option<i64>,
     pub late: bool,
     pub skipped: usize,
+    /// The webhook delivery it answers, taken off the queue as it starts.
+    pub hook: Option<String>,
     /// Its progress once it has run.
     pub progress: Map<String, Value>,
 }
@@ -405,7 +461,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
         }
         match &a.when {
             When::Schedule { cron, said } => {
-                let from = old.get("fromMs").and_then(Value::as_i64).filter(|_| !fresh);
+                let from = old.get("fromMs").and_then(Value::as_i64).filter(|from| !fresh && *from <= look.now_ms + CLOCK_SLACK_MS);
                 let Some(from) = from else {
                     progress.insert("fromMs".into(), json!(look.now_ms));
                     quiet.push((a.id.clone(), progress));
@@ -420,6 +476,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                         slot_ms: Some(d.slot_ms),
                         late: d.late,
                         skipped: d.skipped,
+                        hook: None,
                         progress,
                     });
                 }
@@ -453,6 +510,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                     slot_ms: None,
                     late: false,
                     skipped: 0,
+                    hook: None,
                     progress,
                 });
             }
@@ -497,6 +555,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                     slot_ms: None,
                     late: false,
                     skipped: 0,
+                    hook: None,
                     progress,
                 });
             }
@@ -519,10 +578,11 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
                     slot_ms: None,
                     late: false,
                     skipped: 0,
+                    hook: None,
                     progress,
                 });
             }
-            // A mod's trigger arrives from outside the tick.
+            // A mod's trigger and a webhook arrive from outside the tick.
             When::Event { .. } => {
                 if fresh {
                     quiet.push((a.id.clone(), progress));
@@ -547,7 +607,8 @@ pub fn home_json(record: &Map<String, Value>, state: &HomeState, thread_records:
             let mut out = raw.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(a.id.as_str())).cloned().unwrap_or_default();
             if let (When::Schedule { cron, .. }, false) = (&a.when, a.paused) {
                 // Due from its last slot, else from now.
-                let from = state.progress(&a.id).get("fromMs").and_then(Value::as_i64).unwrap_or(now_ms);
+                let kept = state.progress(&a.id).get("fromMs").and_then(Value::as_i64);
+                let from = kept.filter(|from| *from <= now_ms + CLOCK_SLACK_MS).unwrap_or(now_ms);
                 let at = Local.timestamp_millis_opt(from).single().unwrap_or(now);
                 if let Some(next) = cron.next_after(&at) {
                     out["nextMs"] = json!(next.timestamp_millis().max(now_ms));
@@ -633,7 +694,7 @@ pub fn threads_note(record: &Map<String, Value>, thread_records: &[Value]) -> Op
 
 /// The message an automation's turn carries.
 pub fn turn_text(name: &str, trigger: &str, prompt: &str, detail: &str, late: bool) -> String {
-    let late = if late { " (caught up: it was due while CommandSlate was closed or the teammate was busy)" } else { "" };
+    let late = if late { " (caught up: it was due while the computer was off or asleep, or the teammate was busy)" } else { "" };
     let detail = if detail.is_empty() { String::new() } else { format!("\n\n{detail}") };
     crate::teammate_chat::render_text(
         include_str!("../../../prompts/teammates/automation_turn.md"),
@@ -706,6 +767,9 @@ impl HomeState {
         if let Some(all) = self.0.get_mut("automations").and_then(Value::as_object_mut) {
             all.retain(|id, _| ids.contains(&id.as_str()));
         }
+        if let Some(all) = self.0.get_mut("webhooks").and_then(Value::as_object_mut) {
+            all.retain(|id, _| ids.contains(&id.as_str()));
+        }
     }
 
     fn push(&mut self, key: &str, entry: Value, kept: usize) {
@@ -726,6 +790,14 @@ impl HomeState {
             change(run);
         }
         self.0.insert("runs".into(), Value::Array(list));
+    }
+
+    /// Whether a run is under way, or claimed: of automation [id], or of any with none named.
+    pub fn is_running(&self, id: Option<&str>) -> bool {
+        self.runs().iter().any(|r| {
+            r.get("status").and_then(Value::as_str) == Some("running")
+                && id.is_none_or(|id| r.get("automationId").and_then(Value::as_str) == Some(id))
+        })
     }
 
     pub fn push_refused(&mut self, refused: Value) {
@@ -762,6 +834,129 @@ impl HomeState {
         self.0.insert("asks".into(), Value::Array(list));
         Some(first)
     }
+
+    // Webhook deliveries (thook1): `hooks` is the queue, oldest first, and
+    // `webhooks` each automation's log and the delivery ids it has seen.
+
+    fn webhook(&mut self, automation: &str) -> Option<&mut Map<String, Value>> {
+        let all = self.0.entry("webhooks").or_insert_with(|| json!({})).as_object_mut()?;
+        all.entry(automation).or_insert_with(|| json!({})).as_object_mut()
+    }
+
+    /// Keeps [entry] at the top of [automation]'s log. The same refusal again
+    /// is counted on the last line, so nobody can push the rest out with it.
+    pub fn note_delivery(&mut self, automation: &str, entry: Map<String, Value>) {
+        let Some(hook) = self.webhook(automation) else { return };
+        let mut log = hook.get("log").and_then(Value::as_array).cloned().unwrap_or_default();
+        let outcome = entry.get("outcome").and_then(Value::as_str).unwrap_or_default().to_string();
+        let refusal = !matches!(outcome.as_str(), "waiting" | "started" | "dropped");
+        match log.first_mut().and_then(Value::as_object_mut).filter(|top| refusal && top.get("outcome") == entry.get("outcome")) {
+            Some(top) => {
+                let times = top.get("times").and_then(Value::as_u64).unwrap_or(1);
+                top.extend(entry);
+                top.insert("times".into(), json!(times + 1));
+            }
+            None => log.insert(0, Value::Object(entry)),
+        }
+        log.truncate(KEPT_DELIVERIES);
+        hook.insert("log".into(), Value::Array(log));
+    }
+
+    pub fn deliveries(&self, automation: &str) -> Vec<Value> {
+        let log = self.0.get("webhooks").and_then(|w| w.get(automation)).and_then(|w| w.get("log"));
+        log.and_then(Value::as_array).cloned().unwrap_or_default()
+    }
+
+    /// Queues [hook] unless its delivery id was seen before or too many wait.
+    /// The id is kept with the queue, in one write, so neither is lost alone.
+    pub fn queue_hook(&mut self, hook: Hook) -> Taken {
+        use sha2::Digest;
+        let entry = |outcome| crate::webhooks::log_entry(outcome, hook.event.as_deref(), hook.at_ms);
+        let seen_as = hook.delivery.map(|id| {
+            let sum = sha2::Sha256::digest(id.as_bytes());
+            json!(sum.iter().take(12).map(|b| format!("{b:02x}")).collect::<String>())
+        });
+        let mut seen = self.webhook(hook.automation).and_then(|w| w.get("seen")).and_then(Value::as_array).cloned().unwrap_or_default();
+        if seen_as.as_ref().is_some_and(|id| seen.contains(id)) {
+            self.note_delivery(hook.automation, entry("duplicate"));
+            return Taken::Duplicate;
+        }
+        let mut waiting = self.list("hooks");
+        if waiting.len() >= WAITING_HOOKS {
+            self.note_delivery(hook.automation, entry("full"));
+            return Taken::Full;
+        }
+        let id = fresh_id("hook");
+        waiting.push(json!({"id": id, "automationId": hook.automation, "event": hook.event, "body": hook.body, "atMs": hook.at_ms}));
+        self.0.insert("hooks".into(), Value::Array(waiting));
+        if let (Some(id), Some(webhook)) = (seen_as, self.webhook(hook.automation)) {
+            seen.push(id);
+            let over = seen.len().saturating_sub(KEPT_SEEN);
+            seen.drain(..over);
+            webhook.insert("seen".into(), Value::Array(seen));
+        }
+        let mut entry = entry("waiting");
+        entry.insert("id".into(), json!(id));
+        self.note_delivery(hook.automation, entry);
+        Taken::Queued
+    }
+
+    /// Takes delivery [id] off the queue, its log line now [outcome]; false when it is not there.
+    pub fn settle_hook(&mut self, id: &str, outcome: &str) -> bool {
+        let mut waiting = self.list("hooks");
+        let Some(at) = waiting.iter().position(|h| h.get("id").and_then(Value::as_str) == Some(id)) else { return false };
+        let hook = waiting.remove(at);
+        self.0.insert("hooks".into(), Value::Array(waiting));
+        let automation = hook.get("automationId").and_then(Value::as_str).unwrap_or_default();
+        let log = self.webhook(automation).and_then(|w| w.get_mut("log")).and_then(Value::as_array_mut);
+        if let Some(line) = log.and_then(|l| l.iter_mut().find(|l| l.get("id").and_then(Value::as_str) == Some(id))) {
+            line["outcome"] = json!(outcome);
+        }
+        true
+    }
+
+    /// The run the oldest delivery starts, and the deliveries whose automation
+    /// is paused, changed or gone, which start nothing.
+    pub fn next_hook(&self, automations: &[Automation]) -> (Option<Fire>, Vec<String>) {
+        let mut dropped = Vec::new();
+        for hook in self.list("hooks") {
+            let said = |k: &str| hook.get(k).and_then(Value::as_str);
+            let Some(id) = said("id") else { continue };
+            let Some(a) = automations.iter().find(|a| Some(a.id.as_str()) == said("automationId") && a.is_webhook() && !a.paused) else {
+                dropped.push(id.to_string());
+                continue;
+            };
+            let fire = Fire {
+                automation: a.clone(),
+                trigger: crate::webhooks::EVENT.into(),
+                detail: crate::webhooks::detail(said("event"), said("body").unwrap_or_default()),
+                slot_ms: None,
+                late: false,
+                skipped: 0,
+                hook: Some(id.to_string()),
+                progress: self.progress(&a.id),
+            };
+            return (Some(fire), dropped);
+        }
+        (None, dropped)
+    }
+}
+
+/// A delivery that proved its secret, to be queued.
+pub struct Hook<'a> {
+    pub automation: &'a str,
+    pub event: Option<String>,
+    pub body: &'a str,
+    /// The sender's name for it, where it gives one.
+    pub delivery: Option<&'a str>,
+    pub at_ms: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Taken {
+    Queued,
+    Duplicate,
+    Full,
 }
 
 /// `triggerSources` checked: mod ids, trimmed, each once.
@@ -815,7 +1010,11 @@ pub fn trigger_fire(record: &Map<String, Value>, state: &HomeState, source: &str
     let progress = state.progress(&automation.id);
     let trigger = if event.is_empty() { format!("bot.trigger: {source}") } else { format!("bot.trigger: {source} {event}") };
     let detail: String = text.chars().take(TRIGGER_TEXT_CHARS).collect();
-    Fire { automation, trigger, detail, slot_ms: None, late: false, skipped: 0, progress }
+    Fire { automation, trigger, detail, slot_ms: None, late: false, skipped: 0, hook: None, progress }
+}
+
+pub fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
 }
 
 /// A fresh id for a run or refusal.
@@ -898,6 +1097,86 @@ mod tests {
         assert_eq!((after.slot_ms, after.late, after.skipped), (at(2026, 12, 11, 9, 0).timestamp_millis(), true, 3));
         // That slot run, nothing more until the next one.
         assert_eq!(due(&daily, after.slot_ms, &at(2026, 12, 11, 18, 0)), None);
+    }
+
+    /// Central Europe in 2027: 02:00 becomes 03:00 on 28 March, 03:00 becomes 02:00 on 31 October.
+    #[derive(Clone, Copy, Debug)]
+    struct Berlin;
+
+    impl TimeZone for Berlin {
+        type Offset = chrono::FixedOffset;
+        fn from_offset(_: &chrono::FixedOffset) -> Self {
+            Berlin
+        }
+        fn offset_from_local_date(&self, _: &chrono::NaiveDate) -> chrono::MappedLocalTime<chrono::FixedOffset> {
+            unreachable!()
+        }
+        fn offset_from_local_datetime(&self, local: &NaiveDateTime) -> chrono::MappedLocalTime<chrono::FixedOffset> {
+            let hours = [2, 1].map(|h| chrono::FixedOffset::east_opt(h * 3600).unwrap());
+            let fits: Vec<_> = hours.into_iter().filter(|o| self.offset_from_utc_datetime(&(*local - *o)) == *o).collect();
+            match fits[..] {
+                [] => chrono::MappedLocalTime::None,
+                [one] => chrono::MappedLocalTime::Single(one),
+                _ => chrono::MappedLocalTime::Ambiguous(fits[0], fits[1]),
+            }
+        }
+        fn offset_from_utc_date(&self, _: &chrono::NaiveDate) -> chrono::FixedOffset {
+            unreachable!()
+        }
+        fn offset_from_utc_datetime(&self, utc: &NaiveDateTime) -> chrono::FixedOffset {
+            let (from, to) = (at(2027, 3, 28, 1, 0).naive_utc(), at(2027, 10, 31, 1, 0).naive_utc());
+            chrono::FixedOffset::east_opt(if *utc >= from && *utc < to { 7200 } else { 3600 }).unwrap()
+        }
+    }
+
+    /// Every slot of [when] from [from], in UTC, looking every half minute as the tick does.
+    fn runs_between(when: Value, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<DateTime<Utc>> {
+        let cron = cron_of(when);
+        let (mut last, mut now, mut ran) = (from.timestamp_millis(), from, Vec::new());
+        while now < to {
+            if let Some(d) = due(&cron, last, &now.with_timezone(&Berlin)) {
+                assert_eq!((d.late, d.skipped), (false, 0));
+                last = d.slot_ms;
+                ran.push(Utc.timestamp_millis_opt(d.slot_ms).unwrap());
+            }
+            now += chrono::Duration::seconds(30);
+        }
+        ran
+    }
+
+    #[test]
+    fn a_time_the_clocks_skip_runs_once_after_the_gap() {
+        let night = runs_between(json!({"every": "daily", "at": "02:30"}), at(2027, 3, 27, 12, 0), at(2027, 3, 29, 12, 0));
+        assert_eq!(night, [at(2027, 3, 28, 1, 0), at(2027, 3, 29, 0, 30)], "03:00 that night, 02:30 the next");
+        let hourly = runs_between(json!({"every": "hourly", "at": ":15"}), at(2027, 3, 28, 0, 0), at(2027, 3, 28, 3, 0));
+        assert_eq!(hourly, [at(2027, 3, 28, 0, 15), at(2027, 3, 28, 1, 15), at(2027, 3, 28, 2, 15)]);
+    }
+
+    #[test]
+    fn a_time_the_clocks_repeat_runs_once() {
+        let night = runs_between(json!({"every": "daily", "at": "02:30"}), at(2027, 10, 30, 12, 0), at(2027, 11, 1, 12, 0));
+        assert_eq!(night, [at(2027, 10, 31, 0, 30), at(2027, 11, 1, 1, 30)]);
+        let hourly = runs_between(json!({"every": "hourly", "at": ":15"}), at(2027, 10, 31, 0, 0), at(2027, 10, 31, 3, 0));
+        assert_eq!(hourly.len(), 3, "every hour that passes: {hourly:?}");
+    }
+
+    #[test]
+    fn a_clock_set_back_neither_reruns_a_slot_nor_stalls_the_schedule() {
+        let list = automations(json!([{"id": "d", "name": "Daily", "prompt": "p", "when": {"every": "hourly", "at": ":00"}}]));
+        let mut state = HomeState::default();
+        let nine = Local.with_ymd_and_hms(2026, 12, 7, 9, 0, 0).unwrap().timestamp_millis();
+        let (minute, hour) = (60_000, 3_600_000);
+        let look = |now_ms| Look { now_ms, ..Default::default() };
+        step(&list, &mut state, &look(nine - 5 * minute));
+        assert_eq!(step(&list, &mut state, &look(nine)).len(), 1);
+        // Corrected by ten minutes: nine o'clock comes again and does not run again.
+        assert!(step(&list, &mut state, &look(nine - 10 * minute)).is_empty());
+        assert!(step(&list, &mut state, &look(nine)).is_empty());
+        assert_eq!(step(&list, &mut state, &look(nine + hour)).len(), 1);
+        // It was days ahead: the schedule starts again from now.
+        let back = nine - 72 * hour + 30 * minute;
+        assert!(step(&list, &mut state, &look(back)).is_empty());
+        assert_eq!(step(&list, &mut state, &look(back + 30 * minute)).len(), 1);
     }
 
     #[test]

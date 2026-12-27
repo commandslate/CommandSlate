@@ -4,7 +4,7 @@
 // job on the host. A failure can go to the thread's agent (Send), or on a
 // project start a thread to fix it (Fix), one job or all of the request's.
 // Under the checks, what was said on it: comments, reviews, line comments.
-import { ChevronRight, ExternalLink, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, LoaderCircle, Send, Wrench } from "lucide-react";
+import { ChevronRight, ExternalLink, FileDiff, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, LoaderCircle, Send, Wrench } from "lucide-react";
 import { useState } from "react";
 
 import { CheckRow } from "../../ci/CheckRow.tsx";
@@ -38,6 +38,8 @@ export function RequestCard(props: {
   readLog: (url: string, failed: boolean) => Promise<LogRead>;
   /** What was said on it, read when it opens; none for a request with no number yet. */
   readComments?: () => Promise<CommentsRead>;
+  /** Opens its review in the app, on [path] when given; none where the engine cannot. */
+  onReview?: (path?: string) => void;
 }) {
   const { request, now, act } = props;
   const [open, setOpen] = useState(props.startOpen);
@@ -155,6 +157,12 @@ export function RequestCard(props: {
             </div>
           )}
           <div className={styles.tools}>
+            {props.onReview && (
+              <CiButton title={l10n.pullRequests.reviewing.openHint} data-action="review-pr" onClick={() => props.onReview?.()}>
+                <FileDiff size={12} />
+                {l10n.pullRequests.reviewing.open}
+              </CiButton>
+            )}
             {act === "send" && (
               <CiButton tone="fix" title={l10n.pullRequests.sendFailuresHint} disabled={props.busy} data-action="send-pr-failures" onClick={() => props.onAct()}>
                 {allGoing ? <LoaderCircle size={12} className={styles.spin} /> : <Send size={12} />}
@@ -170,7 +178,7 @@ export function RequestCard(props: {
           </div>
           {/* One quiet footer: the comments fold at the left, the host's page at the right. */}
           {props.readComments ? (
-            <RequestComments now={now} read={props.readComments} end={openOnHost} />
+            <RequestComments now={now} read={props.readComments} end={openOnHost} onReview={props.onReview} />
           ) : (
             openOnHost && <div className={styles.footer}>{openOnHost}</div>
           )}

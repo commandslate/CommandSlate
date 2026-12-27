@@ -50,6 +50,12 @@ Stories sit beside their component as `*.stories.tsx`.
   engine's `watching` status into working), so it spins, sorts and counts
   with the working, and its line says what it watches (`rowWord` with the
   row's `watching`) unless something waits on the operator.
+  Snoozed and tidied threads (`shelf1`) leave the list for two folds at its
+  foot (`_components/ShelfFold.tsx`): `shelves.ts` splits a space's threads
+  by the marks on each group's top thread, before `spaceRows`, so what is
+  away is in no row, count or Close idle. The engine decides what moves; the
+  window only draws it. Times are worked out in `lib/snoozeTimes.ts` and sent
+  as one moment.
 - `thread/`: the centre panel on a thread.
 - `chat/`: the timeline and composer, for a thread or a teammate. Its
   CLAUDE.md maps it.
@@ -57,13 +63,16 @@ Stories sit beside their component as `*.stories.tsx`.
   what it can hold.
 - Deck surfaces: `explorer/`, `source-control/` (its CLAUDE.md maps it),
   `checks/` (CI, worded by `ci/`), `pull-requests/` (a thread's or a hub
-  project's PRs/MRs, their checks and job logs), `turn-diffs/`, `side/` (a thread's side
+  project's PRs/MRs, their checks and job logs; `review/` is the dialog that
+  reviews one: the engine keeps its draft, `_lib/useReview.ts` saves to it, and
+  only a click posts), `turn-diffs/`, `side/` (a thread's side
   chats, asked beside the conversation from the chat's own `Composer` and
   brought into it), `browser/` (one page per owner, or its Sizes canvas:
   `SizesView.tsx`, with the frame list, layout and pan/zoom maths in
   `_lib/sizes.ts` and navigation/scroll sync in `_lib/sync.ts`; the Effect
   test app it opens empty is `e2e/fixtures/sizes-app`, `npm run sizes-app`),
-  `terminal/`, `workflows/`, `plugins/` (user plugins' A2UI panels and their
+  `terminal/`, `sub-agents/` (the deck's Agents tab: every sub-agent of the
+  thread's chat, and one's conversation in the chat's own `Timeline`), `workflows/`, `plugins/` (user plugins' A2UI panels and their
   guards).
 - Pages: `projects/` (where a thread begins), `team/` (with a teammate's
   filed tickets), `insights/`, `settings/` (its CLAUDE.md maps
@@ -72,6 +81,11 @@ Stories sit beside their component as `*.stories.tsx`.
   `workspaces/`, `agents/` (Claude Code project agents), `mcp/` (MCP
   servers), `open-in/`, `providers/` (model picker; harness facts come from
   the engine's `providers` answer).
+- `phone/`: the phone page, a bundle of its own (`dist/phone`, built by
+  `buildPhonePage` in `client/bundles.mjs` for iOS Safari 17.5 and Chrome 123)
+  that `main/phone/` serves. It has no bridge and no store: import only what
+  runs without them, and word it in `phoneWords`, not `l10n`, so the app's
+  words stay out of it. An agent's text is untrusted: no raw HTML, no pictures.
 - Bottom bar: `accounts/` (account switcher and per-thread account),
   `usage/` (plan usage bars), `resources/` (CPU and memory), `run/` (Run
   Tools).
