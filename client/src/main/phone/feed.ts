@@ -4,12 +4,22 @@
 // keeps one watch per thread and connection, and the app's windows start and
 // stop theirs. A phone names a thread by its id alone: only one this feed
 // lists can be opened, and its workspace is looked up here.
+import { basename } from "node:path";
 import { createHash } from "node:crypto";
 
-import type { ChatMessage, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, Workspace } from "../../engine/wire.ts";
+import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, WorkflowRun, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
-import type { PhoneAct, PhoneChat, PhoneNews, PhoneThread } from "../../shared/phone.ts";
-import { engineRequest, PAGE_TURNS } from "./policy.ts";
+import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
+import type { OperatorConfirmReply } from "../../engine/wire.ts";
+import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
+import { readShown, shownKind } from "./shown.ts";
+import { localTarget } from "./preview.ts";
+import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
+import { PHONE_PREFS, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
+import { readText, saveText } from "../checkoutText.ts";
+import { MAX_FILE_TEXT } from "./policy.ts";
+import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
 
 /** A thread list is reread this long after the last news of it, so a burst is one read. */
 const SETTLE_MS = 300;
@@ -18,13 +28,32 @@ const POLL_MS = 15_000;
 /** The most of a step's result or diff a phone is sent. */
 const MAX_STEP = 20_000;
 
-export type FeedEngine = { ask: (body: RequestBody) => Promise<Reply> };
+/** [input] types into a session; an engine link that cannot has none, and a phone's terminals are then read-only. */
+export type FeedEngine = { ask: (body: RequestBody) => Promise<Reply>; input?: (sessionId: string, data: string) => void };
 export type Listener = { thread?: string; tell: (news: PhoneNews) => void };
 
 /** An ask the feed turns down, with why in the engine's words when it is the engine's no. */
 export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
+/** An ask about a thread there already. */
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" }>;
+
+/** A run as a phone names it: a digest, so no session id or folder is told. */
+export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
+
+const MAX_CONFIRM_LINES = 40;
+const MAX_CONFIRM_LINE = 400;
+
+/**
+ * A confirm card as a phone holds it. Its id carries a digest of the card's
+ * words, so a yes is only for what was on the phone's screen.
+ */
+export function confirmForPhone(c: OperatorConfirmReply): PhoneConfirm {
+  const detail = c.detail.slice(0, MAX_CONFIRM_LINES).map((line) => line.slice(0, MAX_CONFIRM_LINE));
+  const digest = createHash("sha256").update(JSON.stringify([c.kind, c.by, c.title, c.detail])).digest("hex").slice(0, 32);
+  return { id: `${digest}:${c.requestId}`, kind: c.kind, by: c.by.slice(0, MAX_CONFIRM_LINE), title: c.title.slice(0, MAX_CONFIRM_LINE), detail };
+}
 
 /**
  * A waiting approval's id as a phone holds it: with a digest of what it would
@@ -35,6 +64,65 @@ export function approvalToken(a: ToolApproval): string {
   const digest = createHash("sha256").update(JSON.stringify([a.tool, a.input])).digest("hex").slice(0, 32);
   return `${digest}:${a.requestId}`;
 }
+
+/** A project's id as a phone holds it: a digest, so no path on this computer is told. */
+/** A project's picture, only as the engine makes one: a PNG or SVG data URL of a tile's size. */
+const pictureOf = (icon: string | undefined): boolean => typeof icon === "string" && icon.length <= 400_000 && /^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/.test(icon);
+
+/** The app's own tile colour for a project with no picture (`repoHue` in the renderer). */
+function hueOf(name: string): number {
+  let hash = 0;
+  for (const char of basename(name.replace(/\\/g, "/")).toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 360;
+}
+
+const MAX_SIDE_TEXT = 20_000;
+/** The most shells one thread has open before a phone is told no. */
+const MAX_SHELLS = 8;
+/** How long a terminal stays attached after a phone last read it. */
+const SCREEN_KEPT_MS = 3 * 60_000;
+
+/** A repo's requests as a phone sees them: no folder, and a link only to the host's own https page. */
+export function requestsForPhone(repo: PullRequestsRepo): PhoneRequests {
+  return {
+    name: repo.repo.slice(0, 120),
+    ...(repo.branch ? { branch: repo.branch.slice(0, 200) } : {}),
+    note: repo.note,
+    requests: repo.requests.slice(0, 30).map((r) => ({
+      ...(typeof r.number === "number" ? { number: r.number } : {}),
+      title: r.title.slice(0, 300),
+      ...(r.url && /^https:\/\/[^\s]+$/.test(r.url) && r.url.length <= 500 ? { url: r.url } : {}),
+      state: r.state,
+      draft: r.draft,
+      mergeRequest: r.saysMergeRequest,
+      ...(r.author ? { author: r.author.slice(0, 100) } : {}),
+      ...(r.into ? { into: r.into.slice(0, 200) } : {}),
+      ...(r.review ? { review: r.review } : {}),
+      ...(r.checksState ? { checks: r.checksState } : {}),
+    })),
+  };
+}
+
+/** A checkout as a phone sees it: counts and the branch's name, and no path. */
+export function gitForPhone(c: Checkout): PhoneGitRepo {
+  return {
+    id: repoId(c.folder),
+    name: (c.name || basename(c.folder.replace(/\\/g, "/"))).slice(0, 120),
+    ...(c.branch ? { branch: c.branch.slice(0, 200) } : {}),
+    upstream: c.upstream === true,
+    ahead: c.ahead ?? 0,
+    behind: c.behind ?? 0,
+    changed: c.changed ?? 0,
+    added: c.added ?? 0,
+    removed: c.deleted ?? 0,
+    conflicts: c.conflictFiles?.length ?? 0,
+    ...(c.error ? { error: c.error.slice(0, 300) } : {}),
+  };
+}
+
+/** A repo as a phone names it: a digest of its folder, as a project's is. */
+export const repoId = (folder: string): string => createHash("sha256").update(`repo:${folder}`).digest("hex").slice(0, 32);
+export const projectId = (workspaceDir: string): string => createHash("sha256").update(workspaceDir).digest("hex").slice(0, 32);
 
 const cut = (text: string | undefined): string | undefined => (text !== undefined && text.length > MAX_STEP ? `${text.slice(0, MAX_STEP)}\n…` : text);
 
@@ -52,11 +140,67 @@ const messageOf = (m: ChatMessage): ChatMessage => ({
   resolvedAt: m.resolvedAt,
   cancelled: m.cancelled,
   operatorAnswers: m.operatorAnswers,
+  // What the chat draws beside the words. Each is rebuilt from the fields named, so no path rides along.
+  fatal: m.fatal,
+  limit: m.limit,
+  auth: m.auth,
+  compacting: m.compacting,
+  turnId: m.turnId,
+  diffStat: m.diffStat && { added: m.diffStat.added, removed: m.diffStat.removed },
+  plan: m.plan?.map((todo) => ({ text: todo.text, status: todo.status, activeForm: todo.activeForm })),
+  planUpdate: m.planUpdate,
+  threadRefs: m.threadRefs?.map((ref) => ({ threadId: ref.threadId, title: ref.title })),
+  switched: m.switched && { provider: m.switched.provider, model: m.switched.model, effort: m.switched.effort },
+  handoff: m.handoff && { from: m.handoff.from, to: m.handoff.to },
+  forkedFrom: m.forkedFrom && { threadId: m.forkedFrom.threadId, title: m.forkedFrom.title },
+  brought: m.brought && { kind: m.brought.kind, title: m.brought.title },
+  // A shown file by its title and kind; where it is stays here.
+  shown: m.shown && shownKind(m.shown.path) ? ({ title: m.shown.title, kind: shownKind(m.shown.path) } as unknown as ChatMessage["shown"]) : undefined,
+});
+
+/** The most of a sub-agent's own chat a phone is sent: its newest steps. */
+const MAX_AGENT_FEED = 80;
+
+/** A workflow run as a phone's card shows it: where it stands and each agent's line. Its logs and files stay here. */
+const runOf = (run: WorkflowRun) => ({
+  id: run.id,
+  messageId: run.messageId,
+  name: run.name,
+  summary: cut(run.summary),
+  status: run.status,
+  detail: cut(run.detail),
+  result: cut(run.result),
+  startedAt: run.startedAt,
+  endedAt: run.endedAt,
+  durationMs: run.durationMs,
+  phases: run.phases,
+  totalTokens: run.totalTokens,
+  agents: run.agents.map((agent) => ({ label: agent.label, phase: agent.phase, state: agent.state, activity: agent.activity, error: cut(agent.error), tokens: agent.tokens, model: agent.model })),
+});
+
+/** A sub-agent as a phone shows it: what it was asked, how it stands, the end of its own chat and what it answered. The files it edited stay here. */
+const agentOf = (a: ChatSubAgent) => ({
+  id: a.id,
+  messageId: a.messageId,
+  name: a.name,
+  description: a.description,
+  prompt: cut(a.prompt),
+  answer: cut(a.answer),
+  model: a.model,
+  status: a.status,
+  startedAt: a.startedAt,
+  endedAt: a.endedAt,
+  lastActivity: a.lastActivity,
+  toolCalls: a.toolCalls,
+  tokens: a.tokens,
+  todos: a.todos?.map((todo) => ({ text: todo.text, status: todo.status, activeForm: todo.activeForm })),
+  outputAvailable: false,
+  feed: a.feed.slice(-MAX_AGENT_FEED).map(messageOf),
 });
 
 /** [reply] with only what the page draws: no paths, commands list, usage or images. An approval is never cut: it is what a yes allows. */
 export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): PhoneChat {
-  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued">;
+  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands" | "turns" | "turnOutputTokens" | "usageLimit" | "goal" | "subAgents" | "workflowRuns">;
   const kept: Record<string, unknown> = {};
   for (const key of ["type", "threadId", "provider", "full", "delta", "epoch", "version", "cursor", "more", "removed", "live", "working", "waking"]) {
     const value = (reply as unknown as Record<string, unknown>)[key];
@@ -66,6 +210,14 @@ export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): Ph
   if (r.question !== undefined) kept.question = r.question;
   if (r.approvals !== undefined) kept.approvals = r.approvals?.map((a) => ({ requestId: approvalToken(a), tool: a.tool, input: a.input, reason: a.reason, canRemember: false })) ?? null;
   if (r.repoRequest !== undefined) kept.repoRequest = r.repoRequest && { requestId: "", repo: r.repoRequest.repo, linked: r.repoRequest.linked, reason: r.repoRequest.reason, candidates: [] };
+  if (r.turns !== undefined) kept.turns = r.turns?.map((turn) => ({ endedAt: turn.endedAt, outputTokens: turn.outputTokens })) ?? null;
+  if (r.turnOutputTokens !== undefined) kept.turnOutputTokens = r.turnOutputTokens;
+  if (r.usageLimit !== undefined) kept.usageLimit = r.usageLimit && { status: r.usageLimit.status, resetsAt: r.usageLimit.resetsAt, resetLabel: r.usageLimit.resetLabel, window: r.usageLimit.window, phase: r.usageLimit.phase };
+  if (r.goal !== undefined) kept.goal = r.goal && { objective: r.goal.objective, status: r.goal.status, note: r.goal.note, elapsedMs: r.goal.elapsedMs };
+  if (r.subAgents !== undefined) kept.subAgents = r.subAgents?.map(agentOf) ?? null;
+  if (r.workflowRuns !== undefined) kept.workflowRuns = r.workflowRuns?.map(runOf) ?? null;
+  // Only the commands a phone may send are offered to it.
+  if (r.slashCommands !== undefined) kept.slashCommands = r.slashCommands?.filter((name) => sendable(name.toLowerCase())) ?? null;
   if (r.queued !== undefined) kept.queued = r.queued?.map((q) => ({ id: q.id, text: q.text, files: [] })) ?? null;
   return { ...kept, messages: r.messages.map(messageOf) } as unknown as PhoneChat;
 }
@@ -81,18 +233,131 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     ...(waiting === "you" && needs ? { note: needs } : {}),
     working: row?.working === true,
     at: thread.lastActiveAt ?? thread.lastWorkedAt ?? thread.createdAt ?? "",
+    row: rowFacts(thread, row),
     workspaceDir: space.workspaceDir,
   };
 }
 
+const leaf = (folder: string): string => basename(folder.replace(/\\/g, "/"));
+const short = (words: string): string => words.slice(0, 80);
+
+/** What a row's parts say of [thread], each rebuilt from the field named. */
+function rowFacts(thread: ThreadRecord, row: ThreadListRow | undefined): PhoneRowFacts {
+  const trees = thread.worktrees ?? [];
+  const folders = trees.length > 0 ? trees.map((tree) => tree.folder) : (thread.folders ?? []);
+  const ci = row?.ci?.state;
+  const request = row?.ci?.mergeRequests?.find((one) => one.number !== undefined);
+  const badge = row?.badges?.[0];
+  return {
+    ...(row?.model?.provider ? { provider: short(row.model.provider) } : {}),
+    ...(row?.model?.model ? { model: short(row.model.model) } : {}),
+    ...(folders[0] ? { repo: short(leaf(folders[0])) } : {}),
+    ...(folders.length > 1 ? { moreRepos: folders.length - 1 } : {}),
+    ...(trees[0]?.branch ? { branch: short(trees[0].branch) } : {}),
+    ...(row?.git && (row.git.added > 0 || row.git.deleted > 0) ? { diff: { added: row.git.added, removed: row.git.deleted } } : {}),
+    ...(ci === "failed" || ci === "passed" ? { ci } : ci === "running" || ci === "pending" ? { ci: "running" as const } : {}),
+    ...(request ? { request: { label: `${request.saysMergeRequest ? "!" : "#"}${request.number}`, merged: request.merged } } : {}),
+    ...(badge ? { ticket: short(badge.text ?? badge.label) } : {}),
+    ...(row?.status?.kind ? { state: { kind: row.status.kind, ...(row.status.count !== undefined ? { count: row.status.count } : {}) } } : {}),
+    ...(row?.asleep ? { asleep: true } : {}),
+    ...(typeof thread.workedMs === "number" ? { workedMs: thread.workedMs } : {}),
+  };
+}
+
+const STANDARD_ROWS: PhoneRows["lines"] = [
+  { start: ["title"], end: ["ci", "diff"] },
+  { start: ["provider", "state", "branch"], end: ["ticket", "request", "agentState"] },
+];
+
+/** The stored `threadRows` and `threadRowFill` as a phone draws them: known parts only, each once, the title always there. */
+export function rowsForPhone(values: Record<string, unknown>): PhoneRows {
+  const stored = (values.threadRows && typeof values.threadRows === "object" ? values.threadRows : {}) as { lines?: unknown; density?: unknown };
+  const seen = new Set<string>();
+  const side = (parts: unknown): PhoneRowPart[] =>
+    (Array.isArray(parts) ? parts : [])
+      .map((part) => (part === "asleep" ? "agentState" : part))
+      .filter((part): part is PhoneRowPart => PHONE_ROW_PARTS.includes(part as PhoneRowPart) && !seen.has(part as string) && seen.add(part as string) !== undefined);
+  let lines = (Array.isArray(stored.lines) ? stored.lines : [])
+    .slice(0, 6)
+    .map((line) => ({ start: side((line as { start?: unknown })?.start), end: side((line as { end?: unknown })?.end) }))
+    .filter((line) => line.start.length + line.end.length > 0);
+  if (lines.length === 0) lines = STANDARD_ROWS;
+  else if (!seen.has("title")) lines[0]!.start.unshift("title");
+  const density = (["compact", "comfortable", "roomy"] as const).find((d) => d === stored.density) ?? "comfortable";
+  const fill = (["none", "soft", "card", "tone"] as const).find((f) => f === values.threadRowFill) ?? "none";
+  return { lines, density, fill };
+}
+
+const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((one) => typeof one === "object" && one !== null) : []);
+
+/** A turns read as a phone gets it, newest first: each field named here, so nothing else the engine says rides along. */
+export function turnsForPhone(result: Record<string, unknown>): PhoneTurn[] {
+  return list(result.turns)
+    .map((t) => ({
+      id: text(t.id) ?? "",
+      number: count(t.number),
+      ...(text(t.prompt) ? { prompt: text(t.prompt) } : {}),
+      endedAt: count(t.endedAt),
+      ...(t.live === true || t.running === true ? { live: true } : {}),
+      repos: list(t.repos).map((r) => ({ name: text(r.name) ?? "", files: count(r.files), added: count(r.added), removed: count(r.removed), ...(r.failed === true ? { failed: true } : {}) })),
+    }))
+    .filter((t) => t.id !== "")
+    .sort((a, b) => b.number - a.number);
+}
+
+/** A turn's diff as a phone gets it. The engine has already cut it and taken this computer's paths out. */
+export function filesForPhone(result: Record<string, unknown>): PhoneDiffFile[] {
+  return list(result.files)
+    .map((f) => ({
+      path: text(f.path) ?? "",
+      ...(text(f.oldPath) ? { oldPath: text(f.oldPath) } : {}),
+      change: text(f.change) ?? "modified",
+      added: count(f.added),
+      removed: count(f.removed),
+      ...(f.binary === true ? { binary: true } : {}),
+      ...(text(f.hunks) !== undefined ? { hunks: text(f.hunks) } : {}),
+    }))
+    .filter((f) => f.path !== "");
+}
+
 const here = (t: ThreadRecord) => (!t.environmentId || t.environmentId === "local") && !t.archivedAt && !t.outcome && !t.movedTo;
 
+/** The most shown files whose places the feed remembers; the oldest go first. */
+const MAX_SHOWN_KEPT = 2000;
+
 export class PhoneFeed {
+  private rows: PhoneRows = rowsForPhone({});
+  private readonly screens = new Map<string, { screen: Screen; readAt: number }>();
+  /** The shells a phone opened, which no window may be drawing. */
+  private readonly opened = new Set<string>();
+  /** The card that waits on a yes, with the engine's own id for it. */
+  private confirming: { card: PhoneConfirm; requestId: string } | null = null;
+  /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
+  private readonly shownAt = new Map<string, { title: string; path: string }>();
+  /** [workspacesDir]: `<data>/workspaces`, the only place a shown file is read from; without it none is. */
+  constructor(private readonly workspacesDir?: string) {}
+
+  private note(reply: ThreadChatReply | ThreadChatUpdateReply): void {
+    const noted = (m: ChatMessage) => {
+      if (!m.shown || !shownKind(m.shown.path)) return;
+      const key = `${reply.threadId}:${m.id}`;
+      this.shownAt.delete(key);
+      this.shownAt.set(key, { title: m.shown.title, path: m.shown.path });
+    };
+    for (const m of reply.messages) noted(m);
+    for (const agent of (reply as ThreadChatReply).subAgents ?? []) for (const m of agent.feed) noted(m);
+    while (this.shownAt.size > MAX_SHOWN_KEPT) this.shownAt.delete(this.shownAt.keys().next().value!);
+  }
+
   private engine: FeedEngine | null = null;
   private readonly listeners = new Set<Listener>();
   /** The threads a phone may open, by the space they are in. */
   private readonly spaces = new Map<string, Listed[]>();
   private readonly known = new Map<string, Workspace>();
+  /** The agents installed here, which a new thread may be started on. */
+  private installed: PhoneAgent[] = [];
   private readonly settling = new Map<string, NodeJS.Timeout>();
   private poll: NodeJS.Timeout | undefined;
   private reading: Promise<void> | null = null;
@@ -100,12 +365,18 @@ export class PhoneFeed {
 
   /** The engine is there ([engine]) or gone (null). */
   connected(engine: FeedEngine | null): void {
+    // A new connection is attached to nothing.
+    this.screens.clear();
     this.engine = engine;
     this.reading = null;
+    this.confirming = null;
     this.tell({ event: "engine", data: { ready: engine !== null } });
+    this.tell({ event: "confirm", data: null });
     if (!engine) return;
     // An older engine says no, and the poll still finds what waits.
     void engine.ask({ type: "watchAgentNews" }).catch(() => undefined);
+    // Shown the confirm cards as a window is, and sent one that already waits.
+    void engine.ask({ type: "watchThreads", answersConfirms: true }).catch(() => undefined);
     if (this.listeners.size > 0) void this.readAll().catch(() => undefined);
     for (const thread of this.watched()) void this.watch(thread);
   }
@@ -114,6 +385,14 @@ export class PhoneFeed {
   heard(reply: Reply): void {
     if (reply.type === "threadsChanged" || reply.type === "agentNews") this.settle(reply.workspaceDir);
     else if (reply.type === "workspacesChanged") this.settle("");
+    else if (reply.type === "operatorConfirm") {
+      this.confirming = { card: confirmForPhone(reply), requestId: reply.requestId };
+      this.tell({ event: "confirm", data: this.confirming.card });
+    } else if (reply.type === "operatorConfirmClosed") {
+      if (this.confirming?.requestId !== reply.requestId) return;
+      this.confirming = null;
+      this.tell({ event: "confirm", data: null });
+    }
     else if (reply.type === "threadChatChanged") {
       const dir = this.find(reply.threadId)?.workspaceDir;
       if (dir) this.settle(dir);
@@ -124,6 +403,7 @@ export class PhoneFeed {
   chat(reply: ThreadChatUpdateReply): void {
     const wanting = [...this.listeners].filter((l) => l.thread === reply.threadId);
     if (wanting.length === 0) return;
+    this.note(reply);
     const data = chatForPhone(reply);
     for (const listener of wanting) listener.tell({ event: "chat", data });
   }
@@ -132,10 +412,18 @@ export class PhoneFeed {
   listen(listener: Listener): () => void {
     this.listeners.add(listener);
     listener.tell({ event: "engine", data: { ready: this.engine !== null } });
-    if (this.told) listener.tell({ event: "threads", data: this.threads() });
+    if (this.told) {
+      listener.tell({ event: "agents", data: this.installed });
+      listener.tell({ event: "projects", data: this.projects() });
+      listener.tell({ event: "threads", data: this.threads() });
+    }
+    if (this.confirming) listener.tell({ event: "confirm", data: this.confirming.card });
+    listener.tell({ event: "rows", data: this.rows });
     void this.readAll().then(
       () => {
         if (!this.listeners.has(listener)) return;
+        listener.tell({ event: "agents", data: this.installed });
+        listener.tell({ event: "projects", data: this.projects() });
         listener.tell({ event: "threads", data: this.threads() });
         if (listener.thread) return this.watch(listener.thread);
       },
@@ -159,23 +447,387 @@ export class PhoneFeed {
     this.listeners.clear();
   }
 
-  /** Carries out [act]; the chat page an `earlier` asked for, else nothing. */
-  async act(act: PhoneAct): Promise<PhoneChat | null> {
+  /** Carries out [act]; the chat page an `earlier` asked for, the thread a `start` made, else nothing. [files]: a reply's pictures, where the server kept them. */
+  async act(act: PhoneAct, files: string[] = []): Promise<PhoneDone> {
+    // A picture is the server's to keep; nothing of it is the engine's.
+    if (act.verb === "photo") throw new Refused("not an ask of the computer's engine");
     const engine = this.ready();
+    if (act.verb === "confirm") {
+      // Only the card that waits now, word for word as this phone was shown it.
+      const waiting = this.confirming;
+      if (!waiting || waiting.card.id !== act.confirm) throw new Refused("that is no longer waiting");
+      const reply = await engine.ask({ type: "answerOperatorConfirm", requestId: waiting.requestId, approve: act.approve });
+      if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
+      return {};
+    }
+    if (act.verb === "start") return { thread: await this.start(engine, act, files) };
+    if (act.verb === "prefs" || act.verb === "prefSet") return { prefs: await this.prefs(engine, act) };
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
+    if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
+    if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
+    if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
+    if (act.verb === "prs") {
+      const reply = await engine.ask({ type: "pullRequests", workspaceDir: thread.workspaceDir, threadId: thread.id });
+      if (reply.type !== "pullRequests") throw new Refused("the pull requests could not be read");
+      return { prs: reply.repos.slice(0, 40).map(requestsForPhone) };
+    }
+    if (act.verb === "sides" || act.verb === "sideAsk") {
+      if (act.verb === "sideAsk") {
+        const asked = await engine.ask({ type: "askSideChat", workspaceDir: thread.workspaceDir, threadId: thread.id, question: act.text, ...(act.side ? { sideChatId: act.side } : {}) });
+        if (asked.type === "error") throw new Refused(asked.message || "that could not be asked");
+      }
+      const reply = await engine.ask({ type: "sideChats", workspaceDir: thread.workspaceDir, threadId: thread.id });
+      if (reply.type !== "sideChats") throw new Refused("the side chats could not be read");
+      return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: one.error.slice(0, 400) } : {}) })) })) };
+    }
+    if (act.verb === "terms") return { terms: await this.termsOf(engine, thread) };
+    if (act.verb === "retitle") {
+      // Its brief is its first words, as the window reads it.
+      const read = await engine.ask({ type: "readThreadChat", workspaceDir: thread.workspaceDir, threadId: thread.id, limit: 200 });
+      const first = read.type === "threadChat" ? read.messages.find((m) => m.kind === "user")?.text : undefined;
+      const brief = [first, thread.title].find((text) => text?.trim())?.trim();
+      if (!brief) throw new Refused("this thread has nothing to be named from yet");
+      const named = await engine.ask({ type: "nameThread", brief: brief.slice(0, 8000), workspaceDir: thread.workspaceDir });
+      const title = named.type === "threadName" ? named.title?.trim() : "";
+      if (!title) throw new Refused("no new title came back");
+      const done = await engine.ask({ type: "renameThread", workspaceDir: thread.workspaceDir, threadId: thread.id, title: title.slice(0, 200) });
+      if (done.type === "error") throw new Refused(done.message || "the thread could not be renamed");
+      return {};
+    }
+    if (act.verb === "termOpen") {
+      const open = await this.terminals(engine, thread);
+      if (open.filter((one) => !one.run).length >= MAX_SHELLS) throw new Refused("this thread has enough terminals open");
+      const shell = `deck-term-${thread.id}-`;
+      const n = Math.max(0, ...open.filter((one) => !one.run).map(({ session }) => Number(session.key.paneId.slice(shell.length)))) + 1;
+      const [checkout] = await this.checkouts(engine, thread).catch(() => []);
+      const made = await engine.ask({ type: "spawn", key: { boardDir: thread.workspaceDir, paneId: `${shell}${n}` }, commandLine: localShell(), workingDirectory: checkout?.path ?? thread.workspaceDir, label: `Terminal ${n}`, thread: thread.id, cols: 80, rows: 24 });
+      if (made.type !== "spawned") throw new Refused(made.type === "error" && made.message ? made.message : "a terminal could not be opened");
+      // No window draws it yet, so the feed answers what its shell asks a terminal.
+      this.opened.add(made.sessionId);
+      const session = (await this.terminals(engine, thread)).find((one) => one.session.sessionId === made.sessionId)?.session;
+      if (session) await this.screenOf(engine, session).catch(() => undefined);
+      return { opened: runId(made.sessionId), terms: await this.termsOf(engine, thread) };
+    }
+    if (act.verb === "termEnd") {
+      const found = (await this.terminals(engine, thread)).find(({ session }) => runId(session.sessionId) === act.term);
+      if (!found) throw new Refused("no such terminal on that thread");
+      const ended = await engine.ask(found.run ? { type: "runStop", sessionId: found.session.sessionId } : { type: "kill", sessionId: found.session.sessionId });
+      if (ended.type === "error") throw new Refused(ended.message || "that terminal could not be ended");
+      this.screens.delete(found.session.sessionId);
+      this.opened.delete(found.session.sessionId);
+      await new Promise((done) => setTimeout(done, 200));
+      return { terms: await this.termsOf(engine, thread) };
+    }
+    if (act.verb === "term" || act.verb === "termType") {
+      const found = (await this.terminals(engine, thread)).find(({ session }) => runId(session.sessionId) === act.term);
+      if (!found) throw new Refused("no such terminal on that thread");
+      const { session } = found;
+      if (act.verb === "termType") {
+        if (!engine.input) throw new Refused("this computer's terminals cannot be typed into from a phone");
+        if (!session.running) throw new Refused("that terminal has ended");
+        engine.input(session.sessionId, (act.text ?? "") + (act.key ? keyBytes(act.key) : ""));
+        // What it prints back is read a moment later.
+        await new Promise((done) => setTimeout(done, 150));
+      }
+      return { term: { text: await this.screenOf(engine, session), running: session.running } };
+    }
+    if (act.verb === "checks") {
+      const reply = await engine.ask({ type: "threadChecks", workspaceDir: thread.workspaceDir, threadId: thread.id });
+      if (reply.type !== "threadChecks") throw new Refused("the pipelines could not be read");
+      // Names and states only: no folder, and no link to follow.
+      return { checks: reply.repos.slice(0, 40).map((repo) => ({ name: repo.repo.slice(0, 120), branch: repo.branch.slice(0, 200), note: repo.note, ...(repo.state ? { state: repo.state } : {}), checks: repo.checks.slice(0, 200).map((check) => ({ name: check.name.slice(0, 200), state: check.state, ...(check.allowedToFail ? { optional: true as const } : {}) })) })) };
+    }
+    if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map(gitForPhone) };
+    if (act.verb === "gitDo") return { gitDone: await this.gitDo(engine, act, thread) };
+    if (act.verb === "files" || act.verb === "file" || act.verb === "fileSave") return this.files(engine, act, thread);
+    if (act.verb === "shown") {
+      const at = this.shownAt.get(`${act.thread}:${act.message}`);
+      const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
+      if (!shown) throw new Refused("that could not be shown");
+      return { shown };
+    }
     const checked = await this.checked(engine, act, thread.workspaceDir);
-    const reply = await engine.ask(engineRequest(checked, thread.workspaceDir));
+    const reply = await engine.ask(engineRequest(checked, thread.workspaceDir, this.referred(checked, thread), files));
+    if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
+    if (reply.type === "tuning") return { tuning: { agent: reply.provider, ...(reply.model ? { model: reply.model } : {}), ...(reply.effort ? { effort: reply.effort } : {}), ...(reply.boost ? { boost: true } : {}) } };
+    if (reply.type === "threadWork") {
+      if (reply.result.ok !== true) throw new Refused("that could not be read");
+      return checked.verb === "changes" ? { turns: turnsForPhone(reply.result) } : { files: filesForPhone(reply.result), cut: reply.result.truncated === true };
+    }
     this.settle(thread.workspaceDir);
-    return reply.type === "threadChat" ? chatForPhone(reply) : null;
+    if (reply.type !== "threadChat") return {};
+    this.note(reply);
+    return { page: chatForPhone(reply) };
   }
 
-  /** [act] held against what its thread waits on now: the very approval shown, and an answer its question offers. */
-  private async checked(engine: FeedEngine, act: PhoneAct, workspaceDir: string): Promise<PhoneAct> {
-    if (act.verb !== "approve" && act.verb !== "answer") return act;
+  /** Makes a thread in the project [act] names, one this feed lists, and sends its first message; the thread's id. */
+  /** [pick] held against what [agent] lists: a model or level it does not name is refused. */
+  private offered(agent: string, pick: { model?: string; effort?: string; boost?: boolean }): void {
+    const listed = this.installed.find((one) => one.id === agent);
+    if (!listed) throw new Refused("no such agent");
+    if (pick.model !== undefined && !listed.models.some((one) => one.id === pick.model)) throw new Refused("that agent has no such model");
+    if (pick.effort !== undefined && !listed.efforts.includes(pick.effort)) throw new Refused("that agent has no such level");
+    if (pick.boost && !listed.boost) throw new Refused("that agent has no such extra");
+  }
+
+  /** Sets a thread's model or level on the agent it already runs on; what it runs on after. */
+  private async tune(engine: FeedEngine, act: Extract<PhoneAct, { verb: "tune" }>, workspaceDir: string): Promise<PhoneTuning> {
+    const now = await engine.ask({ type: "threadTuning", workspaceDir, threadId: act.thread });
+    if (now.type !== "tuning") throw new Refused("what it runs on could not be read");
+    this.offered(now.provider, act);
+    const set = await engine.ask(tuneRequest(act, workspaceDir, act.thread, now.provider));
+    if (set.type !== "tuning") throw new Refused(set.type === "error" && set.message ? set.message : "that could not be set");
+    return { agent: set.provider, ...(set.model ? { model: set.model } : {}), ...(set.effort ? { effort: set.effort } : {}), ...(set.boost ? { boost: true } : {}) };
+  }
+
+  private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[]): Promise<string> {
+    const named = () => [...this.known.values()].find((space) => projectId(space.workspaceDir) === act.project);
+    if (!named()) await this.readAll();
+    const space = named();
+    if (!space) throw new Refused("no such project");
+    if (act.agent !== undefined) this.offered(act.agent, act);
+    // Only the project's own repos, each found by the id the list gave it.
+    const folders = (act.repos ?? []).map((repo) => {
+      const found = space.folders.find((folder) => repoId(folder) === repo && !space.missing?.includes(folder));
+      if (!found) throw new Refused("no such repo in that project");
+      return found;
+    });
+    const made = await engine.ask(createRequest(act, space.workspaceDir, folders));
+    if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
+    if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) await engine.ask(tuneRequest(act, space.workspaceDir, made.thread.id, act.agent));
+    // Listed from the engine's own answer and told at once: the phone opens the
+    // chat now, and the agent's launch and the first message go on behind it.
+    this.spaces.set(space.workspaceDir, [...(this.spaces.get(space.workspaceDir) ?? []).filter((one) => one.id !== made.thread.id), listed(space, made.thread, undefined)]);
+    this.announce();
+    void Promise.resolve()
+      .then(() => engine.ask(firstTurn(act, space.workspaceDir, made.thread.id, files)))
+      .catch(() => undefined)
+      .then(() => this.readSpace(engine, space))
+      .then(() => this.announce())
+      .catch(() => undefined);
+    return made.thread.id;
+  }
+
+  /** Every project a phone may start a thread in, as the app lists them. */
+  projects(): PhoneProject[] {
+    return [...this.known.values()].map((space) => ({
+      id: projectId(space.workspaceDir),
+      name: space.threadsHome ? "" : space.label,
+      ...(pictureOf(space.icon) ? { icon: space.icon } : {}),
+      hue: hueOf(space.name),
+      repos: space.folders.filter((folder) => !space.missing?.includes(folder)).map((folder) => ({ id: repoId(folder), name: basename(folder.replace(/\\/g, "/")) })),
+    }));
+  }
+
+  /** The threads [act] refers to, each one this feed lists in [thread]'s own space, under the title the computer has for it. */
+  private referred(act: OnThread, thread: Listed): { threadId: string; title: string }[] {
+    if (act.verb !== "reply" || !act.refs) return [];
+    return act.refs.map((ref) => {
+      const found = this.find(ref);
+      if (!found || found.workspaceDir !== thread.workspaceDir || found.id === thread.id) throw new Refused("no such thread to refer to");
+      return { threadId: found.id, title: found.title };
+    });
+  }
+
+  /**
+   * [thread]'s own open terminals, as the engine lists them now: the deck
+   * shells opened for it (`deck-term-<thread>-<n>`) and its runs. No other
+   * session of this computer is ever one of them.
+   */
+  private async terminals(engine: FeedEngine, thread: Listed): Promise<{ session: SessionInfo; run: boolean; title: string }[]> {
+    const [list, runs] = await Promise.all([engine.ask({ type: "list" }), engine.ask({ type: "runList", workspaceDir: thread.workspaceDir })]);
+    if (list.type !== "sessions") throw new Refused("the terminals could not be read");
+    const mine = new Map((runs.type === "runList" ? runs.groups : []).filter((group) => group.threadId === thread.id).flatMap((group) => group.sessions).filter((row) => row.threadId === thread.id).map((row) => [row.sessionId, row.title]));
+    const shell = `deck-term-${thread.id}-`;
+    return list.sessions
+      .filter((session) => session.kind === "pty")
+      .flatMap((session): { session: SessionInfo; run: boolean; title: string }[] => {
+        const run = mine.get(session.sessionId);
+        if (run !== undefined) return [{ session, run: true, title: run }];
+        const n = session.key.paneId.startsWith(shell) ? session.key.paneId.slice(shell.length) : "";
+        return /^\d+$/.test(n) ? [{ session, run: false, title: session.label || "Terminal" }] : [];
+      });
+  }
+
+  /**
+   * The settings a phone may change (`PHONE_PREFS`), set and read back. The
+   * app's are the thread list's look; a space's are named by a thread in it.
+   */
+  private async prefs(engine: FeedEngine, act: Extract<PhoneAct, { verb: "prefs" | "prefSet" }>): Promise<{ space?: PhoneSpacePrefs }> {
+    if (act.thread && !this.find(act.thread)) await this.readAll();
+    const thread = act.thread ? this.find(act.thread) : undefined;
+    if (act.thread && !thread) throw new Refused("no such thread");
+    if (act.verb === "prefSet") {
+      const refuse = (reply: Reply) => {
+        if (reply.type === "error") throw new Refused(reply.message || "that setting could not be changed");
+      };
+      if (act.pref === "rowFill") refuse(await engine.ask({ type: "setSettings", values: { threadRowFill: act.value } }));
+      else if (act.pref === "rowDensity") {
+        // The row's own lines are the window's to lay out: only how close they sit is changed.
+        const now = await engine.ask({ type: "settings" });
+        const rows = now.type === "settings" && now.values.threadRows && typeof now.values.threadRows === "object" ? (now.values.threadRows as Record<string, unknown>) : {};
+        refuse(await engine.ask({ type: "setSettings", values: { threadRows: { ...rows, density: act.value } } }));
+      } else {
+        if (!thread) throw new Refused("that setting belongs to a space");
+        if (act.pref === "agent" && act.value !== null && !this.installed.some((agent) => agent.id === act.value)) throw new Refused("no such agent on this computer");
+        const values =
+          act.pref === "access" ? { director_approval_mode: act.value === null ? null : act.value === "ask" ? "prompt" : "auto" }
+          : act.pref === "away" ? { unattended_tool_policy: act.value === null ? null : act.value === "allow" ? "allow" : "pause" }
+          : act.pref === "questions" ? { allow_operator_questions: act.value }
+          : act.pref === "diffBase" ? { diff_base: act.value }
+          : { default_agent: act.value, default_model: null, default_effort: null };
+        refuse(await engine.ask({ type: "setWorkspaceSettings", workspaceDir: thread.workspaceDir, values }));
+      }
+      if (PHONE_PREFS[act.pref].of === "app") await this.readRows(engine);
+    }
+    if (!thread) return {};
+    const read = await engine.ask({ type: "workspaceSettings", workspaceDir: thread.workspaceDir });
+    if (read.type !== "workspaceSettings") throw new Refused("the space's settings could not be read");
+    const v = read.values as Record<string, unknown>;
+    return { space: { access: v.director_approval_mode === "prompt" ? "ask" : "full", away: v.unattended_tool_policy === "allow" ? "allow" : "wait", questions: v.allow_operator_questions !== false, diffBase: v.diff_base === "local" ? "local" : "remote", agent: typeof v.default_agent === "string" && this.installed.some((agent) => agent.id === v.default_agent) ? v.default_agent : null } };
+  }
+
+  /** How the thread list is drawn, read again and told when it changed. */
+  private async readRows(engine: FeedEngine): Promise<void> {
+    // An engine that cannot say reads as no change: rows keep the layout they had.
+    const settings = await Promise.resolve()
+      .then(() => engine.ask({ type: "settings" }))
+      .catch(() => null);
+    if (settings?.type !== "settings" || !settings.values || typeof settings.values !== "object") return;
+    const rows = rowsForPhone(settings.values);
+    if (JSON.stringify(rows) === JSON.stringify(this.rows)) return;
+    this.rows = rows;
+    this.tell({ event: "rows", data: rows });
+  }
+
+  private async termsOf(engine: FeedEngine, thread: Listed): Promise<PhoneTerm[]> {
+    return (await this.terminals(engine, thread)).filter(({ session, run }) => session.running || run).map(({ session, run, title }) => ({ id: runId(session.sessionId), title: title.slice(0, 120), running: session.running, run }));
+  }
+
+  /** What [session] shows, attaching to it the first time it is read; a terminal nobody read for a while is let go. */
+  private async screenOf(engine: FeedEngine, session: SessionInfo): Promise<string> {
+    const now = Date.now();
+    for (const [sessionId, kept] of this.screens) {
+      if (sessionId === session.sessionId || now - kept.readAt < SCREEN_KEPT_MS) continue;
+      this.screens.delete(sessionId);
+      void engine.ask({ type: "detach", sessionId }).catch(() => undefined);
+    }
+    let kept = this.screens.get(session.sessionId);
+    if (!kept) {
+      kept = { screen: new Screen(), readAt: now };
+      this.screens.set(session.sessionId, kept);
+      const attached = await engine.ask({ type: "attach", key: session.key, sessionId: session.sessionId, background: true });
+      if (attached.type !== "attached") {
+        this.screens.delete(session.sessionId);
+        throw new Refused("that terminal could not be read");
+      }
+      // Its earlier output follows the answer.
+      await new Promise((done) => setTimeout(done, 250));
+    }
+    kept.readAt = now;
+    return kept.screen.text();
+  }
+
+  /** A terminal's output from the engine; kept only for one a phone is reading. */
+  output(sessionId: string, bytes: Buffer): void {
+    this.screens.get(sessionId)?.screen.write(bytes);
+    if (this.opened.has(sessionId) && bytes.includes(CURSOR_ASK)) this.engine?.input?.(sessionId, CURSOR_ANSWER);
+  }
+
+  /** Where [thread]'s agent works in each of its repos, as the engine reads it now. */
+  private async checkouts(engine: FeedEngine, thread: Listed): Promise<Checkout[]> {
+    const reply = await engine.ask({ type: "threadGit", workspaceDir: thread.workspaceDir, threadId: thread.id });
+    if (reply.type !== "threadGit") throw new Refused("its repos could not be read");
+    return reply.checkouts;
+  }
+
+  /**
+   * One git step in the checkout a phone named, found among [thread]'s own as
+   * the engine lists them now. A commit takes everything changed; the engine
+   * forces nothing and skips no hook.
+   */
+  private async gitDo(engine: FeedEngine, act: Extract<PhoneAct, { verb: "gitDo" }>, thread: Listed): Promise<{ ok: boolean; message: string }> {
+    const checkout = (await this.checkouts(engine, thread)).find((one) => repoId(one.folder) === act.repo);
+    if (!checkout || checkout.error) throw new Refused("no such repo on that thread");
+    const write = async (op: string, message?: string) => {
+      const reply = await engine.ask({ type: "gitWrite", dir: checkout.path, op, ...(message ? { message } : {}) });
+      if (reply.type === "gitWritten") return { ok: reply.ok, message: reply.message.slice(0, 2000) };
+      return { ok: false, message: reply.type === "error" && reply.message ? reply.message.slice(0, 2000) : "git said no" };
+    };
+    if (act.op !== "commit") return write(act.op);
+    const staged = await write("stageAll");
+    return staged.ok ? write("commit", act.message) : staged;
+  }
+
+  /**
+   * A folder's names, a text file, or a save, in the checkout a phone named,
+   * found among [thread]'s own as the engine lists them now. The engine lists
+   * a folder and refuses a path that leaves the checkout; a file is opened by
+   * `checkoutText`, which holds the path to the checkout after links resolve
+   * and saves only over the version that was read. A phone makes no new file.
+   */
+  private async files(engine: FeedEngine, act: Extract<PhoneAct, { verb: "files" | "file" | "fileSave" }>, thread: Listed): Promise<PhoneDone> {
+    const checkout = (await this.checkouts(engine, thread)).find((one) => repoId(one.folder) === act.repo);
+    if (!checkout || checkout.error) throw new Refused("no such repo on that thread");
+    if (act.verb === "files") {
+      const reply = await engine.ask({ type: "threadWork", workspaceDir: thread.workspaceDir, threadId: thread.id, read: "files", repo: basename(checkout.folder.replace(/\\/g, "/")), path: act.path ?? "" });
+      if (reply.type !== "threadWork" || reply.result.ok !== true) throw new Refused("that folder could not be read");
+      const entries = Array.isArray(reply.result.entries) ? (reply.result.entries as { name?: unknown; dir?: unknown; size?: unknown }[]) : [];
+      return {
+        folder: {
+          entries: entries.filter((one) => typeof one.name === "string").slice(0, 2000).map((one) => ({ name: (one.name as string).slice(0, 255), dir: one.dir === true, ...(typeof one.size === "number" ? { size: one.size } : {}) })),
+          cut: reply.result.truncated === true || entries.length > 2000,
+        },
+      };
+    }
+    if (act.verb === "file") {
+      const read = await readText(checkout.path, act.path);
+      if (read.kind === "text") return { file: read.text.length > MAX_FILE_TEXT ? { kind: "refused", why: "tooLarge" } : { kind: "text", text: read.text, version: read.version } };
+      return { file: { kind: "refused", why: read.kind === "refused" ? read.why : "failed" } };
+    }
+    // The format is the file's own: it is only asked for when a file is made again, which a phone never does.
+    const saved = await saveText(checkout.path, act.path, act.text, act.version, { encoding: "utf8", bom: false, eol: "\n" });
+    return { saved: saved.ok ? { ok: true, version: saved.version } : { ok: false, why: saved.why } };
+  }
+
+  /** [thread]'s own runs that are up and printed an address on this computer. */
+  private async served(engine: FeedEngine, thread: Listed): Promise<{ row: RunRow; target: { port: number; path: string } }[]> {
+    const reply = await engine.ask({ type: "runList", workspaceDir: thread.workspaceDir });
+    if (reply.type !== "runList") throw new Refused("the runs could not be read");
+    return reply.groups
+      .filter((group) => group.threadId === thread.id)
+      .flatMap((group) => group.sessions)
+      .filter((row) => row.running && row.threadId === thread.id && row.url)
+      .flatMap((row) => {
+        const target = localTarget(row.url!);
+        return target ? [{ row, target }] : [];
+      });
+  }
+
+  /** Where on this computer the run a phone named is served, checked against the engine now; throws when it is not one of [thread]'s. */
+  async runTarget(threadId: string, run: string): Promise<{ port: number; path: string }> {
+    const engine = this.ready();
+    if (!this.find(threadId)) await this.readAll();
+    const thread = this.find(threadId);
+    if (!thread) throw new Refused("no such thread");
+    const found = (await this.served(engine, thread)).find(({ row }) => runId(row.sessionId) === run);
+    if (!found) throw new Refused("that is not running");
+    return found.target;
+  }
+
+  /** [act] held against what its thread waits on now: the very approval shown, an answer its question offers, and a command its chat offers. */
+  private async checked(engine: FeedEngine, act: OnThread, workspaceDir: string): Promise<OnThread> {
+    const command = act.verb === "reply" ? slashOf(act.text) : null;
+    if (act.verb !== "approve" && act.verb !== "answer" && command === null) return act;
     const now = await engine.ask({ type: "readThreadChat", workspaceDir, threadId: act.thread, turns: 1 });
     if (now.type !== "threadChat") throw new Refused("the chat could not be read");
+    if (act.verb === "reply") {
+      if (!now.slashCommands?.some((name) => name.toLowerCase() === command)) throw new Refused("this chat does not offer that command");
+      return act;
+    }
+    if (act.verb !== "approve" && act.verb !== "answer") return act;
     if (act.verb === "approve") {
       const waiting = now.approvals?.find((a) => approvalToken(a) === act.requestId);
       if (!waiting) throw new Refused("the chat is not waiting on that");
@@ -264,6 +916,12 @@ export class PhoneFeed {
     const reply = await engine.ask({ type: "workspaces" });
     if (reply.type !== "workspaces") return;
     const shown = reply.workspaces.filter((w) => !w.hidden);
+    // An older engine names none, and a thread then starts on the computer's default.
+    const providers = await engine.ask({ type: "providers" }).catch(() => null);
+    if (providers?.type === "providers") this.installed = providers.providers
+        .filter((p) => p.installed)
+        .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
+    await this.readRows(engine);
     this.known.clear();
     for (const space of shown) this.known.set(space.workspaceDir, space);
     for (const dir of [...this.spaces.keys()]) if (!this.known.has(dir)) this.spaces.delete(dir);
@@ -286,9 +944,12 @@ export class PhoneFeed {
   /** Tells every phone the list, when it is not the one last told. */
   private announce(): void {
     const threads = this.threads();
-    const now = JSON.stringify(threads);
+    const projects = this.projects();
+    const now = JSON.stringify([projects, threads, this.installed]);
     if (now === this.told) return;
     this.told = now;
+    this.tell({ event: "agents", data: this.installed });
+    this.tell({ event: "projects", data: projects });
     this.tell({ event: "threads", data: threads });
   }
 }

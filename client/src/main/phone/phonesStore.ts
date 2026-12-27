@@ -17,7 +17,7 @@ export type StoredPhone = { id: string; name: string; keyHash: string; pairedAt:
 /** The one Tailscale Serve entry this app made: its HTTPS port and the address it proxies to. */
 export type ServeEntry = { httpsPort: number; target: string };
 
-type Disk = { on: boolean; port: number; serve?: ServeEntry; phones: StoredPhone[] };
+type Disk = { on: boolean; port: number; serve?: ServeEntry; preview?: ServeEntry; previewPort: number; lan: boolean; lanPort: number; phones: StoredPhone[] };
 
 const hashOf = (key: string): string => createHash("sha256").update(key).digest("hex");
 const isPort = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v < 65536;
@@ -40,6 +40,10 @@ export class PhonesStore {
       on: read.on === true,
       port: isPort(read.port) ? read.port : 0,
       ...(isPort(read.serve?.httpsPort) && typeof read.serve.target === "string" ? { serve: { httpsPort: read.serve.httpsPort, target: read.serve.target } } : {}),
+      ...(isPort(read.preview?.httpsPort) && typeof read.preview.target === "string" ? { preview: { httpsPort: read.preview.httpsPort, target: read.preview.target } } : {}),
+      previewPort: isPort(read.previewPort) ? read.previewPort : 0,
+      lan: read.lan === true,
+      lanPort: isPort(read.lanPort) ? read.lanPort : 0,
       phones: phones.filter((p) => typeof p?.id === "string" && typeof p.name === "string" && /^[0-9a-f]{64}$/.test(p.keyHash) && Number.isFinite(p.pairedAt) && Number.isFinite(p.lastUsedAt)),
     };
   }
@@ -71,6 +75,36 @@ export class PhonesStore {
   }
   setServe(serve: ServeEntry | undefined): void {
     this.save({ serve });
+  }
+
+  /** The Serve entry for web apps a phone tries, made the first time one is asked for. */
+  get preview(): ServeEntry | undefined {
+    return this.disk.preview;
+  }
+  setPreview(preview: ServeEntry | undefined): void {
+    this.save({ preview });
+  }
+  get previewPort(): number {
+    return this.disk.previewPort;
+  }
+  setPreviewPort(previewPort: number): void {
+    if (previewPort !== this.disk.previewPort) this.save({ previewPort });
+  }
+
+  /** The operator's switch for phones on the local network. Off until they turn it on. */
+  get lan(): boolean {
+    return this.disk.lan;
+  }
+  setLan(lan: boolean): void {
+    if (lan !== this.disk.lan) this.save({ lan });
+  }
+
+  /** The port the last run listened on for them, which each paired phone remembers; 0 for none yet. */
+  get lanPort(): number {
+    return this.disk.lanPort;
+  }
+  setLanPort(lanPort: number): void {
+    if (lanPort !== this.disk.lanPort) this.save({ lanPort });
   }
 
   private lastUsed(phone: StoredPhone): number {

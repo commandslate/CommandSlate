@@ -5,6 +5,7 @@ import { CHAT_ANSWERING, CHAT_BROUGHT, CHAT_FILES, CHAT_STOPPED, CHAT_TTL, compo
 import { mocked, type AskHandler } from "../../../.storybook/mocks/index.ts";
 import type { SideChat } from "../../engine/wire.ts";
 import { NEW_CHAT } from "./_lib/sideChats.ts";
+import { ThreadView } from "../thread/ThreadView.tsx";
 import { SideChats } from "./SideChats.tsx";
 
 /** The engine's list, as the panel rereads it when it opens. */
@@ -101,3 +102,18 @@ export const NoConversationYet: Story = {
 
 /** A thread on another provider: the tab was left open from a Claude thread. */
 export const AnotherProvider: Story = { parameters: mocked({ store: withSideChats([], undefined, { threads: [{ ...PARENT, provider: "codex" }] }) }) };
+
+/** Beside its thread, as the deck shows it: the two boxes end on one line, though only the thread's has a strip under it. */
+export const BesideThread: Story = {
+  parameters: panel([CHAT_TTL]),
+  render: () => (
+    <div style={{ position: "fixed", inset: 0, display: "flex" }}>
+      <div style={{ flex: 3, minWidth: 0, display: "flex" }}>
+        <ThreadView />
+      </div>
+      <div style={{ flex: 2, minWidth: 0, display: "flex", borderLeft: "1px solid var(--cs-border)" }}>
+        <SideChats />
+      </div>
+    </div>
+  ),
+};

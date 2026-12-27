@@ -81,7 +81,8 @@ async function inShown(dataDir: string, path: string): Promise<string | null> {
       const rel = relative(await realpath(folder), real);
       return !rel || rel.startsWith("..") || isAbsolute(rel) ? null : rel;
     };
-    const rel = await below(join(dataDir, "workspaces"));
+    // A data folder an older build made keeps its workspaces under `boards`, as the engine still reads them.
+    const rel = (await below(join(dataDir, "workspaces")).catch(() => null)) ?? (await below(join(dataDir, "boards")).catch(() => null));
     const held = rel ? isShownPath(rel.split(sep)) : (await below(hostCopiesDir(dataDir)).catch(() => null)) !== null;
     if (!held) return null;
     return (await stat(real)).isFile() ? real : null;

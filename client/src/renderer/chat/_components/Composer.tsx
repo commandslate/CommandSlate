@@ -7,6 +7,7 @@ import { chordLabel, modifiedEnterLabel, triggered, useBindings } from "../../li
 import { candidates, MAX_REFS, mentionAt, threadCandidates, without, type Mention, type ThreadOption, type ThreadState } from "../../lib/mention.ts";
 import { leaf } from "../../lib/paths.ts";
 import { PluginComposerButtons, usePluginComposer } from "../../plugins/_components/PluginComposer.tsx";
+import { useBoxLine } from "../_lib/boxLine.ts";
 import { runSlash } from "../../plugins/_lib/composerPoints.ts";
 import type { ComposerHandle } from "../../plugins/_lib/composers.ts";
 import { pluginsState, type CardTarget } from "../../plugins/_lib/plugins.ts";
@@ -145,6 +146,8 @@ export const Composer = memo(function Composer(props: {
   /** A quiet line under the box, for what need not crowd it: a thread's repos, its computer and its state. */
   under?: ReactNode;
 }) {
+  // The thread's box has a strip under it; a panel's box beside it ends on the same line.
+  const boxLine = useBoxLine(props.under !== undefined);
   const { chatKey } = props;
   const [text, setText] = useState(() => draftFor(chatKey));
   const [files, setFiles] = useState<string[]>([]);
@@ -671,7 +674,7 @@ export const Composer = memo(function Composer(props: {
     <div className={styles.band}>
       <div className={styles.column}>
         <QueuedMessages ref={queueBox} messages={props.queued ?? []} onRemove={(index) => props.onUnqueue?.(index)} onEditEnd={() => area.current?.focus()} {...props.queueActions} />
-        <div className={styles.box} data-drag-over={dragOver} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
+        <div className={styles.box} ref={boxLine} data-part="composer-box" data-drag-over={dragOver} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
           {/* Keyed by the chat, so a new thread's snow does not fade out over the thread opened after it. */}
           <ComposerSnow key={props.chatKey} />
           {slash !== null && (

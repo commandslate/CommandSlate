@@ -1,4 +1,4 @@
-// What the phone page, its server (`main/phone/`) and Settings > Environments
+// What the phone page, its server (`main/phone/`) and Settings > Phone
 // say to each other. A phone never sees the bridge or an engine request: it
 // asks for one of `PHONE_VERBS`, which `main/phone/policy.ts` checks.
 import type { ChatMessage, OperatorQuestion, ThreadChatReply, ThreadChatUpdateReply, ToolApproval } from "../engine/wire.ts";
@@ -10,24 +10,174 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
 export type PhoneAct =
   /** The page of turns before the message [before]. */
   | { verb: "earlier"; thread: string; before: string }
-  | { verb: "reply"; thread: string; text: string }
+  /** [refs]: other threads it refers to, by id. A [text] that starts with `/` is one of the chat's own commands. */
+  | { verb: "reply"; thread: string; text: string; research?: true; diagram?: true; refs?: string[]; photos?: string[] }
+  /** A picture for a later reply, as base64. The computer names and keeps the file, and answers with the id a reply's [photos] takes. */
+  | { verb: "photo"; data: string }
+  /** Reads what a thread runs on. */
+  | { verb: "tuning"; thread: string }
+  /** Sets its model or reasoning level, from those its agent lists. Never its access. */
+  | { verb: "tune"; thread: string; model?: string; effort?: string; boost?: boolean }
+  /** Takes a message still waiting its turn back out of the queue. */
+  | { verb: "unqueue"; thread: string; queued: string }
+  /** Sends one now, into the reply in flight where the agent takes that. */
+  | { verb: "sendNow"; thread: string; queued: string }
   | { verb: "stopTurn"; thread: string }
   | { verb: "answer"; thread: string; requestId: string; dismissed: true }
   | { verb: "answer"; thread: string; requestId: string; selected: string[]; freeText?: string }
-  | { verb: "approve"; thread: string; requestId: string; allow: boolean };
+  | { verb: "approve"; thread: string; requestId: string; allow: boolean }
+  /** A new thread in [project], one the list names, begun with [text], on [agent] when the list of agents names it. */
+  /**
+   * [repos]: the project's repos it works in, by the ids the list gave; a
+   * worktree is cut in each unless [local], which works in them where they
+   * are. [model] and [effort] go with [agent], from what that agent lists.
+   */
+  | { verb: "start"; project: string; text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] }
+  | { verb: "rename"; thread: string; title: string }
+  /** Into the Archive; bringing one back is the computer's. */
+  | { verb: "archive"; thread: string }
+  /** The turns that changed a file. */
+  | { verb: "changes"; thread: string }
+  /** The file an agent showed at [message], which this phone was sent. */
+  | { verb: "shown"; thread: string; message: string }
+  /** The pull or merge requests from [thread]'s branches, as the host has them now. */
+  | { verb: "prs"; thread: string }
+  /** [thread]'s side chats: questions asked beside the conversation, which it never sees. */
+  | { verb: "sides"; thread: string }
+  /** A question in side chat [side], or in a new one. */
+  | { verb: "sideAsk"; thread: string; text: string; side?: string }
+  /** [thread]'s own terminals that are open: its deck shells and its runs. */
+  | { verb: "terms"; thread: string }
+  /** What one of them shows now, as plain lines. */
+  | { verb: "term"; thread: string; term: string }
+  /** The settings a phone may change: the app's, and with [thread] those of that thread's space. */
+  | { verb: "prefs"; thread?: string }
+  /** Sets one of `PHONE_PREFS` to one of its own values; a space's needs [thread], and null puts it back to its default. */
+  | { verb: "prefSet"; pref: PhonePref; value: string | boolean | null; thread?: string }
+  /** Names [thread] again from its brief, as Regenerate title does in the window. */
+  | { verb: "retitle"; thread: string }
+  /** Opens one more shell for [thread]: this computer's shell, in the thread's first checkout. */
+  | { verb: "termOpen"; thread: string }
+  /** Ends one of [thread]'s terminals: a shell is closed, a run stopped. */
+  | { verb: "termEnd"; thread: string; term: string }
+  /** Types into it: [text] as written, then [key], one of `PHONE_TERM_KEYS` or Ctrl with a letter. */
+  | { verb: "termType"; thread: string; term: string; text?: string; key?: PhoneTermKey }
+  /** The pipelines on [thread]'s branches, as the host has them now. */
+  | { verb: "checks"; thread: string }
+  /** Where each of [thread]'s repos stands in git. */
+  | { verb: "git"; thread: string }
+  /** One git step in one of them, as `git` named it: a commit of everything changed, or a fetch, pull or push. */
+  | { verb: "gitDo"; thread: string; repo: string; op: PhoneGitOp; message?: string }
+  /** What one folder of one of [thread]'s repos holds; the top with no path. Paths are relative to the checkout, with `/`. */
+  | { verb: "files"; thread: string; repo: string; path?: string }
+  /** A text file of it, to read or edit. */
+  | { verb: "file"; thread: string; repo: string; path: string }
+  /** That file's new text, saved only while the file is still the [version] that was read. */
+  | { verb: "fileSave"; thread: string; repo: string; path: string; text: string; version: string }
+  /** The web apps [thread]'s runs serve on this computer now. */
+  | { verb: "runs"; thread: string }
+  /** A link for this phone to open one of them, as `runs` named it. */
+  | { verb: "preview"; thread: string; run: string }
+  /** A yes or no to the push, merge, pull request, land or release card this phone was shown. */
+  | { verb: "confirm"; confirm: string; approve: boolean }
+  /** What [turn] changed in [repo], to read. */
+  | { verb: "diff"; thread: string; turn: string; repo: string };
+
+/** A turn that changed files, and how much in each repo. */
+export type PhoneTurn = {
+  id: string;
+  number: number;
+  /** What the operator asked, cut short. */
+  prompt?: string;
+  /** Epoch ms; 0 while it runs. */
+  endedAt: number;
+  live?: boolean;
+  repos: { name: string; files: number; added: number; removed: number; failed?: boolean }[];
+};
+
+/** One file a turn changed. Its path is inside the checkout, and its lines hold no path of this computer. */
+export type PhoneDiffFile = {
+  path: string;
+  oldPath?: string;
+  change: string;
+  added: number;
+  removed: number;
+  binary?: boolean;
+  /** Each line led by `+`, `-` or two spaces; absent when too large to send. */
+  hunks?: string;
+};
+
+/** An agent a new thread can run on: one installed on the computer. */
+/** An agent with what it can be set to: its models in picker order, its reasoning levels lowest first, and what it uses when none is picked. */
+export type PhoneAgent = { id: string; name: string; models: { id: string; name: string }[]; efforts: string[]; model?: string; effort?: string; /** The one extra it offers (ultracode, fast), by the engine's name for it. */ boost?: string };
+
+/** What a thread runs on. */
+export type PhoneTuning = { agent: string; model?: string; effort?: string; /** Whether its agent's extra is on. */ boost?: boolean };
+
+/** What an act answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */
+/** How a phone draws a shown file: a picture, a page (HTML or SVG, in a sandbox), or text. */
+export type PhoneShownKind = "image" | "page" | "text";
+/** A shown file's bytes, base64. */
+export type PhoneShown = { title: string; kind: PhoneShownKind; mime: string; data: string };
+
+/** A run of a thread that serves a web app: named by a digest, shown by its title and local port. */
+export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean };
+
+/** The git steps a phone may ask for. None names a branch, a remote or a file, and none forces or discards. */
+export const PHONE_GIT_OPS = ["commit", "fetch", "pull", "push"] as const;
+export type PhoneGitOp = (typeof PHONE_GIT_OPS)[number];
+/** One repo of a thread, where its agent works in it. */
+export type PhoneGitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
+
+/**
+ * Every setting a phone may change, with the values it may take. `app` ones
+ * are how the thread list looks; `space` ones are how the agents of one
+ * space work. Nothing else in Settings is a phone's: no path, prompt,
+ * connection, key or the phone access itself.
+ */
+export const PHONE_PREFS = {
+  rowFill: { of: "app", values: ["none", "soft", "card", "tone"] },
+  rowDensity: { of: "app", values: ["compact", "comfortable", "roomy"] },
+  access: { of: "space", values: ["full", "ask"] },
+  away: { of: "space", values: ["wait", "allow"] },
+  questions: { of: "space", values: "bool" },
+  diffBase: { of: "space", values: ["remote", "local"] },
+  agent: { of: "space", values: "agent" },
+} as const;
+export type PhonePref = keyof typeof PHONE_PREFS;
+export type PhoneSpacePrefs = { access: "full" | "ask"; away: "wait" | "allow"; questions: boolean; diffBase: "remote" | "local"; agent: string | null };
+export const PHONE_TERM_KEYS = ["enter", "tab", "shift-tab", "esc", "up", "down", "left", "right", "home", "end", "pgup", "pgdn", "backspace", "delete"] as const;
+/** A named key, or Ctrl with one letter (`ctrl-c`). */
+export type PhoneTermKey = (typeof PHONE_TERM_KEYS)[number] | `ctrl-${string}`;
+export const isPhoneTermKey = (v: unknown): v is PhoneTermKey => typeof v === "string" && ((PHONE_TERM_KEYS as readonly string[]).includes(v) || /^ctrl-[a-z]$/.test(v));
+export type PhoneTerm = { id: string; title: string; running: boolean; run: boolean };
+export type PhoneRequest = { number?: number; title: string; url?: string; state: "open" | "merged" | "closed"; draft: boolean; mergeRequest: boolean; author?: string; into?: string; review?: string; checks?: string };
+export type PhoneRequests = { name: string; branch?: string; note: string; requests: PhoneRequest[] };
+export type PhoneSide = { id: string; title: string; exchanges: { id: string; question: string; answer: string; state: "running" | "answered" | "failed" | "stopped"; error?: string }[] };
+export type PhoneCheckState = "failed" | "running" | "pending" | "passed" | "skipped";
+/** One repo's pipeline: its checks, or [note] for why it has none to show. */
+export type PhoneChecks = { name: string; branch: string; note: string; state?: PhoneCheckState; checks: { name: string; state: PhoneCheckState; optional?: true }[] };
+export type PhoneEntry = { name: string; dir: boolean; size?: number };
+/** A file as a phone edits it: its text with `\n` line ends and the version it was read at, or why not. */
+export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
+export type PhoneSaved = { ok: true; version: string } | { ok: false; why: string };
+
+export type PhoneDone = { prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
 
 /** The pairing link's fragment, which never leaves the phone's browser. */
 export const PAIR_FRAGMENT = "pair=";
+/** After the code in a local network link: the SHA-256 of this computer's certificate, which the phone app holds it to. */
+export const PIN_PARAM = "&pin=";
 
 /** One thread in the phone's list. */
 export type PhoneThread = {
@@ -42,17 +192,63 @@ export type PhoneThread = {
   working: boolean;
   /** When it last did anything, ISO 8601. */
   at: string;
+  /** What the desktop's row says of it, for the parts the operator put on a row. */
+  row?: PhoneRowFacts;
+};
+
+/** A thread's facts for a row's parts. Names only: no folder or address. */
+export type PhoneRowFacts = {
+  provider?: string;
+  model?: string;
+  repo?: string;
+  /** How many more repos it works in. */
+  moreRepos?: number;
+  branch?: string;
+  diff?: { added: number; removed: number };
+  ci?: "failed" | "running" | "passed";
+  /** Its pull or merge request, as "#12" or "!12", and whether it merged. */
+  request?: { label: string; merged: boolean };
+  ticket?: string;
+  state?: { kind: "questions" | "needsYou" | "waiting" | "watching" | "conflicts" | "behindBase" | "ready" | "merged" | "worked"; count?: number };
+  asleep?: boolean;
+  workedMs?: number;
+};
+
+export const PHONE_ROW_PARTS = ["provider", "title", "agentState", "ci", "diff", "state", "repo", "branch", "request", "ticket", "time", "active", "model"] as const;
+export type PhoneRowPart = (typeof PHONE_ROW_PARTS)[number];
+/** The operator's thread row layout from Settings > Sidebar, as a phone draws it. */
+export type PhoneRows = { lines: { start: PhoneRowPart[]; end: PhoneRowPart[] }[]; density: "compact" | "comfortable" | "roomy"; fill: "none" | "soft" | "card" | "tone" };
+
+/** A project a phone may start a thread in. Its id is the server's own, and says nothing of where it is. */
+export type PhoneProject = {
+  id: string;
+  /** As shown; empty for the home of threads with no project. */
+  name: string;
+  /** Its own picture as a PNG or SVG data URL, when it has one. */
+  icon?: string;
+  /** The hue of its tile when it has none, as the app draws it: 0 to 359. */
+  hue: number;
+  /** Its repos a new thread can work in, each by the server's own id and its folder's name. */
+  repos: { id: string; name: string }[];
 };
 
 /** A chat read or update as a phone gets it: the engine's own, cut to what the page draws. */
 export type PhoneChat = (ThreadChatUpdateReply | ThreadChatReply) & { messages: ChatMessage[] };
+
+/** A card that waits on the operator's yes before an agent's work leaves the thread. */
+export type PhoneConfirm = { id: string; kind: "land" | "request" | "push" | "merge" | "release"; by: string; title: string; detail: string[] };
 
 /** What the live stream sends, by its event name. */
 export type PhoneNews =
   /** The engine is there, or restarting. */
   | { event: "engine"; data: { ready: boolean } }
   | { event: "threads"; data: PhoneThread[] }
+  | { event: "projects"; data: PhoneProject[] }
+  | { event: "agents"; data: PhoneAgent[] }
+  | { event: "rows"; data: PhoneRows }
   | { event: "chat"; data: PhoneChat }
+  /** The push, merge, pull request, land or release that waits on a yes; null once none does. */
+  | { event: "confirm"; data: PhoneConfirm | null }
   /** The thread asked for is not one this phone can open. */
   | { event: "gone"; data: { thread: string } }
   /** This phone was removed on the computer. */
@@ -88,11 +284,32 @@ export type PhoneState =
   | "funnel"
   | "failed";
 
+/** Where phone access on the local network has got to. */
+export type PhoneLanState =
+  | "off"
+  | "starting"
+  | "ready"
+  /** This computer is on no private network: none, or one with a public address. */
+  | "noNetwork"
+  | "failed";
+
+export type PhoneLan = {
+  /** The operator's switch. */
+  on: boolean;
+  state: PhoneLanState;
+  /** Where the phone app reaches it. */
+  address?: string;
+  /** The words of a failure, from the system. */
+  detail?: string;
+};
+
 export type PairedPhone = { id: string; name: string; pairedAt: number; lastUsedAt: number; connected: boolean };
 
 export type PhonePairingView = {
   /** The link the QR code holds; gone once a phone has used it. */
   link?: string;
+  /** The same code for the phone app on the local network, with the certificate's pin. */
+  lanLink?: string;
   expiresAt: number;
   /** The phone asking, with the digits it shows. */
   request?: { id: string; digits: string; device: string; user?: string };
@@ -111,6 +328,8 @@ export type PhoneStatus = {
   /** Where phones open it. */
   address?: string;
   pairing?: PhonePairingView;
+  /** Phone access with no Tailscale, for the phone app on this computer's own network. */
+  lan: PhoneLan;
   phones: PairedPhone[];
 };
 
@@ -121,6 +340,8 @@ export type PhoneAction =
   | { do: "look" }
   | { do: "turnOn" }
   | { do: "turnOff" }
+  | { do: "lanOn" }
+  | { do: "lanOff" }
   | { do: "openPairing" }
   | { do: "closePairing" }
   | { do: "answerPairing"; id: string; approve: boolean }

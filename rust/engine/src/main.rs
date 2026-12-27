@@ -102,6 +102,8 @@ fn main() {
 }
 
 fn serve(data_root: &str, args: &[String]) -> i32 {
+    // Before any child is started, so none opens a console window of its own.
+    cs_engine::quiet_console::take();
     let idle = flag(args, "--idle-minutes").and_then(|v| v.parse::<u64>().ok()).unwrap_or(5);
     let version =
         flag(args, "--app-version").or_else(|| std::env::var(APP_VERSION_ENV).ok()).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());

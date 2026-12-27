@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request, type IncomingMessage } from "node:http";
+import { request as tlsRequest } from "node:https";
+import { networkInterfaces } from "node:os";
+import type { TLSSocket } from "node:tls";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -8,7 +11,8 @@ import { test, type TestContext } from "node:test";
 import type { Reply, ToolApproval } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_PATHS } from "../../shared/phone.ts";
-import { approvalToken, PhoneFeed } from "./feed.ts";
+import { approvalToken, PhoneFeed, projectId, repoId } from "./feed.ts";
+import { isPrivateAddress, makeIdentity } from "./lan.ts";
 import { PhonePairing } from "./pairing.ts";
 import { PhonesStore } from "./phonesStore.ts";
 import { COOKIE, deviceName, startPhoneServer } from "./server.ts";
@@ -33,6 +37,8 @@ function standInEngine() {
         return said({ type: "threadList", workspaceDir: DIR, rows: [{ id: "t-1", waitingOnYou: true, questions: 0, working: true }] });
       case "readThreadChat":
         return said({ type: "threadChat", threadId: "t-1", messages: [], more: false, live: true, working: true, provider: "claude", workspaceDir: DIR, ...chat });
+      case "createThread":
+        return said({ type: "thread", thread: { id: "t-new", title: body.title } });
       default:
         return said({ type: "ok" });
     }
@@ -52,7 +58,7 @@ async function started(t: TestContext) {
   const feed = new PhoneFeed();
   feed.connected(engine);
   const at = { address: NAME as string | null };
-  const server = await startPhoneServer({ port: 0, address: () => at.address, pageDir, phones, pairing, feed, changed: () => {} });
+  const server = await startPhoneServer({ port: 0, address: () => at.address, pageDir, photosDir: join(dir, "photos"), phones, pairing, feed, changed: () => {} });
   t.after(async () => {
     feed.stop();
     await server.close();
@@ -235,4 +241,167 @@ test("a phone is named by its browser's own words", () => {
   assert.equal(deviceName("Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 Chrome/156.0.0.0 Mobile Safari/537.36"), "Android, Chrome");
   assert.equal(deviceName("<script>"), "");
   assert.equal(deviceName(undefined), "");
+});
+
+test("the local network's listener binds one private address and nothing else", async (t) => {
+  const { server } = await started(t);
+  for (const host of ["", "0.0.0.0", "::", "::1", "127.0.0.1", "localhost", "8.8.8.8", "100.100.1.1", "169.254.1.1"]) await assert.rejects(server.listenLan(host, 0, makeIdentity()), /one private address only/, host);
+});
+
+test("on the local network it shows the pinned certificate, serves no page, and makes every check against its own address", async (t) => {
+  const host = Object.values(networkInterfaces())
+    .flat()
+    .find((at) => at && !at.internal && isPrivateAddress(at.address))?.address;
+  if (!host) return t.skip("this computer is on no private network");
+  const { server, pair, engine, phones, pairing } = await started(t);
+  const identity = makeIdentity();
+  const lan = await server.listenLan(host, 0, identity);
+  const AT = `${host}:${lan.port}`;
+  const shown: string[] = [];
+  const call = (method: string, path: string, headers: Record<string, string | undefined> = {}, body?: string) =>
+    new Promise<{ status: number; text: string; setCookie?: string[] }>((done, fail) => {
+      const all: Record<string, string> = {};
+      const from = method === "POST" ? { Origin: `https://${AT}`, "Content-Type": "application/json" } : {};
+      for (const [name, value] of Object.entries({ Host: AT, ...from, ...headers })) if (value !== undefined) all[name] = value;
+      // As the phone app does it: no authority is asked, the certificate itself is compared.
+      tlsRequest({ host, port: lan.port, method, path, headers: all, setHost: false, rejectUnauthorized: false, agent: false }, (response) => {
+        shown.push((response.socket as TLSSocket).getPeerCertificate().fingerprint256.replaceAll(":", "").toLowerCase());
+        let text = "";
+        response.on("data", (part) => (text += String(part))).on("end", () => done({ status: response.statusCode!, text, setCookie: response.headers["set-cookie"] }));
+      })
+        .on("error", fail)
+        .end(body);
+    });
+  const post = (path: string, body: unknown, cookie?: string, headers: Record<string, string | undefined> = {}) => call("POST", path, { ...(cookie ? { Cookie: cookie } : {}), ...headers }, JSON.stringify(body));
+  const { cookie } = pair();
+
+  assert.equal((await call("GET", "/")).status, 404, "no page: a browser cannot check the pin");
+  assert.equal((await call("GET", "/index.html")).status, 404);
+  assert.equal((await call("GET", PHONE_PATHS.act)).status, 405);
+  for (const Host of ["", "evil.example", NAME, host, `${host}:${lan.port + 1}`, `127.0.0.1:${lan.port}`, `localhost:${lan.port}`]) assert.equal((await post(PHONE_PATHS.act, REPLY, cookie, { Host })).status, 421, `Host ${Host}`);
+  for (const Origin of [undefined, "null", "https://evil.example", `http://${AT}`, `https://${NAME}`, `https://${host}`]) assert.equal((await post(PHONE_PATHS.act, REPLY, cookie, { Origin })).status, 403, `Origin ${Origin}`);
+  assert.equal((await post(PHONE_PATHS.act, REPLY)).status, 401, "unpaired");
+  assert.equal((await post(PHONE_PATHS.act, REPLY, cookie, { "Tailscale-Funnel-Request": "?1" })).status, 403);
+  assert.equal(engine.asked.filter((asked) => asked.type === "queueTurn").length, 0, "nothing refused reached the engine");
+
+  assert.equal((await post(PHONE_PATHS.act, REPLY, cookie)).status, 200);
+  assert.equal(engine.asked.filter((asked) => asked.type === "queueTurn").length, 1);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "go", always: true }, cookie)).status, 403, "the same allow-list");
+
+  // A phone pairs this way as it does the other, and the tailnet's sign-in is not taken from a header anyone can write.
+  const code = pairing.start();
+  const begun = await post(PHONE_PATHS.begin, { code }, undefined, { "Tailscale-User-Login": "someone@example.com", "User-Agent": "CommandSlateMobile (iPhone)" });
+  assert.equal(begun.status, 200);
+  const asking = pairing.view()!.request!;
+  assert.deepEqual([asking.device, asking.user], ["iPhone", undefined]);
+  pairing.answer(asking.id, true);
+  const paired = await post(PHONE_PATHS.wait, { claim: (JSON.parse(begun.text) as { claim: string }).claim });
+  assert.equal(paired.status, 200);
+  assert.match(paired.setCookie![0]!, new RegExp(`^${COOKIE}=[^;]+; Path=/; HttpOnly; Secure; SameSite=Strict`));
+  assert.equal((await post(PHONE_PATHS.act, REPLY, paired.setCookie![0]!.split(";")[0])).status, 200);
+
+  assert.ok(shown.length > 0 && shown.every((print) => print === identity.pin), "every answer came under the pinned certificate");
+  assert.equal(phones.list().length, 2);
+
+  // The tailnet's listener does not answer to the local address.
+  const viaLoopback = await new Promise<number>((done, fail) => {
+    request({ host: "127.0.0.1", port: server.port, method: "GET", path: "/", headers: { Host: AT }, setHost: false }, (r) => (r.resume(), done(r.statusCode!)))
+      .on("error", fail)
+      .end();
+  });
+  assert.equal(viaLoopback, 421);
+
+  await lan.close();
+  await assert.rejects(call("GET", "/"), "closed");
+});
+test("a paired phone starts a thread only in a project the list names, and the engine is told where by the server", async (t) => {
+  const { post, pair, engine } = await started(t);
+  const { cookie } = pair();
+  const made = () => engine.asked.filter((a) => a.type === "createThread");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "fix it" })).status, 401, "no cookie");
+  for (const project of [DIR, "a", projectId("/etc"), projectId(`${DIR}/..`)]) assert.equal((await post(PHONE_PATHS.act, { verb: "start", project, text: "fix it" }, cookie)).status, 409, project);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "fix it", workspaceDir: "/etc" }, cookie)).status, 403);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "/permissions" }, cookie)).status, 403);
+  assert.equal(made().length, 0);
+  const good = await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "fix it" }, cookie);
+  assert.equal(good.status, 200);
+  assert.deepEqual(JSON.parse(good.text), { thread: "t-new" });
+  assert.deepEqual(made(), [{ type: "createThread", workspaceDir: DIR, title: "fix it", provisionalTitle: true }]);
+  assert.deepEqual(engine.asked.filter((a) => a.type === "queueTurn"), [{ type: "queueTurn", workspaceDir: DIR, threadId: "t-new", text: "fix it" }]);
+});
+
+test("a command goes only when the chat offers it, and a reply refers only to threads the phone is listed", async (t) => {
+  const { post, pair, engine } = await started(t);
+  const { cookie } = pair();
+  const sent = () => engine.asked.filter((a) => a.type === "queueTurn");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "/compact" }, cookie)).status, 409, "not offered");
+  Object.assign(engine.chat, { slashCommands: ["compact", "model"] });
+  assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "/model opus" }, cookie)).status, 403, "kept on the computer though offered");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "/review" }, cookie)).status, 409, "another command");
+  for (const refs of [["t-old"], ["t-far"], ["t-nope"], ["t-1"]]) assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "hi", refs }, cookie)).status, 409, refs[0]);
+  assert.equal(sent().length, 0);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "/compact now" }, cookie)).status, 200);
+  assert.deepEqual(sent(), [{ type: "queueTurn", workspaceDir: DIR, threadId: "t-1", text: "/compact now" }]);
+});
+
+test("a picture is bytes only, is its sender's alone, and goes once", async (t) => {
+  const { post, pair, engine } = await started(t);
+  const { cookie } = pair();
+  const other = pair().cookie;
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)]).toString("base64");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "photo", data: jpeg })).status, 401, "unpaired");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "photo", data: Buffer.from("#!/bin/sh\nrm -rf ~").toString("base64") }, cookie)).status, 403, "not a picture");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "photo", data: jpeg, name: "../../x.sh" }, cookie)).status, 403, "names nothing");
+  const kept = await post(PHONE_PATHS.act, { verb: "photo", data: jpeg }, cookie);
+  assert.equal(kept.status, 200);
+  const { photo } = JSON.parse(kept.text) as { photo: string };
+  assert.match(photo, /^[0-9a-f]{32}$/);
+  const reply = { verb: "reply", thread: "t-1", text: "see this" };
+  assert.equal((await post(PHONE_PATHS.act, { ...reply, photos: ["../secret.txt"] }, cookie)).status, 403, "a path");
+  assert.equal((await post(PHONE_PATHS.act, { ...reply, attachments: ["C:\\secret.txt"] }, cookie)).status, 403);
+  assert.equal((await post(PHONE_PATHS.act, { ...reply, photos: ["0".repeat(32)] }, cookie)).status, 409, "never sent");
+  assert.equal((await post(PHONE_PATHS.act, { ...reply, photos: [photo] }, other)).status, 409, "another phone's");
+  assert.equal(engine.asked.filter((a) => a.type === "queueTurn").length, 0);
+  assert.equal((await post(PHONE_PATHS.act, { ...reply, photos: [photo] }, cookie)).status, 200);
+  const sent = engine.asked.filter((a) => a.type === "queueTurn") as { attachments?: string[] }[];
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]!.attachments![0]!, new RegExp(`photos[\\\\/]phone-${photo}\\.jpg$`));
+  assert.equal((await post(PHONE_PATHS.act, { ...reply, photos: [photo] }, cookie)).status, 409, "spent");
+});
+
+test("a phone's model and repos are only ones the computer lists, and its access is never its to set", async (t) => {
+  const { post, pair, engine, feed } = await started(t);
+  const { cookie } = pair();
+  const ask = engine.ask;
+  const space = { name: "a", label: "Alpha", workspaceDir: DIR, folders: ["/code/api", "/code/web"], missing: ["/code/web"] };
+  engine.ask = async (body) => {
+    if (body.type === "workspaces") return { type: "workspaces", workspaces: [space] } as unknown as Reply;
+    if (body.type === "providers") return { type: "providers", providers: [{ id: "claude", name: "Claude Code", installed: true, models: [{ id: "opus", name: "Opus", primary: true }], efforts: ["low", "high"] }, { id: "codex", name: "Codex", installed: false, models: [{ id: "gpt", name: "GPT", primary: true }], efforts: [] }] } as unknown as Reply;
+    if (body.type === "threadTuning" || body.type === "setThreadTuning") engine.asked.push(body);
+    if (body.type === "threadTuning" || body.type === "setThreadTuning") return { type: "tuning", provider: "claude", model: (body as { model?: string }).model ?? "opus", picked: true } as unknown as Reply;
+    return ask(body);
+  };
+  feed.connected(engine);
+  const start = { verb: "start", project: projectId(DIR), text: "fix it" };
+  const api = repoId("/code/api");
+  const refusedAt = async (body: object) => (await post(PHONE_PATHS.act, body, cookie)).status;
+  assert.equal(await refusedAt({ ...start, model: "opus" }), 403, "a model with no agent");
+  assert.equal(await refusedAt({ ...start, agent: "claude", model: "--dangerously-skip-permissions" }), 403);
+  assert.equal(await refusedAt({ ...start, agent: "claude", model: "gpt" }), 409, "another agent's model");
+  assert.equal(await refusedAt({ ...start, agent: "codex", model: "gpt" }), 409, "not installed");
+  assert.equal(await refusedAt({ ...start, agent: "claude", effort: "max" }), 409);
+  assert.equal(await refusedAt({ ...start, repos: ["/code/api"] }), 403, "a path");
+  assert.equal(await refusedAt({ ...start, repos: [repoId("/etc")] }), 409, "not the project's");
+  assert.equal(await refusedAt({ ...start, repos: [repoId("/code/web")] }), 409, "not on disk");
+  for (const extra of ["access", "permissionMode", "provider", "branch"]) assert.equal(await refusedAt({ ...start, [extra]: "x" }), 403, extra);
+  assert.equal(engine.asked.filter((a) => a.type === "createThread").length, 0);
+  assert.equal(await refusedAt({ ...start, agent: "claude", model: "opus", effort: "high", repos: [api] }), 200);
+  assert.deepEqual(engine.asked.filter((a) => a.type === "createThread"), [{ type: "createThread", workspaceDir: DIR, title: "fix it", provisionalTitle: true, provider: "claude", repos: ["/code/api"] }]);
+  assert.deepEqual(engine.asked.filter((a) => a.type === "setThreadTuning"), [{ type: "setThreadTuning", workspaceDir: DIR, threadId: "t-new", provider: "claude", model: "opus", effort: "high" }]);
+  assert.equal(await refusedAt({ verb: "tune", thread: "t-1", model: "gpt" }), 409);
+  assert.equal(await refusedAt({ verb: "tune", thread: "t-1", boost: true }), 409, "an extra the agent does not have");
+  assert.equal(await refusedAt({ verb: "tune", thread: "t-1", boost: "yes" }), 403);
+  for (const extra of ["provider", "agent", "access"]) assert.equal(await refusedAt({ verb: "tune", thread: "t-1", model: "opus", [extra]: "codex" }), 403, extra);
+  const tuned = await post(PHONE_PATHS.act, { verb: "tune", thread: "t-1", model: "opus" }, cookie);
+  assert.deepEqual(JSON.parse(tuned.text), { tuning: { agent: "claude", model: "opus" } });
 });

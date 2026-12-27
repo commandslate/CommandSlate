@@ -6,7 +6,7 @@
 // deep link to `<page>#<part>` scrolls to one. Settings are read and written
 // through the engine. A search shows the rows that answer it, with their
 // controls, under the category each is in.
-import { AudioLines, Bell, Bot, ChevronRight, Cpu, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Bell, Bot, ChevronRight, Cpu, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, Smartphone, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 
 import { diagnostics } from "../diagnostics/diagnostics.ts";
@@ -24,6 +24,7 @@ import { AgentsSection } from "./_components/AgentsSection.tsx";
 import { ChatSection } from "./_components/ChatSection.tsx";
 import { ConnectionsSection } from "./_components/ConnectionsSection.tsx";
 import { EnvironmentsSection } from "./_components/EnvironmentsSection.tsx";
+import { PhoneSection } from "./_components/PhoneGroup.tsx";
 import { GeneralSection } from "./_components/GeneralSection.tsx";
 import { GitSection } from "./_components/GitSection.tsx";
 import { KeyboardSection } from "./_components/KeyboardSection.tsx";
@@ -248,13 +249,21 @@ const ALL_CATEGORIES: Category[] = [
       l10n.environments.connectedHeading,
       l10n.environments.generateCode,
       l10n.environments.reposRootLabel,
-      l10n.environments.phone.toggle,
-      l10n.environments.phone.pairTitle,
       l10n.environments.showSpaceToggle,
-      "environments lan remote laptop share pairing code tls fingerprint revoke mirror clone hide show space phone mobile iphone android tailscale qr",
+      "environments lan remote laptop share pairing code tls fingerprint revoke mirror clone hide show space",
     ],
     appKeys: [],
     workspaceKeys: ["show_on_paired_computers"],
+  },
+  {
+    id: "phone",
+    name: r.phone,
+    group: r.work,
+    icon: Smartphone,
+    section: PhoneSection,
+    words: [l10n.environments.phone.heading, l10n.environments.phone.toggle, l10n.environments.phone.pairTitle, "phone mobile iphone android tailscale qr pair pairing code local network wifi"],
+    appKeys: [],
+    workspaceKeys: [],
   },
   {
     id: "localModels",

@@ -9,7 +9,7 @@
 //   JetBrains Toolbox adds `rider`, `webstorm` and the rest).
 // The file manager and terminal are the platform's own.
 import { execFile, spawn } from "node:child_process";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, isAbsolute, join, win32 } from "node:path";
 
@@ -43,6 +43,22 @@ type Found = Known & { launch: string };
 const run = (command: string, args: string[]): Promise<string> =>
   new Promise((done) => execFile(command, args, { timeout: 5000 }, (error, out) => done(error ? "" : out)));
 
+/** Whether [file] is something to run. A PATH entry that cannot be read is passed over, never thrown. */
+function isLauncher(file: string): boolean {
+  try {
+    return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    // A Windows Store app's alias (Windows Terminal's `wt.exe`) runs but
+    // cannot be followed, so it is read as the link it is.
+    try {
+      const link = lstatSync(file, { throwIfNoEntry: false });
+      return link !== undefined && !link.isDirectory();
+    } catch {
+      return false;
+    }
+  }
+}
+
 /** The first of [names] on PATH, with Windows's own extensions tried. */
 function onPath(names: string[]): string | undefined {
   const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
@@ -51,7 +67,7 @@ function onPath(names: string[]): string | undefined {
     for (const dir of dirs) {
       for (const ending of endings) {
         const file = join(dir, name + ending);
-        if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+        if (isLauncher(file)) return file;
       }
     }
   }

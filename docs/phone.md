@@ -1,6 +1,6 @@
 # Your phone (`main/phone/`)
 
-Read your threads, reply, stop a turn, answer questions and allow or deny a tool use from your own phone's browser. It runs over your own Tailscale network. It is off until you turn it on in **Settings > Environments > Your phone**.
+Read your threads, reply, stop a turn, answer questions and allow or deny a tool use from your own phone's browser. It runs over your own Tailscale network. It is off until you turn it on in **Settings > Phone**.
 
 ## How it works
 
@@ -12,24 +12,55 @@ Read your threads, reply, stop a turn, answer questions and allow or deny a tool
 
 This computer has to be awake with CommandSlate open. A phone does not start the engine.
 
+## On your local network, with no Tailscale
+
+A second switch, **On your local network**, lets the CommandSlate phone app reach this computer over your own Wi-Fi or wired network. It is off until you turn it on, and it works beside Tailscale or without it.
+
+1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
+2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same thirty-six asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
+
+Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
+
 ## What a phone may do
 
 | A phone may | A phone may not |
 | :--- | :--- |
 | List this computer's open threads and read their chats | Open terminals, files, settings or git actions |
-| Reply, in full-access threads too | Send a command that starts with `/` |
-| Stop a turn | Start a thread, or add an agent |
+| Reply, in full-access threads too, with research or diagram mode and references to its space's other threads (the phone app) | Attach a file that is not a picture, or name a file on the computer |
+| Start a thread in a project's own repos, in a worktree each or where they are (the phone app) | Name any other folder, or a branch |
+| Pick a thread's model and reasoning level from those its agent lists (the phone app) | Change its agent's access, or what it may do unasked |
+| Send up to four pictures with a reply, JPEG or PNG, 6 MB each (the phone app) | Choose where a picture is kept |
+| Send a `/` command the chat itself offers (the phone app) | Send one that changes the model, access, settings, account, tools or memory, or ends the conversation |
+| Take a queued message back, or send it now (the phone app) | Edit or reorder the queue |
+| Stop a turn | Add an agent |
+| Start a thread in a project the list names, as a plain chat, on an agent installed here (the phone app) | Pick its model, access, repos or folders: those are this computer's defaults |
+| Rename a thread, or put it in the Archive (the phone app) | Bring one back from the Archive, or delete one |
+| Read which turns changed files, and a turn's diff (the phone app) | |
+| See the pull or merge requests from a thread's branches (the phone app) | Review, comment on, merge or close one |
+| Read a thread's side chats and ask a side question (the phone app) | Bring a side chat into the thread, or remove one |
+| Read, type into and end a thread's own terminals (its deck shells and its runs), and open one more shell for it where it works (the phone app) | Choose the shell, the folder or a command to start, start a run, or reach any other terminal on this computer |
+| Change how the thread list looks, and for a thread's space: whether agents ask before tools, what happens to approvals while you are away, whether agents may ask you questions, what the diff counts from, and the agent new threads start on (the phone app) | Any other setting: folders, prompts, connections, accounts, keys, or phone access itself |
+| See the pipelines on a thread's branches: each check and whether it passed (the phone app) | Rerun a check, or read its log |
+| Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
+| Say yes or no to a push, merge, pull request, land or release an agent asked for, on the card as shown (the phone app) | Start a merge, a pull request, a land or a release |
+| See where each of a thread's repos stands, and commit everything changed, fetch, pull (fast-forward only) or push in one (the phone app) | Name a branch, remote, file or folder, switch or make a branch, discard changes, force anything or skip a hook |
+| Open a web app one of the thread's own runs serves on this computer, over Tailscale (the phone app) | Name an address or a port, reach anything else on this computer, or open one over the local network way in |
+| See a picture, page or document the agent showed in the chat, by its message (the phone app) | Ask for a file by its path, or one the agent did not show |
 | Answer a question, or leave it to the agent | Answer an agent's request for another repo |
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows five asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows thirty-six asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
 
 ## Before you turn it on
 
 - **The computer's name becomes public.** Tailscale gets an HTTPS certificate for the computer's tailnet name, and every certificate is listed in public logs for good. Nobody outside your tailnet can reach the computer with it. The app names it and asks first. To keep a name out of the logs, rename the computer in Tailscale before you turn this on.
+- **A paired phone can give a space's agents full access.** It can switch a space between asking before tools and full access, and have approvals allowed while you are away.
+- **A paired phone can type into a thread's open terminals.** Whatever that shell can do, the phone can do. Close a thread's terminals if you do not want that.
 - **A paired phone can tell agents what to do.** A reply in a full-access thread can have the agent run anything. Lock the phone with a passcode, and remove it here if you lose it.
 - **Cookies do not tell ports apart.** Another web server on the same tailnet name, on any port, is sent the phone's cookie when the phone opens it. Do not serve something you do not trust under this computer's name.
 
@@ -40,7 +71,7 @@ The tests use a stand-in for Tailscale and a phone-sized desktop browser. These 
 1. Install Tailscale on the computer (Arch Linux: `sudo pacman -S --needed tailscale`, then `sudo systemctl enable --now tailscaled`) and run `sudo tailscale up`. On Linux, let your account change Serve with `sudo tailscale set --operator=$USER`.
 2. In the [Tailscale admin console](https://login.tailscale.com/admin/dns), under **DNS**, turn on **MagicDNS** and **HTTPS Certificates**.
 3. Install the Tailscale app on the phone, sign in to the same tailnet and connect.
-4. In CommandSlate, open **Settings > Environments > Your phone** and turn on **Phone access**. Check the name it shows, then press **Turn On**. If something is missing it says what to do next. Run `tailscale serve status` to see one entry to `http://127.0.0.1:<port>`, with nothing saying Funnel is on.
+4. In CommandSlate, open **Settings > Phone** and turn on **Phone access**. Check the name it shows, then press **Turn On**. If something is missing it says what to do next. Run `tailscale serve status` to see one entry to `http://127.0.0.1:<port>`, with nothing saying Funnel is on.
 5. Press **Pair a phone** and scan the code with the phone's camera. The first load can take up to a minute while the certificate is made. Compare the six digits and press **Approve**.
 6. On the phone, open a thread and reply. In a thread that asks first, have the agent run a command: check that the phone shows that command, press **Deny**, then try again with **Allow once**. Stop a long turn. Check the keyboard does not cover the reply box.
 7. Lock the phone for a minute and unlock it: the page catches up by itself. Turn off Tailscale on the phone: the page says it cannot reach the computer, and recovers when Tailscale is back.
@@ -51,4 +82,4 @@ The tests use a stand-in for Tailscale and a phone-sized desktop browser. These 
 
 ## Tests
 
-`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, and which Serve entry is made and removed. `client/src/renderer/lib/qr.test.ts` covers the QR code.
+`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, and which Serve entry is made and removed. For the local network: which addresses may be bound, the certificate and its pin, and the same checks over a real TLS connection (skipped on a computer with no private address). `client/src/renderer/lib/qr.test.ts` covers the QR code.
