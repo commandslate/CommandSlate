@@ -81,6 +81,11 @@ Stories sit beside their component as `*.stories.tsx`.
   `workspaces/`, `agents/` (Claude Code project agents), `mcp/` (MCP
   servers), `open-in/`, `providers/` (model picker; harness facts come from
   the engine's `providers` answer).
+- `phone/`: the phone page, a bundle of its own (`dist/phone`, built by
+  `buildPhonePage` in `client/bundles.mjs` for iOS Safari 17.5 and Chrome 123)
+  that `main/phone/` serves. It has no bridge and no store: import only what
+  runs without them, and word it in `phoneWords`, not `l10n`, so the app's
+  words stay out of it. An agent's text is untrusted: no raw HTML, no pictures.
 - Bottom bar: `accounts/` (account switcher and per-thread account),
   `usage/` (plan usage bars), `resources/` (CPU and memory), `run/` (Run
   Tools).

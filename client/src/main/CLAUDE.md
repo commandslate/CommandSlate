@@ -101,6 +101,29 @@ or headless use.
 `CS_DESKTOP_GATEWAY_FILE` makes Open in Browser write the address to that
 file instead of opening a browser, for scripted checks.
 
+## phone/
+
+Settings > Environments > Your phone: the operator's threads on their own
+phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
+gets the bridge, only the five asks of `PHONE_VERBS` (`shared/phone.ts`).
+See `docs/phone.md`.
+
+- `phone.ts`: turning it on and off, the 60-second recheck, and the one
+  `PhoneStatus` Settings draws.
+- `server.ts`: the HTTP side, on 127.0.0.1 only. Checks Host against the
+  tailnet address, refuses Funnel, checks Origin, JSON and the phone's cookie,
+  and streams events from a POST. It answers nobody while the address is unknown.
+- `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
+  and refuses one with any other field. Add nothing here that reaches a
+  terminal, a file, a setting, git, an agent's access or "always allow".
+- `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
+  which never starts an engine). An approval's id carries a digest of the tool
+  use, so a yes is only for what was on the phone's screen.
+- `pairing.ts`, `phonesStore.ts`: the single-use code and the digits; the
+  phones in `<data>/phone/phones.json`, as hashes of their keys.
+- `tailscale.ts`: the `tailscale` command, only ever to read its status and to
+  add or take away this app's own Serve entry. Never `funnel`, `up` or `reset`.
+
 ## browserDriver/
 
 Agents driving the in-app Browser (`browser_*` tools) over the DevTools
@@ -143,6 +166,7 @@ microphone and takes the skip words out.
 
 `engineUpgrade.test.ts`, `registry.test.ts`, `gateway/server.test.ts` (the
 token, Host, Origin and loopback checks against a real server),
-`gateway/policy.test.ts`, `contextMenuItems.test.ts` and
+`gateway/policy.test.ts`, `phone/*.test.ts` (pairing, expiry, revoke, Host
+and Origin, the allow-list, the Serve entry), `contextMenuItems.test.ts` and
 `voice/whisperDirs.test.ts`, run by `npm test`
 in `client/`.
