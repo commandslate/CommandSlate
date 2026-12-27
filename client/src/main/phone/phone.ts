@@ -53,7 +53,7 @@ export function createPhone(options: PhoneOptions): Phone {
   const lanNet = options.lan ?? { address: lanAddress, identity: () => lanIdentity(options.dataDir) };
   const store = new PhonesStore(options.dataDir);
   const pairing = new PhonePairing();
-  const feed = new PhoneFeed();
+  const feed = new PhoneFeed(join(options.dataDir, "workspaces"));
   let server: PhoneServer | null = null;
   let unlink: (() => void) | null = null;
   let recheck: NodeJS.Timeout | undefined;

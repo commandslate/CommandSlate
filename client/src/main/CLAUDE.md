@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Environments > Your phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the fifteen asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the sixteen asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -141,6 +141,9 @@ See `docs/phone.md`.
 - `photos.ts`: pictures a phone sends with a reply. It takes bytes only, a
   JPEG or PNG by its first bytes, names the file itself under
   `<data>/phone/photos`, and a reply names a picture by the id it was given.
+- `shown.ts`: a file an agent showed in its chat, for a phone's card. A phone
+  names the message it was sent, never a path; only a file in a chat's own
+  `shown/` folder is read, of a listed kind, up to 4 MB.
 - `pairing.ts`, `phonesStore.ts`: the single-use code and the digits; the
   phones in `<data>/phone/phones.json`, as hashes of their keys.
 - `tailscale.ts`: the `tailscale` command, only ever to read its status and to

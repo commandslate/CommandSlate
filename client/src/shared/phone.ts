@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -45,6 +45,8 @@ export type PhoneAct =
   | { verb: "archive"; thread: string }
   /** The turns that changed a file. */
   | { verb: "changes"; thread: string }
+  /** The file an agent showed at [message], which this phone was sent. */
+  | { verb: "shown"; thread: string; message: string }
   /** What [turn] changed in [repo], to read. */
   | { verb: "diff"; thread: string; turn: string; repo: string };
 
@@ -80,7 +82,12 @@ export type PhoneAgent = { id: string; name: string; models: { id: string; name:
 export type PhoneTuning = { agent: string; model?: string; effort?: string; /** Whether its agent's extra is on. */ boost?: boolean };
 
 /** What an act answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */
-export type PhoneDone = { page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+/** How a phone draws a shown file: a picture, a page (HTML or SVG, in a sandbox), or text. */
+export type PhoneShownKind = "image" | "page" | "text";
+/** A shown file's bytes, base64. */
+export type PhoneShown = { title: string; kind: PhoneShownKind; mime: string; data: string };
+
+export type PhoneDone = { shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;

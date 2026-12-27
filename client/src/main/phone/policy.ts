@@ -174,6 +174,11 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     fields: ["thread"],
     act: ({ thread }) => (id(thread) ? { verb: "changes", thread } : null),
   },
+  // A read of a file the agent itself showed, named by the message it came on: never by a path.
+  shown: {
+    fields: ["thread", "message"],
+    act: ({ thread, message }) => (id(thread) && id(message) ? { verb: "shown", thread, message } : null),
+  },
   diff: {
     fields: ["thread", "turn", "repo"],
     act: ({ thread, turn, repo }) => (id(thread) && id(turn) && id(repo) ? { verb: "diff", thread, turn, repo } : null),
@@ -217,7 +222,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

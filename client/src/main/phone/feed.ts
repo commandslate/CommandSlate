@@ -7,9 +7,10 @@
 import { basename } from "node:path";
 import { createHash } from "node:crypto";
 
-import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, Workspace } from "../../engine/wire.ts";
+import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, WorkflowRun, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import type { PhoneAct, PhoneAgent, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
+import { readShown, shownKind } from "./shown.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
 
 /** A thread list is reread this long after the last news of it, so a burst is one read. */
@@ -27,7 +28,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" }>;
 
 /**
  * A waiting approval's id as a phone holds it: with a digest of what it would
@@ -84,9 +85,31 @@ const messageOf = (m: ChatMessage): ChatMessage => ({
   handoff: m.handoff && { from: m.handoff.from, to: m.handoff.to },
   forkedFrom: m.forkedFrom && { threadId: m.forkedFrom.threadId, title: m.forkedFrom.title },
   brought: m.brought && { kind: m.brought.kind, title: m.brought.title },
+  // A shown file by its title and kind; where it is stays here.
+  shown: m.shown && shownKind(m.shown.path) ? ({ title: m.shown.title, kind: shownKind(m.shown.path) } as unknown as ChatMessage["shown"]) : undefined,
 });
 
-/** A sub-agent as a phone's card shows it: what it was asked, how it stands and what it answered. Its own chat and the files it edited stay here. */
+/** The most of a sub-agent's own chat a phone is sent: its newest steps. */
+const MAX_AGENT_FEED = 80;
+
+/** A workflow run as a phone's card shows it: where it stands and each agent's line. Its logs and files stay here. */
+const runOf = (run: WorkflowRun) => ({
+  id: run.id,
+  messageId: run.messageId,
+  name: run.name,
+  summary: cut(run.summary),
+  status: run.status,
+  detail: cut(run.detail),
+  result: cut(run.result),
+  startedAt: run.startedAt,
+  endedAt: run.endedAt,
+  durationMs: run.durationMs,
+  phases: run.phases,
+  totalTokens: run.totalTokens,
+  agents: run.agents.map((agent) => ({ label: agent.label, phase: agent.phase, state: agent.state, activity: agent.activity, error: cut(agent.error), tokens: agent.tokens, model: agent.model })),
+});
+
+/** A sub-agent as a phone shows it: what it was asked, how it stands, the end of its own chat and what it answered. The files it edited stay here. */
 const agentOf = (a: ChatSubAgent) => ({
   id: a.id,
   messageId: a.messageId,
@@ -103,12 +126,12 @@ const agentOf = (a: ChatSubAgent) => ({
   tokens: a.tokens,
   todos: a.todos?.map((todo) => ({ text: todo.text, status: todo.status, activeForm: todo.activeForm })),
   outputAvailable: false,
-  feed: [],
+  feed: a.feed.slice(-MAX_AGENT_FEED).map(messageOf),
 });
 
 /** [reply] with only what the page draws: no paths, commands list, usage or images. An approval is never cut: it is what a yes allows. */
 export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): PhoneChat {
-  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands" | "turns" | "turnOutputTokens" | "usageLimit" | "goal" | "subAgents">;
+  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands" | "turns" | "turnOutputTokens" | "usageLimit" | "goal" | "subAgents" | "workflowRuns">;
   const kept: Record<string, unknown> = {};
   for (const key of ["type", "threadId", "provider", "full", "delta", "epoch", "version", "cursor", "more", "removed", "live", "working", "waking"]) {
     const value = (reply as unknown as Record<string, unknown>)[key];
@@ -123,6 +146,7 @@ export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): Ph
   if (r.usageLimit !== undefined) kept.usageLimit = r.usageLimit && { status: r.usageLimit.status, resetsAt: r.usageLimit.resetsAt, resetLabel: r.usageLimit.resetLabel, window: r.usageLimit.window, phase: r.usageLimit.phase };
   if (r.goal !== undefined) kept.goal = r.goal && { objective: r.goal.objective, status: r.goal.status, note: r.goal.note, elapsedMs: r.goal.elapsedMs };
   if (r.subAgents !== undefined) kept.subAgents = r.subAgents?.map(agentOf) ?? null;
+  if (r.workflowRuns !== undefined) kept.workflowRuns = r.workflowRuns?.map(runOf) ?? null;
   // Only the commands a phone may send are offered to it.
   if (r.slashCommands !== undefined) kept.slashCommands = r.slashCommands?.filter((name) => sendable(name.toLowerCase())) ?? null;
   if (r.queued !== undefined) kept.queued = r.queued?.map((q) => ({ id: q.id, text: q.text, files: [] })) ?? null;
@@ -180,7 +204,27 @@ export function filesForPhone(result: Record<string, unknown>): PhoneDiffFile[] 
 
 const here = (t: ThreadRecord) => (!t.environmentId || t.environmentId === "local") && !t.archivedAt && !t.outcome && !t.movedTo;
 
+/** The most shown files whose places the feed remembers; the oldest go first. */
+const MAX_SHOWN_KEPT = 2000;
+
 export class PhoneFeed {
+  /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
+  private readonly shownAt = new Map<string, { title: string; path: string }>();
+  /** [workspacesDir]: `<data>/workspaces`, the only place a shown file is read from; without it none is. */
+  constructor(private readonly workspacesDir?: string) {}
+
+  private note(reply: ThreadChatReply | ThreadChatUpdateReply): void {
+    const noted = (m: ChatMessage) => {
+      if (!m.shown || !shownKind(m.shown.path)) return;
+      const key = `${reply.threadId}:${m.id}`;
+      this.shownAt.delete(key);
+      this.shownAt.set(key, { title: m.shown.title, path: m.shown.path });
+    };
+    for (const m of reply.messages) noted(m);
+    for (const agent of (reply as ThreadChatReply).subAgents ?? []) for (const m of agent.feed) noted(m);
+    while (this.shownAt.size > MAX_SHOWN_KEPT) this.shownAt.delete(this.shownAt.keys().next().value!);
+  }
+
   private engine: FeedEngine | null = null;
   private readonly listeners = new Set<Listener>();
   /** The threads a phone may open, by the space they are in. */
@@ -219,6 +263,7 @@ export class PhoneFeed {
   chat(reply: ThreadChatUpdateReply): void {
     const wanting = [...this.listeners].filter((l) => l.thread === reply.threadId);
     if (wanting.length === 0) return;
+    this.note(reply);
     const data = chatForPhone(reply);
     for (const listener of wanting) listener.tell({ event: "chat", data });
   }
@@ -270,6 +315,12 @@ export class PhoneFeed {
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
+    if (act.verb === "shown") {
+      const at = this.shownAt.get(`${act.thread}:${act.message}`);
+      const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
+      if (!shown) throw new Refused("that could not be shown");
+      return { shown };
+    }
     const checked = await this.checked(engine, act, thread.workspaceDir);
     const reply = await engine.ask(engineRequest(checked, thread.workspaceDir, this.referred(checked, thread), files));
     if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
@@ -279,7 +330,9 @@ export class PhoneFeed {
       return checked.verb === "changes" ? { turns: turnsForPhone(reply.result) } : { files: filesForPhone(reply.result), cut: reply.result.truncated === true };
     }
     this.settle(thread.workspaceDir);
-    return reply.type === "threadChat" ? { page: chatForPhone(reply) } : {};
+    if (reply.type !== "threadChat") return {};
+    this.note(reply);
+    return { page: chatForPhone(reply) };
   }
 
   /** Makes a thread in the project [act] names, one this feed lists, and sends its first message; the thread's id. */
