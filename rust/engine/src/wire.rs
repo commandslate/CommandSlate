@@ -913,8 +913,14 @@ pub const CAP_THREAD_SHIP: &str = "ship1";
 /// of the thread (the landed card's Start next change).
 pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 
+/// watchThreadRequests: the engine watches a thread's PRs/MRs while a window
+/// hosts its space, and wakes its agent when a check fails, someone the repo
+/// trusts comments or reviews, a conflict with the target branch starts, or a
+/// request merges or closes. The record carries it as prWatch.
+pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 146] = [
+pub const CAPABILITIES: [&str; 147] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1061,6 +1067,7 @@ pub const CAPABILITIES: [&str; 146] = [
     CAP_PROMPT_WATCH,
     CAP_THREAD_SHIP,
     CAP_NAME_THREAD_BRANCH,
+    CAP_PULL_REQUEST_WATCH,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -1810,6 +1817,10 @@ pub mod request {
     /// Advisory until the operator picks it; never set by the engine. Replies
     /// thread.
     pub const SET_LAND_ORDER: &str = "setLandOrder";
+
+    /// Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each
+    /// piece of news starts a turn. Replies thread.
+    pub const WATCH_THREAD_REQUESTS: &str = "watchThreadRequests";
 
     /// Make an existing top-level thread a coordinator, as the operator asks
     /// (mkco1): its record gets coordinator, and a conversation already running

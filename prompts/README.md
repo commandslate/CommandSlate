@@ -259,6 +259,16 @@ A role's text is copied into a teammate when it is made, so editing a role here 
 | `tagged_many.md` | Project router (one-shot `claude -p` that picks the repo for a request): they @-tagged several | - |
 | `tagged_one.md` | Project router (one-shot `claude -p` that picks the repo for a request): the developer @-tagged one project | - |
 
+### `pr-watch/`
+
+`rust/engine/src/pr_watch.rs`: the turn a thread is woken with when its watched pull requests change (prw1).
+
+| File | Who receives it, and when | Slots |
+| --- | --- | --- |
+| `news.md` | the thread's agent: what changed on each request, other people's comments quoted | `news` |
+| `last.md` | after it, when the watch has started as many turns as it may | `wakes` |
+| `over.md` | after it, when no request is open any more | - |
+
 ### `pr-text/`
 
 `rust/engine/src/pr_text.rs` (the default `write.md` in `rust/engine/src/workspace_settings.rs`): the one-shot quick-model call (`claude -p` / `codex exec`) that writes the Create PR dialog's title and body. The operator can replace `write.md` in Settings > Agents; their prompt keeps the `{{format}}` and `{{inputs}}` slots.

@@ -367,6 +367,9 @@ export const l10n = {
     offBody: "Update CommandSlate to see pull requests here.",
     unreadable: "Could not read the pull requests",
     refresh: "Read the pull requests again",
+    /** The bell on a thread's panel (prw1), off and on. */
+    watch: "Wake this thread's agent when a check fails, someone comments, a conflict starts, or a pull request merges or closes",
+    unwatch: "Stop waking this thread's agent about its pull requests",
     noneThread: "No pull request from this branch yet.",
     noneRepo: "No open pull requests.",
     noteSignedOut: "The host's CLI is signed out. Sign in to read the pull requests.",

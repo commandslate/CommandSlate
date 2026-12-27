@@ -833,6 +833,11 @@
       "value": "nbr1",
       "x-rust": "CAP_NAME_THREAD_BRANCH",
       "description": "nameThreadBranch: the operator names a thread's branch from the app, as its agent's name_branch tool does: renamed while not on origin, or, once its work has landed, a fresh branch cut from the updated base in every worktree of the thread (the landed card's Start next change)."
+    },
+    {
+      "value": "prw1",
+      "x-rust": "CAP_PULL_REQUEST_WATCH",
+      "description": "watchThreadRequests: the engine watches a thread's PRs/MRs while a window hosts its space, and wakes its agent when a check fails, someone the repo trusts comments or reviews, a conflict with the target branch starts, or a request merges or closes. The record carries it as prWatch."
     }
   ],
   "x-error-codes": [
@@ -1308,6 +1313,7 @@
           "items": { "type": "string" },
           "description": "A coordinator's group's land order as the operator took it from a plan's suggestion (setLandOrder); absent for the order the threads were made in."
         },
+        "prWatch": { "type": "string", "description": "prw1: when the watch on its PRs/MRs was switched on; absent while it is off. The engine takes it off once every request it saw has merged or closed, or after 20 turns." },
         "coordinatorMerge": {
           "type": "object",
           "description": "A sub-thread's work merged into its coordinator's branch, as its last turn end (or land plan) left it. state is merged (every repo's work is on the coordinator's branch), conflicted (sent back to merge the coordinator's branch in and resolve), pending (waiting on a checkout) or nothing (no commits yet).",
@@ -4039,6 +4045,16 @@
         "order": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["workspaceDir", "threadId", "order"]
+    },
+    {
+      "type": "watchThreadRequests",
+      "description": "Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each piece of news starts a turn. Replies thread.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "on": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "threadId", "on"]
     },
     {
       "type": "setCoordinator",

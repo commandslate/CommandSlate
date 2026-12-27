@@ -7,7 +7,8 @@
 // thread one thread briefed with every open request's failures.
 // Read as the panel opens, every half minute while a check runs, and every
 // two minutes otherwise. The agents read the same through CommandSlateMCP.
-import { GitPullRequest, LoaderCircle, RefreshCw, Send, Wrench } from "lucide-react";
+// On a thread the bell has the engine watch them and wake its agent (prw1).
+import { Bell, GitPullRequest, LoaderCircle, RefreshCw, Send, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { noteText, type CiCheck } from "../ci/ci.ts";
@@ -17,7 +18,7 @@ import { CiHead } from "../ci/CiHead.tsx";
 import { useFading, useNow } from "../ci/useNow.ts";
 import { useRequestsMoved } from "../ci/useRequestsMoved.ts";
 import { l10n } from "../l10n.ts";
-import { fixChecksInThread, hasPullRequests, pullRequestScopeKey, readPullRequestComments, readPullRequestLog, readPullRequests, sendCiFailures, useStore, type CheckFailure, type PullRequestScope } from "../store.ts";
+import { canWatchRequests, fixChecksInThread, hasPullRequests, pullRequestScopeKey, readPullRequestComments, readPullRequestLog, readPullRequests, sendCiFailures, useStore, watchThreadRequests, type CheckFailure, type PullRequestScope } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { IconButton } from "../ui/IconButton.tsx";
@@ -74,6 +75,9 @@ function noneText(repo: PullRequestsRepo): string {
 function Listed(props: { scopeKey: string }) {
   const scope = scopeOf(props.scopeKey);
   const onThread = "threadId" in scope;
+  const threadId = onThread ? scope.threadId : null;
+  const watchable = useStore((s) => threadId !== null && canWatchRequests(s, threadId));
+  const watched = useStore((s) => !!s.threads.find((t) => t.id === threadId)?.prWatch);
   const [repos, setRepos] = useState<PullRequestsRepo[] | null>(null);
   const [busy, setBusy] = useState(false);
   // What is going to an agent: "all", a request's failures, or one job (see requestKey).
@@ -209,7 +213,23 @@ function Listed(props: { scopeKey: string }) {
               <span className={styles.branch} title={repo.branch}>
                 {repo.branch}
               </span>
-              {/* The reread rides the first repo's line rather than a band of its own. */}
+              {/* The bell and the reread ride the first repo's line rather than a band of its own. */}
+              {r === 0 && watchable && (
+                <IconButton
+                  title={watched ? l10n.pullRequests.unwatch : l10n.pullRequests.watch}
+                  aria-pressed={watched}
+                  disabled={going !== null}
+                  data-action="prs-watch"
+                  onClick={() =>
+                    void run("watch", async () => {
+                      await watchThreadRequests(threadId!, !watched);
+                      return null;
+                    })
+                  }
+                >
+                  <Bell size={13} />
+                </IconButton>
+              )}
               {r === 0 && (
                 <IconButton title={l10n.pullRequests.refresh} disabled={busy} data-action="prs-refresh" onClick={() => void reread()}>
                   <RefreshCw size={13} className={busy ? styles.spin : undefined} />

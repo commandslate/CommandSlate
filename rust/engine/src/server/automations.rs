@@ -4,7 +4,8 @@
 //! started once their reply is in. A teammate at work, or waiting on the
 //! operator, is left to the next tick. The same tick tells subscribed mods
 //! what changed in the threads (`mod_events`), and a mod's trigger
-//! (`teammateTrigger`) runs as a run of its own.
+//! (`teammateTrigger`) runs as a run of its own. It also starts the round
+//! over threads whose pull requests are watched (`pr_watch`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -115,6 +116,7 @@ impl Engine {
         if open.is_empty() {
             return;
         }
+        self.watch_requests(open.clone());
         let eng = self.clone();
         let told = open.clone();
         tokio::task::spawn_blocking(move || eng.tell_mods(&told));

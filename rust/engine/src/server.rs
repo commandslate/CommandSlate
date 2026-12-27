@@ -55,6 +55,7 @@ mod outside_endpoint;
 mod outside_loop_tests;
 mod phone_threads;
 mod plugins;
+mod pr_watch;
 #[cfg(test)]
 mod prompt_watch_tests;
 mod run_lifetime;
@@ -1707,6 +1708,7 @@ impl Engine {
             | "setThreadGroup"
             | "putThreadGroups"
             | "setLandOrder"
+            | "watchThreadRequests"
             | "setCoordinator"
             | "closeThreadRequest"
             | "setThreadProvider"
@@ -2171,7 +2173,14 @@ impl Engine {
             "pullRequests" | "pullRequestLog" | "pullRequestComments" => self.pull_requests(cid, kind, m, rid).await,
             "runTargets" | "runList" | "runStart" | "runStop" | "runRestart" | "runDismiss" => self.run_tools(cid, kind, m, rid).await,
             "sendToThread" => self.send_to_thread(cid, m, rid).await,
-            "createThread" | "renameThread" | "archiveThread" | "pinThread" | "keepAttempt" | "setLandOrder" | "setCoordinator"
+            "createThread"
+            | "renameThread"
+            | "archiveThread"
+            | "pinThread"
+            | "keepAttempt"
+            | "setLandOrder"
+            | "setCoordinator"
+            | "watchThreadRequests"
             | "setThreadProvider" => self.write_thread(cid, kind, m, rid).await,
             "threadGroups" | "createThreadGroup" | "renameThreadGroup" | "deleteThreadGroup" | "moveThreadGroup" | "setThreadGroup"
             | "putThreadGroups" => self.thread_groups(cid, kind, m, rid).await,
@@ -3462,6 +3471,7 @@ impl Engine {
         let provider = field("provider");
         let archived = m.get("archived").and_then(Value::as_bool);
         let pinned = m.get("pinned").and_then(Value::as_bool);
+        let watching = m.get("on").and_then(Value::as_bool);
         let land_order: Option<Vec<String>> =
             m.get("order").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect());
         let coordinator = m.get("coordinator") == Some(&Value::Bool(true));
@@ -3573,6 +3583,10 @@ impl Engine {
                 "setLandOrder" => match &land_order {
                     Some(order) => threads::set_land_order(&ws, &thread_id, order),
                     None => Err((ERROR_BAD_REQUEST, "order must be a list of thread ids".into())),
+                },
+                "watchThreadRequests" => match watching {
+                    Some(on) => threads::watch_requests(&ws, &thread_id, on).inspect(|_| pr_watch::look_soon(&dir, &thread_id)),
+                    None => Err((ERROR_BAD_REQUEST, "on must be true or false".into())),
                 },
                 // Only the operator's ask (the thread menu) sends it: no agent tool does.
                 "setCoordinator" => threads::set_coordinator(&ws, &thread_id).inspect(|_| {

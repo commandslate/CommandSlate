@@ -19,6 +19,7 @@ across an `await`.
   each kind of card.
 - `turn_queue.rs`: queued turns (queue2).
 - `automations.rs`: the tick that starts teammates' automations and settles their runs.
+- `pr_watch.rs`: when a watched thread's pull requests are looked at, and waking it (prw1).
 - `news.rs`: agent news for client notifications (news1).
 
 ## Agents and tools

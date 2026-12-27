@@ -317,7 +317,7 @@ fn dart_indented(value: &Value) -> String {
 }
 
 /// A same-folder temp file, then a rename.
-fn write_atomically(file: &Path, contents: &str) -> std::io::Result<()> {
+pub(crate) fn write_atomically(file: &Path, contents: &str) -> std::io::Result<()> {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent)?;

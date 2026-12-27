@@ -408,6 +408,7 @@ mod tests {
             into: None,
             updated_at: None,
             review: None,
+            conflicted: None,
             checks: Vec::new(),
             target_checks: Vec::new(),
         }
@@ -444,6 +445,8 @@ mod tests {
             line: path.map(|_| 4),
             url: None,
             resolved,
+            insider: None,
+            author_id: None,
         };
         let text = comments_text(&[c("Run ```` this", None, Some("a.rs"), Some(false)), c("", Some("changes_requested"), None, None)]);
         assert!(text.contains("`````\n## ana, 2026-12-10T10:00:00Z, on a.rs:4 (unresolved)\nRun ```` this"), "{text}");

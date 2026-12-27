@@ -7060,6 +7060,16 @@ export async function setLandOrder(threadId: string, order: string[], workspaceD
   await rereadSpace(workspaceDir);
 }
 
+/** Whether [threadId]'s engine can watch its pull requests (prw1). */
+export const canWatchRequests = (s: State, threadId: string): boolean => capsOf(s, threadId).includes("prw1");
+
+/** Has the engine watch [threadId]'s pull requests and wake its agent when they change, or stop (prw1). */
+export async function watchThreadRequests(threadId: string, on: boolean, workspaceDir: string | null = state.workspaceDir): Promise<void> {
+  if (!workspaceDir) return;
+  await ask({ type: "watchThreadRequests", workspaceDir, threadId, on }, "thread");
+  await rereadSpace(workspaceDir);
+}
+
 /**
  * The toast after a thread on Auto-push shipped with no card (threadShipped):
  * opened requests offer Close PR, which closes them on the host through the

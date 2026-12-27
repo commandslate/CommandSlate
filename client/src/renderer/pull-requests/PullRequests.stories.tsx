@@ -62,7 +62,7 @@ const COMMENTS: PullRequestComment[] = [
 
 const withRequests = (repos: PullRequestsRepo[], store = threadStore()) =>
   mocked({
-    store: { ...store, status: { ...SAMPLE_STATUS, capabilities: ["ci1", "pr1", "work2"] } },
+    store: { ...store, status: { ...SAMPLE_STATUS, capabilities: ["ci1", "pr1", "prw1", "work2"] } },
     bridge: {
       ask: {
         pullRequests: () => ({ type: "pullRequests", repos }),
@@ -92,6 +92,11 @@ type Story = StoryObj<typeof meta>;
 
 /** A thread's: its open PR failing a check, the one that landed before, and a repo not pushed yet. */
 export const OnThread: Story = {};
+
+/** The bell on: the engine wakes the thread when its requests change. */
+export const Watched: Story = {
+  parameters: withRequests(THREAD, threadStore({ threads: threadStore().threads!.map((t) => ({ ...t, prWatch: "2026-12-10T10:00:00Z" })) })),
+};
 
 /** Waits for the panel's first read, then clicks [selector]. */
 const clickWhenRead = (selector: string) => async ({ canvasElement }: { canvasElement: HTMLElement }) => {

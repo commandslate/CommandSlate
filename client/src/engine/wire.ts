@@ -230,6 +230,7 @@ export const CAPABILITIES = [
   "prompt1",
   "ship1",
   "nbr1",
+  "prw1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -785,6 +786,12 @@ export type ThreadRecord = {
    * suggestion (setLandOrder); absent for the order the threads were made in.
    */
   landOrder?: string[];
+  /**
+   * prw1: when the watch on its PRs/MRs was switched on; absent while it is
+   * off. The engine takes it off once every request it saw has merged or
+   * closed, or after 20 turns.
+   */
+  prWatch?: string;
   /**
    * A sub-thread's work merged into its coordinator's branch, as its last turn
    * end (or land plan) left it. state is merged (every repo's work is on the
@@ -5709,6 +5716,21 @@ export type SetLandOrderRequest = {
 };
 
 /**
+ * Watch a thread's PRs/MRs, or stop (prw1). The operator's to ask: each piece
+ * of news starts a turn. Replies thread.
+ */
+export type WatchThreadRequestsRequest = {
+  type: "watchThreadRequests";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId: string;
+  on: boolean;
+};
+
+/**
  * Make an existing top-level thread a coordinator, as the operator asks
  * (mkco1): its record gets coordinator, and a conversation already running is
  * given the coordinator section of the briefing once, ahead of the operator's
@@ -8952,6 +8974,7 @@ export type Request =
   | SetThreadGroupRequest
   | PutThreadGroupsRequest
   | SetLandOrderRequest
+  | WatchThreadRequestsRequest
   | SetCoordinatorRequest
   | CloseThreadRequestRequest
   | DeleteThreadRequest

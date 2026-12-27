@@ -33,6 +33,12 @@ pub struct Comment {
     pub url: Option<String>,
     /// A GitLab thread that can be resolved: whether it is.
     pub resolved: Option<bool>,
+    /// Whether the repo trusts who said it: an owner, member or collaborator,
+    /// or an app installed on it. GitHub says so on most comments; None is
+    /// not known (see [from_insider]).
+    pub insider: Option<bool>,
+    /// GitLab's own number for who said it, to ask what they may do.
+    pub author_id: Option<i64>,
 }
 
 impl Comment {
@@ -72,6 +78,11 @@ fn login(v: Option<&Value>) -> String {
     who.unwrap_or_else(|| "someone".into())
 }
 
+/// GitHub's word on what the author is to the repo, under [key].
+fn insider(c: &Value, key: &str) -> Option<bool> {
+    text(c.get(key)).map(|a| matches!(a.as_str(), "OWNER" | "MEMBER" | "COLLABORATOR"))
+}
+
 /// `gh pr view N --json comments,reviews`: the conversation and the reviews.
 /// A review that said nothing beyond "commented" is left out: its words are
 /// on its lines.
@@ -92,6 +103,8 @@ pub fn from_gh_view(stdout: &str) -> Vec<Comment> {
             line: None,
             url: text(c.get("url")),
             resolved: None,
+            insider: insider(c, "authorAssociation"),
+            author_id: None,
         });
     }
     for r in view.get("reviews").and_then(Value::as_array).into_iter().flatten() {
@@ -110,6 +123,8 @@ pub fn from_gh_view(stdout: &str) -> Vec<Comment> {
             line: None,
             url: None,
             resolved: None,
+            insider: insider(r, "authorAssociation"),
+            author_id: None,
         });
     }
     out
@@ -133,6 +148,8 @@ pub fn from_gh_line_comments(stdout: &str) -> Vec<Comment> {
                 line: c.get("line").and_then(Value::as_i64).or_else(|| c.get("original_line").and_then(Value::as_i64)),
                 url: text(c.get("html_url")),
                 resolved: None,
+                insider: if c.get("user").and_then(|u| u.get("type")) == Some(&json!("Bot")) { Some(true) } else { insider(c, "author_association") },
+                author_id: None,
             })
         })
         .collect()
@@ -162,6 +179,8 @@ pub fn from_glab_notes(stdout: &str) -> Vec<Comment> {
                 line,
                 url: None,
                 resolved: resolvable.then(|| n.get("resolved").and_then(Value::as_bool) == Some(true)),
+                insider: None,
+                author_id: n.get("author").and_then(|a| a.get("id")).and_then(Value::as_i64),
             })
         })
         .collect()
@@ -214,6 +233,33 @@ pub fn read(dir: &str, configured: Option<Host>, number: i64) -> Result<Vec<Comm
             Ok(in_order(from_glab_notes(&notes.stdout)))
         }
     }
+}
+
+/// The login the operator's CLI is signed in with, which is the agents' too.
+pub fn own_login(dir: &str, configured: Option<Host>) -> Result<String, String> {
+    let host = host_at(dir, configured).ok_or("The remote is not on GitHub or GitLab.")?;
+    let run = ci::cli(dir, host.cli(), &ci::args(&["api", "user"])).ok_or_else(|| format!("{} is not installed.", host.cli()))?;
+    if !run.ok() {
+        return Err(said(&run));
+    }
+    let me = serde_json::from_str::<Value>(&run.stdout).ok().and_then(|u| text(u.get("login")).or_else(|| text(u.get("username"))));
+    me.ok_or_else(|| "The host did not say who is signed in.".into())
+}
+
+/// GitLab's Developer, the least role that may push to a project.
+const GITLAB_DEVELOPER: i64 = 30;
+
+/// Whether the repo trusts who said [c] ([Comment::insider]), GitLab asked
+/// for the author's role. Anyone it does not vouch for is a stranger.
+pub fn from_insider(dir: &str, c: &Comment) -> Result<bool, String> {
+    let (None, Some(id)) = (c.insider, c.author_id) else { return Ok(c.insider == Some(true)) };
+    let run = ci::cli(dir, "glab", &ci::args(&["api", &format!("projects/:fullpath/members/all/{id}")])).ok_or("glab is not installed.")?;
+    if !run.ok() {
+        let why = format!("{} {}", run.stdout, run.stderr);
+        return if why.contains("404") { Ok(false) } else { Err(said(&run)) };
+    }
+    let role = serde_json::from_str::<Value>(&run.stdout).ok().and_then(|m| m.get("access_level").and_then(Value::as_i64));
+    Ok(role.is_some_and(|r| r >= GITLAB_DEVELOPER))
 }
 
 #[cfg(test)]
@@ -270,6 +316,8 @@ mod tests {
                 line: None,
                 url: None,
                 resolved: None,
+                insider: None,
+                author_id: None,
             })
             .collect();
         let kept = in_order(many);

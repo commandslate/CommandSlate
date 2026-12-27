@@ -517,6 +517,21 @@ pub fn set_land_order(workspace_dir: &Path, thread_id: &str, order: &[String]) -
     })
 }
 
+/// Switches the watch on a thread's PRs/MRs (prw1) on, from now, or off.
+/// Switched on again while on, it goes on from where it was.
+pub fn watch_requests(workspace_dir: &Path, thread_id: &str, on: bool) -> Result<Value, WriteError> {
+    use crate::pr_watch::WATCH;
+    update_thread(workspace_dir, thread_id, |r| {
+        edited(r, |r| {
+            if !on {
+                r.shift_remove(WATCH);
+            } else if !r.contains_key(WATCH) {
+                r.insert(WATCH.into(), dart_utc_now().into());
+            }
+        })
+    })
+}
+
 /// Makes top-level thread [thread_id] a coordinator, as the operator asks
 /// (setCoordinator, never an agent on its own): the record gets
 /// [COORDINATOR], and [COORDINATOR_BRIEF_OWED] so a conversation already
