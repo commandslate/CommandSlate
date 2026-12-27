@@ -47,6 +47,9 @@ import type {
   ThreadListGit,
   ThreadChecksRepo,
   PullRequestComment,
+  PullRequestDraftComment,
+  PullRequestReplyDraft,
+  PullRequestVerdict,
   PullRequestsRepo,
   CiCheck,
   CiState,
@@ -2706,6 +2709,25 @@ export async function readPullRequestComments(scope: PullRequestScope, repo: str
   const { comments, error } = await ask({ type: "pullRequestComments", workspaceDir, ...scope, repo, number }, "pullRequestComments");
   return { comments, error };
 }
+
+/** Whether [threadId]'s engine, or this computer's for a folder, reviews PRs/MRs (prr1). */
+export const canReviewRequests = (s: State, threadId: string | null): boolean => capsOf(s, threadId).includes("prr1");
+
+/** The operator's review of PR/MR [number] of [repo] in [scope] (prr1). Submitting and replying post in public: only a click may call them. */
+export function requestReviewer(scope: PullRequestScope, repo: string, number: number) {
+  const at = { workspaceDir: state.workspaceDir ?? "", ...scope, repo, number };
+  return {
+    read: () => ask({ type: "pullRequestReview", ...at }, "pullRequestReview"),
+    file: (path: string) => ask({ type: "pullRequestFile", ...at, path }, "pullRequestFile"),
+    draft: (change: DraftChange) => ask({ type: "pullRequestDraft", ...at, ...change }, "pullRequestDraft"),
+    viewed: (path: string, sign: string, viewed: boolean) => ask({ type: "pullRequestViewed", ...at, path, sign, viewed }, "pullRequestDraft"),
+    submit: (verdict: PullRequestVerdict["verdict"], rev: number, head: string) =>
+      ask({ type: "submitPullRequestReview", ...at, verdict, rev, head }, "pullRequestSent"),
+    reply: (discussion: string, rev: number) => ask({ type: "replyPullRequest", ...at, discussion, rev }, "pullRequestSent"),
+  };
+}
+
+export type DraftChange = { put?: PullRequestDraftComment; remove?: string; summary?: string; reply?: PullRequestReplyDraft };
 
 /** The workspace whose shells this window has taken back after a reload or relaunch, once. */
 let adoptedIn: string | null = null;

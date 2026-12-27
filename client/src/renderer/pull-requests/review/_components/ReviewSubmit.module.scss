@@ -1,0 +1,83 @@
+@use "../../../styles/mixins" as *;
+
+.submit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+}
+
+.summary {
+  resize: vertical;
+}
+
+.verdicts {
+  display: flex;
+  flex-direction: column;
+}
+
+.verdict {
+  @include row;
+  align-items: flex-start;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+
+  &:hover:not(:disabled) {
+    background: var(--cs-hover);
+  }
+
+  &:disabled {
+    cursor: default;
+
+    .words > :first-child {
+      color: var(--cs-text-disabled);
+    }
+  }
+}
+
+.dot {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-block-start: 2px;
+  border: 1px solid var(--cs-border-strong);
+  border-radius: 50%;
+
+  [aria-checked="true"] > & {
+    border: 4px solid var(--cs-accent-solid);
+  }
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+}
+
+.hint,
+.foot {
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-tiny);
+}
+
+.foot[data-held] {
+  color: var(--cs-text-secondary);
+}
+
+.go {
+  justify-content: center;
+}
+
+.spin {
+  animation: turn 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

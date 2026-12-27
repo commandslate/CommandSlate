@@ -29,6 +29,10 @@ Each step shows in the form as it happens (`sshTargetStep` events). The `ssh` ro
 
 Signing in over SSH as the target's account is the trust here, standing in for the operator at the target pressing Open pairing: whoever can do that can already run `slatectl share` there. The device token and certificate pin are still what let this computer in, so SSH is only the road.
 
+## Reviewing pull requests there (`prr1`)
+
+A thread's pull requests can be read, commented on and marked viewed from any computer it shows on; the draft is kept by the engine that runs the thread. Submitting the review and replying post under the operator's name through that computer's `gh` or `glab`, so its engine takes them only from its own app, never over the LAN listener. The review says so where it cannot submit.
+
 ## Moving a thread to another computer (`tmove1`)
 
 A live thread can move from the computer it runs on to another connected one: a paired host to this computer, this computer to a paired host, or one host to another. Use **Move to `<computer>`** in the thread's right-click menu, the ⇄ button in its header, or the computer chip under its composer. The right-click menu of a run that failed on a host (Run Tools) also offers **Failed on another computer? Move the thread here**. Both engines must have `tmove1`. An item is disabled, with the reason, when the target is offline (`environments.disabledOffline`) or runs an older CommandSlate. It is also disabled for a sub-thread, which moves only with its coordinator. A repo with no git remote is refused in the move dialog, which first asks the thread's own engine what the move would take (`planThreadMove`).

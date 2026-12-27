@@ -1,0 +1,56 @@
+@use "../../../styles/mixins" as *;
+
+.stray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-lg);
+  border: 1px solid var(--cs-warning-text);
+  border-radius: var(--cs-radius-md);
+  font-size: var(--cs-text-small);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--cs-text-body);
+}
+
+.words {
+  margin: 0;
+  color: var(--cs-text-secondary);
+}
+
+.one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+  padding-block-start: var(--cs-space-md);
+  border-block-start: 1px solid $soft-rule;
+}
+
+.where {
+  @include mono;
+  color: var(--cs-text-secondary);
+}
+
+.code {
+  @include mono;
+  @include selectable;
+  margin: 0;
+  padding: var(--cs-space-sm) var(--cs-space-md);
+  max-block-size: 9em;
+  overflow: auto;
+  border-radius: var(--cs-radius-sm);
+  background: var(--cs-bg-deep);
+}
+
+.body {
+  @include selectable;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--cs-space-md);
+}

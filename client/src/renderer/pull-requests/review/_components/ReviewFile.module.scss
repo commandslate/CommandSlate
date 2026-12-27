@@ -1,0 +1,100 @@
+@use "../../../styles/mixins" as *;
+
+.file {
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-bg-deep);
+  scroll-margin-block-start: var(--cs-space-sm);
+}
+
+.head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding-inline-end: var(--cs-space-lg);
+  border-radius: inherit;
+  background: var(--cs-surface-overlay);
+  font-size: var(--cs-text-small);
+
+  .file[data-open] > & {
+    border-block-end: 1px solid var(--cs-border);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}
+
+.toggle {
+  @include row;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+
+  .file[data-viewed="viewed"] & {
+    color: var(--cs-text-tertiary);
+  }
+}
+
+.chevron {
+  flex: none;
+  color: var(--cs-text-tertiary);
+  transition: transform var(--cs-motion-normal);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(90deg);
+  }
+}
+
+.path {
+  @include truncate;
+  @include mono;
+  direction: rtl;
+  text-align: end;
+}
+
+.chip {
+  flex: none;
+  padding-inline: var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+  background: $soft-chip;
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-tiny);
+  white-space: nowrap;
+}
+
+.loose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+}
+
+.withheld {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+}
+
+/* As tall as its lines will be, so the scroll bar does not jump as they are drawn. */
+.waiting {
+  font-size: var(--cs-text-small);
+  block-size: calc(var(--rows) * 1.5em);
+}
+
+.spin {
+  animation: turn 0.9s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

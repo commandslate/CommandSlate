@@ -62,7 +62,7 @@ const COMMENTS: PullRequestComment[] = [
 
 const withRequests = (repos: PullRequestsRepo[], store = threadStore()) =>
   mocked({
-    store: { ...store, status: { ...SAMPLE_STATUS, capabilities: ["ci1", "pr1", "prw1", "work2"] } },
+    store: { ...store, status: { ...SAMPLE_STATUS, capabilities: ["ci1", "pr1", "prr1", "prw1", "work2"] } },
     bridge: {
       ask: {
         pullRequests: () => ({ type: "pullRequests", repos }),

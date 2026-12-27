@@ -57,7 +57,9 @@ Stories sit beside their component as `*.stories.tsx`.
   what it can hold.
 - Deck surfaces: `explorer/`, `source-control/` (its CLAUDE.md maps it),
   `checks/` (CI, worded by `ci/`), `pull-requests/` (a thread's or a hub
-  project's PRs/MRs, their checks and job logs), `turn-diffs/`, `side/` (a thread's side
+  project's PRs/MRs, their checks and job logs; `review/` is the dialog that
+  reviews one: the engine keeps its draft, `_lib/useReview.ts` saves to it, and
+  only a click posts), `turn-diffs/`, `side/` (a thread's side
   chats, asked beside the conversation from the chat's own `Composer` and
   brought into it), `browser/` (one page per owner, or its Sizes canvas:
   `SizesView.tsx`, with the frame list, layout and pan/zoom maths in

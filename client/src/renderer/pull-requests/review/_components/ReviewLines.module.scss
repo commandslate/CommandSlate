@@ -1,0 +1,105 @@
+@use "../../../styles/mixins" as *;
+
+.lines {
+  font-size: var(--cs-text-small);
+  line-height: 1.5;
+}
+
+.row {
+  @include mono;
+  @include code-tokens;
+  display: flex;
+  align-items: flex-start;
+  min-block-size: 1.5em;
+
+  &[data-kind="add"] {
+    background: var(--cs-success-subtle);
+
+    .glyph {
+      color: var(--cs-success-text);
+    }
+  }
+
+  &[data-kind="remove"] {
+    background: var(--cs-danger-subtle);
+
+    .glyph {
+      color: var(--cs-danger-text);
+    }
+  }
+
+  &[data-picked] {
+    background: var(--cs-accent-subtle);
+    box-shadow: inset 3px 0 0 var(--cs-accent);
+  }
+}
+
+/* Dragging down the numbers picks a run of lines. */
+.numbers {
+  flex: none;
+  display: grid;
+  grid-template-columns: 5ch 5ch;
+  gap: var(--cs-space-xs);
+  text-align: end;
+  color: var(--cs-text-disabled);
+  font-variant-numeric: tabular-nums;
+  cursor: ns-resize;
+  user-select: none;
+}
+
+.plus {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 1.5em;
+  margin-inline-start: var(--cs-space-xs);
+  border-radius: var(--cs-radius-xs);
+  color: var(--cs-on-accent);
+  background: var(--cs-accent-solid);
+  visibility: hidden;
+
+}
+
+.row:hover > button.plus {
+  visibility: visible;
+}
+
+.glyph {
+  flex: none;
+  inline-size: 20px;
+  text-align: center;
+  color: var(--cs-text-tertiary);
+  user-select: none;
+}
+
+.code {
+  @include selectable;
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline-end: var(--cs-space-sm);
+  font: inherit;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.gap {
+  min-block-size: var(--cs-space-md);
+  padding-block: var(--cs-space-xs);
+  text-align: center;
+  font-size: var(--cs-text-tiny);
+  color: var(--cs-text-tertiary);
+  background: var(--cs-bg-alt);
+}
+
+.under {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  padding-inline-start: 7ch;
+  background: var(--cs-bg-alt);
+}
