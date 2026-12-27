@@ -68,9 +68,6 @@ export const ManyFolders: Story = {
   play: open,
 };
 
-/** Add folder with a root: the dialog that links one of the root's folders. Its listing waits on the engine. */
-export const AddFolderDialog: Story = { play: pick("launch-add-folder") };
-
 /** Clone a repo into the root. */
 export const CloneDialog: Story = { play: pick("launch-clone") };
 

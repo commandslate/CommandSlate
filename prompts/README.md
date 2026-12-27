@@ -163,7 +163,7 @@ A coordinator and the sub-threads it starts (`rust/engine/src/thread_brief.rs`; 
 
 | File | Who receives it, and when | Slots |
 | --- | --- | --- |
-| `brief.md` | a coordinator started from New space's composer (`newSpace` on `createThread`), after its coordinator section: it decides the repos, designs the space's logo, makes the repos and has one sub-thread build out the first version, without asking | `layout` |
+| `brief.md` | a coordinator started by a new project's first request (`newSpace` on `createThread`), after its coordinator section: it decides the repos, designs the space's logo, makes the repos and has one sub-thread build out the first version, without asking | `layout` |
 | `layout_auto.md` | in it, as `layout`, when the operator left the layout to the coordinator (`newSpaceLayout` auto or absent) | - |
 | `layout_monorepo.md` | the same, for `newSpaceLayout` monorepo: one repo, a folder per part | - |
 | `layout_repos.md` | the same, for `newSpaceLayout` repos: one repo per part | - |

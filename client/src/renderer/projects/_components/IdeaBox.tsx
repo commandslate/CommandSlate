@@ -8,7 +8,7 @@ import { stashDraft, takeStashed, useStash } from "../../chat/_lib/stash.ts";
 import { l10n } from "../../l10n.ts";
 import { AccessChip } from "../../providers/AccessPicker.tsx";
 import { ModelPicker } from "../../providers/ModelPicker.tsx";
-import { ask, attachToIdea, fileOnDisk, getState, hasAttempts, makeProject, pickFiles, preflightRemoteThread, type RepoLayout, setIdea, setSpaceDefaultEnvironment, startThread, useStore, type CheckoutMode } from "../../store.ts";
+import { ask, attachToIdea, fileOnDisk, getState, hasAttempts, makeProject, pickFiles, preflightRemoteThread, type RepoLayout, setIdea, setSpaceDefaultEnvironment, startFirstThread, startThread, useStore, type CheckoutMode } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { Note, Refusal, Spacer } from "../../ui/Text.tsx";
@@ -61,17 +61,15 @@ export function IdeaBox(props: {
   /** The Threads home's box: a plain chat with no project, so no `@`, checkout, computer, Coordinate or Plugin choice. */
   projectless?: boolean;
   /**
-   * New project's composer: what is typed goes on to the name step (`onCompose`), which starts
-   * a project of its own on a coordinator that makes its repos. No `@`, as there are no repos yet, and no checkout,
-   * computer, approval, Coordinate or Plugin choice; the model and skills stay.
+   * The project has no code and no threads: the box asks what to build, and its request starts a
+   * coordinator that makes the repos (`startFirstThread`), unless Coordinate is turned off.
    */
-  newProject?: { onCompose: (start: { tuning: Tuning | null; layout: RepoLayout; brief: string }) => void };
+  firstRequest?: boolean;
 }) {
   // The Mod Space only makes mods: no `@` of repos, no checkout, computer, Coordinate or Plugin choice.
   const modSpace = props.modSpace === true;
-  const newProject = props.newProject;
   const projectless = props.projectless === true;
-  const noRepos = modSpace || projectless || newProject !== undefined;
+  const noRepos = modSpace || projectless;
   const [layout, setLayout] = useState<RepoLayout>("repos");
   const idea = useStore((s) => s.idea);
   const providers = useStore((s) => s.providers);
@@ -95,11 +93,13 @@ export function IdeaBox(props: {
   const [dragOver, setDragOver] = useState(false);
   // Follows the words ("coordinate 6 threads…") until the chip is clicked.
   const [coordinateSet, setCoordinate] = useState<boolean | null>(null);
-  const coordinate = !modSpace && !projectless && (coordinateSet ?? asksToCoordinate(idea.text));
+  const coordinate = !modSpace && !projectless && (coordinateSet ?? (props.firstRequest === true || asksToCoordinate(idea.text)));
   // A plugin or theme only when the chip is clicked: the words never turn it on. In the Mod Space, always.
   const [pluginSet, setPlugin] = useState<boolean | null>(null);
   const makesPlugin = modSpace || (!projectless && (pluginSet ?? false));
-  // Repos tagged in another space are not carried into the Mod Space's request, or a new project's.
+  /** This request sets the project up: its coordinator makes the repos. */
+  const setsUp = props.firstRequest === true && coordinate && !makesPlugin;
+  // Repos tagged in another space are not carried into the Mod Space's request.
   useEffect(() => {
     if (noRepos && idea.repos.length > 0) setIdea({ repos: [] });
   }, [noRepos, idea.repos.length]);
@@ -130,8 +130,8 @@ export function IdeaBox(props: {
   const hinting = empty && !focus.engaged;
   // Each hint `@`s one of the space's folders, in turn, then gives an example request.
   // The Mod Space's hints are mods, and the Threads home's plain asks, with no `@`.
-  const hintTag = noRepos ? "" : `@${props.folders.length > 0 ? leaf(props.folders[hint % props.folders.length]!) : l10n.ideaHintFolder}`;
-  const hintText = newProject
+  const hintTag = noRepos || setsUp ? "" : `@${props.folders.length > 0 ? leaf(props.folders[hint % props.folders.length]!) : l10n.ideaHintFolder}`;
+  const hintText = setsUp
     ? l10n.spaceSetup.composerHints[hint % l10n.spaceSetup.composerHints.length]!
     : modSpace
       ? l10n.modSpaceIdeaHints[hint % l10n.modSpaceIdeaHints.length]!
@@ -304,13 +304,6 @@ export function IdeaBox(props: {
   const canStart = idea.text.trim() !== "" && !starting && creating === null;
   const startOn = async (targetEnvId: string) => {
     if (!canStart) return;
-    if (newProject) {
-      // A leading `/skill` goes to the agent as `$skill`, which every CLI is handed in its own form.
-      const first = skills.firstTurn(idea.text);
-      if (first !== idea.text) setIdea({ text: first });
-      newProject.onCompose({ tuning, layout, brief: first });
-      return;
-    }
     setStarting(true);
     setRefused(null);
     setPreflightIssue(null);
@@ -339,7 +332,12 @@ export function IdeaBox(props: {
         return;
       }
     }
-    startThread({ checkout, tuning, coordinator: coordinate, plugin: makesPlugin, environmentId: targetEnvId, also: triesMany ? also : undefined }).then(
+    // Another computer has no new project to set up: there it is a coordinator as any other.
+    const begun =
+      setsUp && targetEnvId === "local"
+        ? startFirstThread({ checkout, tuning, layout })
+        : startThread({ checkout, tuning, coordinator: coordinate, plugin: makesPlugin, environmentId: targetEnvId, also: triesMany ? also : undefined });
+    begun.then(
       () => (setStarting(false), setCoordinate(null), setPlugin(null), setAlso([])),
       (e: Error) => (setRefused(e.message), setStarting(false)),
     );
@@ -504,7 +502,7 @@ export function IdeaBox(props: {
             ref={area}
             className={styles.input}
             rows={2}
-            aria-label={newProject ? l10n.spaceSetup.composerLabel : modSpace ? l10n.modSpaceIdeaHint : projectless ? l10n.projectless.ideaHint : l10n.ideaHint}
+            aria-label={setsUp ? l10n.spaceSetup.composerLabel : modSpace ? l10n.modSpaceIdeaHint : projectless ? l10n.projectless.ideaHint : l10n.ideaHint}
             // Blank, only so the stylesheet can tell an empty box by `:placeholder-shown`.
             placeholder=" "
             value={idea.text}
@@ -552,7 +550,7 @@ export function IdeaBox(props: {
           />
           <DictationButton session={dictation} onTranscript={dictated} />
           {/* A new project's code layout sits in the box's own bar, beside the paperclip and the mic. */}
-          {newProject && <LayoutPicker layout={layout} onChange={setLayout} />}
+          {setsUp && <LayoutPicker layout={layout} onChange={setLayout} />}
           {activeClone && selectedEnvObj && (
             <Note>
               {activeClone.phase === "fetching"
@@ -561,11 +559,11 @@ export function IdeaBox(props: {
             </Note>
           )}
           {creating && <Note>{l10n.ideaCreatingFolder(creating)}</Note>}
-          {starting && !activeClone && <Note>{newProject ? l10n.spaceSetup.composerStarting : l10n.ideaStarting}</Note>}
+          {starting && !activeClone && <Note>{setsUp ? l10n.spaceSetup.composerStarting : l10n.ideaStarting}</Note>}
           <Spacer />
-          {/* The workspace's tool approval, the same one the model picker's foot holds; a new project has no workspace yet. */}
-          {!newProject && <AccessChip />}
-          <ModelPicker access={!newProject} tuning={tuning} onPick={pickTuning} also={also} onAlso={canTryMany ? setAlso : undefined} />
+          {/* The workspace's tool approval, the same one the model picker's foot holds. */}
+          <AccessChip />
+          <ModelPicker access tuning={tuning} onPick={pickTuning} also={also} onAlso={canTryMany ? setAlso : undefined} />
         </div>
         {/* On its own line, so a long reason (git's own words from another computer) is read whole. */}
         {refused && (
@@ -604,7 +602,7 @@ export function IdeaBox(props: {
           {/* Shown in an empty space too: the coordinator asks for the projects' names and makes them. */}
           <CoordinateChip on={coordinate} onChange={setCoordinate} />
           <PluginChip on={makesPlugin} onChange={setPlugin} />
-          <RepoTags tagged={idea.repos} folders={props.folders} onChange={(repos) => setIdea({ repos })} remote={remoteRepos} />
+          {!props.firstRequest && <RepoTags tagged={idea.repos} folders={props.folders} onChange={(repos) => setIdea({ repos })} remote={remoteRepos} />}
         </div>
       )}
     </div>

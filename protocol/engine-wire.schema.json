@@ -883,6 +883,11 @@
       "value": "fedit1",
       "x-rust": "CAP_FILE_EDIT",
       "description": "putFile takes expect: a checkout file is written over only while it is still the one that was read, whole and with its mode kept, so another computer's app can edit it."
+    },
+    {
+      "value": "link1",
+      "x-rust": "CAP_LINK_FOLDERS",
+      "description": "linkFolders: folders from anywhere on the engine's machine join a workspace where they are, nothing moved; and a Workspace's missing, the ones no longer there."
     }
   ],
   "x-error-codes": [
@@ -1124,6 +1129,7 @@
         "workspaceDir": { "type": "string", "description": "The dir that holds its threads; what every workspace request takes." },
         "root": { "type": "string", "description": "Its home: the director's working directory and where new folders are made; not one of its projects. Always set when folders is empty." },
         "folders": { "type": "array", "items": { "type": "string" }, "description": "Its projects; may be empty." },
+        "missing": { "type": "array", "items": { "type": "string" }, "description": "Those of folders that are not on disk now: moved, deleted, or on a drive that is not plugged in (link1). Absent when all are there." },
         "lastOpened": { "type": "string", "description": "ISO 8601, as the app writes it." },
         "icon": { "type": "string", "description": "Its own icon as a data URL (a PNG at most 128px a side, or an SVG), when it has one (wsicon1); absent shows its letter." },
         "sharedId": { "type": "string", "description": "Stable cross-machine identity for a mirrored space (env1)." },
@@ -4407,6 +4413,17 @@
       "required": ["workspaceDir"]
     },
     {
+      "type": "linkFolders",
+      "description": "Add folders from anywhere on the engine's machine to a workspace's folders, each left where it is (link1). A folder that is no repo but holds git repos directly inside it adds those. All are checked before anything changes, so a refusal adds none: badRequest for a folder that is not there, the home folder, a disk's top, CommandSlate's own folders, a bare repo or .git folder, or one named as a folder the workspace already has. Replies foldersLinked.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "folders": { "type": "array", "items": { "type": "string" }, "description": "Absolute paths." },
+        "initialise": { "type": "boolean", "description": "The operator said yes to git: a folder that would be in notRepos is git-initialised and added." },
+        "replaces": { "type": "string", "description": "One of the workspace's folders the first of these takes the place of, as when it was moved." }
+      },
+      "required": ["workspaceDir", "folders"]
+    },
+    {
       "type": "renameWorkspaceFolder",
       "description": "Rename a workspace's root, or one of its folders, on disk in its own parent folder (wsren1). Every workspace's root and folders, every thread record, worktree marker, git worktree link, trust answer and Claude conversation under it follow to the new path, and a link is left at the old name. Chats, runs and terminals working in it stop first; refused as chatUnavailable while a thread there is on a turn, as mirroredWorkspace for a mirrored space, and as badRequest for the Threads home, a bad or taken name, or a folder holding the app's own files or the home folder. Replies workspace.",
       "properties": {
@@ -4713,7 +4730,7 @@
     },
     {
       "type": "rootFolders",
-      "description": "Every folder directly under the workspace's root, hidden ones and the worktrees collection left out, for the in-app folder picker (wsf2). A workspace links only folders inside its root. Replies rootFolders.",
+      "description": "Every folder directly under the workspace's root, hidden ones and the worktrees collection left out, for the in-app folder picker (wsf2). Folders from anywhere else join with linkFolders. Replies rootFolders.",
       "properties": {
         "workspaceDir": { "type": "string" },
         "root": { "type": "string", "description": "An absolute folder to list instead, while a new workspace is chosen; nothing in it is linked." }
@@ -6146,6 +6163,16 @@
         "workspaces": { "type": "array", "items": { "$ref": "#/$defs/Workspace" } }
       },
       "required": ["workspaces"]
+    },
+    {
+      "type": "foldersLinked",
+      "description": "The answer to linkFolders (link1).",
+      "properties": {
+        "workspace": { "$ref": "#/$defs/Workspace", "description": "As it now stands." },
+        "added": { "type": "array", "items": { "type": "string" }, "description": "The folders this put on it, as listed; one already there is left out." },
+        "notRepos": { "type": "array", "items": { "type": "string" }, "description": "Folders left off as they are in no git repo of their own and hold none; asked again with initialise, they are made repos." }
+      },
+      "required": ["workspace", "added", "notRepos"]
     },
     {
       "type": "workspace",

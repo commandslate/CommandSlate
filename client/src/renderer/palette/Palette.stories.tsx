@@ -98,32 +98,9 @@ export const NewProject: Story = {
 /** Opened on New project, as the hub's New project button does: the search is one Backspace up. */
 export const OpenedOnNewProject: Story = { parameters: mocked({ store: { ...BOARD, palettePage: "newProject" } }) };
 
-/** An engine that moves folders in (mvf1) adds a fourth source: a project folder from anywhere on this computer. */
-const MOVES_IN = { ...BOARD, status: { ...READY, capabilities: [...(READY.capabilities ?? []), "mvf1"] } };
-
-/** New project with A folder on this computer, which moves a project from anywhere into the space. */
-export const FromAnyFolder: Story = { parameters: mocked({ store: { ...MOVES_IN, palettePage: "newProject" } }) };
-
-/** The folder picked, the palette says what is under way while the engine moves it in. */
-export const MovingIn: Story = {
-  parameters: mocked({
-    store: { ...MOVES_IN, palettePage: "newProject" },
-    bridge: { methods: { pickFolders: async () => ["/Users/sample/Antigravity/invoice-tracker"] }, ask: { moveFolderIn: () => undefined } },
-  }),
-  play: async () => {
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
-  },
-};
-
-/** A new space's sources, after its name: A folder on this computer moves a project into the new space's folder. */
-export const NewSpaceFromAnyFolder: Story = {
-  parameters: mocked({ store: MOVES_IN }),
-  play: async (context) => {
-    await typing(l10n.newWorkspace)(context);
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard("Northwind");
-    await userEvent.keyboard("{Enter}");
-  },
+/** An engine that adds folders where they are (link1): a fourth source, folders from anywhere on this computer. */
+export const FromAnyFolder: Story = {
+  parameters: mocked({ store: { ...BOARD, status: { ...READY, capabilities: [...(READY.capabilities ?? []), "link1"] }, palettePage: "newProject" } }),
 };
 
 /** The repos the signed-in gh and glab can see, filtered by what is typed; Enter clones one. */

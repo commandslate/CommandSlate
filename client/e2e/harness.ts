@@ -4,7 +4,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
@@ -304,29 +304,27 @@ export const shows = (locator: Locator, timeout = TURN_MS) => expect(locator).to
 export const FIRST_SPACE = "Default space";
 
 /**
- * The first run's space, after the permissions. The board opens on a new
- * thread with no project (home1), so New project is opened from the
- * sidebar; an engine without home1 has it open already. Started empty and
- * named here, which opens it.
+ * A project made by its name. On the first run the board opens on a new thread
+ * with no project (home1), so New project is opened from the sidebar; an
+ * engine without home1 has it open already. Creating it opens its hub.
  */
 export async function firstSpace(page: Page, name = FIRST_SPACE): Promise<void> {
-  const empty = page.locator("[role=dialog] [data-action=space-empty]");
+  const field = page.locator("[role=dialog] [data-field=project-name]");
   const newSpace = page.locator("[data-action=new-space]").first();
-  await expect(empty.or(newSpace)).toBeVisible({ timeout: 30_000 });
-  if (!(await empty.isVisible())) await newSpace.click();
-  await empty.click({ timeout: 30_000 });
-  await nameNewSpace(page, name);
-  await createNewSpace(page);
+  await expect(field.or(newSpace).first()).toBeVisible({ timeout: 30_000 });
+  if (!(await field.isVisible())) await newSpace.click();
+  await field.fill(name, { timeout: 30_000 });
+  await page.locator("[role=dialog] [data-action=space-create]").click({ timeout: 30_000 });
   await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
 }
 
-/** New project's confirm screen, which every way in lands on with a name filled in: [name] typed over it. */
-export async function nameNewSpace(page: Page, name: string): Promise<void> {
-  await page.locator("[role=dialog] [data-field=project-name]").fill(name, { timeout: 30_000 });
+/** Adds folders from anywhere to the open project through its hub, the folder dialog answered with [folders]. */
+export async function addFolders(slate: Slate, folders: string[]): Promise<void> {
+  await slate.app.evaluate((_electron, picked) => {
+    process.env.CS_DESKTOP_PICK = picked;
+  }, folders.join(delimiter));
+  await slate.page.locator("[data-action=hub-add-folders]").click({ timeout: 30_000 });
 }
-
-/** New project's confirm screen: Create <name>, once nothing is still being cloned or moved. */
-export const createNewSpace = (page: Page) => page.locator("[role=dialog] [data-action=space-create]").click({ timeout: 30_000 });
 
 /**
  * Names a project on the hub's New project, which opens the palette on its

@@ -1873,6 +1873,7 @@ impl Engine {
             | "createFolder"
             | "cloneRepo"
             | "moveFolderIn"
+            | "linkFolders"
             | "rootFolders"
             | "workspacesRoot"
             | "defaultSpace"
@@ -2320,6 +2321,7 @@ impl Engine {
             | "createFolder"
             | "cloneRepo"
             | "moveFolderIn"
+            | "linkFolders"
             | "rootFolders"
             | "workspacesRoot"
             | "defaultSpace"
@@ -2817,6 +2819,13 @@ impl Engine {
                     },
                 ),
                 "moveFolderIn" => crate::workspace_folders::move_in(&root, &place, &text(&m, "from").unwrap_or_default()),
+                "linkFolders" => crate::workspace_folders::link(
+                    &root,
+                    &dir,
+                    &list("folders").unwrap_or_default().iter().filter_map(|f| f.as_str().map(str::to_string)).collect::<Vec<_>>(),
+                    m.get("initialise").and_then(Value::as_bool).unwrap_or(false),
+                    text(&m, "replaces").as_deref(),
+                ),
                 "rootFolders" => crate::workspace_folders::root_folders(&root, &place),
                 "workspacesRoot" => crate::workspace_folders::workspaces_root(&root, m.get("create").and_then(Value::as_bool).unwrap_or(false)),
                 "defaultSpace" => crate::workspace_folders::default_space(

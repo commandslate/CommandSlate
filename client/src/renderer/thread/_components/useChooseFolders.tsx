@@ -14,9 +14,13 @@ const t = l10n.repoStrip;
 /**
  * [choose] opens the folder dialog; [dialog] is the question for a folder
  * that is not a git repo, drawn while it waits. The store says a refusal
- * under the composer. [run] stands in for the store's flow, as a test's does.
+ * under the composer. [run] is the flow: a thread's, or a project's (`AddFolders`),
+ * whose question is [initBody].
  */
-export function useChooseFolders(run: typeof chooseFoldersForThread = chooseFoldersForThread): { choose: () => void; dialog: ReactNode } {
+export function useChooseFolders(
+  run: (initialise: (folder: string) => Promise<boolean>) => Promise<unknown> = chooseFoldersForThread,
+  initBody: (name: string) => string = t.initBody,
+): { choose: () => void; dialog: ReactNode } {
   const [asking, setAsking] = useState<string | null>(null);
   const answer = useRef<((yes: boolean) => void) | null>(null);
   /** A run under way: another choose waits for it to end rather than ask over it. */
@@ -53,7 +57,7 @@ export function useChooseFolders(run: typeof chooseFoldersForThread = chooseFold
   }, [run, initialise]);
   const dialog = asking && (
     <Dialog title={t.initTitle} onClose={() => reply(false)}>
-      <DialogBody>{t.initBody(leaf(asking))}</DialogBody>
+      <DialogBody>{initBody(leaf(asking))}</DialogBody>
       <DialogActions>
         <Button data-action="repo-init-skip" onClick={() => reply(false)}>
           {t.initSkip}

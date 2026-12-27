@@ -1,17 +1,17 @@
 // The board's middle on the first run, before there is a space: the window
-// is already laid out as it will be, with New space open over it. Closing
+// is already laid out as it will be, with New project open over it. Closing
 // that says a default space will be made, and makes it on yes; the page
 // behind says the same, so either way in is plain.
 import { ArrowRight, FolderPlus, GitBranch, Layers, Sparkles, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { l10n } from "../l10n.ts";
-import { openDefaultSpace, spaceFolderName, tildePath, workspacesRoot } from "../store.ts";
+import { createProject, spaceFolderName, tildePath, workspacesRoot } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { Dialog, DialogActions, DialogBody } from "../ui/Dialog.tsx";
 import { Refusal } from "../ui/Text.tsx";
 import { useAttempt } from "../ui/useAttempt.ts";
-import { NewSpaceDialog } from "../workspaces/NewSpaceDialog.tsx";
+import { NewProjectDialog } from "../workspaces/NewProject.tsx";
 import mark from "./commandslate-mark.png";
 import styles from "./FirstRun.module.scss";
 
@@ -97,7 +97,7 @@ export function FirstRun(props: { initial?: Asking }) {
       </div>
 
       {/* Opening a space swaps this page for its board, so nothing here needs closing then. */}
-      {asking === "setup" && <NewSpaceDialog onClose={() => setAsking("default")} onOpened={() => undefined} />}
+      {asking === "setup" && <NewProjectDialog onClose={() => setAsking("default")} onMade={() => undefined} />}
       {asking === "default" && <DefaultSpaceQuestion name={name} where={where} onBack={() => setAsking("setup")} onClose={() => setAsking(null)} />}
     </div>
   );
@@ -114,7 +114,7 @@ function DefaultSpaceQuestion(props: { name: string; where: string; onBack: () =
         <Button data-action="first-run-back" disabled={busy} onClick={props.onBack}>
           {t.backToSetup}
         </Button>
-        <Button variant="primary" autoFocus data-action="first-run-make" disabled={busy} onClick={() => attempt(() => openDefaultSpace(props.name))}>
+        <Button variant="primary" autoFocus data-action="first-run-make" disabled={busy} onClick={() => attempt(() => createProject(props.name))}>
           {t.make(props.name)}
         </Button>
       </DialogActions>

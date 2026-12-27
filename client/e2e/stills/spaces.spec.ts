@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { createNewSpace, expectStillsLook, firstSpace, makeScratch, nameNewSpace, nameStillsAccounts, out, pickModel, projectRow, shows, Slate, stillsAgent, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
+import { addFolders, expectStillsLook, firstSpace, makeScratch, nameStillsAccounts, out, pickModel, projectRow, shows, Slate, stillsAgent, STILLS_ROWS, STILLS_SIDEBAR, STILLS_DOCK_WIDTH, STILLS_SIDEBAR_WIDTH, STILLS_LOOK, STILLS_QUIET } from "../harness.ts";
 import { ATLAS_ICON, FIELD_NOTES_ICON, LEDGER_ICON, ORBITAL_ICON, STARFALL_ICON } from "../../.storybook/samples/projectIcons.ts";
 import { FILES as ORRERY, LIGHTS } from "./demo.ts";
 
@@ -305,20 +305,10 @@ test("spaces stills", async () => {
   const toHub = () => currentSpace.locator("[data-action=open-space]").click();
   /** A space's tile on the sidebar's rail, by its name; its label goes on to say what waits there. */
   const tileOf = (label: string) => page.locator(`aside [data-action=rail-space][aria-label^="${label}"]`);
-  /**
-   * New space, in its dialog: Open folder answers with the space's folder, and the confirm screen lists its repos, named over the folder's name.
-   * The harness answers every folder pick with CS_DESKTOP_PICK (the scratch folder), ahead of the dialog, so that is what changes.
-   */
-  const newSpace = async (space: SpacePlan) => {
-    const folder = join(SPACES_ROOT, space.folder);
-    await slate.app.evaluate((_electron, path) => {
-      process.env.CS_DESKTOP_PICK = path;
-    }, folder);
-    // The + at the rail's end.
+  /** The + at the rail's end: the box for a new project's name, filled in. */
+  const nameSpace = async (space: SpacePlan) => {
     await page.locator("[data-action=new-space]").click();
-    await page.locator("[role=dialog] [data-action=space-from-folders]").click();
-    await nameNewSpace(page, space.label);
-    await shows(page.locator("[role=dialog] [data-action=space-choose-folder]"), 15_000);
+    await page.locator("[role=dialog] [data-field=project-name]").fill(space.label, { timeout: 30_000 });
   };
 
   try {
@@ -350,19 +340,20 @@ test("spaces stills", async () => {
       }
     };
 
-    // Each space through New space (its folder, then a name), the hub's last so it is the one shown; the dialog is pictured on the hub's.
+    // Each space through New space (its name, then its folder of repos), the hub's last so it is the one shown; the dialog is pictured on the hub's.
     for (const space of [...SPACES.slice(1), SPACES[0]!]) {
       if (space === SPACES[0]) await removeSpare();
-      await newSpace(space);
-      await shows(page.locator("[role=dialog] [data-space-repos] [data-repo]").first(), 30_000);
+      await nameSpace(space);
       if (space === SPACES[0]) {
         // Off the button the last click left it on, whose tip would show.
         await page.mouse.move(1, 899);
         await still("picker");
       }
-      await createNewSpace(page);
+      await page.locator("[role=dialog] [data-action=space-create]").click();
       await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
       await expect(currentSpace).toContainText(space.label, { timeout: 30_000 });
+      await addFolders(slate, [join(SPACES_ROOT, space.folder)]);
+      await shows(page.locator("[data-action=hub-folders]"), 30_000);
       // Its logo found, so no still shows a letter tile.
       await shows(tileOf(space.label).locator("[data-icon]"), 30_000);
     }

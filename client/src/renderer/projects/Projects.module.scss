@@ -75,6 +75,17 @@
   }
 }
 
+/* Under the box of a project with no code yet: folders it may already have. */
+.haveCode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cs-space-sm) var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
 /* Quiet, low-key buttons on the page's last line. */
 .foot {
   grid-row: 3;

@@ -16,9 +16,11 @@ import { Dialog, DialogActions } from "../ui/Dialog.tsx";
 import { Field } from "../ui/Field.tsx";
 import { Note, Refusal } from "../ui/Text.tsx";
 import { useAttempt } from "../ui/useAttempt.ts";
+import { useAddFolders } from "./_components/AddFolders.tsx";
 import styles from "./RepoChoiceDialog.module.scss";
 
 export type RepoChoice = {
+  workspaceDir: string;
   title: string;
   root: string;
   /** The repos found in the root. */
@@ -40,19 +42,13 @@ export function RepoChoiceDialog(props: { choice: RepoChoice; onClose: () => voi
   const [outside, setOutside] = useState(choice.outside ?? []);
   const [ticked, setTicked] = useState(() => [...choice.repos, ...outside].filter((p) => has(choice.ticked, p)));
   const [filter, setFilter] = useState("");
-  const [refusedAdd, setRefusedAdd] = useState<string | null>(null);
   const { refused, busy, attempt } = useAttempt(props.onClose);
   const every = useMemo(() => [...choice.repos, ...outside], [choice, outside]);
-  const addOutside = () =>
-    void pickFolders({ message: l10n.repoChoice.addMessage, prompt: l10n.repoChoice.addPrompt, startIn: choice.root, many: true }).then((picked) => {
-      // A space's folders live inside its root, as Space settings has always held them.
-      const away = picked.find((p) => within(p, choice.root) === p);
-      setRefusedAdd(away ? l10n.wsOutsideRoot(leaf(away), leaf(choice.root)) : null);
-      const paths = picked.filter((p) => within(p, choice.root) !== p);
-      const fresh = paths.filter((p) => !has(every, p));
-      setOutside((now) => [...now, ...fresh]);
-      setTicked((now) => [...now, ...paths.filter((p) => !has(now, p))]);
-    });
+  const { choose, dialog } = useAddFolders({ workspaceDir: choice.workspaceDir }, (added) => {
+    const fresh = added.filter((p) => !has(every, p));
+    setOutside((now) => [...now, ...fresh]);
+    setTicked((now) => [...now, ...added.filter((p) => !has(now, p))]);
+  });
   const query = filter.trim().toLowerCase();
   const shown = (list: string[]) => list.filter((p) => !query || leaf(p).toLowerCase().includes(query));
   const tick = (path: string, on: boolean) => setTicked((now) => (on ? [...now, path] : now.filter((p) => !samePath(p, path))));
@@ -73,7 +69,7 @@ export function RepoChoiceDialog(props: { choice: RepoChoice; onClose: () => voi
           {all === true ? l10n.repoChoice.none : l10n.repoChoice.all}
         </Checkbox>
         <span className={styles.count}>{l10n.repoChoice.count(ticked.length, every.length)}</span>
-        <Button variant="quiet" data-action="add-outside-folder" onClick={addOutside}>
+        <Button variant="quiet" data-action="add-outside-folder" onClick={choose}>
           <FolderPlus size={14} />
           {l10n.repoChoice.add}
         </Button>
@@ -88,7 +84,7 @@ export function RepoChoiceDialog(props: { choice: RepoChoice; onClose: () => voi
           </>
         )}
       </div>
-      {refusedAdd && <Refusal>{refusedAdd}</Refusal>}
+      {dialog}
       {refused && <Refusal>{refused}</Refusal>}
       <DialogActions>
         <Button onClick={props.onClose}>{l10n.cancel}</Button>
