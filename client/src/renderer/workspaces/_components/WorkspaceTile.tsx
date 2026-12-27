@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Wrench } from "lucide-react";
+import { Puzzle } from "lucide-react";
 
 import { repoHue } from "../../sidebar/threadGroups.ts";
 import type { Workspace } from "../../store.ts";
@@ -8,7 +8,7 @@ import styles from "./WorkspaceTile.module.scss";
 
 /**
  * A workspace's square: its own icon when it has one, else its first letter
- * on its own colour. The Mod Space with no icon of its own shows a wrench on an accent tile,
+ * on its own colour. The Mod Space with no icon of its own shows a puzzle piece on an accent tile,
  * drawn here rather than kept as a file, so its look is the app's to change.
  * With [working] the working light sits on its corner.
  */
@@ -27,7 +27,7 @@ export function WorkspaceTile(props: { workspace: Workspace; size: number; worki
   if (workspace.modSpace) {
     return (
       <span className={styles.tile} style={box} data-mod-space="">
-        <Wrench size={Math.round(props.size * 0.58)} strokeWidth={props.size < 16 ? 2.6 : 2.2} aria-hidden />
+        <Puzzle size={Math.round(props.size * 0.58)} strokeWidth={props.size < 16 ? 2.6 : 2.2} aria-hidden />
         {light}
       </span>
     );

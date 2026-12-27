@@ -13,7 +13,7 @@
   font-weight: 700;
   color: #0c0d0e;
 
-  /* The Mod Space's wrench: a tile like the others, tinted with the theme's accent so it reads as the app's own. */
+  /* The Mod Space's puzzle piece: a tile like the others, tinted with the theme's accent so it reads as the app's own. */
   &[data-mod-space] {
     color: var(--cs-accent-text);
     background:
@@ -24,8 +24,6 @@
       inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
 
     svg {
-      /* Tilted as a tool in use, and drawn a touch heavier than a letter's weight would carry. */
-      transform: rotate(-12deg);
       filter: drop-shadow(0 1px 1px color-mix(in srgb, #000 30%, transparent));
     }
   }
