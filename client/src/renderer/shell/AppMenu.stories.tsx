@@ -47,7 +47,7 @@ export const Palette: Story = { parameters: asking("palette") };
 /** Go to File: search across the thread's repos. */
 export const Search: Story = { parameters: asking("search") };
 
-/** File > New Space: the palette on its first page, the space's name. */
+/** File > New Project: a name and Create. */
 export const NewWorkspace: Story = { parameters: mocked({ store: { asking: "newSpace" } }) };
 
 /** The worktrees dialog; its rows wait on the engine. */

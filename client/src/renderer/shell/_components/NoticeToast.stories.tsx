@@ -55,17 +55,11 @@ export const TwoActions: Story = {
   }),
 };
 
-/** A project moved in from elsewhere: where it lives now, where it was, how a space keeps its projects, and that git was set up. */
-export const ProjectMovedIn: Story = {
+/** Folders added to a project from elsewhere on the computer. */
+export const FoldersAdded: Story = {
   parameters: notice({
     tone: "success",
-    lines: [
-      l10n.moveIn.moved("my-app", "Northwind", "~/Antigravity/my-app", "~/Developer/Workspaces/northwind/my-app"),
-      l10n.moveIn.organised("Northwind", "~/Developer/Workspaces/northwind"),
-      l10n.moveIn.gitInitialised,
-    ],
-    action: { label: l10n.moveIn.show, run: fn() },
-    ms: 12_000,
+    lines: [l10n.addFolders.added(["my-app", "invoice-tracker"], "Northwind")],
   }),
 };
 

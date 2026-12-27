@@ -10,6 +10,7 @@ const repos = ["api", "web", "docs", "mobile", "infra", "design-tokens"].map((na
 
 const choice = (extra: Partial<RepoChoice> = {}): RepoChoice => ({
   title: "Repos in Acme",
+  workspaceDir: ACME.workspaceDir,
   root,
   repos,
   ticked: ACME.folders,

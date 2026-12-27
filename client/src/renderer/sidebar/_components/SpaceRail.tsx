@@ -1,6 +1,6 @@
 // The space rail: the sidebar's left edge, a column of tiles that says which
 // space the list beside it shows. Threads (no project) comes first, then every
-// space in the operator's order, then New project, with Settings at the foot, under the update arrow while an update waits. A tall pill marks the one
+// space in the operator's order, then New project (a name in a small box), with Settings at the foot, under the update arrow while an update waits. A tall pill marks the one
 // on screen; each shows its working light and, unless it is on screen, what waits on the
 // operator there. A right-click gives a space's menu, a drag reorders the
 // spaces, and a thread let go on a tile moves there.
@@ -11,6 +11,8 @@ import { l10n } from "../../l10n.ts";
 import { UpdateArrow } from "../../shell/_components/UpdateArrow.tsx";
 import type { Workspace } from "../../store.ts";
 import { Dot } from "../../ui/Dot.tsx";
+import { Menu } from "../../ui/Menu.tsx";
+import { NewProjectBox } from "../../workspaces/NewProject.tsx";
 import { WorkspaceTile } from "../../workspaces/_components/WorkspaceTile.tsx";
 import { MoveDrop, type MoveDrag } from "./MoveDrop.tsx";
 import { SpaceContextMenu, type SpaceActions } from "./SpaceHead.tsx";
@@ -33,7 +35,6 @@ export function SpaceRail(props: {
   threads?: { dir: string | undefined; current: boolean; waiting: number; working: boolean; onOpen: () => void };
   /** [moved] let go just before [target], or just after it. */
   onReorder: (moved: string, target: string, after: boolean) => void;
-  onNew: () => void;
   onSettings: () => void;
   /** The thread being dragged, why it cannot move, and what moves it to the tile at [to]; no [to] is Threads. */
   moving: MoveDrag | null;
@@ -119,9 +120,16 @@ export function SpaceRail(props: {
           );
         })}
         <div className={styles.slot}>
-          <button className={styles.add} title={l10n.newWorkspace} aria-label={l10n.newWorkspace} data-action="new-space" onClick={props.onNew}>
-            <Plus size={20} />
-          </button>
+          <Menu
+            bare
+            trigger={(open, toggle) => (
+              <button className={styles.add} title={l10n.newWorkspace} aria-label={l10n.newWorkspace} aria-haspopup="dialog" aria-expanded={open} data-action="new-space" onClick={toggle}>
+                <Plus size={20} />
+              </button>
+            )}
+          >
+            {(close) => <NewProjectBox onMade={close} />}
+          </Menu>
         </div>
       </div>
       <div className={styles.foot}>

@@ -19,6 +19,7 @@ export async function chooseReposChoice(space: Workspace): Promise<RepoChoice> {
     () => [],
   );
   return {
+    workspaceDir: space.workspaceDir,
     title: l10n.repoChoice.chooseTitle(space.label),
     root,
     repos,
@@ -44,6 +45,7 @@ export async function changeRootChoice(space: Workspace): Promise<RepoChoice | n
     const matching = repos.filter((r) => names.has(leaf(r).toLowerCase()));
     const outside = space.folders.filter((f) => !under(f, space.root) && !under(f, root));
     return {
+      workspaceDir: space.workspaceDir,
       title: l10n.repoChoice.rerootTitle(space.label, leaf(root)),
       root,
       repos,

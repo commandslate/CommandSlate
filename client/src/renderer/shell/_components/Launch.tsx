@@ -5,9 +5,8 @@ import { useState } from "react";
 
 import { l10n } from "../../l10n.ts";
 import { CloneDialog } from "../../workspaces/_components/CloneDialog.tsx";
-import { LinkFolderDialog } from "../../workspaces/_components/LinkFolderDialog.tsx";
 import { leaf } from "../../lib/paths.ts";
-import { newTerminal, newThread, pickFolders, saveWorkspace, setTerminalRoot, terminalRoot, useStore } from "../../store.ts";
+import { askFor, canLinkFolders, newTerminal, newThread, saveWorkspace, setTerminalRoot, terminalRoot, useStore } from "../../store.ts";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import styles from "./Launch.module.scss";
@@ -15,24 +14,19 @@ import styles from "./Launch.module.scss";
 export function Launch(props: { className?: string }) {
   const workspace = useStore((s) => s.workspaces.find((w) => w.workspaceDir === s.workspaceDir));
   const root = useStore(terminalRoot);
-  // The folder picker or the clone dialog, opened from the list and outliving it.
-  const [adding, setAdding] = useState<"link" | "clone" | null>(null);
+  // The clone dialog, opened from the list and outliving it.
+  const [cloning, setCloning] = useState(false);
+  const canAdd = useStore(canLinkFolders);
   if (!workspace) return null;
   const { folders, workspaceDir } = workspace;
 
-  const link = (paths: string[]) => {
-    const added = paths.filter((p) => !folders.includes(p));
-    if (added.length > 0) void saveWorkspace(workspaceDir, { folders: [...folders, ...added] });
+  const link = (path: string) => {
+    if (!folders.includes(path)) void saveWorkspace(workspaceDir, { folders: [...folders, path] });
   };
-  // A workspace with no root has nowhere to list folders from, so the system chooser stands in.
-  const addFolders = async () => link(await pickFolders({ message: l10n.pickFoldersMessage, prompt: l10n.pickFoldersPrompt, many: true }));
 
   return (
     <>
-      {adding === "link" && workspace.root && (
-        <LinkFolderDialog place={{ workspaceDir }} root={workspace.root} linked={folders} onLink={(path) => link([path])} onClose={() => setAdding(null)} />
-      )}
-      {adding === "clone" && workspace.root && <CloneDialog place={{ workspaceDir }} root={workspace.root} onCloned={(path) => link([path])} onClose={() => setAdding(null)} />}
+      {cloning && workspace.root && <CloneDialog place={{ workspaceDir }} root={workspace.root} onCloned={(path) => link(path)} onClose={() => setCloning(false)} />}
     <Menu
       up
       bare
@@ -87,11 +81,13 @@ export function Launch(props: { className?: string }) {
           </div>
           <MenuSeparator />
           <div className={styles.foot} onClick={close}>
-            <MenuItem icon={<FolderPlus size={14} />} data-action="launch-add-folder" onClick={() => (workspace.root ? setAdding("link") : void addFolders())}>
-              {l10n.addFolder}
-            </MenuItem>
+            {canAdd && (
+              <MenuItem icon={<FolderPlus size={14} />} data-action="launch-add-folder" onClick={() => askFor("addFolders")}>
+                {l10n.addFolder}
+              </MenuItem>
+            )}
             {workspace.root && (
-              <MenuItem icon={<Link size={14} />} data-action="launch-clone" onClick={() => setAdding("clone")}>
+              <MenuItem icon={<Link size={14} />} data-action="launch-clone" onClick={() => setCloning(true)}>
                 {l10n.launchCloneRepo}
               </MenuItem>
             )}

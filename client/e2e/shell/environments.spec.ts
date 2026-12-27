@@ -21,7 +21,7 @@ import { Effect, Fiber } from "effect";
 import { expect, type Page, test } from "@playwright/test";
 
 import * as Engine from "../../src/engine/engine.ts";
-import { cleanEnv, createNewSpace, createProject, engine, firstSpace, makeScratch, nameNewSpace, nameProject, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
+import { addFolders, cleanEnv, createProject, engine, firstSpace, makeScratch, nameProject, projectRow, shows, Slate, writeStoryboard } from "../harness.ts";
 
 const PROJECT = "shop";
 const HOST_NAME = "Garage Mac";
@@ -595,15 +595,9 @@ test("from another space, its thread stays listed under its own, with what the o
   writeFileSync(join(folder, "notes", "README.md"), "# notes\n");
   git(join(folder, "notes"), "add", "README.md");
   git(join(folder, "notes"), "commit", "-m", "chore: first commit");
-  await slate.app.evaluate((_electron, path) => {
-    process.env.CS_DESKTOP_PICK = path;
-  }, folder);
-  await page.locator("[data-action=new-space]").first().click();
-  await page.locator("[role=dialog] [data-action=space-from-folders]").click();
-  await nameNewSpace(page, "Second");
-  await shows(page.locator("[role=dialog] [data-repo=notes]"), 30_000);
-  await createNewSpace(page);
-  await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 30_000 });
+  await firstSpace(page, "Second");
+  await addFolders(slate, [folder]);
+  await expect(page.locator("[data-action=hub-folders]")).toContainText("1 folder", { timeout: 30_000 });
   await expect(page.locator("aside [data-space][aria-current=true]")).toContainText("Second", { timeout: 30_000 });
 
   // Back on the first space, from its tile on the rail: its list still has the other computer's thread.
