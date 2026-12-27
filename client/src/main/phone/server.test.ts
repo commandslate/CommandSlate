@@ -11,7 +11,7 @@ import { test, type TestContext } from "node:test";
 import type { Reply, ToolApproval } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_PATHS } from "../../shared/phone.ts";
-import { approvalToken, PhoneFeed } from "./feed.ts";
+import { approvalToken, PhoneFeed, projectId } from "./feed.ts";
 import { isPrivateAddress, makeIdentity } from "./lan.ts";
 import { PhonePairing } from "./pairing.ts";
 import { PhonesStore } from "./phonesStore.ts";
@@ -37,6 +37,8 @@ function standInEngine() {
         return said({ type: "threadList", workspaceDir: DIR, rows: [{ id: "t-1", waitingOnYou: true, questions: 0, working: true }] });
       case "readThreadChat":
         return said({ type: "threadChat", threadId: "t-1", messages: [], more: false, live: true, working: true, provider: "claude", workspaceDir: DIR, ...chat });
+      case "createThread":
+        return said({ type: "thread", thread: { id: "t-new", title: body.title } });
       default:
         return said({ type: "ok" });
     }
@@ -311,4 +313,19 @@ test("on the local network it shows the pinned certificate, serves no page, and 
 
   await lan.close();
   await assert.rejects(call("GET", "/"), "closed");
+});
+test("a paired phone starts a thread only in a project the list names, and the engine is told where by the server", async (t) => {
+  const { post, pair, engine } = await started(t);
+  const { cookie } = pair();
+  const made = () => engine.asked.filter((a) => a.type === "createThread");
+  assert.equal((await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "fix it" })).status, 401, "no cookie");
+  for (const project of [DIR, "a", projectId("/etc"), projectId(`${DIR}/..`)]) assert.equal((await post(PHONE_PATHS.act, { verb: "start", project, text: "fix it" }, cookie)).status, 409, project);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "fix it", workspaceDir: "/etc" }, cookie)).status, 403);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "/permissions" }, cookie)).status, 403);
+  assert.equal(made().length, 0);
+  const good = await post(PHONE_PATHS.act, { verb: "start", project: projectId(DIR), text: "fix it" }, cookie);
+  assert.equal(good.status, 200);
+  assert.deepEqual(JSON.parse(good.text), { thread: "t-new" });
+  assert.deepEqual(made(), [{ type: "createThread", workspaceDir: DIR, title: "fix it", provisionalTitle: true }]);
+  assert.deepEqual(engine.asked.filter((a) => a.type === "queueTurn"), [{ type: "queueTurn", workspaceDir: DIR, threadId: "t-new", text: "fix it" }]);
 });

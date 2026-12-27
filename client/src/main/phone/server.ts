@@ -222,10 +222,10 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
     const asked = phoneAct(body);
     if (!asked) return no(response, 403, "refused");
     try {
-      const page = await feed.act(asked);
+      const done = await feed.act(asked);
       // Removed while the engine worked: it hears nothing more.
       if (!phones.has(phone)) return no(response, 401, "unpaired");
-      return answer(response, 200, page ? { page } : {});
+      return answer(response, 200, done);
     } catch (error) {
       if (!phones.has(phone)) return no(response, 401, "unpaired");
       return no(response, error instanceof Refused ? 409 : 502, "failed", error instanceof Error ? error.message : undefined);

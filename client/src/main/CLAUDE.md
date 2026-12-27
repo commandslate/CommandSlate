@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Environments > Your phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the five asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the six asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -133,7 +133,9 @@ See `docs/phone.md`.
   and refuses one with any other field. Add nothing here that reaches a
   terminal, a file, a setting, git, an agent's access or "always allow".
 - `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
-  which never starts an engine). An approval's id carries a digest of the tool
+  which never starts an engine). A phone names a project by a digest of its
+  folder (`projectId`), never by a path, and a thread it starts is a plain
+  chat on this computer's defaults. An approval's id carries a digest of the tool
   use, so a yes is only for what was on the phone's screen.
 - `pairing.ts`, `phonesStore.ts`: the single-use code and the digits; the
   phones in `<data>/phone/phones.json`, as hashes of their keys.

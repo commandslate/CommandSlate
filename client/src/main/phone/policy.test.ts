@@ -4,12 +4,12 @@ import { test } from "node:test";
 
 import { CHANNEL } from "../../shared/bridge.ts";
 import { PHONE_VERBS } from "../../shared/phone.ts";
-import { engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
+import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && engineRequest(act, DIR);
+  return act && (act.verb === "start" ? createRequest(act, DIR) : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -23,6 +23,16 @@ test("each allowed ask becomes one engine request, built from its checked values
   assert.deepEqual(made({ verb: "earlier", thread: "t-1", before: "m-9" }), { type: "readThreadChat", ...at, turns: 8, before: "m-9" });
 });
 
+test("a new thread is a plain chat on the computer's defaults: a phone names its project and its words, no more", () => {
+  assert.deepEqual(phoneAct({ verb: "start", project: "p-1", text: "  fix the build \n now" }), { verb: "start", project: "p-1", text: "fix the build \n now" });
+  assert.deepEqual(made({ verb: "start", project: "p-1", text: "fix the build\nnow" }), { type: "createThread", workspaceDir: DIR, title: "fix the build", provisionalTitle: true });
+  const long = made({ verb: "start", project: "p-1", text: "x".repeat(500) }) as { title: string };
+  assert.equal(long.title.length, 80);
+  for (const extra of ["provider", "repos", "folders", "branch", "coordinator", "newSpace", "plugin", "title", "thread"]) assert.equal(phoneAct({ verb: "start", project: "p-1", text: "hi", [extra]: "x" }), null, extra);
+  for (const body of [{ verb: "start", text: "hi" }, { verb: "start", project: "", text: "hi" }, { verb: "start", project: "p-1" }, { verb: "start", project: "p-1", text: "  " }, { verb: "start", project: ["p-1"], text: "hi" }, { verb: "start", project: "p-1", text: "/model opus" }])
+    assert.equal(phoneAct(body), null, JSON.stringify(body));
+});
+
 test("an allowed ask cannot carry anything its verb does not list", () => {
   const allowed = {
     reply: { thread: "t", text: "hi" },
@@ -30,6 +40,7 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     approve: { thread: "t", requestId: "r", allow: true },
     answer: { thread: "t", requestId: "q", selected: ["A"] },
     earlier: { thread: "t", before: "m" },
+    start: { project: "p", text: "hi" },
   };
   assert.deepEqual(Object.keys(allowed).sort(), [...PHONE_VERBS].sort());
   const extras = ["remember", "always", "level", "accessLevel", "fullAccess", "permissionMode", "model", "effort", "command", "payload", "attachments", "files", "workspaceDir", "threadId", "teammateId", "outsideAgentId", "type", "id", "constructor"];

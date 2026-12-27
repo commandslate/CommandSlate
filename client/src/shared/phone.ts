@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -21,7 +21,12 @@ export type PhoneAct =
   | { verb: "stopTurn"; thread: string }
   | { verb: "answer"; thread: string; requestId: string; dismissed: true }
   | { verb: "answer"; thread: string; requestId: string; selected: string[]; freeText?: string }
-  | { verb: "approve"; thread: string; requestId: string; allow: boolean };
+  | { verb: "approve"; thread: string; requestId: string; allow: boolean }
+  /** A new thread in [project], one the list names, begun with [text]. */
+  | { verb: "start"; project: string; text: string };
+
+/** What an act answers: the chat page an `earlier` asked for, or the thread a `start` made. */
+export type PhoneDone = { page?: PhoneChat; thread?: string };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
@@ -46,6 +51,13 @@ export type PhoneThread = {
   at: string;
 };
 
+/** A project a phone may start a thread in. Its id is the server's own, and says nothing of where it is. */
+export type PhoneProject = {
+  id: string;
+  /** As shown; empty for the home of threads with no project. */
+  name: string;
+};
+
 /** A chat read or update as a phone gets it: the engine's own, cut to what the page draws. */
 export type PhoneChat = (ThreadChatUpdateReply | ThreadChatReply) & { messages: ChatMessage[] };
 
@@ -54,6 +66,7 @@ export type PhoneNews =
   /** The engine is there, or restarting. */
   | { event: "engine"; data: { ready: boolean } }
   | { event: "threads"; data: PhoneThread[] }
+  | { event: "projects"; data: PhoneProject[] }
   | { event: "chat"; data: PhoneChat }
   /** The thread asked for is not one this phone can open. */
   | { event: "gone"; data: { thread: string } }
