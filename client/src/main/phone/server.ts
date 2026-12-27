@@ -16,8 +16,14 @@
 //
 // A POST's answer is JSON, or for the live path a stream of events that ends
 // when the phone is revoked. Nothing is answered with a CORS header.
+//
+// With phone access on the local network on (`lan.ts`), a second listener
+// answers the phone app on one private address, over TLS with this computer's
+// own certificate. It makes the same checks against that address, takes the
+// same asks, and serves no page: a browser cannot check the certificate.
 import { createReadStream } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { extname } from "node:path";
 
@@ -25,6 +31,7 @@ import { PHONE_PATHS, type PhoneNews, type PhoneRefusal } from "../../shared/pho
 import { assertLoopback, LOOPBACK, named } from "../gateway/security.ts";
 import { ALWAYS, refuse, rendererFile, TYPES } from "../gateway/server.ts";
 import { Refused, type PhoneFeed } from "./feed.ts";
+import { assertPrivate, type LanIdentity } from "./lan.ts";
 import type { PhonePairing } from "./pairing.ts";
 import { PHONE_IDLE_MS, type PhonesStore } from "./phonesStore.ts";
 import { MAX_REPLY, phoneAct } from "./policy.ts";
@@ -61,8 +68,16 @@ export type PhoneServerOptions = {
   now?: () => number;
 };
 
+/** The listener for phones on the local network, while it is open. */
+export type LanListener = { readonly host: string; readonly port: number; close(): Promise<void> };
+
 export type PhoneServer = {
   readonly port: number;
+  /**
+   * Answers the phone app at https://[host]:[port] with [identity]'s
+   * certificate. [host] must be one private address; 0 is any free port.
+   */
+  listenLan(host: string, port: number, identity: LanIdentity): Promise<LanListener>;
   /** Whether [phone] has the page open now. */
   connected(phone: string): boolean;
   /** Tells [phone] it was removed, and ends its streams. */
@@ -146,9 +161,10 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
       .pipe(response);
   };
 
-  const begin = (request: IncomingMessage, response: ServerResponse, body: unknown) => {
+  const begin = (request: IncomingMessage, response: ServerResponse, body: unknown, viaServe: boolean) => {
     if (tooMany()) return no(response, 429, "tooMany");
-    const begun = pairing.begin((body as { code?: unknown } | null)?.code, deviceName(request.headers["user-agent"]), tailnetUser(request));
+    // Only Serve's word for who asks is worth showing: on the local network the header is anyone's to write.
+    const begun = pairing.begin((body as { code?: unknown } | null)?.code, deviceName(request.headers["user-agent"]), viaServe ? tailnetUser(request) : undefined);
     options.changed();
     return begun ? answer(response, 200, begun) : no(response, 403, "pairingClosed");
   };
@@ -220,13 +236,14 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
     for (const mine of [...streams.values()]) for (const end of [...mine]) end();
   };
 
-  const server: Server = createServer((request, response) => {
+  /** The checks and the asks, for requests that came by [via]: its address, and whether the page is served that way. */
+  const answering = (via: { address: () => string | null; page: boolean }) => (request: IncomingMessage, response: ServerResponse) => {
     void (async () => {
-      const address = options.address();
+      const address = via.address();
       if (!address || !named(request.headers.host, [address])) return refuse(response, 421);
       if (request.headers["tailscale-funnel-request"] !== undefined) return refuse(response, 403);
       const { pathname } = new URL(request.url ?? "/", `http://${LOOPBACK}`);
-      if (request.method === "GET" || request.method === "HEAD") return pathname.startsWith("/api/") ? refuse(response, 405) : servePage(request, response, pathname);
+      if (request.method === "GET" || request.method === "HEAD") return pathname.startsWith("/api/") ? refuse(response, 405) : via.page ? servePage(request, response, pathname) : refuse(response, 404);
       if (request.method !== "POST") return refuse(response, 405);
       if (!(Object.values(PHONE_PATHS) as string[]).includes(pathname)) return refuse(response, 404);
       if (!named(request.headers.origin, [`https://${address}`])) return refuse(response, 403);
@@ -243,7 +260,7 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
       } catch (error) {
         return error instanceof TooLong ? refuse(response, 413) : refuse(response, 400);
       }
-      if (pathname === PHONE_PATHS.begin) return begin(request, response, body);
+      if (pathname === PHONE_PATHS.begin) return begin(request, response, body, via.page);
       if (pathname === PHONE_PATHS.wait) return wait(response, body);
       if (!phone || !key) return refuse(response, 401);
       // Removed while its body came in.
@@ -253,20 +270,46 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
       if (!response.headersSent) refuse(response, 500);
       else response.destroy();
     });
-  });
-  // Nothing here is upgraded; Node would leave such a socket open.
-  server.on("upgrade", (_request, socket) => socket.destroy());
+  };
 
-  await new Promise<void>((done, fail) => {
-    server.once("error", fail);
-    server.listen(options.port, host, () => {
-      server.off("error", fail);
-      done();
+  const listen = (made: Server, port: number, at: string) =>
+    new Promise<void>((done, fail) => {
+      // Nothing here is upgraded; Node would leave such a socket open.
+      made.on("upgrade", (_request, socket) => socket.destroy());
+      made.once("error", fail);
+      made.listen(port, at, () => {
+        made.off("error", fail);
+        done();
+      });
     });
-  });
+
+  const server: Server = createServer(answering({ address: options.address, page: true }));
+  await listen(server, options.port, host);
+
+  const lans = new Set<Server>();
+  const listenLan = async (lanHost: string, lanPort: number, identity: LanIdentity): Promise<LanListener> => {
+    assertPrivate(lanHost);
+    let port = 0;
+    const lan = createTlsServer({ key: identity.key, cert: identity.cert, minVersion: "TLSv1.2" }, answering({ address: () => (port ? `${lanHost}:${port}` : null), page: false }));
+    await listen(lan, lanPort, lanHost);
+    port = (lan.address() as AddressInfo).port;
+    lans.add(lan);
+    return {
+      host: lanHost,
+      port,
+      close: () =>
+        new Promise((done) => {
+          lans.delete(lan);
+          // Its phones' streams are on its sockets, and end with them.
+          lan.close(() => done());
+          lan.closeAllConnections();
+        }),
+    };
+  };
 
   return {
     port: (server.address() as AddressInfo).port,
+    listenLan,
     connected: (phone) => streams.has(phone),
     cut(phone) {
       for (const end of [...(streams.get(phone) ?? [])]) end({ event: "revoked", data: {} });
@@ -275,6 +318,11 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
     close: () =>
       new Promise((done) => {
         hangUp();
+        for (const lan of lans) {
+          lan.close();
+          lan.closeAllConnections();
+        }
+        lans.clear();
         server.close(() => done());
         server.closeAllConnections();
       }),

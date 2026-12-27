@@ -98,7 +98,11 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 
 /** The code to scan, then the phone that used it, to compare digits with and answer. */
 function Pairing(props: { pairing: PhonePairingView; busy: boolean; act: (action: PhoneAction) => void }) {
-  const { link, request, expiresAt } = props.pairing;
+  const { request, expiresAt } = props.pairing;
+  // The one code, by either way in: the operator picks when both are on.
+  const [byLan, setByLan] = useState(false);
+  const lan = props.pairing.lanLink !== undefined && (byLan || props.pairing.link === undefined);
+  const link = lan ? props.pairing.lanLink : props.pairing.link;
   const left = Math.max(0, Math.ceil((expiresAt - useNow(true)) / 1000));
   if (request) {
     const device = request.device || t.unnamed;
@@ -123,10 +127,22 @@ function Pairing(props: { pairing: PhonePairingView; busy: boolean; act: (action
   return (
     <div className={shared.window} data-phone-pairing>
       <div className={styles.scan}>
-        <QrCode text={link} label={t.qrLabel} />
+        <QrCode text={link} label={lan ? t.lanQrLabel : t.qrLabel} />
         <div className={styles.scanWords}>
-          <div className={shared.ceremonyTitle}>{t.scan}</div>
+          <div className={shared.ceremonyTitle} data-phone-way={lan ? "lan" : "tailscale"}>
+            {lan ? t.lanScan : t.scan}
+          </div>
           <div className={shared.countdown}>{t.expiresIn(clock(left))}</div>
+          {props.pairing.link !== undefined && props.pairing.lanLink !== undefined && (
+            <div className={shared.row} role="group">
+              <Button variant={lan ? "quiet" : undefined} aria-pressed={!lan} data-action="pair-via-tailscale" onClick={() => setByLan(false)}>
+                {t.viaTailscale}
+              </Button>
+              <Button variant={lan ? undefined : "quiet"} aria-pressed={lan} data-action="pair-via-lan" onClick={() => setByLan(true)}>
+                {t.viaLan}
+              </Button>
+            </div>
+          )}
           <div className={shared.row}>
             <CopyButton text={link} label={t.copyLink} />
             <Button variant="quiet" onClick={() => props.act({ do: "closePairing" })}>
@@ -149,6 +165,7 @@ export function PhoneGroup() {
   const [status, setStatus] = useState<PhoneStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
+  const [askingLan, setAskingLan] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const offered = CAPABILITIES.phones && able;
   const now = useNow((status?.phones.length ?? 0) > 0);
@@ -184,7 +201,8 @@ export function PhoneGroup() {
     const seen = await act({ do: "look" });
     if (seen?.state === "off" && seen.machine) setAsking(seen.machine);
   };
-  const { state, on } = status;
+  const { state, on, lan } = status;
+  const ready = state === "ready" || lan.state === "ready";
   const trouble = state === "off" || state === "starting" || state === "ready" ? null : state;
 
   return (
@@ -204,11 +222,28 @@ export function PhoneGroup() {
       )}
       {state === "off" && status.detail && <Refusal>{t.leftOver(status.detail)}</Refusal>}
 
-      {state === "ready" && (
-        <SettingBlock name={t.pairTitle} about={t.pairAbout} words="qr code scan digits">
+      <SettingRow name={t.lanToggle} about={t.lanAbout} words="local network lan wifi wi-fi home same network no tailscale app">
+        <Switch on={lan.on} label={t.lanToggle} disabled={busy} data-setting="phone-lan" onChange={(next) => (next ? setAskingLan(true) : void act({ do: "lanOff" }))} />
+      </SettingRow>
+      {lan.state === "starting" && (
+        <SettingBlock>
+          <div className={shared.waiting}>
+            <RefreshCw size={13} className={shared.spin} aria-hidden />
+            {t.lanStarting}
+          </div>
+        </SettingBlock>
+      )}
+      {lan.state === "noNetwork" && <Refusal>{t.lanNoNetwork}</Refusal>}
+      {lan.state === "failed" && <Refusal>{t.lanFailed(lan.detail ?? "")}</Refusal>}
+
+      {ready && (
+        <SettingBlock name={t.pairTitle} about={state === "ready" ? t.pairAbout : t.lanPairAbout} words="qr code scan digits">
           <div className={shared.status}>
             <Dot state="done" />
-            <span className={shared.statusWords}>{t.readyAt(status.address ?? "")}</span>
+            <span className={shared.statusWords}>
+              {state === "ready" && <span className={styles.way}>{t.readyAt(status.address ?? "")}</span>}
+              {lan.state === "ready" && <span className={styles.way} data-phone-lan-address>{t.lanReadyAt(lan.address ?? "")}</span>}
+            </span>
             {!status.pairing && (
               <Button variant="primary" disabled={busy} data-action="pair-phone" onClick={() => void act({ do: "openPairing" })}>
                 <Smartphone size={13} />
@@ -256,6 +291,7 @@ export function PhoneGroup() {
       )}
       {refused && <Refusal>{refused}</Refusal>}
 
+      {askingLan && <Confirm title={t.lanConfirmTitle} body={t.lanConfirmBody} action={t.lanConfirmAction} onConfirm={() => window.commandslate.phone({ do: "lanOn" }).then(setStatus)} onClose={() => setAskingLan(false)} />}
       {asking && (
         <Confirm title={t.confirmTitle} body={t.confirmBody(asking)} action={t.confirmAction} onConfirm={() => window.commandslate.phone({ do: "turnOn" }).then(setStatus)} onClose={() => setAsking(null)} />
       )}

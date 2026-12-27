@@ -5709,6 +5709,22 @@ export const l10n = {
       lastUsedNow: "Used just now",
       remove: "Remove",
       removeHint: "Disconnect this phone; it has to pair again to come back",
+      lanToggle: "On your local network",
+      lanAbout:
+        "Let the CommandSlate phone app reach this computer over your own Wi-Fi or wired network, with no Tailscale. It works only while the phone is on the same network, and only in the app, not in a browser.",
+      lanConfirmTitle: "Let phones in on your local network?",
+      lanConfirmBody:
+        "This computer will listen on its address on your network. Anyone on that network can reach it there, but only a phone you paired is answered, and what is said is encrypted with a key only this computer holds. Turn it on only on a network you trust, such as your home. Your firewall may ask you to allow it.",
+      lanConfirmAction: "Turn On",
+      lanStarting: "Opening this computer to your local network…",
+      lanReadyAt: (address: string) => `The phone app reaches ${address}`,
+      lanNoNetwork: "This computer is not on a private network right now, so phones cannot reach it this way. It starts by itself once it is.",
+      lanFailed: (why: string) => `Phone access on your local network could not start. The system said: ${why}`,
+      lanPairAbout: "Scan with the CommandSlate app, on a phone joined to the same network. A phone that has not been used for 30 days has to pair again.",
+      lanScan: "Scan this with the CommandSlate app on your phone. It works once.",
+      lanQrLabel: "QR code that pairs the CommandSlate phone app on your local network",
+      viaTailscale: "Over Tailscale",
+      viaLan: "On this network",
     },
   },
 } as const;

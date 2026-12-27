@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request, type IncomingMessage } from "node:http";
+import { request as tlsRequest } from "node:https";
+import { networkInterfaces } from "node:os";
+import type { TLSSocket } from "node:tls";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -9,6 +12,7 @@ import type { Reply, ToolApproval } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_PATHS } from "../../shared/phone.ts";
 import { approvalToken, PhoneFeed } from "./feed.ts";
+import { isPrivateAddress, makeIdentity } from "./lan.ts";
 import { PhonePairing } from "./pairing.ts";
 import { PhonesStore } from "./phonesStore.ts";
 import { COOKIE, deviceName, startPhoneServer } from "./server.ts";
@@ -235,4 +239,76 @@ test("a phone is named by its browser's own words", () => {
   assert.equal(deviceName("Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 Chrome/156.0.0.0 Mobile Safari/537.36"), "Android, Chrome");
   assert.equal(deviceName("<script>"), "");
   assert.equal(deviceName(undefined), "");
+});
+
+test("the local network's listener binds one private address and nothing else", async (t) => {
+  const { server } = await started(t);
+  for (const host of ["", "0.0.0.0", "::", "::1", "127.0.0.1", "localhost", "8.8.8.8", "100.100.1.1", "169.254.1.1"]) await assert.rejects(server.listenLan(host, 0, makeIdentity()), /one private address only/, host);
+});
+
+test("on the local network it shows the pinned certificate, serves no page, and makes every check against its own address", async (t) => {
+  const host = Object.values(networkInterfaces())
+    .flat()
+    .find((at) => at && !at.internal && isPrivateAddress(at.address))?.address;
+  if (!host) return t.skip("this computer is on no private network");
+  const { server, pair, engine, phones, pairing } = await started(t);
+  const identity = makeIdentity();
+  const lan = await server.listenLan(host, 0, identity);
+  const AT = `${host}:${lan.port}`;
+  const shown: string[] = [];
+  const call = (method: string, path: string, headers: Record<string, string | undefined> = {}, body?: string) =>
+    new Promise<{ status: number; text: string; setCookie?: string[] }>((done, fail) => {
+      const all: Record<string, string> = {};
+      const from = method === "POST" ? { Origin: `https://${AT}`, "Content-Type": "application/json" } : {};
+      for (const [name, value] of Object.entries({ Host: AT, ...from, ...headers })) if (value !== undefined) all[name] = value;
+      // As the phone app does it: no authority is asked, the certificate itself is compared.
+      tlsRequest({ host, port: lan.port, method, path, headers: all, setHost: false, rejectUnauthorized: false, agent: false }, (response) => {
+        shown.push((response.socket as TLSSocket).getPeerCertificate().fingerprint256.replaceAll(":", "").toLowerCase());
+        let text = "";
+        response.on("data", (part) => (text += String(part))).on("end", () => done({ status: response.statusCode!, text, setCookie: response.headers["set-cookie"] }));
+      })
+        .on("error", fail)
+        .end(body);
+    });
+  const post = (path: string, body: unknown, cookie?: string, headers: Record<string, string | undefined> = {}) => call("POST", path, { ...(cookie ? { Cookie: cookie } : {}), ...headers }, JSON.stringify(body));
+  const { cookie } = pair();
+
+  assert.equal((await call("GET", "/")).status, 404, "no page: a browser cannot check the pin");
+  assert.equal((await call("GET", "/index.html")).status, 404);
+  assert.equal((await call("GET", PHONE_PATHS.act)).status, 405);
+  for (const Host of ["", "evil.example", NAME, host, `${host}:${lan.port + 1}`, `127.0.0.1:${lan.port}`, `localhost:${lan.port}`]) assert.equal((await post(PHONE_PATHS.act, REPLY, cookie, { Host })).status, 421, `Host ${Host}`);
+  for (const Origin of [undefined, "null", "https://evil.example", `http://${AT}`, `https://${NAME}`, `https://${host}`]) assert.equal((await post(PHONE_PATHS.act, REPLY, cookie, { Origin })).status, 403, `Origin ${Origin}`);
+  assert.equal((await post(PHONE_PATHS.act, REPLY)).status, 401, "unpaired");
+  assert.equal((await post(PHONE_PATHS.act, REPLY, cookie, { "Tailscale-Funnel-Request": "?1" })).status, 403);
+  assert.equal(engine.asked.filter((asked) => asked.type === "queueTurn").length, 0, "nothing refused reached the engine");
+
+  assert.equal((await post(PHONE_PATHS.act, REPLY, cookie)).status, 200);
+  assert.equal(engine.asked.filter((asked) => asked.type === "queueTurn").length, 1);
+  assert.equal((await post(PHONE_PATHS.act, { verb: "reply", thread: "t-1", text: "go", always: true }, cookie)).status, 403, "the same allow-list");
+
+  // A phone pairs this way as it does the other, and the tailnet's sign-in is not taken from a header anyone can write.
+  const code = pairing.start();
+  const begun = await post(PHONE_PATHS.begin, { code }, undefined, { "Tailscale-User-Login": "someone@example.com", "User-Agent": "CommandSlateMobile (iPhone)" });
+  assert.equal(begun.status, 200);
+  const asking = pairing.view()!.request!;
+  assert.deepEqual([asking.device, asking.user], ["iPhone", undefined]);
+  pairing.answer(asking.id, true);
+  const paired = await post(PHONE_PATHS.wait, { claim: (JSON.parse(begun.text) as { claim: string }).claim });
+  assert.equal(paired.status, 200);
+  assert.match(paired.setCookie![0]!, new RegExp(`^${COOKIE}=[^;]+; Path=/; HttpOnly; Secure; SameSite=Strict`));
+  assert.equal((await post(PHONE_PATHS.act, REPLY, paired.setCookie![0]!.split(";")[0])).status, 200);
+
+  assert.ok(shown.length > 0 && shown.every((print) => print === identity.pin), "every answer came under the pinned certificate");
+  assert.equal(phones.list().length, 2);
+
+  // The tailnet's listener does not answer to the local address.
+  const viaLoopback = await new Promise<number>((done, fail) => {
+    request({ host: "127.0.0.1", port: server.port, method: "GET", path: "/", headers: { Host: AT }, setHost: false }, (r) => (r.resume(), done(r.statusCode!)))
+      .on("error", fail)
+      .end();
+  });
+  assert.equal(viaLoopback, 421);
+
+  await lan.close();
+  await assert.rejects(call("GET", "/"), "closed");
 });

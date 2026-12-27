@@ -9,8 +9,12 @@ import { PhoneGroup } from "./PhoneGroup.tsx";
 
 const t = l10n.environments.phone;
 const MACHINE = "sample-desk.tail1234.ts.net";
-const OFF: PhoneStatus = { on: false, state: "off", phones: [] };
-const READY: PhoneStatus = { on: true, state: "ready", machine: MACHINE, address: `https://${MACHINE}/`, phones: [] };
+const OFF: PhoneStatus = { on: false, state: "off", lan: { on: false, state: "off" }, phones: [] };
+const READY: PhoneStatus = { on: true, state: "ready", machine: MACHINE, address: `https://${MACHINE}/`, lan: { on: false, state: "off" }, phones: [] };
+const LAN_AT = "192.168.1.20:47231";
+const CODE = "0123456789abcdef".repeat(4);
+const ON_LAN: PhoneStatus = { ...OFF, lan: { on: true, state: "ready", address: `https://${LAN_AT}/` } };
+const LAN_LINK = `https://${LAN_AT}/#pair=${CODE}&pin=${"ab".repeat(32)}`;
 
 const showing = (status: PhoneStatus) => ({
   parameters: mocked({
@@ -53,3 +57,9 @@ export const Paired: Story = showing({
     { id: "two", name: "Android, Chrome", pairedAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3 * 86_400_000, connected: false },
   ],
 });
+/** With no Tailscale: the phone app on this computer's own network. */
+export const LocalNetwork: Story = showing(ON_LAN);
+export const LocalNetworkPairing: Story = showing({ ...ON_LAN, pairing: { lanLink: LAN_LINK, expiresAt: Date.now() + 280_000 } });
+/** Both ways in are on, so the operator picks which code to show. */
+export const BothWaysPairing: Story = showing({ ...READY, lan: ON_LAN.lan, pairing: { link: `https://${MACHINE}/#pair=${CODE}`, lanLink: LAN_LINK, expiresAt: Date.now() + 280_000 } });
+export const NoLocalNetwork: Story = showing({ ...OFF, lan: { on: true, state: "noNetwork" } });

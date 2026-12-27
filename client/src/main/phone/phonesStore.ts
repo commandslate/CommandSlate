@@ -17,7 +17,7 @@ export type StoredPhone = { id: string; name: string; keyHash: string; pairedAt:
 /** The one Tailscale Serve entry this app made: its HTTPS port and the address it proxies to. */
 export type ServeEntry = { httpsPort: number; target: string };
 
-type Disk = { on: boolean; port: number; serve?: ServeEntry; phones: StoredPhone[] };
+type Disk = { on: boolean; port: number; serve?: ServeEntry; lan: boolean; lanPort: number; phones: StoredPhone[] };
 
 const hashOf = (key: string): string => createHash("sha256").update(key).digest("hex");
 const isPort = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v < 65536;
@@ -40,6 +40,8 @@ export class PhonesStore {
       on: read.on === true,
       port: isPort(read.port) ? read.port : 0,
       ...(isPort(read.serve?.httpsPort) && typeof read.serve.target === "string" ? { serve: { httpsPort: read.serve.httpsPort, target: read.serve.target } } : {}),
+      lan: read.lan === true,
+      lanPort: isPort(read.lanPort) ? read.lanPort : 0,
       phones: phones.filter((p) => typeof p?.id === "string" && typeof p.name === "string" && /^[0-9a-f]{64}$/.test(p.keyHash) && Number.isFinite(p.pairedAt) && Number.isFinite(p.lastUsedAt)),
     };
   }
@@ -71,6 +73,22 @@ export class PhonesStore {
   }
   setServe(serve: ServeEntry | undefined): void {
     this.save({ serve });
+  }
+
+  /** The operator's switch for phones on the local network. Off until they turn it on. */
+  get lan(): boolean {
+    return this.disk.lan;
+  }
+  setLan(lan: boolean): void {
+    if (lan !== this.disk.lan) this.save({ lan });
+  }
+
+  /** The port the last run listened on for them, which each paired phone remembers; 0 for none yet. */
+  get lanPort(): number {
+    return this.disk.lanPort;
+  }
+  setLanPort(lanPort: number): void {
+    if (lanPort !== this.disk.lanPort) this.save({ lanPort });
   }
 
   private lastUsed(phone: StoredPhone): number {

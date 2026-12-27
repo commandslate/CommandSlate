@@ -12,6 +12,17 @@ Read your threads, reply, stop a turn, answer questions and allow or deny a tool
 
 This computer has to be awake with CommandSlate open. A phone does not start the engine.
 
+## On your local network, with no Tailscale
+
+A second switch, **On your local network**, lets the CommandSlate phone app reach this computer over your own Wi-Fi or wired network. It is off until you turn it on, and it works beside Tailscale or without it.
+
+1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
+2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same five asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
+
+Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
+
 ## What a phone may do
 
 | A phone may | A phone may not |
@@ -51,4 +62,4 @@ The tests use a stand-in for Tailscale and a phone-sized desktop browser. These 
 
 ## Tests
 
-`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, and which Serve entry is made and removed. `client/src/renderer/lib/qr.test.ts` covers the QR code.
+`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, and which Serve entry is made and removed. For the local network: which addresses may be bound, the certificate and its pin, and the same checks over a real TLS connection (skipped on a computer with no private address). `client/src/renderer/lib/qr.test.ts` covers the QR code.

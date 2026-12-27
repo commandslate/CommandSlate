@@ -139,6 +139,12 @@ See `docs/phone.md`.
   phones in `<data>/phone/phones.json`, as hashes of their keys.
 - `tailscale.ts`: the `tailscale` command, only ever to read its status and to
   add or take away this app's own Serve entry. Never `funnel`, `up` or `reset`.
+- `lan.ts`: the second way in, for the phone app with no Tailscale (its own
+  switch, off by default). This computer's self-signed certificate, whose
+  SHA-256 the pairing link carries as the pin, and its one private address.
+  `server.ts`'s `listenLan` is the only listener in this app off loopback: it
+  binds that address alone (`assertPrivate`), over TLS, and serves no page.
+  Never bind the wildcard, and never renew the certificate: phones hold its pin.
 
 ## browserDriver/
 

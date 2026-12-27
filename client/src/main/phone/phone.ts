@@ -6,13 +6,18 @@
 // that brings the tailnet's HTTPS to that server (`tailscale.ts`). The app
 // opens no port and touches no other entry. Everything here is told to
 // Settings as one `PhoneStatus`.
+//
+// A second switch, also off until turned on, lets the phone app in with no
+// Tailscale: one TLS listener on this computer's private address (`lan.ts`).
+// That one does open a port, on that address alone.
 import type { Reply } from "../../engine/wire.ts";
-import { PAIR_FRAGMENT, type PhoneAction, type PhoneState, type PhoneStatus } from "../../shared/phone.ts";
+import { PAIR_FRAGMENT, PIN_PARAM, type PhoneAction, type PhoneLanState, type PhoneState, type PhoneStatus } from "../../shared/phone.ts";
 import { LOOPBACK } from "../gateway/security.ts";
 import { PhoneFeed } from "./feed.ts";
+import { lanAddress, lanIdentity, type LanIdentity } from "./lan.ts";
 import { PAIRING_MS, PhonePairing } from "./pairing.ts";
 import { PhonesStore } from "./phonesStore.ts";
-import { startPhoneServer, type PhoneServer } from "./server.ts";
+import { startPhoneServer, type LanListener, type PhoneServer } from "./server.ts";
 import { Tailscale, TailscaleTrouble, unserveNow } from "./tailscale.ts";
 
 /** How often it looks at Tailscale again while on: signed out, renamed, HTTPS turned on, the entry removed. */
@@ -28,6 +33,8 @@ export type PhoneOptions = {
   changed: (status: PhoneStatus) => void;
   log: (line: string) => void;
   tailscale?: Pick<Tailscale, "look" | "serve" | "unserve">;
+  /** This computer's private address, null when it has none, and its certificate. */
+  lan?: { address: () => Promise<string | null>; identity: () => LanIdentity };
 };
 
 export type Phone = {
@@ -42,6 +49,7 @@ export type Phone = {
 
 export function createPhone(options: PhoneOptions): Phone {
   const tailscale = options.tailscale ?? new Tailscale();
+  const lanNet = options.lan ?? { address: lanAddress, identity: () => lanIdentity(options.dataDir) };
   const store = new PhonesStore(options.dataDir);
   const pairing = new PhonePairing();
   const feed = new PhoneFeed();
@@ -55,6 +63,11 @@ export function createPhone(options: PhoneOptions): Phone {
   /** What the server answers to; null while anything is in the way, when it answers nobody. */
   let address: string | null = null;
   let told = "";
+  let lanState: PhoneLanState = "off";
+  let lanDetail: string | undefined;
+  let lanListener: LanListener | null = null;
+  let identity: LanIdentity | null = null;
+  const lanAt = () => (lanListener ? `${lanListener.host}:${lanListener.port}` : null);
 
   const status = (): PhoneStatus => {
     const at = pairing.view();
@@ -64,7 +77,17 @@ export function createPhone(options: PhoneOptions): Phone {
       ...trouble,
       ...(machine ? { machine } : {}),
       ...(address ? { address: `https://${address}/` } : {}),
-      ...(at ? { pairing: { expiresAt: at.expiresAt, ...(at.code && address ? { link: `https://${address}/#${PAIR_FRAGMENT}${at.code}` } : {}), ...(at.request ? { request: at.request } : {}) } } : {}),
+      ...(at
+        ? {
+            pairing: {
+              expiresAt: at.expiresAt,
+              ...(at.code && address ? { link: `https://${address}/#${PAIR_FRAGMENT}${at.code}` } : {}),
+              ...(at.code && lanAt() && identity ? { lanLink: `https://${lanAt()}/#${PAIR_FRAGMENT}${at.code}${PIN_PARAM}${identity.pin}` } : {}),
+              ...(at.request ? { request: at.request } : {}),
+            },
+          }
+        : {}),
+      lan: { on: store.lan, state: lanState, ...(lanAt() ? { address: `https://${lanAt()}/` } : {}), ...(lanDetail ? { detail: lanDetail } : {}) },
       phones: store.list().map(({ id, name, pairedAt, lastUsedAt }) => ({ id, name, pairedAt, lastUsedAt, connected: server?.connected(id) ?? false })),
     };
   };
@@ -128,20 +151,72 @@ export function createPhone(options: PhoneOptions): Phone {
     }
   };
 
-  const down = async () => {
+  /** With both ways in off, nothing is left running. */
+  const rest = async () => {
+    if (store.on || store.lan) return;
     clearInterval(recheck);
     recheck = undefined;
+    unlink?.();
+    unlink = null;
+    // Last, so the Serve entry never points at a port something else could take.
+    await server?.close();
+    server = null;
+    lanListener = null;
+  };
+
+  const down = async () => {
     clearTimeout(expiry);
     pairing.close();
     address = null;
     state = "off";
     trouble = {};
-    unlink?.();
-    unlink = null;
     await unserve();
-    // Last, so the entry never points at a port something else could take.
-    await server?.close();
-    server = null;
+    await rest();
+  };
+
+  /** Brings the local network's listener up on this computer's private address, and moves it when that address changes. */
+  const lanUp = async () => {
+    try {
+      const host = await lanNet.address();
+      if (!host || host !== lanListener?.host) {
+        await lanListener?.close();
+        lanListener = null;
+      }
+      if (!host) {
+        lanState = "noNetwork";
+        lanDetail = undefined;
+      } else {
+        if (!lanListener) {
+          const made = (identity ??= lanNet.identity());
+          const phones = await listening();
+          // The last run's port, which every paired phone remembers; else any free one.
+          lanListener = await phones.listenLan(host, store.lanPort, made).catch((error: unknown) => {
+            if (store.lanPort === 0) throw error;
+            return phones.listenLan(host, 0, made);
+          });
+          store.setLanPort(lanListener.port);
+        }
+        unlink ??= options.link(feed);
+        lanState = "ready";
+        lanDetail = undefined;
+      }
+    } catch (error) {
+      lanListener = null;
+      lanState = "failed";
+      lanDetail = error instanceof Error ? error.message : String(error);
+      options.log("[phone] local network failed");
+    }
+    for (const id of store.dropIdle()) server?.cut(id);
+  };
+
+  const lanDown = async () => {
+    clearTimeout(expiry);
+    pairing.close();
+    await lanListener?.close();
+    lanListener = null;
+    lanState = "off";
+    lanDetail = undefined;
+    await rest();
   };
 
   // One at a time: each reads what Tailscale serves and then changes it.
@@ -151,11 +226,27 @@ export function createPhone(options: PhoneOptions): Phone {
     last = mine.catch(() => undefined);
     return mine;
   };
+  const rechecking = () => {
+    recheck ??= setInterval(
+      () =>
+        void inTurn(async () => {
+          if (store.on) await up();
+          if (store.lan) await lanUp();
+        }).catch(() => undefined),
+      RECHECK_MS,
+    );
+  };
   const bringUp = () => {
     state = state === "ready" ? state : "starting";
     changed();
-    recheck ??= setInterval(() => void inTurn(async () => void (store.on && (await up()))).catch(() => undefined), RECHECK_MS);
+    rechecking();
     return inTurn(up);
+  };
+  const bringLanUp = () => {
+    lanState = lanState === "ready" ? lanState : "starting";
+    changed();
+    rechecking();
+    return inTurn(lanUp);
   };
 
   const act = async (action: PhoneAction): Promise<void> => {
@@ -181,8 +272,14 @@ export function createPhone(options: PhoneOptions): Phone {
       case "turnOff":
         store.setOn(false);
         return inTurn(down);
+      case "lanOn":
+        store.setLan(true);
+        return bringLanUp();
+      case "lanOff":
+        store.setLan(false);
+        return inTurn(lanDown);
       case "openPairing":
-        if (state !== "ready") return;
+        if (state !== "ready" && lanState !== "ready") return;
         pairing.start();
         clearTimeout(expiry);
         expiry = setTimeout(changed, PAIRING_MS + 100);
@@ -210,6 +307,7 @@ export function createPhone(options: PhoneOptions): Phone {
       if (store.on) void bringUp().catch(() => undefined);
       // Left by a run that could not take it away.
       else if (store.serve) void inTurn(unserve).catch(() => undefined);
+      if (store.lan) void bringLanUp().catch(() => undefined);
     },
     heard: (reply) => feed.heard(reply),
     quit() {

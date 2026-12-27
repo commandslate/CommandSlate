@@ -28,6 +28,8 @@ export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", a
 
 /** The pairing link's fragment, which never leaves the phone's browser. */
 export const PAIR_FRAGMENT = "pair=";
+/** After the code in a local network link: the SHA-256 of this computer's certificate, which the phone app holds it to. */
+export const PIN_PARAM = "&pin=";
 
 /** One thread in the phone's list. */
 export type PhoneThread = {
@@ -88,11 +90,32 @@ export type PhoneState =
   | "funnel"
   | "failed";
 
+/** Where phone access on the local network has got to. */
+export type PhoneLanState =
+  | "off"
+  | "starting"
+  | "ready"
+  /** This computer is on no private network: none, or one with a public address. */
+  | "noNetwork"
+  | "failed";
+
+export type PhoneLan = {
+  /** The operator's switch. */
+  on: boolean;
+  state: PhoneLanState;
+  /** Where the phone app reaches it. */
+  address?: string;
+  /** The words of a failure, from the system. */
+  detail?: string;
+};
+
 export type PairedPhone = { id: string; name: string; pairedAt: number; lastUsedAt: number; connected: boolean };
 
 export type PhonePairingView = {
   /** The link the QR code holds; gone once a phone has used it. */
   link?: string;
+  /** The same code for the phone app on the local network, with the certificate's pin. */
+  lanLink?: string;
   expiresAt: number;
   /** The phone asking, with the digits it shows. */
   request?: { id: string; digits: string; device: string; user?: string };
@@ -111,6 +134,8 @@ export type PhoneStatus = {
   /** Where phones open it. */
   address?: string;
   pairing?: PhonePairingView;
+  /** Phone access with no Tailscale, for the phone app on this computer's own network. */
+  lan: PhoneLan;
   phones: PairedPhone[];
 };
 
@@ -121,6 +146,8 @@ export type PhoneAction =
   | { do: "look" }
   | { do: "turnOn" }
   | { do: "turnOff" }
+  | { do: "lanOn" }
+  | { do: "lanOff" }
   | { do: "openPairing" }
   | { do: "closePairing" }
   | { do: "answerPairing"; id: string; approve: boolean }
