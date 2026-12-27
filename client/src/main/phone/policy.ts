@@ -174,6 +174,12 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     fields: ["thread"],
     act: ({ thread }) => (id(thread) ? { verb: "changes", thread } : null),
   },
+  // The one ask that lets work leave a thread, and only as a yes or no to the card the engine itself
+  // put up: a phone names no branch, repo, remote or command, and cannot start a push or a merge.
+  confirm: {
+    fields: ["confirm", "approve"],
+    act: ({ confirm, approve }) => (id(confirm) && typeof approve === "boolean" ? { verb: "confirm", confirm, approve } : null),
+  },
   // A read of a file the agent itself showed, named by the message it came on: never by a path.
   shown: {
     fields: ["thread", "message"],
@@ -222,7 +228,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

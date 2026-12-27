@@ -9,6 +9,8 @@ import { createHash } from "node:crypto";
 
 import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, WorkflowRun, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
+import type { PhoneConfirm } from "../../shared/phone.ts";
+import type { OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { readShown, shownKind } from "./shown.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
@@ -28,7 +30,20 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" }>;
+
+const MAX_CONFIRM_LINES = 40;
+const MAX_CONFIRM_LINE = 400;
+
+/**
+ * A confirm card as a phone holds it. Its id carries a digest of the card's
+ * words, so a yes is only for what was on the phone's screen.
+ */
+export function confirmForPhone(c: OperatorConfirmReply): PhoneConfirm {
+  const detail = c.detail.slice(0, MAX_CONFIRM_LINES).map((line) => line.slice(0, MAX_CONFIRM_LINE));
+  const digest = createHash("sha256").update(JSON.stringify([c.kind, c.by, c.title, c.detail])).digest("hex").slice(0, 32);
+  return { id: `${digest}:${c.requestId}`, kind: c.kind, by: c.by.slice(0, MAX_CONFIRM_LINE), title: c.title.slice(0, MAX_CONFIRM_LINE), detail };
+}
 
 /**
  * A waiting approval's id as a phone holds it: with a digest of what it would
@@ -208,6 +223,8 @@ const here = (t: ThreadRecord) => (!t.environmentId || t.environmentId === "loca
 const MAX_SHOWN_KEPT = 2000;
 
 export class PhoneFeed {
+  /** The card that waits on a yes, with the engine's own id for it. */
+  private confirming: { card: PhoneConfirm; requestId: string } | null = null;
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
   private readonly shownAt = new Map<string, { title: string; path: string }>();
   /** [workspacesDir]: `<data>/workspaces`, the only place a shown file is read from; without it none is. */
@@ -241,10 +258,14 @@ export class PhoneFeed {
   connected(engine: FeedEngine | null): void {
     this.engine = engine;
     this.reading = null;
+    this.confirming = null;
     this.tell({ event: "engine", data: { ready: engine !== null } });
+    this.tell({ event: "confirm", data: null });
     if (!engine) return;
     // An older engine says no, and the poll still finds what waits.
     void engine.ask({ type: "watchAgentNews" }).catch(() => undefined);
+    // Shown the confirm cards as a window is, and sent one that already waits.
+    void engine.ask({ type: "watchThreads", answersConfirms: true }).catch(() => undefined);
     if (this.listeners.size > 0) void this.readAll().catch(() => undefined);
     for (const thread of this.watched()) void this.watch(thread);
   }
@@ -253,6 +274,14 @@ export class PhoneFeed {
   heard(reply: Reply): void {
     if (reply.type === "threadsChanged" || reply.type === "agentNews") this.settle(reply.workspaceDir);
     else if (reply.type === "workspacesChanged") this.settle("");
+    else if (reply.type === "operatorConfirm") {
+      this.confirming = { card: confirmForPhone(reply), requestId: reply.requestId };
+      this.tell({ event: "confirm", data: this.confirming.card });
+    } else if (reply.type === "operatorConfirmClosed") {
+      if (this.confirming?.requestId !== reply.requestId) return;
+      this.confirming = null;
+      this.tell({ event: "confirm", data: null });
+    }
     else if (reply.type === "threadChatChanged") {
       const dir = this.find(reply.threadId)?.workspaceDir;
       if (dir) this.settle(dir);
@@ -277,6 +306,7 @@ export class PhoneFeed {
       listener.tell({ event: "projects", data: this.projects() });
       listener.tell({ event: "threads", data: this.threads() });
     }
+    if (this.confirming) listener.tell({ event: "confirm", data: this.confirming.card });
     void this.readAll().then(
       () => {
         if (!this.listeners.has(listener)) return;
@@ -310,6 +340,14 @@ export class PhoneFeed {
     // A picture is the server's to keep; nothing of it is the engine's.
     if (act.verb === "photo") throw new Refused("not an ask of the computer's engine");
     const engine = this.ready();
+    if (act.verb === "confirm") {
+      // Only the card that waits now, word for word as this phone was shown it.
+      const waiting = this.confirming;
+      if (!waiting || waiting.card.id !== act.confirm) throw new Refused("that is no longer waiting");
+      const reply = await engine.ask({ type: "answerOperatorConfirm", requestId: waiting.requestId, approve: act.approve });
+      if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
+      return {};
+    }
     if (act.verb === "start") return { thread: await this.start(engine, act, files) };
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);

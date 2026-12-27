@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -47,6 +47,8 @@ export type PhoneAct =
   | { verb: "changes"; thread: string }
   /** The file an agent showed at [message], which this phone was sent. */
   | { verb: "shown"; thread: string; message: string }
+  /** A yes or no to the push, merge, pull request, land or release card this phone was shown. */
+  | { verb: "confirm"; confirm: string; approve: boolean }
   /** What [turn] changed in [repo], to read. */
   | { verb: "diff"; thread: string; turn: string; repo: string };
 
@@ -128,6 +130,9 @@ export type PhoneProject = {
 /** A chat read or update as a phone gets it: the engine's own, cut to what the page draws. */
 export type PhoneChat = (ThreadChatUpdateReply | ThreadChatReply) & { messages: ChatMessage[] };
 
+/** A card that waits on the operator's yes before an agent's work leaves the thread. */
+export type PhoneConfirm = { id: string; kind: "land" | "request" | "push" | "merge" | "release"; by: string; title: string; detail: string[] };
+
 /** What the live stream sends, by its event name. */
 export type PhoneNews =
   /** The engine is there, or restarting. */
@@ -136,6 +141,8 @@ export type PhoneNews =
   | { event: "projects"; data: PhoneProject[] }
   | { event: "agents"; data: PhoneAgent[] }
   | { event: "chat"; data: PhoneChat }
+  /** The push, merge, pull request, land or release that waits on a yes; null once none does. */
+  | { event: "confirm"; data: PhoneConfirm | null }
   /** The thread asked for is not one this phone can open. */
   | { event: "gone"; data: { thread: string } }
   /** This phone was removed on the computer. */
