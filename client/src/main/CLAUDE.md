@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the nineteen asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the twenty-one asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -131,11 +131,15 @@ See `docs/phone.md`.
   and streams events from a POST. It answers nobody while the address is unknown.
 - `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
   and refuses one with any other field. Add nothing here that reaches a
-  terminal, a file, a setting, git, an agent's access or "always allow". The
-  one way work leaves a thread from a phone is `confirm`: a yes or no to the
+  terminal, a file, a setting, an agent's access or "always allow". Work
+  leaves a thread from a phone two ways. `confirm` is a yes or no to the
   push, merge, pull request, land or release card the engine itself put up,
-  matched to the card's words. A phone never starts one or names a branch. A
-  phone picks a model or reasoning level only from those the agent lists.
+  matched to the card's words. `gitDo` is one of `PHONE_GIT_OPS` (commit
+  everything, fetch, a fast-forward pull, push) in a checkout the engine
+  lists for that thread, named by the repo's digest: a phone never names a
+  path, a branch, a remote or a file, and nothing it asks forces, discards or
+  skips a hook. A phone picks a model or reasoning level only from those the
+  agent lists.
 - `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
   which never starts an engine). A phone names a project by a digest of its
   folder (`projectId`), never by a path, and a thread it starts is a plain

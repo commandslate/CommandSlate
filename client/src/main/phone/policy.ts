@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import type { PhoneAct, PhoneVerb } from "../../shared/phone.ts";
+import { PHONE_GIT_OPS, type PhoneAct, type PhoneGitOp, type PhoneVerb } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -180,6 +180,21 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     fields: ["confirm", "approve"],
     act: ({ confirm, approve }) => (id(confirm) && typeof approve === "boolean" ? { verb: "confirm", confirm, approve } : null),
   },
+  // Git in a thread's own checkouts, named by the repo's digest: never a path, a branch, a remote or a file.
+  git: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "git", thread } : null),
+  },
+  gitDo: {
+    fields: ["thread", "repo", "op", "message"],
+    act: ({ thread, repo, op, message }) => {
+      if (!id(thread) || !id(repo) || typeof op !== "string" || !(PHONE_GIT_OPS as readonly string[]).includes(op)) return null;
+      const words = typeof message === "string" ? message.trim() : "";
+      // A commit has its message, and nothing else takes one.
+      if ((op === "commit") !== words.length > 0 || words.length > 2000 || (message !== undefined && typeof message !== "string")) return null;
+      return { verb: "gitDo", thread, repo, op: op as PhoneGitOp, ...(words ? { message: words } : {}) };
+    },
+  },
   // A web app a thread's own run serves, named by that run: never an address or a port.
   runs: {
     fields: ["thread"],
@@ -237,7 +252,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

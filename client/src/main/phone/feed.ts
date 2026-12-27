@@ -11,10 +11,10 @@ import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdat
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
 import type { OperatorConfirmReply } from "../../engine/wire.ts";
-import type { PhoneAct, PhoneAgent, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
+import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
-import type { RunRow } from "../../engine/wire.ts";
+import type { Checkout, RunRow } from "../../engine/wire.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
 
 /** A thread list is reread this long after the last news of it, so a burst is one read. */
@@ -32,7 +32,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -69,6 +69,23 @@ function hueOf(name: string): number {
   let hash = 0;
   for (const char of basename(name.replace(/\\/g, "/")).toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return hash % 360;
+}
+
+/** A checkout as a phone sees it: counts and the branch's name, and no path. */
+export function gitForPhone(c: Checkout): PhoneGitRepo {
+  return {
+    id: repoId(c.folder),
+    name: (c.name || basename(c.folder.replace(/\\/g, "/"))).slice(0, 120),
+    ...(c.branch ? { branch: c.branch.slice(0, 200) } : {}),
+    upstream: c.upstream === true,
+    ahead: c.ahead ?? 0,
+    behind: c.behind ?? 0,
+    changed: c.changed ?? 0,
+    added: c.added ?? 0,
+    removed: c.deleted ?? 0,
+    conflicts: c.conflictFiles?.length ?? 0,
+    ...(c.error ? { error: c.error.slice(0, 300) } : {}),
+  };
 }
 
 /** A repo as a phone names it: a digest of its folder, as a project's is. */
@@ -413,6 +430,8 @@ export class PhoneFeed {
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
+    if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map(gitForPhone) };
+    if (act.verb === "gitDo") return { gitDone: await this.gitDo(engine, act, thread) };
     if (act.verb === "shown") {
       const at = this.shownAt.get(`${act.thread}:${act.message}`);
       const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
@@ -500,6 +519,31 @@ export class PhoneFeed {
       if (!found || found.workspaceDir !== thread.workspaceDir || found.id === thread.id) throw new Refused("no such thread to refer to");
       return { threadId: found.id, title: found.title };
     });
+  }
+
+  /** Where [thread]'s agent works in each of its repos, as the engine reads it now. */
+  private async checkouts(engine: FeedEngine, thread: Listed): Promise<Checkout[]> {
+    const reply = await engine.ask({ type: "threadGit", workspaceDir: thread.workspaceDir, threadId: thread.id });
+    if (reply.type !== "threadGit") throw new Refused("its repos could not be read");
+    return reply.checkouts;
+  }
+
+  /**
+   * One git step in the checkout a phone named, found among [thread]'s own as
+   * the engine lists them now. A commit takes everything changed; the engine
+   * forces nothing and skips no hook.
+   */
+  private async gitDo(engine: FeedEngine, act: Extract<PhoneAct, { verb: "gitDo" }>, thread: Listed): Promise<{ ok: boolean; message: string }> {
+    const checkout = (await this.checkouts(engine, thread)).find((one) => repoId(one.folder) === act.repo);
+    if (!checkout || checkout.error) throw new Refused("no such repo on that thread");
+    const write = async (op: string, message?: string) => {
+      const reply = await engine.ask({ type: "gitWrite", dir: checkout.path, op, ...(message ? { message } : {}) });
+      if (reply.type === "gitWritten") return { ok: reply.ok, message: reply.message.slice(0, 2000) };
+      return { ok: false, message: reply.type === "error" && reply.message ? reply.message.slice(0, 2000) : "git said no" };
+    };
+    if (act.op !== "commit") return write(act.op);
+    const staged = await write("stageAll");
+    return staged.ok ? write("commit", act.message) : staged;
   }
 
   /** [thread]'s own runs that are up and printed an address on this computer. */

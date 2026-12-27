@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -47,6 +47,10 @@ export type PhoneAct =
   | { verb: "changes"; thread: string }
   /** The file an agent showed at [message], which this phone was sent. */
   | { verb: "shown"; thread: string; message: string }
+  /** Where each of [thread]'s repos stands in git. */
+  | { verb: "git"; thread: string }
+  /** One git step in one of them, as `git` named it: a commit of everything changed, or a fetch, pull or push. */
+  | { verb: "gitDo"; thread: string; repo: string; op: PhoneGitOp; message?: string }
   /** The web apps [thread]'s runs serve on this computer now. */
   | { verb: "runs"; thread: string }
   /** A link for this phone to open one of them, as `runs` named it. */
@@ -96,7 +100,13 @@ export type PhoneShown = { title: string; kind: PhoneShownKind; mime: string; da
 /** A run of a thread that serves a web app: named by a digest, shown by its title and local port. */
 export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean };
 
-export type PhoneDone = { runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+/** The git steps a phone may ask for. None names a branch, a remote or a file, and none forces or discards. */
+export const PHONE_GIT_OPS = ["commit", "fetch", "pull", "push"] as const;
+export type PhoneGitOp = (typeof PHONE_GIT_OPS)[number];
+/** One repo of a thread, where its agent works in it. */
+export type PhoneGitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
+
+export type PhoneDone = { git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
