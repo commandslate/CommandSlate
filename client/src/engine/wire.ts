@@ -234,6 +234,7 @@ export const CAPABILITIES = [
   "ship1",
   "nbr1",
   "prw1",
+  "agst1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -2520,6 +2521,11 @@ export type ChatSubAgent = {
   tokens?: number;
   todos?: ChatTodo[];
   editedFiles?: string[];
+  /**
+   * agst1. At work in a live Claude Code chat, so stopSubAgent can stop it
+   * alone. Absent when it cannot.
+   */
+  canStop?: boolean;
   /**
    * Its own chat, in the shape of the thread's.
    */
@@ -4877,6 +4883,27 @@ export type StopWorkflowRequest = {
    * The run's id: the Workflow call's.
    */
   runId: string;
+};
+
+/**
+ * Stop one of a thread's sub-agents (agst1; its canStop) and leave the chat's
+ * turn and its other agents running: Claude Code's stop_task control request
+ * for the agent's task, on the live chat's stdin. Its status follows from what
+ * Claude Code reports. Refused as chatUnavailable when it is not working in a
+ * running Claude Code chat. Replies ok.
+ */
+export type StopSubAgentRequest = {
+  type: "stopSubAgent";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId: string;
+  /**
+   * The ChatSubAgent's id.
+   */
+  agentId: string;
 };
 
 /**
@@ -9145,6 +9172,7 @@ export type Request =
   | ClearThreadChatRequest
   | StopThreadRequest
   | StopWorkflowRequest
+  | StopSubAgentRequest
   | ResumeAtUsageResetRequest
   | SignInMcpServerRequest
   | StopBackgroundWorkRequest

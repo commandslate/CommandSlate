@@ -853,6 +853,11 @@
       "value": "prw1",
       "x-rust": "CAP_PULL_REQUEST_WATCH",
       "description": "watchThreadRequests: the engine watches a thread's PRs/MRs while a window hosts its space, and wakes its agent when a check fails, someone the repo trusts comments or reviews, a conflict with the target branch starts, or a request merges or closes. The record carries it as prWatch."
+    },
+    {
+      "value": "agst1",
+      "x-rust": "CAP_STOP_SUB_AGENT",
+      "description": "stopSubAgent, and readThreadChat's subAgents carrying canStop: one sub-agent stopped alone."
     }
   ],
   "x-error-codes": [
@@ -2332,6 +2337,7 @@
         "tokens": { "type": "integer", "description": "The tokens it has used so far, input, cache and output, when its own transcript is at hand: a slash command Claude Code runs in a fork (/code-review), whose id is `forked-task-<task>`. Its own model calls only: what an agent it started in turn used is not counted in." },
         "todos": { "type": "array", "items": { "$ref": "#/$defs/ChatTodo" } },
         "editedFiles": { "type": "array", "items": { "type": "string" } },
+        "canStop": { "type": "boolean", "description": "agst1. At work in a live Claude Code chat, so stopSubAgent can stop it alone. Absent when it cannot." },
         "feed": { "type": "array", "items": { "$ref": "#/$defs/ChatMessage" }, "description": "Its own chat, in the shape of the thread's." }
       },
       "required": ["id", "status", "outputAvailable", "toolCalls", "feed"]
@@ -3699,6 +3705,16 @@
         "runId": { "type": "string", "description": "The run's id: the Workflow call's." }
       },
       "required": ["workspaceDir", "runId"]
+    },
+    {
+      "type": "stopSubAgent",
+      "description": "Stop one of a thread's sub-agents (agst1; its canStop) and leave the chat's turn and its other agents running: Claude Code's stop_task control request for the agent's task, on the live chat's stdin. Its status follows from what Claude Code reports. Refused as chatUnavailable when it is not working in a running Claude Code chat. Replies ok.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "agentId": { "type": "string", "description": "The ChatSubAgent's id." }
+      },
+      "required": ["workspaceDir", "threadId", "agentId"]
     },
     {
       "type": "resumeAtUsageReset",

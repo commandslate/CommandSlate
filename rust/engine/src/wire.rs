@@ -935,8 +935,12 @@ pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 /// request merges or closes. The record carries it as prWatch.
 pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
 
+/// stopSubAgent, and readThreadChat's subAgents carrying canStop: one sub-agent
+/// stopped alone.
+pub const CAP_STOP_SUB_AGENT: &str = "agst1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 150] = [
+pub const CAPABILITIES: [&str; 151] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1087,6 +1091,7 @@ pub const CAPABILITIES: [&str; 150] = [
     CAP_THREAD_SHIP,
     CAP_NAME_THREAD_BRANCH,
     CAP_PULL_REQUEST_WATCH,
+    CAP_STOP_SUB_AGENT,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -1545,6 +1550,13 @@ pub mod request {
     /// stdin, and the run reads as stopped at once. Refused as chatUnavailable
     /// when the run is not working in a running Claude Code chat. Replies ok.
     pub const STOP_WORKFLOW: &str = "stopWorkflow";
+
+    /// Stop one of a thread's sub-agents (agst1; its canStop) and leave the
+    /// chat's turn and its other agents running: Claude Code's stop_task
+    /// control request for the agent's task, on the live chat's stdin. Its
+    /// status follows from what Claude Code reports. Refused as chatUnavailable
+    /// when it is not working in a running Claude Code chat. Replies ok.
+    pub const STOP_SUB_AGENT: &str = "stopSubAgent";
 
     /// The usage-limit card's wait (ulim1): the turn the limit stopped goes
     /// again, conversation intact, when the account resets, at once with now,

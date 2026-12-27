@@ -1878,6 +1878,7 @@ impl Engine {
             | "prewarmChat"
             | "stopThread"
             | "stopWorkflow"
+            | "stopSubAgent"
             | "resumeAtUsageReset"
             | "signInMcpServer"
             | "stopBackgroundWork"
@@ -2314,6 +2315,7 @@ impl Engine {
             "prewarmChat" => self.prewarm_chat(cid, m, rid).await,
             "stopThread" => self.stop_thread(cid, m, rid).await,
             "stopWorkflow" => self.stop_workflow(cid, m, rid).await,
+            "stopSubAgent" => self.stop_sub_agent(cid, m, rid).await,
             "resumeAtUsageReset" | "signInMcpServer" => self.chat_notices_request(cid, kind, m, rid).await,
             "stopBackgroundWork" | "backgroundWorkOutput" => self.chat_work_request(cid, kind, m, rid).await,
             "readChatImage" => self.read_chat_image(cid, m, rid).await,
@@ -6172,6 +6174,40 @@ impl Engine {
         let line = crate::workflow_runs::stop_task_line(SEQ.fetch_add(1, Ordering::SeqCst), &task);
         self.input(&mut st, &sid, line.as_bytes());
         crate::workflow_runs::mark_stopped(&target.transcript(), &run);
+        self.reply(&st, cid, ok(&rid));
+    }
+
+    /// Stop on one sub-agent: `stop_task` for its task, written to the chat's
+    /// stdin. The CLI's own report of its end is what shows it stopped.
+    async fn stop_sub_agent(self: &Arc<Self>, cid: u64, m: &Map<String, Value>, rid: Option<Value>) {
+        static SEQ: AtomicU64 = AtomicU64::new(1);
+        let agent = m.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
+        let target = match self.chat_target(m).await {
+            Ok(target) => target,
+            Err((code, e)) => {
+                let st = self.state.locked();
+                self.reply(&st, cid, coded_error(&rid, code, &e));
+                return;
+            }
+        };
+        let (eng, t) = (self.clone(), target.clone());
+        let task = tokio::task::spawn_blocking(move || {
+            let cache = eng.chat_cache_of(&t).ok()?;
+            let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
+            cache.fold().sub_agent_task(&agent)
+        })
+        .await
+        .ok()
+        .flatten();
+        let sid = self.live_chat(&target);
+        let mut st = self.state.locked();
+        let (Some(sid), Some(task)) = (sid.filter(|_| target.takes_stdin_turns()), task) else {
+            let why = "the agent is not working in a running Claude Code chat";
+            self.reply(&st, cid, coded_error(&rid, ERROR_CHAT_UNAVAILABLE, why));
+            return;
+        };
+        let line = crate::workflow_runs::stop_task_line(SEQ.fetch_add(1, Ordering::SeqCst), &task);
+        self.input(&mut st, &sid, line.as_bytes());
         self.reply(&st, cid, ok(&rid));
     }
 

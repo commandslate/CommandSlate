@@ -106,6 +106,13 @@ struct Agent {
     steps: HashMap<String, String>,
 }
 
+impl Agent {
+    /// Its CLI's task while that works: one whose run ended has nothing to stop.
+    fn task(&self) -> Option<&str> {
+        self.run_id.as_deref().filter(|_| self.wire_working && self.status == Status::Running)
+    }
+}
+
 /// A forked command's agent as its transcript's reader needs it
 /// (`forked_agents`).
 pub struct Forked {
@@ -633,12 +640,20 @@ impl SubAgents {
         }
     }
 
+    /// The Claude Code task agent [id] works as, what `stop_task` names it by.
+    pub fn running_task(&self, id: &str) -> Option<String> {
+        if self.provider != "claude" {
+            return None;
+        }
+        self.agents.get(id)?.task().map(str::to_string)
+    }
+
     /// [SubAgents::finish_read] on a copy of the agents alone, leaving these
     /// to go on: the calls kept to match results (each with its input) are
     /// not what a read needs, and a watch reads on every poll.
     pub fn read(&self, live: bool, now: i64) -> Vec<Value> {
         let copy = SubAgents {
-            provider: String::new(),
+            provider: self.provider.clone(),
             roots: Vec::new(),
             full: self.full,
             agents: self.agents.clone(),
@@ -661,13 +676,15 @@ impl SubAgents {
             self.settle_running(Status::Aborted, true, now);
         }
         let full = self.full;
+        let stops = live && self.provider == "claude";
         self.agents
             .into_iter()
             .map(|(id, mut agent)| {
+                let can_stop = stops && agent.task().is_some();
                 if !agent.status.is_running() {
                     close_feed(&mut agent, now, full);
                 }
-                to_json(&id, agent)
+                to_json(&id, agent, can_stop)
             })
             .collect()
     }
@@ -688,7 +705,7 @@ fn close_feed(agent: &mut Agent, at: i64, full: bool) {
     fold_projected(&mut agent.messages, &mut agent.extras, &mut agent.steps, out, at, full, true);
 }
 
-fn to_json(id: &str, agent: Agent) -> Value {
+fn to_json(id: &str, agent: Agent, can_stop: bool) -> Value {
     let mut m = Map::new();
     let mut put = |k: &str, v: Value| {
         if !v.is_null() {
@@ -712,6 +729,9 @@ fn to_json(id: &str, agent: Agent) -> Value {
     put("outputAvailable", json!(agent.output_available));
     put("lastActivity", json!(agent.last_activity));
     put("toolCalls", json!(agent.tool_calls));
+    if can_stop {
+        put("canStop", json!(true));
+    }
     if !agent.todos.is_empty() {
         let todos: Vec<Value> = agent
             .todos
