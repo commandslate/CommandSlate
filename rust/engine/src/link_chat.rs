@@ -475,12 +475,17 @@ impl Projector {
             }
             ChatEvent::BackendError { notice: true, .. } => {}
             ChatEvent::BackendError { message, is_fatal, .. } => {
+                // What the agent wrote before it failed goes ahead of the failure.
+                if *is_fatal {
+                    self.flush_streaming(out);
+                }
                 self.emit(out, id, Kind::Error, &tidy_cli_error_title(message), at, "", "");
                 if *is_fatal {
                     self.working = false;
                 }
             }
             ChatEvent::AuthRequiredError { message, .. } => {
+                self.flush_streaming(out);
                 self.emit(out, id, Kind::Error, message, at, "", "");
                 self.working = false;
             }
