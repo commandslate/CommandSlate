@@ -266,11 +266,12 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   mateStop: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateStop", mate } : null) },
   // Words alone: a teammate's own rails (read-only, no push) are the engine's and stay as they are.
   mateSay: {
-    fields: ["mate", "text", "photos"],
-    act: ({ mate, text, photos }) => {
+    fields: ["mate", "text", "photos", "refs"],
+    act: ({ mate, text, photos, refs }) => {
+      if (refs !== undefined && (!Array.isArray(refs) || refs.length === 0 || refs.length > MAX_REFS || !refs.every(id) || new Set(refs).size !== refs.length)) return null;
       const said = id(mate) && typeof text === "string" && text.length <= MAX_REPLY ? text.trim() : "";
       if (photos !== undefined && (!Array.isArray(photos) || photos.length === 0 || photos.length > MAX_PHOTOS || !photos.every(photoId) || new Set(photos).size !== photos.length)) return null;
-      return said === "" ? null : { verb: "mateSay", mate: mate as string, text: said, ...(photos ? { photos: [...(photos as string[])] } : {}) };
+      return said === "" ? null : { verb: "mateSay", mate: mate as string, text: said, ...(photos ? { photos: [...(photos as string[])] } : {}), ...(refs ? { refs: [...(refs as string[])] } : {}) };
     },
   },
   mateTune: {

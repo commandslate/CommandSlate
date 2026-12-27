@@ -617,7 +617,13 @@ export class PhoneFeed {
       if (!mate) throw new Refused("no such teammate");
       const at = { workspaceDir: mate.workspaceDir, teammateId: mate.id };
       if (act.verb === "mateSay") {
-        const said = await engine.ask({ type: "teammateTurn", ...at, text: act.text, ...(files.length > 0 ? { attachments: files } : {}) });
+        // Only threads this feed lists in the teammate's own project, under the titles the computer has.
+        const threadRefs = (act.refs ?? []).map((ref) => {
+          const found = this.find(ref);
+          if (!found || found.workspaceDir !== mate.workspaceDir) throw new Refused("no such thread to refer to");
+          return { threadId: found.id, title: found.title };
+        });
+        const said = await engine.ask({ type: "teammateTurn", ...at, text: act.text, ...(files.length > 0 ? { attachments: files } : {}), ...(threadRefs.length > 0 ? { threadRefs } : {}) });
         if (said.type === "error") throw new Refused(said.message || "the teammate did not take it");
       }
       if (act.verb === "mateStop") {
@@ -669,8 +675,11 @@ export class PhoneFeed {
       }
       const read = await engine.ask({ type: "readTeammateChat", ...at });
       if (read.type !== "teammateChat") throw new Refused("the teammate's chat could not be read");
+      // Its skills only when the chat is opened: a poll asks for the messages alone.
+      const skills = act.verb === "mate" ? await engine.ask({ type: "teammateSkills", ...at }).catch(() => null) : null;
       return {
         mate: {
+          ...(skills?.type === "threadSkills" ? { commands: ["deep-dive", "brainstorm", ...skills.skills.map((one) => one.name).filter((name) => /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(name))].slice(0, 80) } : {}),
           working: read.working || read.waking === true,
           messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf).map(wordsAlone),
           ...(read.approvals?.length ? { approvals: read.approvals.map((a) => ({ requestId: approvalToken(a), tool: a.tool, input: a.input, reason: a.reason, canRemember: false })) } : {}),

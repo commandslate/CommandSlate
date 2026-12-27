@@ -78,7 +78,7 @@ export type PhoneAct =
   /** One teammate's chat with the operator. */
   | { verb: "mate"; mate: string }
   /** Words to a teammate, as the operator's turn in its chat. */
-  | { verb: "mateSay"; mate: string; text: string; photos?: string[] }
+  | { verb: "mateSay"; mate: string; text: string; photos?: string[]; /** Threads of its project the words refer to. */ refs?: string[] }
   /** Sets what [mate]'s chat runs on: an installed agent, and a model and level that agent lists. */
   | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
   /** Empties [mate]'s chat with the operator. */
@@ -265,6 +265,8 @@ export type PhoneMateChat = {
   /** It is writing a proposal up. */
   drafting?: string;
   workflowRuns?: unknown[];
+  /** The slash commands its chat takes: the built-in two, then its skills by name. */
+  commands?: string[];
   /** The thread a yes just started. */
   started?: string;
 };
