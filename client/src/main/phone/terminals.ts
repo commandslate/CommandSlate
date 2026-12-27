@@ -1,3 +1,5 @@
+import type { PhoneTermKey } from "../../shared/phone.ts";
+
 // A terminal's output as a phone reads it: plain lines. The engine sends a
 // PTY's raw bytes; a phone has no terminal emulator, so colours and cursor
 // moves are dropped, and a line a program redraws in place (a progress bar)
@@ -53,5 +55,14 @@ export class Screen {
   }
 }
 
-/** The keys a phone sends by name, as a terminal reads them. */
-export const KEYS: Record<string, string> = { enter: "\r", tab: "\t", esc: "\x1b", up: "\x1b[A", down: "\x1b[B", left: "\x1b[D", right: "\x1b[C", "ctrl-c": "\x03", "ctrl-d": "\x04", "ctrl-z": "\x1a", "ctrl-l": "\x0c" };
+const KEYS: Record<string, string> = { enter: "\r", tab: "\t", "shift-tab": "\x1b[Z", esc: "\x1b", up: "\x1b[A", down: "\x1b[B", left: "\x1b[D", right: "\x1b[C", home: "\x1b[H", end: "\x1b[F", pgup: "\x1b[5~", pgdn: "\x1b[6~", backspace: "\x7f", delete: "\x1b[3~" };
+
+/** A key a phone sends by name, as a terminal reads it; Ctrl with a letter is that letter's control code. */
+export const keyBytes = (key: PhoneTermKey): string => KEYS[key] ?? String.fromCharCode(key.charCodeAt(key.length - 1) - 96);
+
+/** The shell a terminal opens with on this computer, as the window's own terminals do. */
+export const localShell = (): string => (process.platform === "win32" ? (process.env.COMSPEC ?? "cmd.exe") : `${process.env.SHELL ?? "/bin/sh"} -l`);
+
+/** A terminal asking where its cursor is, which a shell on Windows waits on before it starts. */
+export const CURSOR_ASK = "\x1b[6n";
+export const CURSOR_ANSWER = "\x1b[1;1R";

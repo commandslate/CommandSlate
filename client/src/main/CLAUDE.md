@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the thirty-one asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the thirty-six asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -130,13 +130,21 @@ See `docs/phone.md`.
   tailnet address, refuses Funnel, checks Origin, JSON and the phone's cookie,
   and streams events from a POST. It answers nobody while the address is unknown.
 - `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
-  and refuses one with any other field. Add nothing here that reaches a
-  setting, an agent's access or "always allow". A phone reads and types into
+  and refuses one with any other field. Add nothing here that reaches
+  "always allow", or a setting outside `PHONE_PREFS` (`shared/phone.ts`):
+  how the thread list looks, and for the space of a thread it names, whether
+  its agents ask before tools, what waits while the operator is away, whether
+  they may ask questions, the diff's base and the agent new threads start on.
+  A phone names a setting by that list's name and a value from it, never a
+  settings key; no path, prompt, connection, secret or the phone access
+  itself is ever one. A phone reads and types into
   a terminal only when it is one the engine lists for that thread now: a
   deck shell opened for it or one of its runs (`terms`, `term`,
-  `termType`), named by a digest. It opens no terminal and names no
-  command, folder or shell to start; what it types is the operator's own
-  typing, and can do anything that shell can. A side question (`sideAsk`)
+  `termType`), named by a digest, and ends only such a one (`termEnd`).
+  `termOpen` opens one more deck shell for the thread and takes the thread
+  alone: the shell is this computer's and it starts in the thread's first
+  checkout, so a phone names no command, folder or shell to start. What it
+  types is the operator's own typing, and can do anything that shell can. A side question (`sideAsk`)
   is words alone. Pull requests are read, never reviewed or answered. A phone reads a
   folder and reads or saves a text file only inside a checkout the engine
   lists for that thread (`files`, `file`, `fileSave`): the repo by its

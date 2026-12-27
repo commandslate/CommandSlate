@@ -9,7 +9,7 @@ import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" ? null : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -64,6 +64,11 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     sideAsk: { thread: "t", text: "why?" },
     terms: { thread: "t" },
     term: { thread: "t", term: "x" },
+    termOpen: { thread: "t" },
+    retitle: { thread: "t" },
+    prefs: {},
+    prefSet: { pref: "rowFill", value: "card" },
+    termEnd: { thread: "t", term: "x" },
     termType: { thread: "t", term: "x", text: "ls" },
     files: { thread: "t", repo: "r" },
     file: { thread: "t", repo: "r", path: "src/a.ts" },
@@ -138,4 +143,30 @@ test("no engine request, bridge channel or object member is a verb", () => {
   assert.ok(types.length > 200, `${types.length} engine types read`);
   for (const verb of [...types, ...Object.keys(CHANNEL), ...Object.values(CHANNEL), "toString", "hasOwnProperty", "__proto__", "constructor"])
     assert.equal(phoneAct({ verb, thread: "t", requestId: "r", allow: true }), null, verb);
+});
+
+test("a phone changes only a listed setting, to one of its own values", () => {
+  assert.deepEqual(phoneAct({ verb: "prefSet", pref: "rowFill", value: "card" }), { verb: "prefSet", pref: "rowFill", value: "card" });
+  assert.deepEqual(phoneAct({ verb: "prefSet", pref: "access", value: "ask", thread: "t-1" }), { verb: "prefSet", pref: "access", value: "ask", thread: "t-1" });
+  assert.deepEqual(phoneAct({ verb: "prefSet", pref: "questions", value: false, thread: "t-1" }), { verb: "prefSet", pref: "questions", value: false, thread: "t-1" });
+  assert.deepEqual(phoneAct({ verb: "prefSet", pref: "agent", value: null, thread: "t-1" }), { verb: "prefSet", pref: "agent", value: null, thread: "t-1" });
+  // A settings key, the engine's own or the workspace's, is never a name a phone can use.
+  for (const pref of ["worktreesRoot", "workspacesRoot", "custom_system_prompt", "thread_namer_prompt", "wire_workspace_mcp_servers", "director_approval_mode", "unattended_tool_policy", "threadRowFill", "keyBindings", "loadClaudeAiConnectors", "__proto__", "constructor", "toString"])
+    assert.equal(phoneAct({ verb: "prefSet", pref, value: "auto", thread: "t-1" }), null, pref);
+  for (const body of [
+    { pref: "rowFill", value: "glass" },
+    { pref: "rowFill", value: null },
+    { pref: "rowFill", value: "card", thread: "t-1" },
+    { pref: "rowDensity", value: 2 },
+    { pref: "access", value: "full" },
+    { pref: "access", value: "auto", thread: "t-1" },
+    { pref: "access", value: true, thread: "t-1" },
+    { pref: "away", value: "always", thread: "t-1" },
+    { pref: "questions", value: "yes", thread: "t-1" },
+    { pref: "agent", value: { id: "claude" }, thread: "t-1" },
+    { pref: "access", value: "ask", thread: "t-1", workspaceDir: "/x" },
+    { pref: "access", value: "ask", thread: "t-1", values: { worktreesRoot: "/x" } },
+  ])
+    assert.equal(phoneAct({ verb: "prefSet", ...body }), null, JSON.stringify(body));
+  assert.equal(phoneAct({ verb: "prefs", values: {} }), null);
 });

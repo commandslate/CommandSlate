@@ -144,7 +144,7 @@ impl Engine {
         // Only a roster with a server down is worth reading the workspace's servers for.
         let down = roster.servers.iter().any(|s| s.name != crate::chat_mcp::SERVER_NAME && !notices::is_connected(s));
         if down {
-            let rows = notices::mcp_auth(&roster.servers, &managed(data_root, target), &target.provider);
+            let rows = notices::mcp_auth(&roster.servers, &managed(data_root, target));
             out.extend(notices::mcp_notice(&rows, |name| sign_in_of(&key, name), at));
         }
         if !out.is_empty() {

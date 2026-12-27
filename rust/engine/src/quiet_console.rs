@@ -6,6 +6,9 @@
 // screen for each. With a console of its own that has no window, the engine's
 // children share it and none is opened.
 //
+// The same detached start makes the engine ignore Ctrl-C, which its children
+// inherit; `take` turns that back off before any is started.
+//
 // Only Windows 11 24H2 and later can make one (`AllocConsoleWithOptions`),
 // so it is looked up by name: an older Windows is left as it was.
 
@@ -34,9 +37,13 @@ pub fn take() {
         fn GetConsoleCP() -> u32;
         fn GetModuleHandleW(name: *const u16) -> *mut c_void;
         fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
+        fn SetConsoleCtrlHandler(handler: *const c_void, add: i32) -> i32;
     }
 
     unsafe {
+        // A detached start leaves Ctrl-C ignored, and every child inherits that: a terminal
+        // could then never interrupt what runs in it. Heeding it here gives the children it back.
+        let _ = SetConsoleCtrlHandler(std::ptr::null(), 0);
         // Started from a terminal, it has that one, and its children share it already.
         if GetConsoleCP() != 0 || !GetConsoleWindow().is_null() {
             return;

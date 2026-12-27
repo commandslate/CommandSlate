@@ -183,10 +183,11 @@ impl AuthRow {
     }
 }
 
-/// The roster's servers
-/// not working that the notice can act on, sign-in rows first; empty when
-/// there is nothing to say. [managed] are the ids CommandSlate wires.
-pub fn mcp_auth(servers: &[McpServerReport], managed: &HashSet<String>, provider: &str) -> Vec<AuthRow> {
+/// The roster's servers not working that CommandSlate wires ([managed]),
+/// sign-in rows first; empty when there is nothing to say. A server the CLI
+/// loads by itself (the operator's own plugins and config) is never listed:
+/// the operator did not turn it on here, so its sign-in is not this chat's to ask for.
+pub fn mcp_auth(servers: &[McpServerReport], managed: &HashSet<String>) -> Vec<AuthRow> {
     let mut needs_auth = Vec::new();
     let mut failed = Vec::new();
     for server in servers {
@@ -203,13 +204,11 @@ pub fn mcp_auth(servers: &[McpServerReport], managed: &HashSet<String>, provider
         if status == "pending" {
             continue;
         }
-        let auth = status.contains("auth");
-        let ours = managed.contains(name);
-        let actionable = ours || (auth && cli_can_sign_in(provider, name));
-        if !actionable {
+        if !managed.contains(name) {
             continue;
         }
-        let row = AuthRow { name: name.to_string(), needs_auth: auth, managed: ours || cli_can_sign_in(provider, name) };
+        let auth = status.contains("auth");
+        let row = AuthRow { name: name.to_string(), needs_auth: auth, managed: true };
         if auth {
             needs_auth.push(row);
         } else {

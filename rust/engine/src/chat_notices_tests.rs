@@ -138,22 +138,20 @@ fn mcp_auth_drops_what_the_notice_cannot_act_on() {
         server("ours-broken", Some("failed")),
         server("sentry", Some("needs-auth")),
     ];
-    let rows = mcp_auth(&servers, &ids(&["cloudflare", "ours-broken"]), "claude");
-    assert_eq!(
-        rows,
-        vec![
-            AuthRow { name: "sentry".into(), needs_auth: true, managed: true },
-            AuthRow { name: "ours-broken".into(), needs_auth: false, managed: true },
-        ]
-    );
+    // "sentry" is the operator's own, loaded by the CLI: not turned on here, so not asked about.
+    let rows = mcp_auth(&servers, &ids(&["cloudflare", "ours-broken", "ours-signed-out"]));
+    assert_eq!(rows, vec![AuthRow { name: "ours-broken".into(), needs_auth: false, managed: true }]);
+    assert!(!rows[0].can_sign_in());
+    let rows =
+        mcp_auth(&[server("ours-signed-out", Some("needs-auth")), server("plugin:sentry:sentry", Some("needs-auth"))], &ids(&["ours-signed-out"]));
+    assert_eq!(rows, vec![AuthRow { name: "ours-signed-out".into(), needs_auth: true, managed: true }]);
     assert!(rows[0].can_sign_in());
-    assert!(!rows[1].can_sign_in());
 }
 
 #[test]
-fn grok_lists_only_managed_servers_and_cannot_sign_them_in_itself() {
+fn only_managed_servers_are_listed_on_any_agent() {
     let servers = [server("sentry", Some("needs-auth")), server("ours", Some("needs-auth"))];
-    let rows = mcp_auth(&servers, &ids(&["ours"]), "grok");
+    let rows = mcp_auth(&servers, &ids(&["ours"]));
     assert_eq!(rows, vec![AuthRow { name: "ours".into(), needs_auth: true, managed: true }]);
 }
 

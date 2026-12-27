@@ -13,6 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { Composer, type SendExtras } from "../chat/_components/Composer.tsx";
 import { parseTurn } from "../chat/_lib/attachments.ts";
+import { useFollowBoxLine } from "../chat/_lib/boxLine.ts";
 import type { Recall } from "../chat/_lib/recall.ts";
 import { catalog } from "../chat/_lib/slash.ts";
 import { l10n } from "../l10n.ts";
@@ -93,6 +94,9 @@ export function SideChats() {
     showSideChat(sideChatId);
   };
 
+  // Its box ends on the line the thread's does, though only the thread's has a strip under it.
+  const box = useFollowBoxLine();
+
   // A new question shows at once; an answer being written keeps the foot in view only while it is there already.
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -139,7 +143,7 @@ export function SideChats() {
         </div>
       )}
       {/* Its draft is the side chat's, so words typed for one are not asked in another. */}
-      <div className={styles.box}>
+      <div className={styles.box} ref={box}>
         <Composer
           chatKey={chatKey}
           placeholder={shown ? l10n.side.followUp : l10n.side.ask}

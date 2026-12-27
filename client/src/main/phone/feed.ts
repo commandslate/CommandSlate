@@ -15,8 +15,8 @@ import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneD
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import type { PhoneRequests } from "../../shared/phone.ts";
-import { KEYS, Screen } from "./terminals.ts";
+import { PHONE_PREFS, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -77,6 +77,8 @@ function hueOf(name: string): number {
 }
 
 const MAX_SIDE_TEXT = 20_000;
+/** The most shells one thread has open before a phone is told no. */
+const MAX_SHELLS = 8;
 /** How long a terminal stays attached after a phone last read it. */
 const SCREEN_KEPT_MS = 3 * 60_000;
 
@@ -328,6 +330,8 @@ const MAX_SHOWN_KEPT = 2000;
 export class PhoneFeed {
   private rows: PhoneRows = rowsForPhone({});
   private readonly screens = new Map<string, { screen: Screen; readAt: number }>();
+  /** The shells a phone opened, which no window may be drawing. */
+  private readonly opened = new Set<string>();
   /** The card that waits on a yes, with the engine's own id for it. */
   private confirming: { card: PhoneConfirm; requestId: string } | null = null;
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
@@ -457,6 +461,7 @@ export class PhoneFeed {
       return {};
     }
     if (act.verb === "start") return { thread: await this.start(engine, act, files) };
+    if (act.verb === "prefs" || act.verb === "prefSet") return { prefs: await this.prefs(engine, act) };
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
@@ -477,7 +482,44 @@ export class PhoneFeed {
       if (reply.type !== "sideChats") throw new Refused("the side chats could not be read");
       return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: one.error.slice(0, 400) } : {}) })) })) };
     }
-    if (act.verb === "terms") return { terms: (await this.terminals(engine, thread)).map(({ session, run, title }) => ({ id: runId(session.sessionId), title: title.slice(0, 120), running: session.running, run })) };
+    if (act.verb === "terms") return { terms: await this.termsOf(engine, thread) };
+    if (act.verb === "retitle") {
+      // Its brief is its first words, as the window reads it.
+      const read = await engine.ask({ type: "readThreadChat", workspaceDir: thread.workspaceDir, threadId: thread.id, limit: 200 });
+      const first = read.type === "threadChat" ? read.messages.find((m) => m.kind === "user")?.text : undefined;
+      const brief = [first, thread.title].find((text) => text?.trim())?.trim();
+      if (!brief) throw new Refused("this thread has nothing to be named from yet");
+      const named = await engine.ask({ type: "nameThread", brief: brief.slice(0, 8000), workspaceDir: thread.workspaceDir });
+      const title = named.type === "threadName" ? named.title?.trim() : "";
+      if (!title) throw new Refused("no new title came back");
+      const done = await engine.ask({ type: "renameThread", workspaceDir: thread.workspaceDir, threadId: thread.id, title: title.slice(0, 200) });
+      if (done.type === "error") throw new Refused(done.message || "the thread could not be renamed");
+      return {};
+    }
+    if (act.verb === "termOpen") {
+      const open = await this.terminals(engine, thread);
+      if (open.filter((one) => !one.run).length >= MAX_SHELLS) throw new Refused("this thread has enough terminals open");
+      const shell = `deck-term-${thread.id}-`;
+      const n = Math.max(0, ...open.filter((one) => !one.run).map(({ session }) => Number(session.key.paneId.slice(shell.length)))) + 1;
+      const [checkout] = await this.checkouts(engine, thread).catch(() => []);
+      const made = await engine.ask({ type: "spawn", key: { boardDir: thread.workspaceDir, paneId: `${shell}${n}` }, commandLine: localShell(), workingDirectory: checkout?.path ?? thread.workspaceDir, label: `Terminal ${n}`, thread: thread.id, cols: 80, rows: 24 });
+      if (made.type !== "spawned") throw new Refused(made.type === "error" && made.message ? made.message : "a terminal could not be opened");
+      // No window draws it yet, so the feed answers what its shell asks a terminal.
+      this.opened.add(made.sessionId);
+      const session = (await this.terminals(engine, thread)).find((one) => one.session.sessionId === made.sessionId)?.session;
+      if (session) await this.screenOf(engine, session).catch(() => undefined);
+      return { opened: runId(made.sessionId), terms: await this.termsOf(engine, thread) };
+    }
+    if (act.verb === "termEnd") {
+      const found = (await this.terminals(engine, thread)).find(({ session }) => runId(session.sessionId) === act.term);
+      if (!found) throw new Refused("no such terminal on that thread");
+      const ended = await engine.ask(found.run ? { type: "runStop", sessionId: found.session.sessionId } : { type: "kill", sessionId: found.session.sessionId });
+      if (ended.type === "error") throw new Refused(ended.message || "that terminal could not be ended");
+      this.screens.delete(found.session.sessionId);
+      this.opened.delete(found.session.sessionId);
+      await new Promise((done) => setTimeout(done, 200));
+      return { terms: await this.termsOf(engine, thread) };
+    }
     if (act.verb === "term" || act.verb === "termType") {
       const found = (await this.terminals(engine, thread)).find(({ session }) => runId(session.sessionId) === act.term);
       if (!found) throw new Refused("no such terminal on that thread");
@@ -485,7 +527,7 @@ export class PhoneFeed {
       if (act.verb === "termType") {
         if (!engine.input) throw new Refused("this computer's terminals cannot be typed into from a phone");
         if (!session.running) throw new Refused("that terminal has ended");
-        engine.input(session.sessionId, (act.text ?? "") + (act.key ? KEYS[act.key]! : ""));
+        engine.input(session.sessionId, (act.text ?? "") + (act.key ? keyBytes(act.key) : ""));
         // What it prints back is read a moment later.
         await new Promise((done) => setTimeout(done, 150));
       }
@@ -609,6 +651,61 @@ export class PhoneFeed {
       });
   }
 
+  /**
+   * The settings a phone may change (`PHONE_PREFS`), set and read back. The
+   * app's are the thread list's look; a space's are named by a thread in it.
+   */
+  private async prefs(engine: FeedEngine, act: Extract<PhoneAct, { verb: "prefs" | "prefSet" }>): Promise<{ space?: PhoneSpacePrefs }> {
+    if (act.thread && !this.find(act.thread)) await this.readAll();
+    const thread = act.thread ? this.find(act.thread) : undefined;
+    if (act.thread && !thread) throw new Refused("no such thread");
+    if (act.verb === "prefSet") {
+      const refuse = (reply: Reply) => {
+        if (reply.type === "error") throw new Refused(reply.message || "that setting could not be changed");
+      };
+      if (act.pref === "rowFill") refuse(await engine.ask({ type: "setSettings", values: { threadRowFill: act.value } }));
+      else if (act.pref === "rowDensity") {
+        // The row's own lines are the window's to lay out: only how close they sit is changed.
+        const now = await engine.ask({ type: "settings" });
+        const rows = now.type === "settings" && now.values.threadRows && typeof now.values.threadRows === "object" ? (now.values.threadRows as Record<string, unknown>) : {};
+        refuse(await engine.ask({ type: "setSettings", values: { threadRows: { ...rows, density: act.value } } }));
+      } else {
+        if (!thread) throw new Refused("that setting belongs to a space");
+        if (act.pref === "agent" && act.value !== null && !this.installed.some((agent) => agent.id === act.value)) throw new Refused("no such agent on this computer");
+        const values =
+          act.pref === "access" ? { director_approval_mode: act.value === null ? null : act.value === "ask" ? "prompt" : "auto" }
+          : act.pref === "away" ? { unattended_tool_policy: act.value === null ? null : act.value === "allow" ? "allow" : "pause" }
+          : act.pref === "questions" ? { allow_operator_questions: act.value }
+          : act.pref === "diffBase" ? { diff_base: act.value }
+          : { default_agent: act.value, default_model: null, default_effort: null };
+        refuse(await engine.ask({ type: "setWorkspaceSettings", workspaceDir: thread.workspaceDir, values }));
+      }
+      if (PHONE_PREFS[act.pref].of === "app") await this.readRows(engine);
+    }
+    if (!thread) return {};
+    const read = await engine.ask({ type: "workspaceSettings", workspaceDir: thread.workspaceDir });
+    if (read.type !== "workspaceSettings") throw new Refused("the space's settings could not be read");
+    const v = read.values as Record<string, unknown>;
+    return { space: { access: v.director_approval_mode === "prompt" ? "ask" : "full", away: v.unattended_tool_policy === "allow" ? "allow" : "wait", questions: v.allow_operator_questions !== false, diffBase: v.diff_base === "local" ? "local" : "remote", agent: typeof v.default_agent === "string" && this.installed.some((agent) => agent.id === v.default_agent) ? v.default_agent : null } };
+  }
+
+  /** How the thread list is drawn, read again and told when it changed. */
+  private async readRows(engine: FeedEngine): Promise<void> {
+    // An engine that cannot say reads as no change: rows keep the layout they had.
+    const settings = await Promise.resolve()
+      .then(() => engine.ask({ type: "settings" }))
+      .catch(() => null);
+    if (settings?.type !== "settings" || !settings.values || typeof settings.values !== "object") return;
+    const rows = rowsForPhone(settings.values);
+    if (JSON.stringify(rows) === JSON.stringify(this.rows)) return;
+    this.rows = rows;
+    this.tell({ event: "rows", data: rows });
+  }
+
+  private async termsOf(engine: FeedEngine, thread: Listed): Promise<PhoneTerm[]> {
+    return (await this.terminals(engine, thread)).filter(({ session, run }) => session.running || run).map(({ session, run, title }) => ({ id: runId(session.sessionId), title: title.slice(0, 120), running: session.running, run }));
+  }
+
   /** What [session] shows, attaching to it the first time it is read; a terminal nobody read for a while is let go. */
   private async screenOf(engine: FeedEngine, session: SessionInfo): Promise<string> {
     const now = Date.now();
@@ -636,6 +733,7 @@ export class PhoneFeed {
   /** A terminal's output from the engine; kept only for one a phone is reading. */
   output(sessionId: string, bytes: Buffer): void {
     this.screens.get(sessionId)?.screen.write(bytes);
+    if (this.opened.has(sessionId) && bytes.includes(CURSOR_ASK)) this.engine?.input?.(sessionId, CURSOR_ANSWER);
   }
 
   /** Where [thread]'s agent works in each of its repos, as the engine reads it now. */
@@ -823,17 +921,7 @@ export class PhoneFeed {
     if (providers?.type === "providers") this.installed = providers.providers
         .filter((p) => p.installed)
         .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
-    // An engine that cannot say reads as no change: rows keep the layout they had.
-    const settings = await Promise.resolve()
-      .then(() => engine.ask({ type: "settings" }))
-      .catch(() => null);
-    if (settings?.type === "settings" && settings.values && typeof settings.values === "object") {
-      const rows = rowsForPhone(settings.values);
-      if (JSON.stringify(rows) !== JSON.stringify(this.rows)) {
-        this.rows = rows;
-        this.tell({ event: "rows", data: rows });
-      }
-    }
+    await this.readRows(engine);
     this.known.clear();
     for (const space of shown) this.known.set(space.workspaceDir, space);
     for (const dir of [...this.spaces.keys()]) if (!this.known.has(dir)) this.spaces.delete(dir);

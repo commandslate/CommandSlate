@@ -18,7 +18,7 @@ A second switch, **On your local network**, lets the CommandSlate phone app reac
 
 1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
 2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
-3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same thirty-one asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same thirty-six asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
 4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
 
 Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
@@ -40,7 +40,8 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Read which turns changed files, and a turn's diff (the phone app) | |
 | See the pull or merge requests from a thread's branches (the phone app) | Review, comment on, merge or close one |
 | Read a thread's side chats and ask a side question (the phone app) | Bring a side chat into the thread, or remove one |
-| Read and type into a terminal the thread already has open: its deck shells and its runs (the phone app) | Open a terminal, start a run, or reach any other terminal on this computer |
+| Read, type into and end a thread's own terminals (its deck shells and its runs), and open one more shell for it where it works (the phone app) | Choose the shell, the folder or a command to start, start a run, or reach any other terminal on this computer |
+| Change how the thread list looks, and for a thread's space: whether agents ask before tools, what happens to approvals while you are away, whether agents may ask you questions, what the diff counts from, and the agent new threads start on (the phone app) | Any other setting: folders, prompts, connections, accounts, keys, or phone access itself |
 | See the pipelines on a thread's branches: each check and whether it passed (the phone app) | Rerun a check, or read its log |
 | Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
 | Say yes or no to a push, merge, pull request, land or release an agent asked for, on the card as shown (the phone app) | Start a merge, a pull request, a land or a release |
@@ -51,13 +52,14 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows thirty-one asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows thirty-six asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
 
 ## Before you turn it on
 
 - **The computer's name becomes public.** Tailscale gets an HTTPS certificate for the computer's tailnet name, and every certificate is listed in public logs for good. Nobody outside your tailnet can reach the computer with it. The app names it and asks first. To keep a name out of the logs, rename the computer in Tailscale before you turn this on.
+- **A paired phone can give a space's agents full access.** It can switch a space between asking before tools and full access, and have approvals allowed while you are away.
 - **A paired phone can type into a thread's open terminals.** Whatever that shell can do, the phone can do. Close a thread's terminals if you do not want that.
 - **A paired phone can tell agents what to do.** A reply in a full-access thread can have the agent run anything. Lock the phone with a passcode, and remove it here if you lose it.
 - **Cookies do not tell ports apart.** Another web server on the same tailnet name, on any port, is sent the phone's cookie when the phone opens it. Do not serve something you do not trust under this computer's name.

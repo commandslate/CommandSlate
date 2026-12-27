@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -57,7 +57,17 @@ export type PhoneAct =
   | { verb: "terms"; thread: string }
   /** What one of them shows now, as plain lines. */
   | { verb: "term"; thread: string; term: string }
-  /** Types into it: [text] as written, then [key], one of `PHONE_TERM_KEYS`. */
+  /** The settings a phone may change: the app's, and with [thread] those of that thread's space. */
+  | { verb: "prefs"; thread?: string }
+  /** Sets one of `PHONE_PREFS` to one of its own values; a space's needs [thread], and null puts it back to its default. */
+  | { verb: "prefSet"; pref: PhonePref; value: string | boolean | null; thread?: string }
+  /** Names [thread] again from its brief, as Regenerate title does in the window. */
+  | { verb: "retitle"; thread: string }
+  /** Opens one more shell for [thread]: this computer's shell, in the thread's first checkout. */
+  | { verb: "termOpen"; thread: string }
+  /** Ends one of [thread]'s terminals: a shell is closed, a run stopped. */
+  | { verb: "termEnd"; thread: string; term: string }
+  /** Types into it: [text] as written, then [key], one of `PHONE_TERM_KEYS` or Ctrl with a letter. */
   | { verb: "termType"; thread: string; term: string; text?: string; key?: PhoneTermKey }
   /** The pipelines on [thread]'s branches, as the host has them now. */
   | { verb: "checks"; thread: string }
@@ -126,8 +136,27 @@ export type PhoneGitOp = (typeof PHONE_GIT_OPS)[number];
 /** One repo of a thread, where its agent works in it. */
 export type PhoneGitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
 
-export const PHONE_TERM_KEYS = ["enter", "tab", "esc", "up", "down", "left", "right", "ctrl-c", "ctrl-d", "ctrl-z", "ctrl-l"] as const;
-export type PhoneTermKey = (typeof PHONE_TERM_KEYS)[number];
+/**
+ * Every setting a phone may change, with the values it may take. `app` ones
+ * are how the thread list looks; `space` ones are how the agents of one
+ * space work. Nothing else in Settings is a phone's: no path, prompt,
+ * connection, key or the phone access itself.
+ */
+export const PHONE_PREFS = {
+  rowFill: { of: "app", values: ["none", "soft", "card", "tone"] },
+  rowDensity: { of: "app", values: ["compact", "comfortable", "roomy"] },
+  access: { of: "space", values: ["full", "ask"] },
+  away: { of: "space", values: ["wait", "allow"] },
+  questions: { of: "space", values: "bool" },
+  diffBase: { of: "space", values: ["remote", "local"] },
+  agent: { of: "space", values: "agent" },
+} as const;
+export type PhonePref = keyof typeof PHONE_PREFS;
+export type PhoneSpacePrefs = { access: "full" | "ask"; away: "wait" | "allow"; questions: boolean; diffBase: "remote" | "local"; agent: string | null };
+export const PHONE_TERM_KEYS = ["enter", "tab", "shift-tab", "esc", "up", "down", "left", "right", "home", "end", "pgup", "pgdn", "backspace", "delete"] as const;
+/** A named key, or Ctrl with one letter (`ctrl-c`). */
+export type PhoneTermKey = (typeof PHONE_TERM_KEYS)[number] | `ctrl-${string}`;
+export const isPhoneTermKey = (v: unknown): v is PhoneTermKey => typeof v === "string" && ((PHONE_TERM_KEYS as readonly string[]).includes(v) || /^ctrl-[a-z]$/.test(v));
 export type PhoneTerm = { id: string; title: string; running: boolean; run: boolean };
 export type PhoneRequest = { number?: number; title: string; url?: string; state: "open" | "merged" | "closed"; draft: boolean; mergeRequest: boolean; author?: string; into?: string; review?: string; checks?: string };
 export type PhoneRequests = { name: string; branch?: string; note: string; requests: PhoneRequest[] };
@@ -140,7 +169,7 @@ export type PhoneEntry = { name: string; dir: boolean; size?: number };
 export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
 export type PhoneSaved = { ok: true; version: string } | { ok: false; why: string };
 
-export type PhoneDone = { prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type PhoneDone = { prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;

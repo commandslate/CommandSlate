@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { PHONE_GIT_OPS, PHONE_TERM_KEYS, type PhoneAct, type PhoneGitOp, type PhoneTermKey, type PhoneVerb } from "../../shared/phone.ts";
+import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -224,6 +224,34 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     fields: ["thread"],
     act: ({ thread }) => (id(thread) ? { verb: "terms", thread } : null),
   },
+  // One named setting and a plain value: which setting and which values is `PHONE_PREFS`'s to say.
+  prefs: {
+    fields: ["thread"],
+    act: ({ thread }) => (thread === undefined ? { verb: "prefs" } : id(thread) ? { verb: "prefs", thread } : null),
+  },
+  prefSet: {
+    fields: ["pref", "value", "thread"],
+    act: ({ pref, value, thread }) => {
+      if (typeof pref !== "string" || !Object.hasOwn(PHONE_PREFS, pref)) return null;
+      const rule = PHONE_PREFS[pref as PhonePref];
+      const fits = value === null ? rule.of === "space" : rule.values === "bool" ? typeof value === "boolean" : rule.values === "agent" ? id(value) : typeof value === "string" && (rule.values as readonly string[]).includes(value);
+      if (!fits || (rule.of === "space" ? !id(thread) : thread !== undefined)) return null;
+      return { verb: "prefSet", pref: pref as PhonePref, value: value as string | boolean | null, ...(thread ? { thread: thread as string } : {}) };
+    },
+  },
+  retitle: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "retitle", thread } : null),
+  },
+  // The shell and where it starts are this computer's to choose.
+  termOpen: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "termOpen", thread } : null),
+  },
+  termEnd: {
+    fields: ["thread", "term"],
+    act: ({ thread, term }) => (id(thread) && id(term) ? { verb: "termEnd", thread, term } : null),
+  },
   term: {
     fields: ["thread", "term"],
     act: ({ thread, term }) => (id(thread) && id(term) ? { verb: "term", thread, term } : null),
@@ -233,9 +261,9 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     act: ({ thread, term, text, key }) => {
       if (!id(thread) || !id(term)) return null;
       if (text !== undefined && (typeof text !== "string" || text.length === 0 || text.length > MAX_TERM_TEXT)) return null;
-      if (key !== undefined && (typeof key !== "string" || !(PHONE_TERM_KEYS as readonly string[]).includes(key))) return null;
+      if (key !== undefined && !isPhoneTermKey(key)) return null;
       if (text === undefined && key === undefined) return null;
-      return { verb: "termType", thread, term, ...(text !== undefined ? { text } : {}), ...(key !== undefined ? { key: key as PhoneTermKey } : {}) };
+      return { verb: "termType", thread, term, ...(text !== undefined ? { text } : {}), ...(key !== undefined ? { key } : {}) };
     },
   },
   checks: {
@@ -313,7 +341,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":
