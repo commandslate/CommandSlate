@@ -127,6 +127,26 @@ fn dirty(dir: &str) -> bool {
     !s.ok || !s.out().is_empty()
 }
 
+/// Where coordinator [lead] gathers each repo: its worktrees, and for a
+/// repo it works in where it is (one it made, with no worktree) that
+/// checkout on the branch it has out.
+fn lead_checkouts(lead: &Value) -> Vec<Worktree> {
+    let mut all = worktrees_of(lead);
+    for given in lead.get("folders").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        let dir = crate::worktrees::worktree_dir(lead, given);
+        let folder = crate::worktrees::normalize_folder(&dir);
+        if all.iter().any(|w| w.folder == folder) {
+            continue;
+        }
+        let head = git(&dir, &["symbolic-ref", "--short", "-q", "HEAD"], None);
+        let branch = head.out().trim().to_string();
+        if head.ok && !branch.is_empty() {
+            all.push(Worktree { folder, path: dir.clone(), dir, branch, base_branch: None });
+        }
+    }
+    all
+}
+
 fn base_commit(record: &Value, folder: &str) -> Option<String> {
     record.get("worktrees").and_then(Value::as_array)?.iter().find_map(|w| {
         let f = w.get("folder").and_then(Value::as_str)?;
@@ -219,7 +239,7 @@ pub fn merge_into_coordinator(workspace: &Path, id: &str) -> Option<Gathered> {
     let parent = sub.get("parentId").and_then(Value::as_str)?;
     let lead = of(parent)?;
     let title = sub.get("title").and_then(Value::as_str).unwrap_or(id);
-    let leads = worktrees_of(lead);
+    let leads = lead_checkouts(lead);
     let mut repos = Vec::new();
     for w in worktrees_of(sub) {
         let Some(l) = leads.iter().find(|l| l.folder == w.folder) else { continue };
@@ -255,6 +275,77 @@ pub fn merge_into_coordinator(workspace: &Path, id: &str) -> Option<Gathered> {
         })
     });
     Some(gathered)
+}
+
+/// A checkout a finished sub-thread leaves: the repo, the worktree's path and its branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Leftover {
+    pub repo: String,
+    pub path: String,
+    pub branch: String,
+}
+
+/// Whether [report] opens with done, said outright: what ends a sub-thread
+/// ([retirable]). A report that opens any other way keeps it.
+pub fn said_done(report: &str) -> bool {
+    let text = report.trim_start_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    text.chars().take_while(|c| c.is_alphanumeric()).collect::<String>() == "done"
+}
+
+/// The checkouts sub-thread [id] leaves when it can be closed for good
+/// (sublife1), or None while anything keeps it: it is no sub-thread, has
+/// sub-threads of its own, waits on the operator, did not report done, or
+/// has a checkout that is not the orchestrator's to gather, has changes not
+/// committed (untracked files too), or holds a commit the orchestrator's
+/// branch does not. Reads only.
+pub fn retirable(workspace: &Path, id: &str) -> Option<Vec<Leftover>> {
+    let records = threads::read_threads(workspace).ok()?;
+    let of = |want: &str| records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(want));
+    let sub = of(id)?;
+    let lead = of(sub.get("parentId").and_then(Value::as_str)?)?;
+    let has = |key: &str| sub.get(key).is_some_and(|v| !v.is_null() && v.as_str() != Some(""));
+    if has("archivedAt") || has("needsYou") || !threads::descendants(&records, id).is_empty() {
+        return None;
+    }
+    if !said_done(sub.get("lastReport").and_then(Value::as_str).unwrap_or_default()) {
+        return None;
+    }
+    let leads = lead_checkouts(lead);
+    let mut left = Vec::new();
+    for w in worktrees_of(sub) {
+        let l = leads.iter().find(|l| l.folder == w.folder)?;
+        // It works in the orchestrator's own checkout of this repo: nothing of its own to remove.
+        if l.branch == w.branch || l.path == w.path {
+            continue;
+        }
+        let status = git(&w.path, &["status", "--porcelain"], None);
+        if !status.ok || !status.out().is_empty() || in_progress(&w.path) {
+            return None;
+        }
+        if !git(&l.path, &["merge-base", "--is-ancestor", &w.branch, &l.branch], None).ok {
+            return None;
+        }
+        left.push(Leftover { repo: w.dir.clone(), path: w.path.clone(), branch: w.branch.clone() });
+    }
+    Some(left)
+}
+
+/// Removes what a closed sub-thread left: each checkout, then its branch,
+/// whose every commit is on the orchestrator's. What could not go, by path.
+pub fn clear_leftovers(left: &[Leftover]) -> Vec<String> {
+    let mut kept = Vec::new();
+    for l in left {
+        match crate::worktrees::delete_worktree_fast(&l.repo, &l.path) {
+            Ok(()) => {
+                let gone = git(&l.repo, &["branch", "-D", &l.branch], None);
+                if !gone.ok {
+                    kept.push(format!("branch {}: {}", l.branch, gone.stderr.trim()));
+                }
+            }
+            Err(why) => kept.push(format!("{}: {why}", l.path)),
+        }
+    }
+    kept
 }
 
 fn hand_off_note(conflicted: &[&RepoMerge]) -> String {
@@ -441,6 +532,47 @@ mod tests {
         std::fs::write(sub.join("b.txt"), "half done\n").unwrap();
         assert_eq!(merge_into_coordinator(&ws, "t-sub").unwrap().repos[0].outcome, Outcome::Pending);
         assert!(!lead.join("b.txt").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn report(ws: &Path, said: &str) {
+        threads::update_thread(ws, "t-sub", |r| {
+            threads::edited(r, |m| {
+                m.insert("lastReport".into(), said.into());
+            })
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn a_sub_thread_is_closed_only_once_it_said_done_with_all_its_work_on_the_coordinators_branch() {
+        let (root, repo, lead, sub, ws) = scratch("retire");
+        commit(&sub, "b.txt", "sub\n");
+        report(&ws, "Blocked: waiting on the schema");
+        merge_into_coordinator(&ws, "t-sub").unwrap();
+        assert!(retirable(&ws, "t-sub").is_none(), "not done");
+        assert!(retirable(&ws, "t-lead").is_none(), "no sub-thread");
+
+        report(&ws, "Done. Built and tested.");
+        // A commit the coordinator's branch does not have keeps it.
+        commit(&sub, "c.txt", "more\n");
+        assert!(retirable(&ws, "t-sub").is_none(), "unmerged commit");
+        merge_into_coordinator(&ws, "t-sub").unwrap();
+        // So does a file it has not committed, tracked or not.
+        std::fs::write(sub.join("notes.txt"), "draft\n").unwrap();
+        assert!(retirable(&ws, "t-sub").is_none(), "uncommitted file");
+        std::fs::remove_file(sub.join("notes.txt")).unwrap();
+
+        let left = retirable(&ws, "t-sub").expect("done and merged");
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].branch, "feature/sub");
+        assert_eq!(clear_leftovers(&left), Vec::<String>::new());
+        assert!(!git(&repo.to_string_lossy(), &["rev-parse", "--verify", "-q", "refs/heads/feature/sub"], None).ok, "its branch is gone");
+        let listed = git(&repo.to_string_lossy(), &["worktree", "list", "--porcelain"], None).out().to_string();
+        assert!(!listed.contains("feature/sub"), "{listed}");
+        // Its work stays on the coordinator's branch and checkout.
+        assert_eq!(std::fs::read_to_string(lead.join("c.txt")).unwrap().trim(), "more");
+        assert!(git(&repo.to_string_lossy(), &["rev-parse", "--verify", "-q", "refs/heads/feature/lead"], None).ok);
         let _ = std::fs::remove_dir_all(&root);
     }
 

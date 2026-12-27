@@ -6203,23 +6203,11 @@ const folderKey = (folder: string | undefined): string => (folder ?? "").replace
 /**
  * Why [thread] cannot move to another project, or null when it can: the
  * engine's rule (threads_home::why_not_movable), said before it is asked.
- * Checkouts belong to a project's repos, so only a thread with none moves.
- * A thread with no project (it says ownFiles) is the exception: the repos it
- * made in its own folder are its files, and it moves only once it has some
- * or has folders from elsewhere (customFolders), which go with it linked
- * where they are, its worktrees of them kept.
+ * Repos, checkouts and sub-threads hold nothing: they go with it. A turn
+ * under way only makes the move wait (moveThreadToProject).
  */
-export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): string | null {
+export function whyNotMovable(thread: ThreadRecord): string | null {
   if (thread.parentId) return l10n.projectless.notMovableSub;
-  const custom = new Set((thread.customFolders ?? []).map(folderKey));
-  if (thread.ownFiles === false && custom.size === 0) return l10n.projectless.notMovableEmpty;
-  const repos =
-    thread.ownFiles === undefined
-      ? (thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0
-      : (thread.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder)));
-  if (repos) return l10n.projectless.notMovableRepos;
-  // Its sub-threads go with it; one with a checkout holds it, as a checkout holds a thread.
-  if (threads.some((t) => t.parentId === thread.id && (t.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder))))) return l10n.projectless.notMovableSubs;
   if (thread.dir === ".") return l10n.projectless.notMovableOwn;
   if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
   return null;
@@ -6254,7 +6242,7 @@ export async function createProjectFromThread(threadId: string, from: string): P
   const threads = state.spaceThreads[from] ?? (state.workspaceDir === from ? state.threads : []);
   const record = threads.find((t) => t.id === threadId) ?? threadById(state.threads, threadId);
   const title = record?.title ?? "";
-  const why = record ? whyNotMovable(record, threads) : null;
+  const why = record ? whyNotMovable(record) : null;
   if (why) {
     notify("error", [l10n.projectless.notMoved(title, why)]);
     return;

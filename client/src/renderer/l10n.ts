@@ -2360,12 +2360,9 @@ export const l10n = {
     notMoved: (thread: string, why: string) => (thread ? `Could not move “${thread}”: ${why}` : `Could not move the thread: ${why}`),
     notStarted: (why: string) => `Could not start a thread: ${why}`,
     notOpened: (why: string) => `Could not open Threads: ${why}`,
-    notMovableRepos: "It has repos checked out, which belong to its project. Only a thread with no repos moves.",
     notMovableSub: "A sub-thread stays with its orchestrator.",
-    notMovableSubs: "One of its sub-threads has a repo checked out, which stays where it is. Close that sub-thread first.",
     notMovableTeammate: "A teammate's thread stays with its teammate.",
     notMovableOwn: "It is the workspace's own thread and stays with it.",
-    notMovableEmpty: "It has not made anything yet. A thread moves into a project once it has files or a repo.",
     /** After a move, where the thread's own files are. */
     filesMoved: (at: string) => `Its files are in ${at}, a git repo of the project.`,
     filesKept: (at: string) => `Its files stayed in ${at}.`,

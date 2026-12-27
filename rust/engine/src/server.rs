@@ -3909,11 +3909,24 @@ impl Engine {
     /// again; then its sessions end, and only then its files, which a live
     /// CLI can hold open.
     async fn delete_thread(self: &Arc<Self>, cid: u64, m: &Map<String, Value>, rid: Option<Value>) {
-        let root = PathBuf::from(&self.config.data_root);
         let field = |name: &str| m.get(name).and_then(Value::as_str).map(str::to_string);
         let dir = field("workspaceDir").unwrap_or_default();
         let thread_id = field("threadId").unwrap_or_default();
         let destroy = m.get("destroyHistory").and_then(Value::as_bool).unwrap_or(false);
+        let closed = self.close_thread_now(&dir, &thread_id, destroy).await;
+        let st = self.state.locked();
+        match closed {
+            Ok(()) => self.reply(&st, cid, ok(&rid)),
+            Err((code, e)) => self.reply(&st, cid, coded_error(&rid, code, &e)),
+        }
+    }
+
+    /// Closes thread [thread_id] of [dir] with its sub-threads, as
+    /// deleteThread does, for the operator's ask or the engine's own
+    /// (a finished sub-thread, sublife1).
+    pub(super) async fn close_thread_now(self: &Arc<Self>, dir: &str, thread_id: &str, destroy: bool) -> Result<(), (&'static str, String)> {
+        let root = PathBuf::from(&self.config.data_root);
+        let (dir, thread_id) = (dir.to_string(), thread_id.to_string());
         let (ws_dir, id) = (dir.clone(), thread_id.clone());
         let removed = tokio::task::spawn_blocking(move || {
             let ws = threads::known_workspace(&root, &ws_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
@@ -3940,11 +3953,7 @@ impl Engine {
                 self.end_thread_runs(&ws, &ids).await;
                 (removed, scratches)
             }
-            Err((code, e)) => {
-                let st = self.state.locked();
-                self.reply(&st, cid, coded_error(&rid, code, &e));
-                return;
-            }
+            Err(refused) => return Err(refused),
         };
         let fold = threads::case_insensitive();
         let sids: Vec<String> = {
@@ -3984,7 +3993,7 @@ impl Engine {
             }
         }
         self.announce_thread(&st, &dir, &thread_id);
-        self.reply(&st, cid, ok(&rid));
+        Ok(())
     }
 
     /// previewThreadRemoval (subrm1): what deleteThread would close with

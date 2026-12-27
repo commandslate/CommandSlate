@@ -53,6 +53,10 @@ impl Engine {
             }
         }
         if reported {
+            // Its report is in and its work gathered: a sub-thread that said done is closed.
+            if ending == Ending::Ended {
+                self.retire_sub_thread(given, workspace, id);
+            }
             return false;
         }
         let report = cm::auto_report(id, ending, gathered.as_ref());
@@ -60,6 +64,65 @@ impl Engine {
             log(format!("a report for sub-thread {id} did not reach {lead}: {why}"));
         }
         false
+    }
+
+    /// Closes sub-thread [id] for good once it is done (sublife1,
+    /// [cm::retirable]): its record and conversation, its checkouts and its
+    /// branches, whose work is on the orchestrator's. On a task of its own,
+    /// since closing ends the chat whose turn end asks for this.
+    pub(super) fn retire_sub_thread(self: &Arc<Self>, given: &str, workspace: &Path, id: &str) {
+        let (eng, given, ws, id) = (self.clone(), given.to_string(), workspace.to_path_buf(), id.to_string());
+        tokio::spawn(async move {
+            let (at, sub) = (ws.clone(), id.clone());
+            let Some(left) = tokio::task::spawn_blocking(move || cm::retirable(&at, &sub)).await.ok().flatten() else { return };
+            // A turn begun since (the orchestrator's answer, the operator's word) keeps it.
+            if threads::resolve_chat(&ws, &id).is_ok_and(|target| eng.on_a_turn(&ws, &target) || eng.send_waiting(&target).is_some()) {
+                return;
+            }
+            if let Err((_, why)) = eng.close_thread_now(&given, &id, true).await {
+                log(format!("finished sub-thread {id} was not closed: {why}"));
+                return;
+            }
+            let kept = tokio::task::spawn_blocking(move || cm::clear_leftovers(&left)).await.unwrap_or_default();
+            if !kept.is_empty() {
+                log(format!("finished sub-thread {id} left behind: {}", kept.join("; ")));
+            }
+        });
+    }
+
+    /// Every sub-thread that said done and is still here, in every
+    /// workspace: its work gathered when that was still waiting, and the
+    /// sub-thread closed once it can be ([Self::retire_sub_thread]).
+    pub(super) async fn sweep_finished_sub_threads(self: &Arc<Self>) {
+        let root = PathBuf::from(&self.config.data_root);
+        let found = tokio::task::spawn_blocking(move || {
+            let mut found: Vec<(PathBuf, String, bool)> = Vec::new();
+            for ws in super::shelf::workspace_dirs(&root) {
+                for r in threads::read_threads(&ws).unwrap_or_default() {
+                    let text = |key: &str| r.get(key).and_then(Value::as_str).unwrap_or_default();
+                    if text("parentId").is_empty() || !text("archivedAt").is_empty() || !cm::said_done(text("lastReport")) {
+                        continue;
+                    }
+                    // Gathered again only while a merge has not gone in or been refused: a settled one is not asked of git each look.
+                    let state = r.get(cm::KEY).and_then(|m| m.get("state")).and_then(Value::as_str).unwrap_or_default();
+                    found.push((ws.clone(), text("id").to_string(), !matches!(state, "merged" | "conflicted")));
+                }
+            }
+            found
+        })
+        .await
+        .unwrap_or_default();
+        for (ws, id, gather) in found {
+            if threads::resolve_chat(&ws, &id).is_ok_and(|target| self.on_a_turn(&ws, &target)) {
+                continue;
+            }
+            let given = ws.to_string_lossy().into_owned();
+            if gather {
+                self.gather_into_coordinator(&given, vec![id]).await;
+            } else {
+                self.retire_sub_thread(&given, &ws, &id);
+            }
+        }
     }
 
     /// The group's work not yet on coordinator [lead]'s branch merged now,
@@ -76,8 +139,11 @@ impl Engine {
                     log(format!("sub-thread {id} was not sent back with its conflict: {why}"));
                 }
             }
-            let st = self.state.locked();
-            self.announce_thread(&st, given, &id);
+            {
+                let st = self.state.locked();
+                self.announce_thread(&st, given, &id);
+            }
+            self.retire_sub_thread(given, &workspace, &id);
         }
     }
 }

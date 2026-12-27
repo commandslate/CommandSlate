@@ -330,7 +330,7 @@ export function Sidebar() {
     if (!moving) return null;
     const siblings = data.get(moving.workspaceDir)?.threads ?? [];
     const thread = siblings.find((t) => t.id === moving.threadId);
-    return thread ? whyNotMovable(thread, siblings) : null;
+    return thread ? whyNotMovable(thread) : null;
   }, [moving, data]);
   // The teammate row being dragged, and the teammate it would land beside.
   const [draggingMate, setDraggingMate] = useState<string | null>(null);

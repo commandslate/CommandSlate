@@ -19,7 +19,7 @@ export function MoveToProject(props: { thread: ThreadRecord; workspaceDir?: stri
   const workspaces = useStore((s) => s.workspaces);
   const siblings = useStore((s) => (from === s.workspaceDir ? s.threads : (s.spaceThreads[from ?? ""] ?? [])));
   // A thread that cannot move is not offered the move at all.
-  if (!canMove || !from || thread.archivedAt || whyNotMovable(thread, siblings)) return null;
+  if (!canMove || !from || thread.archivedAt || whyNotMovable(thread)) return null;
   const inHome = workspaces.some((w) => w.threadsHome && w.workspaceDir === from);
   const projects = workspaces.filter((w) => !w.threadsHome && !w.mirroredFrom && w.workspaceDir !== from).sort((a, b) => a.label.localeCompare(b.label));
   const quietly = (work: Promise<unknown>) => void work.catch(() => undefined);

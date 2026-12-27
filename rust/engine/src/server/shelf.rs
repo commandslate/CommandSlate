@@ -21,7 +21,7 @@ fn reads(root: &Path, ws: &Path) -> git::Reads {
     git::Reads { native: crate::settings::native_git_probes(root), local_base: crate::workspace_settings::diff_base_local(ws) }
 }
 
-fn workspace_dirs(root: &Path) -> Vec<PathBuf> {
+pub(super) fn workspace_dirs(root: &Path) -> Vec<PathBuf> {
     let listed = threads::workspaces(root).unwrap_or_default();
     listed.iter().filter_map(|w| w.get("workspaceDir").and_then(Value::as_str)).map(PathBuf::from).collect()
 }
@@ -34,7 +34,13 @@ impl Engine {
             // Workspaces last seen with nothing shelved, by the version of their records.
             let mut empty: HashMap<PathBuf, i64> = HashMap::new();
             let mut tidy_at = Instant::now() + TIDY_FIRST;
+            let mut looks = 0u32;
             while !*done.borrow() {
+                // Finished sub-threads whose turn end did not close them (an engine restart, a merge that waited), every third look.
+                looks += 1;
+                if looks % 3 == 0 {
+                    eng.sweep_finished_sub_threads().await;
+                }
                 let tidies = Instant::now() >= tidy_at;
                 let looking = eng.clone();
                 let known = std::mem::take(&mut empty);

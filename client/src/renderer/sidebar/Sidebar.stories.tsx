@@ -594,18 +594,6 @@ export const ThreadsSectionDragOverProject: Story = {
   },
 };
 
-/** A chat that has made nothing yet, dragged over a project: it says why it stays in Threads. */
-export const ThreadsSectionRefusesNothingMade: Story = {
-  parameters: mocked({
-    store: () => homeOnScreen(HOME_THREADS.map((t) => (t.id === "t-chat-sketch" ? { ...t, ownFiles: false } : t))),
-  }),
-  play: async ({ canvasElement }) => {
-    await dragOver(canvasElement, "t-chat-sketch", () => dropOf(canvasElement, PERSONAL.name));
-    const refused = await waitFor(() => canvasElement.querySelector('[data-move-over="refused"]') ?? Promise.reject(new Error("not refused")));
-    await expect(refused.textContent).toContain(l10n.projectless.notMovableEmpty);
-  },
-};
-
 /** Let go on the project's tile, the thread is asked to move there. */
 export const ThreadsSectionDropMoves: Story = {
   parameters: mocked({
@@ -625,16 +613,6 @@ export const ThreadsSectionDropMoves: Story = {
     await waitFor(() =>
       expect((window as { moved?: unknown }).moved).toEqual({ type: "moveThreadToSpace", workspaceDir: THREADS_HOME.workspaceDir, threadId: "t-chat-sketch", toWorkspaceDir: PERSONAL.workspaceDir }),
     );
-  },
-};
-
-/** A project's thread with repos dragged onto the Threads tile: it says why it stays, and nothing is asked. */
-export const ThreadsSectionRefusesRepos: Story = {
-  parameters: mocked({ store: () => homeStore(HOME_THREADS, true, { settings: ALL_ROWS }) }),
-  play: async ({ canvasElement }) => {
-    await dragOver(canvasElement, THREAD_WORKING.id, () => canvasElement.querySelector('[data-action="rail-threads"]')?.closest("[data-move-to]") ?? null);
-    const refused = await waitFor(() => canvasElement.querySelector('[data-move-over="refused"]') ?? Promise.reject(new Error("not refused")));
-    await expect(refused.textContent).toContain(l10n.projectless.notMovableRepos);
   },
 };
 

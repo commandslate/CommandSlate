@@ -58,7 +58,7 @@ const hintMs = (length: number) => length * TYPE_MS + HOLD_MS + length * ERASE_M
 export function IdeaBox(props: {
   folders: string[];
   modSpace?: boolean;
-  /** The Threads home's box: a plain chat with no project, so no `@`, checkout, computer, Coordinate or Plugin choice. */
+  /** The Threads home's box: a plain chat with no project, so no `@`, checkout or computer choice. It still orchestrates and makes plugins. */
   projectless?: boolean;
   /**
    * The project has no code and no threads: the box asks what to build, and its request starts a
@@ -93,10 +93,10 @@ export function IdeaBox(props: {
   const [dragOver, setDragOver] = useState(false);
   // Follows the words ("coordinate 6 threads…") until the chip is clicked.
   const [coordinateSet, setCoordinate] = useState<boolean | null>(null);
-  const coordinate = !modSpace && !projectless && (coordinateSet ?? (props.firstRequest === true || asksToCoordinate(idea.text)));
+  const coordinate = !modSpace && (coordinateSet ?? (props.firstRequest === true || asksToCoordinate(idea.text)));
   // A plugin or theme only when the chip is clicked: the words never turn it on. In the Mod Space, always.
   const [pluginSet, setPlugin] = useState<boolean | null>(null);
-  const makesPlugin = modSpace || (!projectless && (pluginSet ?? false));
+  const makesPlugin = modSpace || (pluginSet ?? false);
   /** This request sets the project up: its coordinator makes the repos. */
   const setsUp = props.firstRequest === true && coordinate && !makesPlugin;
   // Repos tagged in another space are not carried into the Mod Space's request.
@@ -593,6 +593,12 @@ export function IdeaBox(props: {
           </div>
         )}
       </div>
+      {projectless && (
+        <div className={styles.where}>
+          <CoordinateChip on={coordinate} onChange={setCoordinate} />
+          <PluginChip on={makesPlugin} onChange={setPlugin} />
+        </div>
+      )}
       {!noRepos && (
         <div className={styles.where}>
           {/* Untagged there is nothing to check out; the first tag brings it. */}
