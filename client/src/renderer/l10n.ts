@@ -5610,6 +5610,13 @@ export const l10n = {
         home: "At home",
         homeNeeds: "Same Wi-Fi. Nothing to install.",
       },
+      app: {
+        name: "Get the phone app",
+        about: "Not in the app stores yet. Get it from GitHub, or ask your agent to install it on your phone.",
+        open: "Open GitHub",
+        copyAsk: "Copy a request for your agent",
+        ask: (page: string) => `Install the CommandSlate phone app from ${page} on my phone.`,
+      },
       toggle: "Phone access",
       about:
         "Your threads on your phone, over Tailscale. This computer has to be on, with CommandSlate open.",

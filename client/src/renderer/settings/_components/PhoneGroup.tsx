@@ -161,6 +161,9 @@ function Pairing(props: { pairing: PhonePairingView; busy: boolean; act: (action
  * app window has it, on an engine that can serve one.
  */
 /** Settings > Phone: the group, or why this window has none. */
+/** Where the phone app lives until a store has it. */
+const PHONE_APP_PAGE = "https://github.com/commandslate/CommandSlateMobile";
+
 /** Tailscale's mark: nine dots, the middle row and the one under it lit. */
 function TailscaleMark() {
   const lit = new Set([3, 4, 5, 7]);
@@ -252,6 +255,12 @@ export function PhoneGroup() {
           </div>
         </div>
       </SettingBlock>
+      <SettingRow name={t.app.name} about={t.app.about} words="app install download github android iphone apk store">
+        <a className={styles.page} href={PHONE_APP_PAGE} target="_blank" rel="noreferrer">
+          {t.app.open}
+        </a>
+        <CopyButton text={t.app.ask(PHONE_APP_PAGE)} label={t.app.copyAsk} />
+      </SettingRow>
       <SettingRow name={t.toggle} about={t.about} words="phone mobile iphone android tailscale remote away browser">
         <Switch on={on} label={t.toggle} disabled={busy} data-setting="phone-access" onChange={(next) => void (next ? begin() : act({ do: "turnOff" }))} />
       </SettingRow>
