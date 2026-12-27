@@ -9,7 +9,7 @@
 //! payload reaches the agent as text between two marks no sender can guess.
 //!
 //! It listens on 127.0.0.1 alone. A browser is refused (`Origin`,
-//! `Sec-Fetch-*`), and so is a `Host` that is no loopback name, so a web page
+//! `Sec-Fetch-Site`), and so is a `Host` that is no loopback name, so a web page
 //! cannot reach it through a name of its own. An unknown trigger and a wrong
 //! secret get one answer, after the same work.
 
@@ -452,7 +452,8 @@ fn check_head(head: &str) -> Result<(Request, usize), Reply> {
     if !req.header("host").is_some_and(is_loopback_host) {
         return Err((421, "wrong host"));
     }
-    if req.has("origin") || req.headers.iter().any(|(k, _)| k.starts_with("sec-fetch-")) {
+    // Every browser sends one of these on a POST. `Sec-Fetch-Mode` alone is Node's own fetch.
+    if req.has("origin") || req.has("sec-fetch-site") {
         return Err((403, "not for browsers"));
     }
     let path = target.split('?').next().unwrap_or_default();

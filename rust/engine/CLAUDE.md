@@ -198,7 +198,7 @@ over a protocol, never through FFI.
   (`sync_webhooks`, each tick and on `automations_wake`). Triggers and secrets
   are in `<data>/webhooks.json` (0600); the wire tells a secret once, in
   `replaceWebhookSecret`'s answer. Loopback `Host` only, no `Origin` or
-  `Sec-Fetch-*`, 1 MB, 10 s, 16 connections; `X-Hub-Signature-256` or a bearer,
+  `Sec-Fetch-Site`, 1 MB, 10 s, 16 connections; `X-Hub-Signature-256` or a bearer,
   constant time, and one answer for an unknown trigger and a wrong secret. A
   delivery is queued in `home.json` with its hashed delivery id in one write
   and started by the tick. Its body goes only through `webhooks::detail`
