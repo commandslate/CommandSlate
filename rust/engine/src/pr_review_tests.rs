@@ -57,8 +57,24 @@ fn comment(id: &str, start: i64, code: &[&str], old_side: bool) -> Comment {
     c
 }
 
+/// A draft's file, gone with its folder when the test is done.
+struct Scratch(PathBuf);
+
+impl std::ops::Deref for Scratch {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(self.0.parent().unwrap());
+    }
+}
+
 /// A draft on disk with two comments that fit, one that does not, and a summary; its rev.
-fn draft(name: &str) -> (PathBuf, i64) {
+fn draft(name: &str) -> (Scratch, i64) {
     let file = std::env::temp_dir().join(format!("cs-pr-review-{}-{name}", std::process::id())).join("draft.json");
     let _ = std::fs::remove_file(&file);
     let kept = drafts::change(&file, |d| {
@@ -68,7 +84,7 @@ fn draft(name: &str) -> (PathBuf, i64) {
     })
     .unwrap();
     assert_eq!(kept.comments.iter().map(|c| c.fits).collect::<Vec<_>>(), [true, true, false]);
-    (file, kept.rev)
+    (Scratch(file), kept.rev)
 }
 
 fn submit(fake: &Fake, host: Host, file: &Path, verdict: &str, rev: i64) -> Posted {
