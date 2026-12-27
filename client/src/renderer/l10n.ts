@@ -1327,6 +1327,9 @@ export const l10n = {
   browserCopyScreenshot: "Copy screenshot",
   browserScreenshotCopied: "Screenshot copied to the clipboard",
   browserScreenshotFailed: "Could not take a screenshot of the page",
+  /** Pointing at the page for the chat: click an element, or drag a box. */
+  browserPick: "Point at something for the chat: click it, or drag a box",
+  browserPickStop: "Stop pointing (Esc)",
   browserMore: "More",
   browserCopyAddress: "Copy address",
   browserHardReload: "Reload without cache",

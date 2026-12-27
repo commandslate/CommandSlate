@@ -17,6 +17,7 @@ function Passage(props: { quote: Quote }) {
   // A file's lines colour once the highlighter loads; reading it redraws them then.
   useHighlighter();
   if (source.kind === "reply") return <div className={styles.words}>{text}</div>;
+  if (source.kind === "page") return <pre className={styles.code}>{text}</pre>;
   if (source.kind === "file") return <pre className={styles.code}>{highlighted(source.path, text)}</pre>;
   return (
     <pre className={styles.code}>
@@ -38,7 +39,7 @@ export function QuoteCards(props: { quotes: readonly Quote[] }) {
         return (
           <li key={index} className={styles.card} data-quote={source.kind}>
             <div className={styles.head}>
-              {source.kind === "reply" ? (
+              {source.kind === "reply" || source.kind === "page" ? (
                 <>
                   <QuoteMark source={source} />
                   <span>{quoteWhere(source)}</span>

@@ -18,6 +18,27 @@ export type { BrowserControlResultRequest };
 export const isBrowserControlNotice = (reply: { type: string }): reply is BrowserControlNotice =>
   reply.type === "browserControl" && typeof (reply as Partial<BrowserControlNotice>).request?.requestId === "string";
 
+/** What the operator pointed at on a Browser page, for a chat. Every word of it is the page's own. */
+export type BrowserPick = {
+  url: string;
+  title: string;
+  /** A box was dragged out: the element is the smallest around it. */
+  region: boolean;
+  /** Its role and name, as the driver's snapshot says them. */
+  element: string;
+  /** A CSS selector; ` >>> ` steps into a shadow root or a frame. */
+  selector: string;
+  text: string;
+  /** Its markup, cut short, with no hidden or password values. */
+  html: string;
+  styles: string;
+  /** What was picked, in the viewport's CSS pixels. */
+  box: { x: number; y: number; width: number; height: number };
+  viewport: { width: number; height: number };
+  /** A PNG of it and a little around it, when one could be taken. */
+  picture: Uint8Array | null;
+};
+
 /**
  * What the window hands the main process for one request: the Browser page
  * to drive, or why there is none. The main process answers the engine.

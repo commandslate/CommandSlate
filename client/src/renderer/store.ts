@@ -80,6 +80,7 @@ import {
   type BrowserControlJob,
   type BrowserControlNotice,
   type BrowserControlResult,
+  type BrowserPick,
 } from "../shared/browserControl.ts";
 import { toUrl } from "./browser/_lib/address.ts";
 import { holdsThread, routeBrowserControl } from "./browser/_lib/agentRoute.ts";
@@ -8984,6 +8985,10 @@ export async function undoRewind(dismiss = false): Promise<void> {
   }
 }
 
+/** Attaches files to chat [chatKey]'s message, unsent, where its composer takes files. */
+export const attachToComposer = (chatKey: string, files: string[]): void =>
+  set({ refill: { chatKey, text: "", files, n: (state.refill?.n ?? 0) + 1 } });
+
 /** Adds words to the open thread's composer, after anything typed, and leaves them unsent. */
 export function refillComposer(text: string): void {
   const { threadId } = state;
@@ -9378,6 +9383,15 @@ export async function copyBrowserScreenshot(webContentsId: number): Promise<void
   if (copied) notify("success", [l10n.browserScreenshotCopied]);
   else notify("error", [l10n.browserScreenshotFailed]);
 }
+
+/** The chat beside [owner]'s Browser: the teammate's or the thread's own; null with neither open. */
+export const browserChat = (owner: string): string | null => owner.slice(owner.indexOf(":") + 1) || null;
+
+/** Lets the operator pick something on Browser page [webContentsId]; null when they gave up. */
+export const pickOnBrowserPage = (webContentsId: number): Promise<BrowserPick | null> => bridge.browserPick(webContentsId).catch(() => null);
+
+/** Ends a pick under way on Browser page [webContentsId]. */
+export const endBrowserPick = (webContentsId: number): void => bridge.browserPickEnd(webContentsId);
 
 /** Clears the Browser's cookies and site storage, or its cache, and says so. */
 export async function clearBrowserData(what: "cookies" | "cache"): Promise<void> {

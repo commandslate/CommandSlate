@@ -33,6 +33,19 @@ type Story = StoryObj<typeof meta>;
 /** A sent message's quotes: a reply's words, a file's lines coloured, a diff's lines washed, and the comment on each. */
 export const Default: Story = {};
 
+/** Something pointed at on a page in the Browser: its address, and what the agent was told of it. */
+export const FromPage: Story = {
+  args: {
+    quotes: [
+      {
+        source: { kind: "page", url: "http://localhost:5173/settings?tab=billing" },
+        text: 'button "Save changes"\nSelector: #save\nBox: 120x32 at 640,480 in a 1280x800 viewport\nHTML:\n<button id="save" class="primary">Save changes</button>',
+        comment: "Make this the full width on a phone.",
+      },
+    ],
+  },
+};
+
 /** One quote with nothing said about it. */
 export const NoComment: Story = { args: { quotes: [{ ...REPLY, comment: "" }] } };
 

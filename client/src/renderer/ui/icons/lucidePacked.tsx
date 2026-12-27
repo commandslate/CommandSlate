@@ -264,6 +264,7 @@ export {
   Shrink,
   SkipBack,
   SkipForward,
+  SquareDashedMousePointer,
   SquareSlash,
   StarHalf,
   StarOff,

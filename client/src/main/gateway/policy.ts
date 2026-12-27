@@ -135,6 +135,8 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.browserAgentStop, undefined],
   [CHANNEL.browserViewportFit, undefined],
   [CHANNEL.browserCopyScreenshot, false],
+  [CHANNEL.browserPick, null],
+  [CHANNEL.browserPickEnd, undefined],
   [CHANNEL.browserClearData, undefined],
   [CHANNEL.answerPluginTool, undefined],
 ]);
