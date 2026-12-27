@@ -133,7 +133,10 @@ function iconPacks() {
     name: "icon-packs",
     enforce: "pre",
     resolveId(source, importer) {
-      if (source !== "lucide-react" || importer === packedLucide || importer === allLucide) return null;
+      if (source !== "lucide-react") return null;
+      // Vite spells an importer with forward slashes and may add a query; resolve() puts it in this OS's spelling.
+      const from = importer && resolve(importer.split("?")[0]);
+      if (from === packedLucide || from === allLucide) return null;
       return packedLucide;
     },
   };
