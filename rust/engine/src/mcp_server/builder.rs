@@ -62,7 +62,7 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
             json!({
                 "type": "object",
                 "properties": {
-                    "id": {"type": "string", "description": "Optional: one thread to read in full (a thread you started, or one of a coordinator's sub-threads), by id. Leave it out for all of yours."},
+                    "id": {"type": "string", "description": "Optional: one thread to read in full (a thread you started, or one of an orchestrator's sub-threads), by id. Leave it out for all of yours."},
                 },
             }),
         ),
@@ -87,7 +87,7 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
                     "repo": {"type": "string", "description": "The repo it works in, by its folder name. Leave it out for a chat-only thread. With mod, the mod's folder name in the Mod Space (the title's when left out)."},
                     "branch": {"type": "string", "description": "Optional: the branch to cut, e.g. feature/short-slug."},
                     "coordinator": {"type": "boolean", "description": "Optional: it plans the work and runs sub-threads for the parts. Only for work too large for one agent."},
-                    "models": {"type": "array", "items": {"type": "string"}, "description": "Optional: try the work on two to four models at once, each as provider:model (e.g. claude:opus, codex:gpt-5.5). Each gets its own thread from the same brief, on its own branch; the developer sees them as one task, compares them and keeps one. Not with coordinator or mod."},
+                    "models": {"type": "array", "items": {"type": "string"}, "description": "Optional: try the work on two to four models at once, each as provider:model (e.g. claude:opus, codex:gpt-5.5). Each gets its own thread from the same brief, on its own branch; the developer sees them as one task, compares them and keeps one. Not with orchestrator or mod."},
                     "mod": {"type": "boolean", "description": "Optional: the work is a CommandSlate mod. The thread runs in the Mod Space (made the first time), in the mod's own folder and git repo there, and is told to build it from the mod reference and install it, which asks the developer first. It stays yours to watch and message."},
                 },
                 "required": ["brief"],
@@ -112,7 +112,7 @@ pub fn definition(ctx: &Ctx, name: &str) -> Option<Value> {
             json!({
                 "type": "object",
                 "properties": {
-                    "id": {"type": "string", "description": "The thread you started whose work it is, by id; a coordinator's request takes in its sub-threads' merged work."},
+                    "id": {"type": "string", "description": "The thread you started whose work it is, by id; an orchestrator's request takes in its sub-threads' merged work."},
                     "title": {"type": "string", "description": "Optional: the request's title; the thread's title when left out."},
                     "body": {"type": "string", "description": "Optional: the request's description; the thread's last report when left out."},
                     "repo": {"type": "string", "description": "Optional: only this repo, by folder name, when the thread works in several."},

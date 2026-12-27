@@ -307,8 +307,8 @@ pub fn plan(ws: &Path, thread_id: &str, running: &dyn Fn(&str) -> bool) -> Resul
         records.iter().find(|r| field(r, "id") == thread_id).cloned().ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
     if let Some(parent) = record.get("parentId").and_then(Value::as_str) {
         let title =
-            records.iter().find(|r| field(r, "id") == parent).map(|r| field(r, "title")).filter(|t| !t.is_empty()).unwrap_or("its coordinator");
-        return Err(refuse(format!("a sub-thread moves with its coordinator: move \"{title}\" instead")));
+            records.iter().find(|r| field(r, "id") == parent).map(|r| field(r, "title")).filter(|t| !t.is_empty()).unwrap_or("its orchestrator");
+        return Err(refuse(format!("a sub-thread moves with its orchestrator: move \"{title}\" instead")));
     }
     if !open(&record) {
         return Err(refuse("an archived thread stays where it is: restore it first"));

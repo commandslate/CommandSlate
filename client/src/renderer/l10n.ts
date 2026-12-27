@@ -142,12 +142,12 @@ export const l10n = {
   threadRegenerateTitleHint: "Names it again from its brief",
   threadRegeneratingTitle: "Naming the thread…",
   threadRegenerateTitleFailed: "Could not regenerate the thread's title. It keeps the one it has.",
-  /** The thread menu's item that makes a top-level thread a coordinator (mkco1). */
-  threadMakeCoordinator: "Make coordinator",
+  /** The thread menu's item that makes a top-level thread an orchestrator (mkco1). */
+  threadMakeCoordinator: "Make orchestrator",
   threadMakeCoordinatorHint: "Lets its agent split the work into sub-threads",
-  threadMadeCoordinator: (title: string) => `${title} is a coordinator. Its agent is told now if it is working, or with your next message, and splits the work into sub-threads.`,
+  threadMadeCoordinator: (title: string) => `${title} is an orchestrator. Its agent is told now if it is working, or with your next message, and splits the work into sub-threads.`,
   threadMakeCoordinatorUntitled: "The thread",
-  threadMakeCoordinatorFailed: (why: string) => `Could not make it a coordinator: ${why}`,
+  threadMakeCoordinatorFailed: (why: string) => `Could not make it an orchestrator: ${why}`,
   threadViewChanges: "View Changes",
   threadMergeBaseInto: (base: string) => `Merge ${base} into this thread`,
   threadMergeBusy: "The thread's agent is working. Merge once it finishes its turn.",
@@ -332,7 +332,7 @@ export const l10n = {
   worktreesUsageLabel: (count: number, size: string) => `${count === 1 ? "1 worktree" : `${count} worktrees`} · ${size}`,
   groupNeedsYou: "Needs you",
   groupPinned: "Pinned",
-  /** A coordinator's roll-up of its sub-threads, under its row. */
+  /** An orchestrator's roll-up of its sub-threads, under its row. */
   groupRollup: (total: number, working: number, needsYou: number) => {
     const needs = needsYou === 1 ? "1 needs you" : `${needsYou} need you`;
     if (working > 0 && needsYou > 0) return `${working} working, ${needs}`;
@@ -1277,11 +1277,11 @@ export const l10n = {
   showMore: "Show more",
   showLess: "Show less",
   relayed: "Relayed to the agent",
-  /** The card where the operator made a thread a coordinator mid-turn, and its instructions went to the agent (mkco1). */
-  madeCoordinatorCard: "Made a coordinator",
+  /** The card where the operator made a thread an orchestrator mid-turn, and its instructions went to the agent (mkco1). */
+  madeCoordinatorCard: "Made an orchestrator",
   madeCoordinatorCardSummary: "Instructions sent to the agent: run the work as sub-threads, not sub-agents",
-  madeCoordinatorCardExpand: "Show the coordinator instructions",
-  madeCoordinatorCardCollapse: "Hide the coordinator instructions",
+  madeCoordinatorCardExpand: "Show the orchestrator instructions",
+  madeCoordinatorCardCollapse: "Hide the orchestrator instructions",
   jumpToLatest: "Jump to the latest message",
   findInChat: "Find in this chat",
   findPrevious: "Previous match",
@@ -2360,7 +2360,7 @@ export const l10n = {
     notStarted: (why: string) => `Could not start a thread: ${why}`,
     notOpened: (why: string) => `Could not open Threads: ${why}`,
     notMovableRepos: "It has repos checked out, which belong to its project. Only a thread with no repos moves.",
-    notMovableSub: "A sub-thread stays with its coordinator.",
+    notMovableSub: "A sub-thread stays with its orchestrator.",
     notMovableSubs: "It has sub-threads; close them first.",
     notMovableTeammate: "A teammate's thread stays with its teammate.",
     notMovableOwn: "It is the workspace's own thread and stays with it.",
@@ -3997,7 +3997,7 @@ export const l10n = {
     },
     subThreadRows: {
       title: "Sub-thread rows",
-      note: "The threads under a coordinator or a bot. They share the density and background above.",
+      note: "The threads under an orchestrator or a bot. They share the density and background above.",
       preview: "How the sub-threads look now",
       presets: { simple: "Simple", minimal: "Title only", oneLine: "One line", detailed: "Detailed" },
       detail: "More lines",
@@ -4457,7 +4457,7 @@ export const l10n = {
   subThreadState: {
     working: "Working",
     needsApproval: "Needs approval",
-    waitingOnCoordinator: "Waiting on coordinator",
+    waitingOnCoordinator: "Waiting on orchestrator",
     done: "Done",
     failed: "Failed",
     stopped: "Stopped",
@@ -4482,7 +4482,7 @@ export const l10n = {
   subThreadsLandingClean: "Landing: clean",
   subThreadsLandingConflicts: (n: number) => `Landing: ${n === 1 ? "1 conflict" : `${n} conflicts`}`,
   subThreadsLandingCheckedAt: (at: string) => `From the last land plan, ${new Date(at).toLocaleString()}`,
-  subThreadsLandingHow: "The coordinator's `slatectl thread land plan` checks it.",
+  subThreadsLandingHow: "The orchestrator's `slatectl thread land plan` checks it.",
   /** A landed thread's card in its chat (`chat/_components/LandedCard.tsx`). */
   landed: {
     heading: (place: string) => `Landed on ${place}`,
@@ -4495,11 +4495,11 @@ export const l10n = {
     archiveFailed: "Could not archive the thread",
   },
   subThreadMerge: {
-    merged: "Merged into coordinator",
-    conflicted: "Conflicts with coordinator",
+    merged: "Merged into orchestrator",
+    conflicted: "Conflicts with orchestrator",
     pending: "Not merged yet",
   },
-  subThreadsMerged: (merged: number, total: number) => (merged === total ? "All merged into coordinator" : `${merged} of ${total} merged into coordinator`),
+  subThreadsMerged: (merged: number, total: number) => (merged === total ? "All merged into orchestrator" : `${merged} of ${total} merged into orchestrator`),
   subThreadsMergeConflicts: (n: number) => (n === 1 ? "1 sent back with a conflict" : `${n} sent back with conflicts`),
   plus: {
     trigger: "Files, research mode, diagram mode, connectors, agents and MCP servers",
@@ -4735,7 +4735,7 @@ export const l10n = {
     autonomyPropose: "Propose only",
     autonomyProposeHint: "It plans with your bots and hands you the proposals to start.",
     autonomyStart: "Start on its own",
-    autonomyStartHint: "It starts the threads it plans, within the budgets below. Sub-threads of a coordinator it started count too.",
+    autonomyStartHint: "It starts the threads it plans, within the budgets below. Sub-threads of an orchestrator it started count too.",
     maxRunning: "Running at once",
     maxPerDay: "Started per day",
     budgetValue: (n: number) => (n === 1 ? "1 thread" : `${n} threads`),
@@ -5560,7 +5560,7 @@ export const l10n = {
     moveFailed: (why: string) => `Could not move the thread, so it stays where it was: ${why}`,
     moveNoClone: (repo: string, host: string) => `${host} has no clone of ${repo}`,
     moveUnsupported: (host: string) => `${host} runs a CommandSlate that cannot move threads yet: update it first`,
-    moveSubThread: (coordinator: string) => `A sub-thread moves with its coordinator: move "${coordinator}" instead`,
+    moveSubThread: (coordinator: string) => `A sub-thread moves with its orchestrator: move "${coordinator}" instead`,
     moveWorktreesKept: (why: string) => `Some worktrees were left on the computer it came from: ${why}`,
     moveDropFailed: (host: string, why: string) => `The copy made on ${host} could not be taken back, so remove it there: ${why}`,
     moveAbortFailed: (why: string) => `The move could not be cancelled: ${why}`,

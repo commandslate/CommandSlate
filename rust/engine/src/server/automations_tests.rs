@@ -405,7 +405,7 @@ async fn watch_threads_shows_a_plain_threads_report_as_it_shows_a_coordinators()
     assert_eq!(all.status, "ok", "{}", all.text);
     assert!(all.text.contains("Export (t-plain)"), "{}", all.text);
     assert!(all.text.contains("Status: finished - Done: export added, cargo test passes."), "{}", all.text);
-    assert!(all.text.contains("Coordinator:"), "the coordinator is listed as a group: {}", all.text);
+    assert!(all.text.contains("Orchestrator:"), "the orchestrator is listed as a group: {}", all.text);
 
     let mut one = Map::new();
     one.insert("id".into(), json!("t-plain"));

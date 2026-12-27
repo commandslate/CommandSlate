@@ -157,7 +157,7 @@ async fn full_access_skips_the_card_only_on_the_operators_own_turn_in_that_threa
     // A sub-thread ships by the same access, on its own turns.
     assert!(!e.ships_unasked(&full, &push_from("t-2"), &own("t-2")), "its turn is not known yet");
     e.note_turn_source("t-2", &relay_turn("[Message from thread \"Lead\" (t-1)] push"));
-    assert!(!e.ships_unasked(&full, &push_from("t-2"), &own("t-2")), "a coordinator's word asks");
+    assert!(!e.ships_unasked(&full, &push_from("t-2"), &own("t-2")), "an orchestrator's word asks");
     e.note_turn_source("t-2", &operator_turn("push"));
     assert!(e.ships_unasked(&full, &push_from("t-2"), &own("t-2")));
     assert!(!e.ships_unasked(&ask, &push_from("t-2"), &own("t-2")));

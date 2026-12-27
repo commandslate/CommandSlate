@@ -3739,7 +3739,7 @@ impl Engine {
                     // The pane's bootstrap.md, which an agent rereads after a clear, says so too.
                     if let Ok(target) = threads::resolve_chat(&ws, &thread_id) {
                         if let Err(e) = crate::thread_chat::brief(&root, &ws, &target) {
-                            log(format!("thread {thread_id}: the coordinator briefing was not rewritten: {e}"));
+                            log(format!("thread {thread_id}: the orchestrator briefing was not rewritten: {e}"));
                         }
                     }
                 }),
@@ -3869,10 +3869,10 @@ impl Engine {
         let Ok(Some(section)) = tokio::task::spawn_blocking(move || thread_chat::owed_coordinator_section(&w, &i)).await else { return };
         let from = json!({"kind": thread_chat::MADE_COORDINATOR, "threadId": id});
         if let Err(why) = self.deliver_marked(dir, id, &thread_chat::converted_now(&section), from, true).await {
-            log(format!("thread {id} was not told it is a coordinator now ({why}); it is told at its next turn"));
+            log(format!("thread {id} was not told it is an orchestrator now ({why}); it is told at its next turn"));
             let i = id.to_string();
             if let Ok(Err((_, e))) = tokio::task::spawn_blocking(move || threads::owe_coordinator_brief(&ws, &i)).await {
-                log(format!("thread {id}: the coordinator section is not owed again: {e}"));
+                log(format!("thread {id}: the orchestrator section is not owed again: {e}"));
             }
         }
     }

@@ -617,7 +617,7 @@ pub fn owed_turn(briefing: Option<String>, owed: Owed, words: &str) -> String {
 }
 
 /// The `from.kind` of that relay in the transcript, which the chat draws as
-/// a "made a coordinator" card ([crate::team]'s `madeCoordinator`).
+/// a "made an orchestrator" card ([crate::team]'s `madeCoordinator`).
 pub const MADE_COORDINATOR: &str = "coordinator";
 
 /// What a conversation on a turn is sent the moment the operator makes it a
@@ -628,7 +628,7 @@ pub fn converted_now(section: &str) -> String {
     format!("{}\n\n---\n\n{}", section.trim(), crate::thread_brief::render("coordinator/converted_now", &[]))
 }
 
-const CONVERTED_NOTE: &str = "The operator has made this thread a coordinator: the section above holds from now on, beside your briefing.";
+const CONVERTED_NOTE: &str = "The operator has made this thread an orchestrator: the section above holds from now on, beside your briefing.";
 
 const OPERATOR_MESSAGE: &str = "The operator's message:";
 

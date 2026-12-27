@@ -213,12 +213,12 @@ Cancel is never checked.
 - `rememberKey` remembers the repos last picked.
 - `briefRequest: { name, args }` asks your `cs.handle(name)` for the brief as the dialog
   opens, with `briefPlaceholder` shown meanwhile.
-- `coordinator: true`, with `dialog: false` or `teammateId`, makes it a coordinator,
+- `coordinator: true`, with `dialog: false` or `teammateId`, makes it an orchestrator,
   which splits the work into sub-threads and gathers their branches.
 - `teammateId` starts it at once as that teammate's own thread, kept on the teammate as
   its `start_thread` keeps one: it follows and messages the thread, and the sidebar nests
   it under the teammate's row. Only a teammate of the open space whose threads start
-  themselves (a builder) may own one; any other is refused. A coordinator a builder owns
+  themselves (a builder) may own one; any other is refused. An orchestrator a builder owns
   opens the group's pull request itself once the group is clean.
 
 ### What a thread says
@@ -237,7 +237,7 @@ guessing it from times or from the database:
 | `status.kind` | The line its row shows: `questions`, `needsYou`, `waiting`, `conflicts` (merging its base would conflict), `behindBase`, `ready` (commits ahead of its base, nothing in the way), `merged`, or `worked`; an older engine says `watching` for a watch |
 | `status.group` | The thread list's group: `needsYou`, `working`, `inReview`, `pinned`, `recent`, `withChanges`, `idle` or `archived` |
 | `lastWorkedAt`, `workedMs` | When its agent's last turn ended, and how long its agents have worked |
-| `report` | A sub-thread's last report to its coordinator: `{ text, at }` |
+| `report` | A sub-thread's last report to its orchestrator: `{ text, at }` |
 | `outcome` | `merged` or `abandoned` once closed |
 | `git` (with `git`) | `{ ahead, behind, behindBase, base, changed, conflictFiles, overlaps, landed, landedIn }`: commits not in the base, files that would conflict merging the base in, other open threads whose commits meet this one's (`kind: "overlap"` or `"conflict"`, with the files), and whether its work has landed |
 | `git.landed` | The thread made commits of its own and every one is now on its base branch, locally or on origin as last fetched (merged, rebased or squashed), or inside a tag, with nothing left uncommitted. `landedIn` says where: `main`, `origin/main` or a tag's name. A branch only cut, or caught up with its base, never counts. This is the signal for "it landed": `status.kind` turns `merged` with it |

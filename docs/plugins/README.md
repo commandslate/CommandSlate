@@ -185,10 +185,10 @@ work on.
   starts them itself, since a builder that can't start a thread can't build.
 - **With `threadStart: ["auto"]`** (or `["auto", "propose"]`, and so on) the entry opts
   those teammates in. A builder it reaches hands work on your way, and is told that once
-  the ticket exists the work runs on a coordinator thread of its own: one you start for
+  the ticket exists the work runs on an orchestrator thread of its own: one you start for
   it, or one it starts with `start_thread`. Its thread tools stay available.
-- **A builder's own coordinator thread.** `cs.threads.start({ title, brief, repos,
-  teammateId, coordinator: true })` starts it at once, with no dialog, as that teammate's
+- **A builder's own orchestrator thread.** `cs.threads.start({ title, brief, repos,
+  teammateId, orchestrator: true })` starts it at once, with no dialog, as that teammate's
   own: kept on the teammate exactly as its `start_thread` keeps one, so it follows the
   thread with `watch_threads`, reaches it with `message_thread`, and the sidebar nests it
   under the teammate's row instead of the thread list. It needs `threads: "write"`, and

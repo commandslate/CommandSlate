@@ -170,18 +170,18 @@ fn merge_repo(sub: &Worktree, lead: &Worktree, base: Option<&str>, title: &str) 
     }
     let at = lead.path.as_str();
     if !Path::new(at).is_dir() {
-        return out(Outcome::Pending, format!("{repo}: the coordinator's worktree for {into} is missing."), Vec::new(), String::new());
+        return out(Outcome::Pending, format!("{repo}: the orchestrator's worktree for {into} is missing."), Vec::new(), String::new());
     }
     let lock = worktree_lock(at);
     let _held = lock.locked();
     let head = git(at, &["rev-parse", "--abbrev-ref", "HEAD"], None);
     if !head.ok || head.out() != into {
-        return out(Outcome::Pending, format!("{repo}: not merged yet: the coordinator's worktree is not on {into}."), Vec::new(), String::new());
+        return out(Outcome::Pending, format!("{repo}: not merged yet: the orchestrator's worktree is not on {into}."), Vec::new(), String::new());
     }
     if in_progress(at) || dirty(at) {
         return out(
             Outcome::Pending,
-            format!("{repo}: not merged yet: the coordinator's worktree has uncommitted changes or a merge in progress."),
+            format!("{repo}: not merged yet: the orchestrator's worktree has uncommitted changes or a merge in progress."),
             Vec::new(),
             String::new(),
         );
@@ -262,13 +262,13 @@ fn hand_off_note(conflicted: &[&RepoMerge]) -> String {
         .iter()
         .map(|r| {
             let files = if r.files.is_empty() { String::new() } else { format!(" (in {})", r.files.join(", ")) };
-            format!("- {}: your branch {} conflicts with the coordinator's branch {}{files}.", r.repo, r.branch, r.into)
+            format!("- {}: your branch {} conflicts with the orchestrator's branch {}{files}.", r.repo, r.branch, r.into)
         })
         .collect();
     format!(
-        "[board] Your work could not be merged into the coordinator's branch:\n{}\nIn your worktree of each of those repos, run `git merge {}` (a merge: no rebase, no reset), resolve the conflicts keeping both sides' intent, build and test, and commit the merge. Then report to the coordinator. The merge into the coordinator's branch runs again when your turn ends.",
+        "[board] Your work could not be merged into the orchestrator's branch:\n{}\nIn your worktree of each of those repos, run `git merge {}` (a merge: no rebase, no reset), resolve the conflicts keeping both sides' intent, build and test, and commit the merge. Then report to the orchestrator. The merge into the orchestrator's branch runs again when your turn ends.",
         lines.join("\n"),
-        conflicted.first().map(|r| r.into.as_str()).unwrap_or("<coordinator branch>"),
+        conflicted.first().map(|r| r.into.as_str()).unwrap_or("<orchestrator branch>"),
     )
 }
 

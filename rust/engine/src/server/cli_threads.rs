@@ -739,7 +739,7 @@ impl Engine {
             ("builder.message", Some((id, Some((_, r))))) if watched(r) => Answer::error(
                 "forbidden",
                 format!(
-                    "{id} is a sub-thread. Message its coordinator ({}) and say the part is for {id}; the coordinator passes it on.",
+                    "{id} is a sub-thread. Message its orchestrator ({}) and say the part is for {id}; the orchestrator passes it on.",
                     text(r, "parentId")
                 ),
             ),
@@ -762,7 +762,7 @@ impl Engine {
             ("builder.request", Some((id, Some((_, r))))) if watched(r) => Answer::error(
                 "forbidden",
                 format!(
-                    "{id} is a sub-thread. Open the request for its coordinator ({}); it takes in the work merged from {id}.",
+                    "{id} is a sub-thread. Open the request for its orchestrator ({}); it takes in the work merged from {id}.",
                     text(r, "parentId")
                 ),
             ),
@@ -1015,7 +1015,7 @@ impl Engine {
                     Ok(Err(why)) => {
                         return Answer::error(
                             "forbidden",
-                            format!("This coordinator was started by an outside agent, and its sub-threads count in that agent's budgets. {why}"),
+                            format!("This orchestrator was started by an outside agent, and its sub-threads count in that agent's budgets. {why}"),
                         )
                     }
                     Err(_) => return Answer::error("failed", "The agent's budgets could not be read."),
@@ -1217,7 +1217,10 @@ impl Engine {
             return Answer::error("invalid", "Name every model in models (provider:model), not in provider or model as well.");
         }
         if c.string("parent").is_some() || c.flag("coordinator") {
-            return Answer::error("invalid", "Each attempt is an ordinary thread: a coordinator or a sub-thread cannot be tried on several models.");
+            return Answer::error(
+                "invalid",
+                "Each attempt is an ordinary thread: an orchestrator or a sub-thread cannot be tried on several models.",
+            );
         }
         if c.option("worktree").as_deref() == Some("off") {
             return Answer::error("invalid", "Each attempt works on its own branch, so worktree cannot be off.");
@@ -3533,20 +3536,20 @@ impl Verbs {
         let coordinator = match r.get("parentId").and_then(Value::as_str) {
             Some(pid) => match h.threads.iter().find(|t| text(t, "id") == pid) {
                 Some(p) => p,
-                None => return Answer::error("notFound", format!("{}'s coordinator {pid} is gone.", text(r, "id"))),
+                None => return Answer::error("notFound", format!("{}'s orchestrator {pid} is gone.", text(r, "id"))),
             },
             None => r,
         };
         let cid = text(coordinator, "id");
         let subs: Vec<&Value> = h.threads.iter().filter(|t| t.get("parentId").and_then(Value::as_str) == Some(cid.as_str())).collect();
         if subs.is_empty() && coordinator.get(threads::COORDINATOR) != Some(&Value::Bool(true)) {
-            return Answer::error("invalid", format!("{cid} is not a coordinator and has no sub-threads."));
+            return Answer::error("invalid", format!("{cid} is not an orchestrator and has no sub-threads."));
         }
         let mut of: Vec<(&Host, &Value)> = vec![(h, coordinator)];
         of.extend(subs.iter().map(|s| (h, *s)));
         let mut rows = Self::rows(client, &of).await.into_iter();
         let lead = rows.next().unwrap_or_default();
-        let mut body = format!("Coordinator: {}\n", Self::row_line(&lead));
+        let mut body = format!("Orchestrator: {}\n", Self::row_line(&lead));
         if subs.is_empty() {
             body.push_str("No sub-threads yet.");
         }
@@ -3653,7 +3656,7 @@ impl Verbs {
         let id = if named == "." {
             c.from_thread
                 .clone()
-                .ok_or_else(|| Answer::error("invalid", "\".\" names the thread whose chat runs this; name the coordinator by its id."))?
+                .ok_or_else(|| Answer::error("invalid", "\".\" names the thread whose chat runs this; name the orchestrator by its id."))?
         } else {
             named.to_string()
         };
@@ -3704,7 +3707,7 @@ impl Verbs {
         let caller = h.threads.iter().find(|r| text(r, "id") == caller_id)?;
         let title = text(caller, "title");
         if target.get("parentId").and_then(Value::as_str) == Some(caller_id) {
-            return Some(format!("[Message from your coordinator \"{title}\" ({caller_id})]"));
+            return Some(format!("[Message from your orchestrator \"{title}\" ({caller_id})]"));
         }
         let target_id = text(target, "id");
         (caller.get("parentId").and_then(Value::as_str) == Some(target_id.as_str()))
@@ -4168,7 +4171,7 @@ mod tests {
         let as_sender = |caller: Option<&str>, host: usize, target: usize| {
             Verbs::sender(&hosts, &hosts[host], &hosts[host].threads[target], &from(caller, "", json!({}))).1
         };
-        assert_eq!(sender(Some("t-c1"), 0, 1), "[Message from your coordinator \"Lead\" (t-c1)]");
+        assert_eq!(sender(Some("t-c1"), 0, 1), "[Message from your orchestrator \"Lead\" (t-c1)]");
         assert_eq!(sender(Some("t-b1"), 0, 0), "[Report from sub-thread \"Sub B\" (t-b1)]");
         // Another workspace's coordinator, or a sibling, is neither team nor the operator.
         assert_eq!(sender(Some("t-c2"), 0, 1), "[Message from thread \"Lead\" (t-c2)]");

@@ -422,7 +422,7 @@ pub fn custom_folders(record: &Value, own: &Path) -> Vec<String> {
 pub fn why_not_movable(records: &[Value], record: &Value, own: Option<&Path>) -> Option<&'static str> {
     let id = record.get("id").and_then(Value::as_str).unwrap_or_default();
     if record.get("parentId").and_then(Value::as_str).is_some_and(|p| !p.is_empty()) {
-        return Some("a sub-thread moves with its coordinator, not on its own");
+        return Some("a sub-thread moves with its orchestrator, not on its own");
     }
     let held = match own {
         // Only a worktree of a repo it made in its own folder holds it: that repo may move, and git's links with it.

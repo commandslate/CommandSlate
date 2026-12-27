@@ -664,7 +664,7 @@ pub(super) fn keep_lead_branch(repos: &mut [RepoLand], lead: &str) -> Result<(),
         let Some(own) = r.sources.iter().find(|s| s.thread_id == lead).cloned() else {
             let other = r.sources.first().map(|s| s.title.clone()).unwrap_or_default();
             return Err(format!(
-                "\"{other}\" has a branch in {} and the coordinator does not, so no request can open from the coordinator's own branch there. Add {} to the coordinator's thread first.",
+                "\"{other}\" has a branch in {} and the orchestrator does not, so no request can open from the orchestrator's own branch there. Add {} to the orchestrator's thread first.",
                 r.repo, r.repo
             ));
         };
@@ -679,7 +679,7 @@ pub(super) fn keep_lead_branch(repos: &mut [RepoLand], lead: &str) -> Result<(),
             .collect();
         if !waiting.is_empty() {
             return Err(format!(
-                "In {}, {} {} not merged into {} yet. A request opens from the coordinator's own branch, so merge them in first (`slatectl thread land plan` merges finished work), then open it again.",
+                "In {}, {} {} not merged into {} yet. A request opens from the orchestrator's own branch, so merge them in first (`slatectl thread land plan` merges finished work), then open it again.",
                 r.repo,
                 waiting.join(", "),
                 if waiting.len() == 1 { "is" } else { "are" },

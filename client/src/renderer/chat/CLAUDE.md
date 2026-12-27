@@ -54,7 +54,7 @@ draws what it sends.
   and `SubAgentLogo`: an agent always wears the mark of the provider that
   ran it, never a generic one),
   `SubAgentLogRow`, `SubAgentOutput`, `WorkflowRunCard`.
-- A coordinator's sub-threads: `SubThreadsCard` (one live card, pinned over
+- An orchestrator's sub-threads: `SubThreadsCard` (one live card, pinned over
   the composer while any works, settled into the timeline after), fed by
   `_lib/subThreadGroup.tsx` and worded by `_lib/subThreads.ts`. A
   sub-thread's report relay draws as one line in `RelayMessage`.

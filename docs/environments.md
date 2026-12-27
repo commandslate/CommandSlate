@@ -35,7 +35,7 @@ A thread's pull requests can be read, commented on and marked viewed from any co
 
 ## Moving a thread to another computer (`tmove1`)
 
-A live thread can move from the computer it runs on to another connected one: a paired host to this computer, this computer to a paired host, or one host to another. Use **Move to `<computer>`** in the thread's right-click menu, the ⇄ button in its header, or the computer chip under its composer. The right-click menu of a run that failed on a host (Run Tools) also offers **Failed on another computer? Move the thread here**. Both engines must have `tmove1`. An item is disabled, with the reason, when the target is offline (`environments.disabledOffline`) or runs an older CommandSlate. It is also disabled for a sub-thread, which moves only with its coordinator. A repo with no git remote is refused in the move dialog, which first asks the thread's own engine what the move would take (`planThreadMove`).
+A live thread can move from the computer it runs on to another connected one: a paired host to this computer, this computer to a paired host, or one host to another. Use **Move to `<computer>`** in the thread's right-click menu, the ⇄ button in its header, or the computer chip under its composer. The right-click menu of a run that failed on a host (Run Tools) also offers **Failed on another computer? Move the thread here**. Both engines must have `tmove1`. An item is disabled, with the reason, when the target is offline (`environments.disabledOffline`) or runs an older CommandSlate. It is also disabled for a sub-thread, which moves only with its orchestrator. A repo with no git remote is refused in the move dialog, which first asks the thread's own engine what the move would take (`planThreadMove`).
 
 **What moves, and how.** Git carries the work; repo files never cross the paired connection:
 
@@ -49,7 +49,7 @@ A live thread can move from the computer it runs on to another connected one: a 
    - Title, provider, model and effort, pins, ticket links, the parent/sub-thread links and `landOrder` (mapped to the new ids), side chats and shown files all come along.
    - The conversation ends with a handoff mark, "Moved from `<host>` to `<computer>`". The next turn goes out in a fresh session briefed with it, the way a harness switch does (`prompts/move/replay.md`).
    - A worktree is cut on each branch.
-5. **Close out the source** (`finishThreadMove`). This step is refused unless the push landed and origin still has each branch at the move's commit. Each record gets `movedTo`, and the coordinator is archived with its sub-threads. Their chats, runs and terminals are stopped. Each worktree goes through the worktree manager's delete, whose checks run again (a refusal is reported, not forced). The branches stay.
+5. **Close out the source** (`finishThreadMove`). This step is refused unless the push landed and origin still has each branch at the move's commit. Each record gets `movedTo`, and the orchestrator is archived with its sub-threads. Their chats, runs and terminals are stopped. Each worktree goes through the worktree manager's delete, whose checks run again (a refusal is reported, not forced). The branches stay.
 
 **Failure safety.** No step leaves two live copies:
 

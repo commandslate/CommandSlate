@@ -283,7 +283,7 @@ pub const CATALOG: &[Command] = &[
         flags: &[
             Flag { name: "workspace", help: "Only this workspace, by name or id; `.` is the one you are in.", kind: FlagKind::String, value_name: "workspace", short: None, repeatable: false },
             Flag { name: "all", help: "Include archived threads.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
-            Flag { name: "parent", help: "Only the sub-threads of this coordinator (its id, or `.` for yours).", kind: FlagKind::String, value_name: "id", short: None, repeatable: false },
+            Flag { name: "parent", help: "Only the sub-threads of this orchestrator (its id, or `.` for yours).", kind: FlagKind::String, value_name: "id", short: None, repeatable: false },
         ],
         examples: &[
             "slatectl thread list",
@@ -327,10 +327,10 @@ pub const CATALOG: &[Command] = &[
     },
     Command {
         id: "thread.group",
-        summary: "A coordinator and its sub-threads: state, reports and branches.",
-        description: "Each sub-thread's state, its last report to the coordinator, in each repo its branch and how many commits on it the coordinator's branch lacks (0 once gathered), and whether its work is merged into the coordinator's branch (merged, conflicted and sent back, or pending). Name the coordinator or any of its sub-threads.",
+        summary: "An orchestrator and its sub-threads: state, reports and branches.",
+        description: "Each sub-thread's state, its last report to the orchestrator, in each repo its branch and how many commits on it the orchestrator's branch lacks (0 once gathered), and whether its work is merged into the orchestrator's branch (merged, conflicted and sent back, or pending). Name the orchestrator or any of its sub-threads.",
         positionals: &[
-            Positional { name: "id", help: "The coordinator's id or exact title, one of its sub-threads' id, or `.` for the thread whose worktree you are in.", required: true, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "The orchestrator's id or exact title, one of its sub-threads' id, or `.` for the thread whose worktree you are in.", required: true, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
         ],
@@ -343,9 +343,9 @@ pub const CATALOG: &[Command] = &[
     Command {
         id: "thread.land.plan",
         summary: "Predict landing threads into their base, changing nothing.",
-        description: "Per repo: the base, each thread's branch in order, and whether it would merge clean, conflict (and where), add nothing, or be missing. A coordinator brings its sub-threads, and finished sub-thread work still waiting is merged into the coordinator's branch first.",
+        description: "Per repo: the base, each thread's branch in order, and whether it would merge clean, conflict (and where), add nothing, or be missing. An orchestrator brings its sub-threads, and finished sub-thread work still waiting is merged into the orchestrator's branch first.",
         positionals: &[
-            Positional { name: "id", help: "A thread or a coordinator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "A thread or an orchestrator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "threads", help: "Several threads to land as one, in order. Repeat for more.", kind: FlagKind::String, value_name: "id", short: None, repeatable: true },
@@ -364,7 +364,7 @@ pub const CATALOG: &[Command] = &[
         summary: "Land threads into their base (local main) as one.",
         description: "Merges each branch into an integration worktree per repo, then moves every base at once. Typed in a terminal, it is the operator's own ask; from a thread's chat it waits on the operator's confirm in CommandSlate. A conflict stops it: see `thread land answer`. Nothing is pushed.",
         positionals: &[
-            Positional { name: "id", help: "A thread or a coordinator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "A thread or an orchestrator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "threads", help: "Several threads to land as one, in order. Repeat for more.", kind: FlagKind::String, value_name: "id", short: None, repeatable: true },
@@ -416,7 +416,7 @@ pub const CATALOG: &[Command] = &[
         summary: "Show how the repos of threads are released.",
         description: "Per repo: its release profile (.commandslate/release.toml on the base, or the workspace's release_profiles override), or, with none, what the repo shows about releasing and a release.toml to start from.",
         positionals: &[
-            Positional { name: "id", help: "A thread or a coordinator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "A thread or an orchestrator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "threads", help: "Several threads. Repeat for more.", kind: FlagKind::String, value_name: "id", short: None, repeatable: true },
@@ -431,9 +431,9 @@ pub const CATALOG: &[Command] = &[
     Command {
         id: "thread.request.open",
         summary: "Open a pull or merge request per repo for threads.",
-        description: "Always from a thread's own worktree branch: the thread's, or a coordinator's once every sub-thread is merged into it (refused until then). Several unrelated threads are refused: open one request per thread. Always confirmed in CommandSlate first; only the head branch is pushed, never the base.",
+        description: "Always from a thread's own worktree branch: the thread's, or an orchestrator's once every sub-thread is merged into it (refused until then). Several unrelated threads are refused: open one request per thread. Always confirmed in CommandSlate first; only the head branch is pushed, never the base.",
         positionals: &[
-            Positional { name: "id", help: "A thread or a coordinator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "A thread or an orchestrator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "threads", help: "Several threads. Repeat for more.", kind: FlagKind::String, value_name: "id", short: None, repeatable: true },
@@ -455,7 +455,7 @@ pub const CATALOG: &[Command] = &[
         summary: "Show the pull or merge requests and CI checks of threads.",
         description: "Per repo and branch, read from the host now: pushed or not, the request (open or merged, its number and URL), and each CI check's state.",
         positionals: &[
-            Positional { name: "id", help: "A thread or a coordinator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "A thread or an orchestrator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "threads", help: "Several threads. Repeat for more.", kind: FlagKind::String, value_name: "id", short: None, repeatable: true },
@@ -487,7 +487,7 @@ pub const CATALOG: &[Command] = &[
         summary: "Merge threads' pull or merge requests on the host, in order.",
         description: "Each named repo's open request is read first: all must be open with green checks, or nothing happens. The ordered plan is then shown in CommandSlate and nothing merges until the operator approves it; on yes each is merged in turn and the first failure stops the rest. Branches are kept.",
         positionals: &[
-            Positional { name: "id", help: "A thread or a coordinator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "id", help: "A thread or an orchestrator (its id, exact title, or `.` for yours). Leave it out with --threads.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "threads", help: "Several threads. Repeat for more.", kind: FlagKind::String, value_name: "id", short: None, repeatable: true },
@@ -513,9 +513,9 @@ pub const CATALOG: &[Command] = &[
             Flag { name: "title", help: "The thread's title (default: named for you).", kind: FlagKind::String, value_name: "value", short: None, repeatable: false },
             Flag { name: "provider", help: "claude, codex, grok or antigravity (default: the workspace's).", kind: FlagKind::String, value_name: "id", short: None, repeatable: false },
             Flag { name: "model", help: "A model the provider offers.", kind: FlagKind::String, value_name: "model", short: None, repeatable: false },
-            Flag { name: "models", help: "Try the task on two to four models at once, as provider:model (comma-separated or repeated): one thread each, on its own branch, shown as one task the operator compares and keeps one of. Not with provider, model, parent or coordinator.", kind: FlagKind::String, value_name: "provider:model", short: None, repeatable: true },
-            Flag { name: "parent", help: "Start it as a sub-thread of this coordinator thread (its id, or `.` for yours), on worktrees cut from the coordinator's branches. Its work is merged into the coordinator's branch as each turn ends, and every turn ends with a report to the coordinator.", kind: FlagKind::String, value_name: "id", short: None, repeatable: false },
-            Flag { name: "coordinator", help: "Make it a coordinator: its agent runs the work as sub-threads and gathers their branches into its own.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
+            Flag { name: "models", help: "Try the task on two to four models at once, as provider:model (comma-separated or repeated): one thread each, on its own branch, shown as one task the operator compares and keeps one of. Not with provider, model, parent or orchestrator.", kind: FlagKind::String, value_name: "provider:model", short: None, repeatable: true },
+            Flag { name: "parent", help: "Start it as a sub-thread of this orchestrator thread (its id, or `.` for yours), on worktrees cut from the orchestrator's branches. Its work is merged into the orchestrator's branch as each turn ends, and every turn ends with a report to the orchestrator.", kind: FlagKind::String, value_name: "id", short: None, repeatable: false },
+            Flag { name: "coordinator", help: "Make it an orchestrator: its agent runs the work as sub-threads and gathers their branches into its own.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
             Flag { name: "option", help: "key=value; see `thread capabilities`. Repeat for more.", kind: FlagKind::String, value_name: "key=value", short: None, repeatable: true },
             Flag { name: "wait", help: "Wait for the reply. Exits 0 when the turn is done, 1 if it failed or stopped, 2 if it is waiting on the operator.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
         ],
@@ -530,8 +530,8 @@ pub const CATALOG: &[Command] = &[
     },
     Command {
         id: "thread.send",
-        summary: "Send a thread a message; a coordinator's goes to its sub-thread at once, others' wait for a busy thread's turn to end.",
-        description: "A coordinator's message to its own sub-thread goes into the turn it is on, as the operator's Send now does (a provider that runs a process per turn, such as Grok, still takes it next). Anyone else's never interrupts: a thread in a turn queues it as its next turn. A dormant thread launches on it.",
+        summary: "Send a thread a message; an orchestrator's goes to its sub-thread at once, others' wait for a busy thread's turn to end.",
+        description: "An orchestrator's message to its own sub-thread goes into the turn it is on, as the operator's Send now does (a provider that runs a process per turn, such as Grok, still takes it next). Anyone else's never interrupts: a thread in a turn queues it as its next turn. A dormant thread launches on it.",
         positionals: &[
             Positional { name: "id", help: "The thread id (`slatectl thread list` shows them), its exact title, or `.` for the thread whose worktree you are in.", required: true, rest: false, shell_words: false, stdin: false },
             Positional { name: "message", help: "The message; `-` reads it from standard input.", required: true, rest: true, shell_words: false, stdin: true },

@@ -320,7 +320,7 @@ fn what_cannot_move_is_refused_with_why() {
     let (sub, _) = thread_with_worktree(&root, &a, &here, "feature/s", "Sub", json!({"parentId": lead, "ownWorktrees": true}));
     // A sub-thread alone.
     let why = plan(&a.ws, &sub, &idle).err().unwrap().1;
-    assert!(why.contains("moves with its coordinator") && why.contains("Lead"), "{why}");
+    assert!(why.contains("moves with its orchestrator") && why.contains("Lead"), "{why}");
     // A thread (or one of its sub-threads) on a turn.
     let busy = |id: &str| id == sub;
     let refused = plan(&a.ws, &lead, &busy).err().unwrap();

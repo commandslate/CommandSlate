@@ -289,7 +289,7 @@ declare global {
       needsYou: string | null;
       /** Its agent filed the work as done, with this note; cleared when its next turn starts. */
       finished: string | null;
-      /** A sub-thread's last report to its coordinator. */
+      /** A sub-thread's last report to its orchestrator. */
       report: { text: string; at: string | null } | null;
       /** The app's live reading of it; null until the thread list has been read. */
       status: ThreadStatus | null;
@@ -368,7 +368,7 @@ declare global {
       briefRequest?: { name: string; args?: unknown };
       briefPlaceholder?: string;
       /**
-       * Makes it a coordinator, which splits the work into sub-threads and
+       * Makes it an orchestrator, which splits the work into sub-threads and
        * gathers their branches. Taken with dialog false or teammateId.
        */
       coordinator?: boolean;
@@ -378,8 +378,8 @@ declare global {
        * messages it and the sidebar nests it under the teammate's row. Only a
        * teammate of the open workspace whose threads start straight away
        * ("auto", a builder) may own one; any other is refused. With
-       * coordinator it also opens the group's pull request once the group is
-       * clean, as a builder's coordinators do.
+       * orchestrator it also opens the group's pull request once the group is
+       * clean, as a builder's orchestrators do.
        */
       teammateId?: string;
     };
@@ -451,7 +451,7 @@ declare global {
      * names which teammates by how their threads start; without it, those
      * that do not start threads themselves ("propose", "never"). A teammate
      * that does ("auto", a builder) keeps its threads section unless the entry
-     * lists "auto"; it is then told to coordinate the work on a coordinator
+     * lists "auto"; it is then told to coordinate the work on an orchestrator
      * thread of its own once the ticket exists.
      */
     type AgentContext = { for: Audience[]; slot?: "handOff"; threadStart?: ("auto" | "propose" | "never")[]; text: string };

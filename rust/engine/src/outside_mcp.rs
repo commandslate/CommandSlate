@@ -870,7 +870,7 @@ fn input_schema(tool: &str) -> Value {
             json!({
                 "workspace": workspace,
                 "all": {"type": "boolean", "description": "Include archived threads."},
-                "parent": {"type": "string", "description": "Only the sub-threads of this coordinator thread, by id."},
+                "parent": {"type": "string", "description": "Only the sub-threads of this orchestrator thread, by id."},
                 "cwd": cwd,
             }),
             &[],
@@ -884,9 +884,9 @@ fn input_schema(tool: &str) -> Value {
         "cs_thread_wait" => obj(json!({"id": id, "timeout": timeout, "cwd": cwd}), &["id"]),
         "cs_land_plan" | "cs_land_start" => {
             let mut props = json!({
-                "id": {"type": "string", "description": "One thread to land, or a coordinator: it lands with all its sub-threads."},
+                "id": {"type": "string", "description": "One thread to land, or an orchestrator: it lands with all its sub-threads."},
                 "threads": {"type": "array", "items": {"type": "string"}, "description": "Several threads to land as one, in this order (ids or exact titles). Use this or id."},
-                "into": {"type": "string", "description": "The base branch to land into in every repo. Left out, each thread's own base (a group's is its coordinator's), else main or master."},
+                "into": {"type": "string", "description": "The base branch to land into in every repo. Left out, each thread's own base (a group's is its orchestrator's), else main or master."},
                 "release": {"type": "boolean", "description": "Release as well as land, by each repo's release profile (cs_release_read): prepare and tag locally, then publish once the operator confirms. Only when the operator asked to release."},
                 "cwd": cwd,
             });
@@ -913,7 +913,7 @@ fn input_schema(tool: &str) -> Value {
         ),
         "cs_release_read" => obj(
             json!({
-                "id": {"type": "string", "description": "A thread or a coordinator: the repos it works in."},
+                "id": {"type": "string", "description": "A thread or an orchestrator: the repos it works in."},
                 "threads": {"type": "array", "items": {"type": "string"}, "description": "Several threads: the repos they work in."},
                 "into": {"type": "string", "description": "The base branch whose profile is read (default: as cs_land_plan picks it)."},
                 "cwd": cwd,
@@ -922,11 +922,11 @@ fn input_schema(tool: &str) -> Value {
         ),
         "cs_request_open" => obj(
             json!({
-                "id": {"type": "string", "description": "One thread (a request from its own branch), or a coordinator (one request per repo for the whole group)."},
+                "id": {"type": "string", "description": "One thread (a request from its own branch), or an orchestrator (one request per repo for the whole group)."},
                 "threads": {"type": "array", "items": {"type": "string"}, "description": "Several threads in one request per repo, merged in this order."},
                 "into": {"type": "string", "description": "The branch the request targets. Left out, each thread's own base, else main or master."},
                 "repo": {"type": "string", "description": "Only this repo (by name). Left out, every repo the threads changed."},
-                "title": {"type": "string", "description": "The request's title. Left out, the thread's (or coordinator's) title."},
+                "title": {"type": "string", "description": "The request's title. Left out, the thread's (or orchestrator's) title."},
                 "body": {"type": "string", "description": "The request's description. Left out, the threads' reports."},
                 "draft": {"type": "boolean", "description": "Open it as a draft."},
                 "wait": {"type": "boolean", "description": "Wait until it is open or waits on the operator (default true)."},
@@ -937,14 +937,14 @@ fn input_schema(tool: &str) -> Value {
         ),
         "cs_request_read" => obj(
             json!({
-                "id": {"type": "string", "description": "A thread or a coordinator (the whole group)."},
+                "id": {"type": "string", "description": "A thread or an orchestrator (the whole group)."},
                 "threads": {"type": "array", "items": {"type": "string"}, "description": "Several threads."},
                 "cwd": cwd,
             }),
             &[],
         ),
         "cs_group_read" => obj(
-            json!({"id": {"type": "string", "description": "The coordinator's id or exact title, or one of its sub-threads' (which reads the group it is in)."}, "cwd": cwd}),
+            json!({"id": {"type": "string", "description": "The orchestrator's id or exact title, or one of its sub-threads' (which reads the group it is in)."}, "cwd": cwd}),
             &["id"],
         ),
         "cs_thread_start" => obj(
@@ -959,10 +959,10 @@ fn input_schema(tool: &str) -> Value {
                 "title": {"type": "string", "description": "A title; named for you when left out."},
                 "provider": {"type": "string", "description": "The provider id, from cs_capabilities."},
                 "model": {"type": "string", "description": "A model the provider lists."},
-                "models": {"type": "array", "items": {"type": "string"}, "description": "Try the task on two to four models at once, each as provider:model from cs_capabilities: one thread each, on its own branch, shown to the operator as one task to compare and keep one of. Not with provider, model, parent or coordinator."},
+                "models": {"type": "array", "items": {"type": "string"}, "description": "Try the task on two to four models at once, each as provider:model from cs_capabilities: one thread each, on its own branch, shown to the operator as one task to compare and keep one of. Not with provider, model, parent or orchestrator."},
                 "options": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Start options by name, from cs_capabilities."},
-                "coordinator": {"type": "boolean", "description": "Make it a coordinator: its agent splits the work into sub-threads, follows them and gathers their branches into its own."},
-                "parent": {"type": "string", "description": "Start it as a sub-thread of this coordinator thread (its id), on worktrees cut from the coordinator's branches. Its workspace and repos are the coordinator's unless repo narrows them."},
+                "coordinator": {"type": "boolean", "description": "Make it an orchestrator: its agent splits the work into sub-threads, follows them and gathers their branches into its own."},
+                "parent": {"type": "string", "description": "Start it as a sub-thread of this orchestrator thread (its id), on worktrees cut from the orchestrator's branches. Its workspace and repos are the orchestrator's unless repo narrows them."},
                 "wait": wait,
                 "timeout": timeout,
             }),

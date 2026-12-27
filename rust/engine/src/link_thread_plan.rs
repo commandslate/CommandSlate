@@ -971,7 +971,7 @@ mod tests {
         let sub = records.iter().find(|r| r["parentId"] == "t-lead").unwrap();
         let worktree = Path::new(sub["worktrees"][0]["path"].as_str().unwrap());
         let head = |dir: &Path| git(&dir.to_string_lossy(), &["rev-parse", "HEAD"], None).out().to_string();
-        assert_eq!(head(worktree), head(&lead), "cut from the coordinator's branch");
+        assert_eq!(head(worktree), head(&lead), "cut from the orchestrator's branch");
 
         sh(worktree, &["commit", "--allow-empty", "-q", "-m", "sub work"]);
         let merged = crate::coordinator_merge::merge_into_coordinator(&home, sub["id"].as_str().unwrap()).unwrap();
@@ -987,7 +987,7 @@ mod tests {
     fn a_sub_threads_folders_are_its_coordinators_first() {
         let listed = vec!["/w/App".to_string(), "/w/api".to_string()];
         let lead = json!({"folders": ["/x/app"], "spelt": {"/x/app": "/x/App"}});
-        assert_eq!(sub_thread_folders(&lead, &listed), ["/x/App", "/w/api"], "a name both have is the coordinator's");
+        assert_eq!(sub_thread_folders(&lead, &listed), ["/x/App", "/w/api"], "a name both have is the orchestrator's");
         assert_eq!(sub_thread_folders(&json!({"folders": ["/w/app"]}), &listed), ["/w/App", "/w/api"], "spelt as listed");
         assert_eq!(sub_thread_folders(&json!({}), &listed), listed);
     }

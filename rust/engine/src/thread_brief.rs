@@ -730,7 +730,7 @@ mod tests {
         let per_repo = Input { coordination: lead, ..input(vec![repo("App"), repo("Api")]) };
         for coordinator in [budgeted, per_repo] {
             let text = briefing(&coordinator);
-            assert!(text.contains("- NO SUB-AGENTS. This thread is a coordinator"), "{text}");
+            assert!(text.contains("- NO SUB-AGENTS. This thread is an orchestrator"), "{text}");
             assert!(text.contains("SUB-THREADS, NEVER SUB-AGENTS"), "{text}");
             assert!(!text.contains("unless the operator asks for them"), "no opening for sub-agents: {text}");
             assert!(!text.contains("its own sub-agent"), "{text}");

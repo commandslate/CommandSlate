@@ -127,7 +127,7 @@ The one agent on a Chat-only thread (`rust/engine/src/thread_brief.rs`).
 | `sub_agent_rule_budget.md` | the rule when an older thread carries a budget | `max`, `plural` |
 | `sub_agent_rule_none.md` | the sub-agent rule at a budget of zero (the default) | - |
 | `sub_agent_rule_per_repo.md` | the rule on several repos with no budget | `count`, `spawn_hint`, `agents`, `first_repo` |
-| `sub_agent_rule_coordinator.md` | the rule on a coordinator, whatever its budget or repos: no sub-agents, its pieces are sub-threads | - |
+| `sub_agent_rule_coordinator.md` | the rule on an orchestrator, whatever its budget or repos: no sub-agents, its pieces are sub-threads | - |
 
 ### `pane-launch/`
 
@@ -148,13 +148,13 @@ Sections the app adds to a thread's bootstrap (`rust/engine/src/thread_brief.rs`
 
 ### `coordinator/`
 
-A coordinator and the sub-threads it starts (`rust/engine/src/thread_brief.rs`; the mid-thread delivery is `rust/engine/src/thread_chat.rs`).
+An orchestrator and the sub-threads it starts (`rust/engine/src/thread_brief.rs`; the mid-thread delivery is `rust/engine/src/thread_chat.rs`).
 
 | File | Who receives it, and when | Slots |
 | --- | --- | --- |
-| `coordinator.md` | a coordinator's section, after its briefing; when the operator makes a running thread a coordinator, sent with its next turn instead | `thread_id`, `finish` |
-| `finish_request.md` | in it, as `finish`, when the coordinator ends by opening the group's pull request | `thread_id` |
-| `converted_now.md` | after that section, sent into the turn a thread is on when the operator makes it a coordinator, so it stops running the work as sub-agents | - |
+| `coordinator.md` | an orchestrator's section, after its briefing; when the operator makes a running thread an orchestrator, sent with its next turn instead | `thread_id`, `finish` |
+| `finish_request.md` | in it, as `finish`, when the orchestrator ends by opening the group's pull request | `thread_id` |
+| `converted_now.md` | after that section, sent into the turn a thread is on when the operator makes it an orchestrator, so it stops running the work as sub-agents | - |
 | `sub_thread.md` | a sub-thread's section, after its briefing | `thread_id`, `parent_id`, `parent_title` |
 
 ### `new-space-coordinator/`
@@ -163,8 +163,8 @@ A coordinator and the sub-threads it starts (`rust/engine/src/thread_brief.rs`; 
 
 | File | Who receives it, and when | Slots |
 | --- | --- | --- |
-| `brief.md` | a coordinator started by a new project's first request (`newSpace` on `createThread`), after its coordinator section: it decides the repos, designs the space's logo, makes the repos and has one sub-thread build out the first version, without asking | `layout` |
-| `layout_auto.md` | in it, as `layout`, when the operator left the layout to the coordinator (`newSpaceLayout` auto or absent) | - |
+| `brief.md` | an orchestrator started by a new project's first request (`newSpace` on `createThread`), after its orchestrator section: it decides the repos, designs the space's logo, makes the repos and has one sub-thread build out the first version, without asking | `layout` |
+| `layout_auto.md` | in it, as `layout`, when the operator left the layout to the orchestrator (`newSpaceLayout` auto or absent) | - |
 | `layout_monorepo.md` | the same, for `newSpaceLayout` monorepo: one repo, a folder per part | - |
 | `layout_repos.md` | the same, for `newSpaceLayout` repos: one repo per part | - |
 
@@ -205,7 +205,7 @@ A teammate's standing brief (`rust/engine/src/teammate_chat.rs`). Handing work o
 | `threads_never.md` | Teammate brief: in place of it: it never starts threads | - |
 | `threads_propose.md` | Teammate brief: inside it: threads are proposed as a card | - |
 | `tickets_on_request.md` | Teammate brief: after the threads section of a teammate that starts threads itself, when a plugin offers a hand-off it did not opt that teammate into: threads still, a ticket only when asked | - |
-| `ticket_then_coordinator.md` | Teammate brief: after a plugin's hand-off that opts in a teammate that starts threads itself (`threadStart: ["auto"]`): once the ticket exists, the work runs on a thread of its own: plain, or a coordinator only when asked or too large for one agent | - |
+| `ticket_then_coordinator.md` | Teammate brief: after a plugin's hand-off that opts in a teammate that starts threads itself (`threadStart: ["auto"]`): once the ticket exists, the work runs on a thread of its own: plain, or an orchestrator only when asked or too large for one agent | - |
 | `ticket_to_builder.md` | Teammate brief: after the teammates section of one that hands work on as a plugin's ticket and does not start threads itself, when the team has a builder: send the developer through Create, then Pass to `<builder>` on the ticket card, never hand the work to the builder itself | `builders` |
 | `mods.md` | Teammate brief, after the threads section when it may start threads: a mod is built through a thread | - |
 | `teammates.md` | Teammate brief: its own chat with CommandSlateMCP, when there are other teammates: who they are and when to ask one | `teammates` |

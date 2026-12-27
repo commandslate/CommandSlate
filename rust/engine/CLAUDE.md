@@ -136,7 +136,7 @@ over a protocol, never through FFI.
   `grok_turn`, `join_live_turn`) from its transcript record
   (`thread_chat::typed_by_operator`: a user turn without `via`; a
   terminal's `slatectl thread send` is marked `via`). Relays, kick-offs,
-  goals, coordinators, teammates, plugins and outside agents keep the card.
+  goals, orchestrators, teammates, plugins and outside agents keep the card.
   Every other check runs as before (own branch, never a base, never forced,
   green checks for a merge); lands and releases are unchanged. What goes out
   unasked is told as `threadShipped` (the toast), and `closeThreadRequest`
@@ -310,7 +310,7 @@ over a protocol, never through FFI.
   (`c.cli` with no `from_thread`) skips it, as the operator.
 - `land1` (`src/land.rs` for the git, `src/server/lands.rs` for the run,
   verbs `thread.land.*` in `src/server/cli_threads.rs`): threads, or a
-  coordinator with its sub-threads, merged into local main as one. Each
+  orchestrator with its sub-threads, merged into local main as one. Each
   repo is integrated in a worktree of its own on `land/<id>`, never the
   main checkout; a conflict stops it with skip, retry, hand off or abort;
   then the confirm card; then every repo's base moves together by
@@ -325,7 +325,7 @@ over a protocol, never through FFI.
   `release::detect`'s signs and a suggested release.toml.
   A land with `request` (`thread.request.open`, cs_request_open) opens a
   pull or merge request per repo instead of moving the bases: one thread's
-  own worktree branch (a coordinator's once its sub-threads are merged in,
+  own worktree branch (an orchestrator's once its sub-threads are merged in,
   refused before; several unrelated threads refused), never a branch made
   for the request, so the deck tracks it by that name, through
   `ship::open_request` after a "request" confirm; `thread.request.show`
@@ -493,8 +493,8 @@ over a protocol, never through FFI.
   `runsChanged` tells the threads watchers one started or ended, and
   `browser open`/`close` is `previewRequest` to them (unavailable when no
   client watches). The `thread` verbs go through the engine's own wire.
-  A sub-thread takes its repos from its coordinator's record
-  (`link_thread_plan::sub_thread_folders`), so a coordinator with no
+  A sub-thread takes its repos from its orchestrator's record
+  (`link_thread_plan::sub_thread_folders`), so an orchestrator with no
   project hands on the repos added to it.
 - Diagram mode (`server.rs`, `turn_queue.rs`): `chatTurn` and `queueTurn`
   take `diagram: true` beside `research: true`; the
@@ -568,7 +568,7 @@ over a protocol, never through FFI.
   request. `nameProject` (`src/project_namer.rs`, `pname1`) suggests names
   from a request: one quick call, up to four names, nothing kept. The first
   request's
-  coordinator is created with `newSpace` (and `newSpaceLayout`: `monorepo`
+  orchestrator is created with `newSpace` (and `newSpaceLayout`: `monorepo`
   or `repos`), stamped on the record, and only that record's briefing
   carries `prompts/new-space-coordinator/`: it decides the repos, draws a
   logo and sets it with `set_space_logo`, makes the repos, and has one
@@ -935,7 +935,7 @@ over a protocol, never through FFI.
   hand-off exists, even when its record's `handOff` is `issues`. Only an
   entry listing `auto` in `threadStart` reaches it: the plugin's text then
   stands for the section, followed by `brief/ticket_then_coordinator` (once
-  the ticket exists, the work runs on a coordinator thread of its own). A
+  the ticket exists, the work runs on an orchestrator thread of its own). A
   record's `handOff: threads` takes no hand-off at all. A teammate the
   hand-off reaches that does not start threads itself, with a builder among
   its `teammates`, also gets `brief/ticket_to_builder` after the teammates
