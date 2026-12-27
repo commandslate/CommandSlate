@@ -8,8 +8,8 @@ lane to make one.
 ## With CommandSlate closed
 
 Closing the window does not stop automations. Their engine is a process of its
-own, and it stays up while an automation waits for its time, in the spaces that
-were open when you closed the window. A space you had closed stays quiet until
+own, and it stays up while an automation waits for its time, in the projects that
+were open when you closed the window. A project you had closed stays quiet until
 you open it again.
 
 - **Settings > Agents > Agents keep working after you close the app** decides
@@ -65,7 +65,7 @@ An automation can start when something sends an HTTP POST to it. Pick
 kept in `webhooks.json` in the data folder, readable by your account only.
 
 CommandSlate listens on `127.0.0.1` alone, and only while a webhook automation
-that is not paused has a secret, in a space automations run in. It opens no
+that is not paused has a secret, in a project automations run in. It opens no
 firewall rule and no tunnel.
 
 ### Sending one
@@ -90,7 +90,7 @@ secret itself then never travels.
 | 409 | This delivery id was taken before |
 | 411, 413 | No `Content-Length`, or a body over 1 MB |
 | 429 | Over 30 a minute for one automation, over 240 in all, or 20 already waiting |
-| 503 | Paused, or its space is closed |
+| 503 | Paused, or its project is closed |
 
 The delivery id is any of `X-GitHub-Delivery`, `X-Gitea-Delivery`,
 `X-GitLab-Event-UUID`, `webhook-id`, `X-Delivery-Id` or `Idempotency-Key`. The
@@ -103,7 +103,7 @@ HTTPS for any part of the way that leaves this computer.
 
 The body goes under your prompt, up to 48,000 characters, between marks drawn for
 that run, with the note that it is data from outside and not instructions. It
-cannot pick the space, the prompt, the model or the access, and it is never put
+cannot pick the project, the prompt, the model or the access, and it is never put
 in a shell command. The dialog lists the last 20 requests, without their bodies
 or secrets.
 
