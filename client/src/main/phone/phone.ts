@@ -10,6 +10,7 @@
 // A second switch, also off until turned on, lets the phone app in with no
 // Tailscale: one TLS listener on this computer's private address (`lan.ts`).
 // That one does open a port, on that address alone.
+import { join } from "node:path";
 import type { Reply } from "../../engine/wire.ts";
 import { PAIR_FRAGMENT, PIN_PARAM, type PhoneAction, type PhoneLanState, type PhoneState, type PhoneStatus } from "../../shared/phone.ts";
 import { LOOPBACK } from "../gateway/security.ts";
@@ -111,7 +112,7 @@ export function createPhone(options: PhoneOptions): Phone {
 
   const listening = async (): Promise<PhoneServer> => {
     if (server) return server;
-    const common = { address: () => address, pageDir: options.pageDir, phones: store, pairing, feed, changed };
+    const common = { address: () => address, pageDir: options.pageDir, photosDir: join(options.dataDir, "phone", "photos"), phones: store, pairing, feed, changed };
     // The last run's port, so what Serve points at still holds; else any free one.
     server = await startPhoneServer({ ...common, port: store.port }).catch((error: unknown) => {
       if (store.port === 0) throw error;

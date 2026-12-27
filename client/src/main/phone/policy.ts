@@ -2,28 +2,67 @@
 //
 // An allow-list: a verb not named here is refused, and so is a field its verb
 // does not list, so nothing can ride along on an allowed ask (a standing
-// "always allow", an attachment, a model or access level). The engine request
+// "always allow", a file's path, a model or access level). The engine request
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
 import type { PhoneAct, PhoneVerb } from "../../shared/phone.ts";
+import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
 export const MAX_REPLY = 100_000;
 const MAX_ID = 300;
 const MAX_PICKS = 50;
+/** The engine's own cap on the threads one message refers to. */
+const MAX_REFS = 8;
+/** A picture's bytes as base64 text. */
+export const MAX_PHOTO_TEXT = Math.ceil(MAX_PHOTO / 3) * 4;
+/** A model or reasoning level as an agent's CLI names one: a plain token, never a flag or a path. */
+const setting = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:\[\]@-]{0,99}$/.test(v);
+const MAX_REPOS = 20;
+const photoId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{32}$/.test(v);
 /** A new thread is titled from its first line, this much of it, until its agent names it. */
 const MAX_TITLE = 80;
+/** A title the operator types. */
+const MAX_NAME = 200;
 /** How many turns one page of a chat holds. */
 export const PAGE_TURNS = 8;
 
 const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
 const words = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_REPLY;
 
+/**
+ * Commands a phone never sends, whatever the chat offers: each changes the
+ * agent's model, access, settings, account, tools or memory, or ends its
+ * conversation, which this file keeps on the computer.
+ */
+const KEPT_COMMANDS = new Set([
+  "permissions", "allowed-tools", "model", "effort", "fast", "config", "settings", "login", "logout", "add-dir", "mcp", "hooks", "agents", "memory", "plugin", "plugins",
+  "sandbox", "bypass", "privacy-settings", "output-style", "statusline", "terminal-setup", "install-github-app", "install-slack-app", "ide", "vim", "upgrade", "migrate-installer",
+  "clear", "reset", "new", "exit", "quit", "resume", "rewind", "init", "doctor", "bug", "feedback", "release-notes", "goal", "approvals", "apps",
+]);
+
+/** The command [text] starts with, lowercased and without its slash; null when it starts with none. */
+export function slashOf(text: string): string | null {
+  const found = /^\/([^\s/]+)/.exec(text.trim());
+  return found ? found[1]!.toLowerCase() : null;
+}
+
+/** Whether a phone may send the command [name]; the chat must also offer it, which the feed checks. */
+export const sendable = (name: string): boolean => /^[a-z0-9][a-z0-9:_.-]{0,80}$/.test(name) && !KEPT_COMMANDS.has(name) && !KEPT_COMMANDS.has(name.split(":").pop()!);
+
 /** What [text] says to an agent, or null: nothing, or a slash command, which is the agent CLI's own to run, and some change its model, settings or permissions. */
 function said(text: string): string | null {
   const trimmed = text.trim();
   return trimmed === "" || trimmed.startsWith("/") ? null : trimmed;
+}
+
+/** As [said], but with a command a phone may send let through. */
+function saidOrCommand(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("/")) return said(text);
+  const name = slashOf(trimmed);
+  return name !== null && sendable(name) ? trimmed : null;
 }
 
 type Fields = Record<string, unknown>;
@@ -35,11 +74,27 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     act: ({ thread, before }) => (id(thread) && id(before) ? { verb: "earlier", thread, before } : null),
   },
   reply: {
-    fields: ["thread", "text"],
-    act: ({ thread, text }) => {
-      const saying = id(thread) && words(text) ? said(text) : null;
-      return saying === null ? null : { verb: "reply", thread: thread as string, text: saying };
+    fields: ["thread", "text", "research", "diagram", "refs", "photos"],
+    act: ({ thread, text, research, diagram, refs, photos }) => {
+      const saying = id(thread) && words(text) ? saidOrCommand(text) : null;
+      if (saying === null) return null;
+      if ((research !== undefined && research !== true) || (diagram !== undefined && diagram !== true)) return null;
+      if (refs !== undefined && (!Array.isArray(refs) || refs.length === 0 || refs.length > MAX_REFS || !refs.every(id) || new Set(refs).size !== refs.length)) return null;
+      if (photos !== undefined && (!Array.isArray(photos) || photos.length === 0 || photos.length > MAX_PHOTOS || !photos.every(photoId) || new Set(photos).size !== photos.length)) return null;
+      return { verb: "reply", thread: thread as string, text: saying, ...(research ? { research } : {}), ...(diagram ? { diagram } : {}), ...(refs ? { refs: [...(refs as string[])] } : {}), ...(photos ? { photos: [...(photos as string[])] } : {}) };
     },
+  },
+  photo: {
+    fields: ["data"],
+    act: ({ data }) => (typeof data === "string" && data.length > 0 && data.length <= MAX_PHOTO_TEXT && /^[A-Za-z0-9+/]+={0,2}$/.test(data) ? { verb: "photo", data } : null),
+  },
+  unqueue: {
+    fields: ["thread", "queued"],
+    act: ({ thread, queued }) => (id(thread) && id(queued) ? { verb: "unqueue", thread, queued } : null),
+  },
+  sendNow: {
+    fields: ["thread", "queued"],
+    act: ({ thread, queued }) => (id(thread) && id(queued) ? { verb: "sendNow", thread, queued } : null),
   },
   stopTurn: {
     fields: ["thread"],
@@ -62,13 +117,66 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     fields: ["thread", "requestId", "allow"],
     act: ({ thread, requestId, allow }) => (id(thread) && id(requestId) && typeof allow === "boolean" ? { verb: "approve", thread, requestId, allow } : null),
   },
-  // Only where and what: the provider, model, access, repos and folders stay the computer's defaults.
+  // Where, what and which agent: the model, access, repos and folders stay the computer's defaults.
   start: {
-    fields: ["project", "text"],
-    act: ({ project, text }) => {
+    fields: ["project", "text", "agent", "model", "effort", "boost", "repos", "local", "research", "diagram", "photos"],
+    act: ({ project, text, agent, model, effort, boost, repos, local, research, diagram, photos }) => {
       const saying = id(project) && words(text) ? said(text) : null;
-      return saying === null ? null : { verb: "start", project: project as string, text: saying };
+      if (saying === null || (agent !== undefined && !id(agent))) return null;
+      // A model is one of a named agent's own.
+      if ((model !== undefined || effort !== undefined || boost !== undefined) && agent === undefined) return null;
+      if ((model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
+      if (repos !== undefined && (!Array.isArray(repos) || repos.length === 0 || repos.length > MAX_REPOS || !repos.every(photoId) || new Set(repos).size !== repos.length)) return null;
+      if ([local, research, diagram, boost].some((flag) => flag !== undefined && flag !== true) || (local && !repos)) return null;
+      if (photos !== undefined && (!Array.isArray(photos) || photos.length === 0 || photos.length > MAX_PHOTOS || !photos.every(photoId) || new Set(photos).size !== photos.length)) return null;
+      return {
+        verb: "start",
+        project: project as string,
+        text: saying,
+        ...(agent === undefined ? {} : { agent }),
+        ...(model === undefined ? {} : { model }),
+        ...(effort === undefined ? {} : { effort }),
+        ...(boost ? { boost: true as const } : {}),
+        ...(repos ? { repos: [...(repos as string[])] } : {}),
+        ...(local ? { local: true as const } : {}),
+        ...(research ? { research: true as const } : {}),
+        ...(diagram ? { diagram: true as const } : {}),
+        ...(photos ? { photos: [...(photos as string[])] } : {}),
+      };
     },
+  },
+  tuning: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "tuning", thread } : null),
+  },
+  tune: {
+    fields: ["thread", "model", "effort", "boost"],
+    act: ({ thread, model, effort, boost }) => {
+      if (!id(thread) || (model === undefined && effort === undefined && boost === undefined)) return null;
+      if (boost !== undefined && typeof boost !== "boolean") return null;
+      if ((model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
+      return { verb: "tune", thread, ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }), ...(boost === undefined ? {} : { boost }) };
+    },
+  },
+  rename: {
+    fields: ["thread", "title"],
+    act: ({ thread, title }) => {
+      const named = id(thread) && typeof title === "string" && title.length <= MAX_NAME ? title.trim() : "";
+      return named === "" ? null : { verb: "rename", thread: thread as string, title: named };
+    },
+  },
+  archive: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "archive", thread } : null),
+  },
+  // Reads only, and of the thread's own turns: no path, file or folder is the phone's to name.
+  changes: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "changes", thread } : null),
+  },
+  diff: {
+    fields: ["thread", "turn", "repo"],
+    act: ({ thread, turn, repo }) => (id(thread) && id(turn) && id(repo) ? { verb: "diff", thread, turn, repo } : null),
   },
 };
 
@@ -82,21 +190,47 @@ export function phoneAct(body: unknown): PhoneAct | null {
   return rule.act(fields);
 }
 
-/** The engine request [act] is, on a thread of [workspaceDir]. The space is the server's to name, never the phone's. */
-/** The engine request that makes the thread a `start` asks for, in [workspaceDir]: a plain chat on no repo, as the app's own empty thread is. */
-export function createRequest(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string): RequestBody {
+/**
+ * The engine request that makes the thread a `start` asks for, in
+ * [workspaceDir]. [folders]: the repos it works in, as the server found each
+ * among the project's own; with none it is a plain chat on no repo.
+ */
+export function createRequest(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, folders: string[] = []): RequestBody {
   const line = act.text.split("\n", 1)[0]!.trim();
-  return { type: "createThread", workspaceDir, title: line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line, provisionalTitle: true };
+  const where = folders.length === 0 ? {} : act.local ? { folders } : { repos: folders };
+  return { type: "createThread", workspaceDir, title: line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line, provisionalTitle: true, ...(act.agent ? { provider: act.agent } : {}), ...where };
 }
 
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" }>, workspaceDir: string): RequestBody {
+/** A new thread's first message. */
+export function firstTurn(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, threadId: string, files: string[] = []): RequestBody {
+  return { type: "queueTurn", workspaceDir, threadId, text: act.text, ...(act.research ? { research: true } : {}), ...(act.diagram ? { diagram: true } : {}), ...(files.length > 0 ? { attachments: files } : {}) };
+}
+
+/** Sets what a thread runs on. [provider] is the thread's own agent, as the engine names it; only its model and level are a phone's to pick. */
+export function tuneRequest(pick: { model?: string; effort?: string; boost?: boolean }, workspaceDir: string, threadId: string, provider: string): RequestBody {
+  return { type: "setThreadTuning", workspaceDir, threadId, provider, ...(pick.model ? { model: pick.model } : {}), ...(pick.effort ? { effort: pick.effort } : {}), ...(pick.boost === undefined ? {} : { boost: pick.boost }) };
+}
+
+/** The engine request [act] is, on a thread of [workspaceDir]. The space is the server's to name, never the phone's. */
+/**
+ * [refs]: the threads a reply refers to, as the server looked each up; a
+ * phone's own ids never reach the engine unchecked. [files]: its pictures, as
+ * the paths this app gave them.
+ */
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":
       return { type: "readThreadChat", ...at, turns: PAGE_TURNS, before: act.before };
     case "reply":
       // Sent at once when no turn runs, and held behind one that does.
-      return { type: "queueTurn", ...at, text: act.text };
+      return { type: "queueTurn", ...at, text: act.text, ...(act.research ? { research: true } : {}), ...(act.diagram ? { diagram: true } : {}), ...(refs.length > 0 ? { threadRefs: refs } : {}), ...(files.length > 0 ? { attachments: files } : {}) };
+    case "tuning":
+      return { type: "threadTuning", ...at };
+    case "unqueue":
+      return { type: "removeQueuedTurn", ...at, queuedId: act.queued };
+    case "sendNow":
+      return { type: "sendQueuedTurnNow", ...at, queuedId: act.queued };
     case "stopTurn":
       return { type: "stopThread", ...at };
     case "answer":
@@ -105,5 +239,13 @@ export function engineRequest(act: Exclude<PhoneAct, { verb: "start" }>, workspa
         : { type: "answerQuestion", ...at, requestId: act.requestId, selected: act.selected, ...(act.freeText ? { freeText: act.freeText } : {}) };
     case "approve":
       return { type: "answerApproval", ...at, requestId: act.requestId, allow: act.allow };
+    case "rename":
+      return { type: "renameThread", ...at, title: act.title };
+    case "archive":
+      return { type: "archiveThread", ...at, archived: true };
+    case "changes":
+      return { type: "threadWork", ...at, read: "turns" };
+    case "diff":
+      return { type: "threadWork", ...at, read: "turnDiff", turn: act.turn, repo: act.repo };
   }
 }

@@ -1,4 +1,4 @@
-// On Linux the window's minimize, maximize and close are drawn by Electron
+// On Linux and Windows the window's minimize, maximize and close are drawn by Electron
 // over the title bar's top right (`main/titleBar.ts`), in an ink it cannot
 // read from the page. This hands it the deck's secondary text colour, as the
 // title bar's own buttons are inked, and again whenever the deck changes.
@@ -18,9 +18,9 @@ function ink(): string {
 }
 
 export function useWindowControlsInk(): void {
-  const linux = useStore((s) => s.machine?.platform === "linux");
+  const overlaid = useStore((s) => s.machine?.platform === "linux" || s.machine?.platform === "win32");
   useEffect(() => {
-    if (!linux) return;
+    if (!overlaid) return;
     let sent = "";
     const send = () => {
       const color = ink();
@@ -33,5 +33,5 @@ export function useWindowControlsInk(): void {
     const watch = new MutationObserver(send);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-vision", "style"] });
     return () => watch.disconnect();
-  }, [linux]);
+  }, [overlaid]);
 }

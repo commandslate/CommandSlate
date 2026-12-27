@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Environments > Your phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the six asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the fifteen asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -131,12 +131,16 @@ See `docs/phone.md`.
   and streams events from a POST. It answers nobody while the address is unknown.
 - `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
   and refuses one with any other field. Add nothing here that reaches a
-  terminal, a file, a setting, git, an agent's access or "always allow".
+  terminal, a file, a setting, git, an agent's access or "always allow". A
+  phone picks a model or reasoning level only from those the agent lists.
 - `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
   which never starts an engine). A phone names a project by a digest of its
   folder (`projectId`), never by a path, and a thread it starts is a plain
   chat on this computer's defaults. An approval's id carries a digest of the tool
   use, so a yes is only for what was on the phone's screen.
+- `photos.ts`: pictures a phone sends with a reply. It takes bytes only, a
+  JPEG or PNG by its first bytes, names the file itself under
+  `<data>/phone/photos`, and a reply names a picture by the id it was given.
 - `pairing.ts`, `phonesStore.ts`: the single-use code and the digits; the
   phones in `<data>/phone/phones.json`, as hashes of their keys.
 - `tailscale.ts`: the `tailscale` command, only ever to read its status and to

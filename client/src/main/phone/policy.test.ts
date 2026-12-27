@@ -9,7 +9,7 @@ import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -23,12 +23,14 @@ test("each allowed ask becomes one engine request, built from its checked values
   assert.deepEqual(made({ verb: "earlier", thread: "t-1", before: "m-9" }), { type: "readThreadChat", ...at, turns: 8, before: "m-9" });
 });
 
-test("a new thread is a plain chat on the computer's defaults: a phone names its project and its words, no more", () => {
+test("a new thread is a plain chat on the computer's defaults: a phone names its project, its words and an agent, no more", () => {
   assert.deepEqual(phoneAct({ verb: "start", project: "p-1", text: "  fix the build \n now" }), { verb: "start", project: "p-1", text: "fix the build \n now" });
   assert.deepEqual(made({ verb: "start", project: "p-1", text: "fix the build\nnow" }), { type: "createThread", workspaceDir: DIR, title: "fix the build", provisionalTitle: true });
+  assert.deepEqual(made({ verb: "start", project: "p-1", text: "hi", agent: "codex" }), { type: "createThread", workspaceDir: DIR, title: "hi", provisionalTitle: true, provider: "codex" });
+  for (const agent of ["", 7, ["codex"], { id: "codex" }]) assert.equal(phoneAct({ verb: "start", project: "p-1", text: "hi", agent }), null, JSON.stringify(agent));
   const long = made({ verb: "start", project: "p-1", text: "x".repeat(500) }) as { title: string };
   assert.equal(long.title.length, 80);
-  for (const extra of ["provider", "repos", "folders", "branch", "coordinator", "newSpace", "plugin", "title", "thread"]) assert.equal(phoneAct({ verb: "start", project: "p-1", text: "hi", [extra]: "x" }), null, extra);
+  for (const extra of ["provider", "folders", "branch", "coordinator", "newSpace", "plugin", "title", "thread"]) assert.equal(phoneAct({ verb: "start", project: "p-1", text: "hi", [extra]: "x" }), null, extra);
   for (const body of [{ verb: "start", text: "hi" }, { verb: "start", project: "", text: "hi" }, { verb: "start", project: "p-1" }, { verb: "start", project: "p-1", text: "  " }, { verb: "start", project: ["p-1"], text: "hi" }, { verb: "start", project: "p-1", text: "/model opus" }])
     assert.equal(phoneAct(body), null, JSON.stringify(body));
 });
@@ -41,6 +43,15 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     answer: { thread: "t", requestId: "q", selected: ["A"] },
     earlier: { thread: "t", before: "m" },
     start: { project: "p", text: "hi" },
+    rename: { thread: "t", title: "New name" },
+    archive: { thread: "t" },
+    changes: { thread: "t" },
+    diff: { thread: "t", turn: "u", repo: "r" },
+    unqueue: { thread: "t", queued: "q" },
+    sendNow: { thread: "t", queued: "q" },
+    photo: { data: "/9j/" },
+    tuning: { thread: "t" },
+    tune: { thread: "t", model: "opus" },
   };
   assert.deepEqual(Object.keys(allowed).sort(), [...PHONE_VERBS].sort());
   const extras = ["remember", "always", "level", "accessLevel", "fullAccess", "permissionMode", "model", "effort", "command", "payload", "attachments", "files", "workspaceDir", "threadId", "teammateId", "outsideAgentId", "type", "id", "constructor"];
@@ -49,6 +60,16 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     for (const extra of extras) assert.equal(phoneAct({ verb, ...fields, [extra]: true }), null, `${verb} with ${extra}`);
     assert.equal(phoneAct(JSON.parse(`{"__proto__":{"remember":true},"verb":"${verb}"}`)), null);
   }
+});
+
+test("a phone tidies a thread and reads what it changed, and names no path", () => {
+  const at = { workspaceDir: DIR, threadId: "t-1" };
+  assert.deepEqual(made({ verb: "rename", thread: "t-1", title: "  Fix login \n" }), { type: "renameThread", ...at, title: "Fix login" });
+  assert.deepEqual(made({ verb: "archive", thread: "t-1" }), { type: "archiveThread", ...at, archived: true });
+  assert.deepEqual(made({ verb: "changes", thread: "t-1" }), { type: "threadWork", ...at, read: "turns" });
+  assert.deepEqual(made({ verb: "diff", thread: "t-1", turn: "u-2", repo: "app" }), { type: "threadWork", ...at, read: "turnDiff", turn: "u-2", repo: "app" });
+  for (const body of [{ verb: "rename", thread: "t", title: "  " }, { verb: "rename", thread: "t", title: "x".repeat(201) }, { verb: "rename", thread: "t" }, { verb: "archive", thread: "t", archived: false }, { verb: "changes", thread: "t", read: "file" }, { verb: "diff", thread: "t", turn: "u" }, { verb: "diff", thread: "t", turn: "u", repo: "r", path: "/etc/passwd" }, { verb: "diff", thread: "t", turn: "u", repo: "r", folder: "x" }])
+    assert.equal(phoneAct(body), null, JSON.stringify(body));
 });
 
 test("a value of the wrong kind is refused", () => {
@@ -73,9 +94,26 @@ test("a value of the wrong kind is refused", () => {
     assert.equal(phoneAct(body), null, JSON.stringify(body)?.slice(0, 80));
 });
 
-test("a slash command stays with the computer: some change the model, settings or permissions", () => {
-  for (const text of ["/permissions", "  /model opus", "/clear"]) assert.equal(phoneAct({ verb: "reply", thread: "t", text }), null);
+test("a command that changes the model, access, settings or account stays with the computer", () => {
+  for (const text of ["/permissions", "  /model opus", "/clear", "/MODEL opus", "/login", "/add-dir /etc", "/mcp", "/config", "/hooks", "/plugin:permissions", "/allowed-tools Bash", "/", "/ model", "//model"])
+    assert.equal(phoneAct({ verb: "reply", thread: "t", text }), null, text);
   assert.ok(phoneAct({ verb: "reply", thread: "t", text: "read /etc/hosts" }));
+  assert.deepEqual(phoneAct({ verb: "reply", thread: "t", text: " /compact keep the plan " }), { verb: "reply", thread: "t", text: "/compact keep the plan" });
+  assert.ok(phoneAct({ verb: "reply", thread: "t", text: "/code-review" }));
+  // A new thread has no chat to offer a command yet.
+  assert.equal(phoneAct({ verb: "start", project: "p", text: "/compact" }), null);
+});
+
+test("a reply's modes and references are rebuilt, and the queue is reached by id alone", () => {
+  const at = { workspaceDir: DIR, threadId: "t-1" };
+  assert.deepEqual(made({ verb: "reply", thread: "t-1", text: "hi", research: true, diagram: true }), { type: "queueTurn", ...at, text: "hi", research: true, diagram: true });
+  assert.deepEqual(phoneAct({ verb: "reply", thread: "t-1", text: "hi", refs: ["t-2", "t-3"] }), { verb: "reply", thread: "t-1", text: "hi", refs: ["t-2", "t-3"] });
+  // The engine is given the references the server looked up, never the phone's own.
+  assert.deepEqual(made({ verb: "reply", thread: "t-1", text: "hi", refs: ["t-2"] }), { type: "queueTurn", ...at, text: "hi" });
+  for (const body of [{ research: false }, { research: "yes" }, { diagram: 1 }, { refs: [] }, { refs: "t-2" }, { refs: ["t-2", "t-2"] }, { refs: [{ threadId: "t-2" }] }, { refs: Array.from({ length: 9 }, (_, i) => `t-${i}`) }, { threadRefs: [{ threadId: "t-2", title: "x" }] }, { now: true }])
+    assert.equal(phoneAct({ verb: "reply", thread: "t-1", text: "hi", ...body }), null, JSON.stringify(body));
+  assert.deepEqual(made({ verb: "unqueue", thread: "t-1", queued: "q-1" }), { type: "removeQueuedTurn", ...at, queuedId: "q-1" });
+  assert.deepEqual(made({ verb: "sendNow", thread: "t-1", queued: "q-1" }), { type: "sendQueuedTurnNow", ...at, queuedId: "q-1" });
 });
 
 test("no engine request, bridge channel or object member is a verb", () => {

@@ -109,6 +109,7 @@ pub mod protocol;
 pub mod providers;
 pub mod questions;
 pub mod quick_model;
+pub mod quiet_console;
 pub mod remote_sync;
 pub mod repo_requests;
 pub mod resources;

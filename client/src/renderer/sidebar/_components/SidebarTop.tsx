@@ -1,6 +1,6 @@
 // The thread list's top: the title bar, which leaves the traffic lights their
 // room on macOS and holds back, forward and the toggle (with the menus'
-// button before them on Linux). Search is in the bottom bar and Insights
+// button before them on Linux and Windows). Search is in the bottom bar and Insights
 // opens from the foot. The spaces themselves are on the rail below.
 import { ArrowLeft, ArrowRight, Menu as MenuIcon, PanelLeft, X } from "lucide-react";
 
@@ -20,8 +20,8 @@ export function SidebarTop() {
     <div className={styles.top}>
       {/* A browser tab has no traffic lights to make room for, and no menu bar of the app's. */}
       <div className={cx(styles.bar, platform === "darwin" && CAPABILITIES.windows && styles.underLights)}>
-        {/* Linux hides the menu bar under this row, so its menus open from here. */}
-        {platform === "linux" && CAPABILITIES.windows && (
+        {/* Linux and Windows hide the menu bar under this row, so its menus open from here. */}
+        {(platform === "linux" || platform === "win32") && CAPABILITIES.windows && (
           <button
             className={styles.control}
             title={l10n.menu.button}

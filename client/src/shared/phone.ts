@@ -10,23 +10,77 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
 export type PhoneAct =
   /** The page of turns before the message [before]. */
   | { verb: "earlier"; thread: string; before: string }
-  | { verb: "reply"; thread: string; text: string }
+  /** [refs]: other threads it refers to, by id. A [text] that starts with `/` is one of the chat's own commands. */
+  | { verb: "reply"; thread: string; text: string; research?: true; diagram?: true; refs?: string[]; photos?: string[] }
+  /** A picture for a later reply, as base64. The computer names and keeps the file, and answers with the id a reply's [photos] takes. */
+  | { verb: "photo"; data: string }
+  /** Reads what a thread runs on. */
+  | { verb: "tuning"; thread: string }
+  /** Sets its model or reasoning level, from those its agent lists. Never its access. */
+  | { verb: "tune"; thread: string; model?: string; effort?: string; boost?: boolean }
+  /** Takes a message still waiting its turn back out of the queue. */
+  | { verb: "unqueue"; thread: string; queued: string }
+  /** Sends one now, into the reply in flight where the agent takes that. */
+  | { verb: "sendNow"; thread: string; queued: string }
   | { verb: "stopTurn"; thread: string }
   | { verb: "answer"; thread: string; requestId: string; dismissed: true }
   | { verb: "answer"; thread: string; requestId: string; selected: string[]; freeText?: string }
   | { verb: "approve"; thread: string; requestId: string; allow: boolean }
-  /** A new thread in [project], one the list names, begun with [text]. */
-  | { verb: "start"; project: string; text: string };
+  /** A new thread in [project], one the list names, begun with [text], on [agent] when the list of agents names it. */
+  /**
+   * [repos]: the project's repos it works in, by the ids the list gave; a
+   * worktree is cut in each unless [local], which works in them where they
+   * are. [model] and [effort] go with [agent], from what that agent lists.
+   */
+  | { verb: "start"; project: string; text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] }
+  | { verb: "rename"; thread: string; title: string }
+  /** Into the Archive; bringing one back is the computer's. */
+  | { verb: "archive"; thread: string }
+  /** The turns that changed a file. */
+  | { verb: "changes"; thread: string }
+  /** What [turn] changed in [repo], to read. */
+  | { verb: "diff"; thread: string; turn: string; repo: string };
 
-/** What an act answers: the chat page an `earlier` asked for, or the thread a `start` made. */
-export type PhoneDone = { page?: PhoneChat; thread?: string };
+/** A turn that changed files, and how much in each repo. */
+export type PhoneTurn = {
+  id: string;
+  number: number;
+  /** What the operator asked, cut short. */
+  prompt?: string;
+  /** Epoch ms; 0 while it runs. */
+  endedAt: number;
+  live?: boolean;
+  repos: { name: string; files: number; added: number; removed: number; failed?: boolean }[];
+};
+
+/** One file a turn changed. Its path is inside the checkout, and its lines hold no path of this computer. */
+export type PhoneDiffFile = {
+  path: string;
+  oldPath?: string;
+  change: string;
+  added: number;
+  removed: number;
+  binary?: boolean;
+  /** Each line led by `+`, `-` or two spaces; absent when too large to send. */
+  hunks?: string;
+};
+
+/** An agent a new thread can run on: one installed on the computer. */
+/** An agent with what it can be set to: its models in picker order, its reasoning levels lowest first, and what it uses when none is picked. */
+export type PhoneAgent = { id: string; name: string; models: { id: string; name: string }[]; efforts: string[]; model?: string; effort?: string; /** The one extra it offers (ultracode, fast), by the engine's name for it. */ boost?: string };
+
+/** What a thread runs on. */
+export type PhoneTuning = { agent: string; model?: string; effort?: string; /** Whether its agent's extra is on. */ boost?: boolean };
+
+/** What an act answers: the chat page an `earlier` asked for, the thread a `start` made, a thread's `changes`, or a turn's `diff`. */
+export type PhoneDone = { page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
@@ -56,6 +110,12 @@ export type PhoneProject = {
   id: string;
   /** As shown; empty for the home of threads with no project. */
   name: string;
+  /** Its own picture as a PNG or SVG data URL, when it has one. */
+  icon?: string;
+  /** The hue of its tile when it has none, as the app draws it: 0 to 359. */
+  hue: number;
+  /** Its repos a new thread can work in, each by the server's own id and its folder's name. */
+  repos: { id: string; name: string }[];
 };
 
 /** A chat read or update as a phone gets it: the engine's own, cut to what the page draws. */
@@ -67,6 +127,7 @@ export type PhoneNews =
   | { event: "engine"; data: { ready: boolean } }
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
+  | { event: "agents"; data: PhoneAgent[] }
   | { event: "chat"; data: PhoneChat }
   /** The thread asked for is not one this phone can open. */
   | { event: "gone"; data: { thread: string } }

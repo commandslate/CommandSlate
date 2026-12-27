@@ -104,12 +104,12 @@ export function setAppMenu(state: MenuState, run: (command: MenuCommand) => void
 }
 
 /**
- * Linux hides the menu bar under the app's own title bar (`titleBar.ts`), so
+ * Linux and Windows hide the menu bar under the app's own title bar (`titleBar.ts`), so
  * the sidebar's Menu button opens the same menus as one popup under it.
  */
 export function serveMenuButton(): void {
   on(CHANNEL.popupMenu, (caller, x: unknown, y: unknown) => {
-    if (process.platform !== "linux" || typeof x !== "number" || typeof y !== "number") return;
+    if ((process.platform !== "linux" && process.platform !== "win32") || typeof x !== "number" || typeof y !== "number") return;
     // A browser tab has no window for the menu to open over.
     const window = windowOf(caller);
     const menu = Menu.getApplicationMenu();

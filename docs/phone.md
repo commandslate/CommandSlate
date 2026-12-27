@@ -18,7 +18,7 @@ A second switch, **On your local network**, lets the CommandSlate phone app reac
 
 1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
 2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
-3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same six asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same fifteen asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
 4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
 
 Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
@@ -28,14 +28,21 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | A phone may | A phone may not |
 | :--- | :--- |
 | List this computer's open threads and read their chats | Open terminals, files, settings or git actions |
-| Reply, in full-access threads too | Send a command that starts with `/` |
+| Reply, in full-access threads too, with research or diagram mode and references to its space's other threads (the phone app) | Attach a file that is not a picture, or name a file on the computer |
+| Start a thread in a project's own repos, in a worktree each or where they are (the phone app) | Name any other folder, or a branch |
+| Pick a thread's model and reasoning level from those its agent lists (the phone app) | Change its agent's access, or what it may do unasked |
+| Send up to four pictures with a reply, JPEG or PNG, 6 MB each (the phone app) | Choose where a picture is kept |
+| Send a `/` command the chat itself offers (the phone app) | Send one that changes the model, access, settings, account, tools or memory, or ends the conversation |
+| Take a queued message back, or send it now (the phone app) | Edit or reorder the queue |
 | Stop a turn | Add an agent |
-| Start a thread in a project the list names, as a plain chat (the phone app) | Pick its agent, model, access, repos or folders: those are this computer's defaults |
+| Start a thread in a project the list names, as a plain chat, on an agent installed here (the phone app) | Pick its model, access, repos or folders: those are this computer's defaults |
+| Rename a thread, or put it in the Archive (the phone app) | Bring one back from the Archive, or delete one |
+| Read which turns changed files, and a turn's diff (the phone app) | Name a file or folder to read, or change one |
 | Answer a question, or leave it to the agent | Answer an agent's request for another repo |
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows six asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows fifteen asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
 

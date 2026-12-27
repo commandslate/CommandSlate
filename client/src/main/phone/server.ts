@@ -34,12 +34,15 @@ import { Refused, type PhoneFeed } from "./feed.ts";
 import { assertPrivate, type LanIdentity } from "./lan.ts";
 import type { PhonePairing } from "./pairing.ts";
 import { PHONE_IDLE_MS, type PhonesStore } from "./phonesStore.ts";
-import { MAX_REPLY, phoneAct } from "./policy.ts";
+import { PhonePhotos } from "./photos.ts";
+import { MAX_PHOTO_TEXT, MAX_REPLY, phoneAct } from "./policy.ts";
 
 /** The `__Host-` prefix has the browser itself insist on Secure, this host alone and the whole site's path. */
 export const COOKIE = "__Host-cs-phone";
 /** A reply at its longest, in bytes, with room for its JSON. */
 const MAX_BODY = MAX_REPLY * 4 + 4096;
+/** A paired phone's ask may be a picture. */
+const MAX_ACT_BODY = Math.max(MAX_BODY, MAX_PHOTO_TEXT + 4096);
 const BEAT_MS = 20_000;
 /** Streams one phone may hold: a few tabs. The oldest gives way. */
 const MAX_STREAMS = 4;
@@ -60,6 +63,8 @@ export type PhoneServerOptions = {
   address: () => string | null;
   /** The phone page's build: `dist/phone`. */
   pageDir: string;
+  /** Where a phone's pictures are kept. With none, no picture is taken. */
+  photosDir?: string;
   phones: PhonesStore;
   pairing: PhonePairing;
   feed: Pick<PhoneFeed, "listen" | "act">;
@@ -112,12 +117,12 @@ function tailnetUser(request: IncomingMessage): string | undefined {
 
 class TooLong extends Error {}
 
-async function jsonBody(request: IncomingMessage): Promise<unknown> {
+async function jsonBody(request: IncomingMessage, most: number): Promise<unknown> {
   const parts: Buffer[] = [];
   let size = 0;
   for await (const part of request as AsyncIterable<Buffer>) {
     size += part.length;
-    if (size > MAX_BODY) throw new TooLong();
+    if (size > most) throw new TooLong();
     parts.push(part);
   }
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
@@ -128,6 +133,7 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
   assertLoopback(host);
   const now = options.now ?? Date.now;
   const { phones, pairing, feed } = options;
+  const photos = options.photosDir ? new PhonePhotos(options.photosDir, now) : null;
   /** Each phone's open streams, the oldest first, by how to end one. */
   const streams = new Map<string, Set<(news?: PhoneNews) => void>>();
 
@@ -222,7 +228,14 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
     const asked = phoneAct(body);
     if (!asked) return no(response, 403, "refused");
     try {
-      const done = await feed.act(asked);
+      if (asked.verb === "photo") {
+        const photo = photos?.keep(phone, asked.data);
+        return photo ? answer(response, 200, { photo }) : no(response, 403, "refused");
+      }
+      // Only pictures this very phone sent, each used once.
+      const files = (asked.verb === "reply" || asked.verb === "start") && asked.photos ? photos?.take(phone, asked.photos) : [];
+      if (!files) return no(response, 409, "failed", "no such picture");
+      const done = await feed.act(asked, files);
       // Removed while the engine worked: it hears nothing more.
       if (!phones.has(phone)) return no(response, 401, "unpaired");
       return answer(response, 200, done);
@@ -256,7 +269,8 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
 
       let body: unknown;
       try {
-        body = await jsonBody(request);
+        // The larger size is a paired phone's alone.
+        body = await jsonBody(request, pathname === PHONE_PATHS.act ? MAX_ACT_BODY : MAX_BODY);
       } catch (error) {
         return error instanceof TooLong ? refuse(response, 413) : refuse(response, 400);
       }

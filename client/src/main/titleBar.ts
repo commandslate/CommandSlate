@@ -1,9 +1,9 @@
 // The window's title bar on each OS. macOS keeps its traffic lights inset
-// over the panels' 38px top row. Linux does the same with minimize, maximize
-// and close at the top right: the stock frame there is a grey bar the
-// desktop's theme never reaches, over a File/Edit menu bar, over the app's
-// own top row, so the top row becomes the title bar and the buttons are drawn
-// on it in the theme's ink. Windows keeps its stock frame for now.
+// over the panels' 38px top row. Linux and Windows do the same with minimize,
+// maximize and close at the top right: the stock frame there is a bar the
+// app's theme never reaches, over a File/Edit menu bar, over the app's own top
+// row, so the top row becomes the title bar and the buttons are drawn on it in
+// the theme's ink.
 import type { BrowserWindowConstructorOptions } from "electron";
 
 import { CHANNEL } from "../shared/bridge.ts";
@@ -16,7 +16,8 @@ const SEE_THROUGH = "#00000000";
 /** The ink until the page says its theme's: the default deck's secondary text. */
 const FIRST_INK = "#b4babf";
 
-const linux = process.platform === "linux";
+/** Where the app's top row is the title bar and Electron draws the buttons on it. */
+const overlaid = process.platform === "linux" || process.platform === "win32";
 
 /** The frame options for a new window. */
 export function titleBarOptions(): BrowserWindowConstructorOptions {
@@ -24,7 +25,7 @@ export function titleBarOptions(): BrowserWindowConstructorOptions {
     // Centred on the 38pt title bar the panels' top rows share.
     return { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 20, y: 13 } };
   }
-  if (linux) {
+  if (overlaid) {
     return {
       titleBarStyle: "hidden",
       titleBarOverlay: { color: SEE_THROUGH, symbolColor: FIRST_INK, height: BAR_HEIGHT },
@@ -38,7 +39,7 @@ export function titleBarOptions(): BrowserWindowConstructorOptions {
 /** Re-inks a window's buttons when its page changes theme. */
 export function serveWindowControls(): void {
   on(CHANNEL.windowControls, (caller, symbolColor: unknown) => {
-    if (!linux || typeof symbolColor !== "string") return;
+    if (!overlaid || typeof symbolColor !== "string") return;
     const window = windowOf(caller);
     if (!window) return;
     try {
