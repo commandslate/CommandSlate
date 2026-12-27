@@ -55,6 +55,7 @@ import { handle, on, registry, windowOf, type Caller } from "./handlers.ts";
 import { placePopped, type Rect } from "./poppedPlacement.ts";
 import { dragOutVerdict } from "./dragOut.ts";
 import { serveEditableFiles } from "./editableFiles.ts";
+import { createPromptStash } from "./promptStash.ts";
 import { attachEditContextMenu } from "./editContextMenu.ts";
 import { attachWebviewContextMenu } from "./webviewContextMenu.ts";
 import { limitBrowserPermissions } from "./browserPermissions.ts";
@@ -877,6 +878,19 @@ serveBrowserDriver(async (body, environmentId) => {
   const connected = engine;
   if (!connected) return;
   await Effect.runPromise(connected.ask(body, 30_000).pipe(Effect.catch(() => Effect.void)));
+});
+const promptStash = createPromptStash(dataDir);
+void promptStash.sweep().catch(() => undefined);
+handle(CHANNEL.promptStash, () => promptStash.list());
+handle(CHANNEL.stashPrompt, async (_, draft: unknown) => {
+  const kept = await promptStash.keep(draft);
+  if (kept.ok) send({ type: "promptStash" });
+  return kept;
+});
+handle(CHANNEL.unstashPrompt, async (_, id: unknown, deleteFiles: unknown) => {
+  const gone = await promptStash.remove(String(id), deleteFiles === true);
+  if (gone) send({ type: "promptStash" });
+  return gone;
 });
 serveEditableFiles();
 serveScratchPages(dataDir);

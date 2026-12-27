@@ -1,0 +1,118 @@
+@use "../../styles/mixins" as *;
+
+.trigger {
+  @include composer-button;
+  position: relative;
+}
+
+/* How many are kept, on the button's corner. */
+.count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-inline-size: 14px;
+  padding-inline: 3px;
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-surface-overlay);
+  border: 1px solid var(--cs-border-strong);
+  font-size: var(--cs-text-micro);
+  line-height: 12px;
+  text-align: center;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(420px, 90vw);
+  max-block-size: min(460px, 70vh);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-md);
+  padding: var(--cs-space-md) var(--cs-space-lg);
+  border-block-end: 1px solid var(--cs-border);
+}
+
+/* Takes the slack, so the button sits at the far right. */
+.title {
+  flex: 1;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: var(--cs-space-sm);
+  overflow-y: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-xs);
+  padding: var(--cs-space-sm);
+  border-radius: var(--cs-radius-sm);
+
+  &:hover,
+  &:has(:focus-visible) {
+    background: var(--cs-hover);
+  }
+}
+
+.fold {
+  flex: 1;
+  min-inline-size: 0;
+
+  /* Open, the whole text stands below, so its cut line goes. */
+  &[open] .line {
+    display: none;
+  }
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.line {
+  @include truncate;
+  font-size: var(--cs-text-base);
+}
+
+.facts {
+  @include truncate;
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+.whole {
+  @include selectable;
+  max-block-size: 220px;
+  overflow-y: auto;
+  margin-block-start: var(--cs-space-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--cs-text-small);
+}
+
+.quote {
+  margin: var(--cs-space-sm) 0 0;
+  padding-inline-start: var(--cs-space-md);
+  border-inline-start: 2px solid var(--cs-border-strong);
+  color: var(--cs-text-secondary);
+}
+
+.carried {
+  @include truncate;
+  color: var(--cs-text-tertiary);
+}

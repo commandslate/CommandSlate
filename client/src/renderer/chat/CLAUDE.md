@@ -25,6 +25,14 @@ draws what it sends.
   typing searches every non-archived thread by title, branch, repo and id.
   Rows show the state and the repos and branch; at `MAX_REFS` the list says
   so in place of the rows.
+- The stash: `StashMenu` lists the drafts set aside (the `stashPrompt`
+  chord), fed by `_lib/stash.ts` from `main/promptStash.ts`. A box stashes
+  what it holds before it takes one back, and takes that one off the stash
+  last, so a draft is always kept somewhere. The new thread box
+  (`projects/_components/IdeaBox.tsx`) uses the same list. A box refuses a
+  prompt it cannot hold whole (files, quotes, threads of another space).
+- `_lib/recall.ts`: Up and Down through the sent messages, only from an empty
+  box or an unchanged recalled message, and only on the text's edge line.
 - Chips (`FileChips`, `PlusChips`, `ThreadChips`) share the `chip`,
   `chip-label` and `chip-remove` mixins in `styles/_mixins.scss`: one
   height (`--cs-button-height`), padding, gap and remove target.

@@ -60,6 +60,10 @@ agents, the Browser, the menu bar, operator prompts) must refuse a tab.
 - `diagnostics.ts`: the Settings > Diagnostics log file and its rotation.
 - `editors.ts`: opening a checkout or file in VS Code, a JetBrains IDE, the
   file manager or a terminal.
+- `promptStash.ts`: the drafts set aside from composers, in the data folder's
+  `prompt-stash/`, the one thing kept here and not in the engine: they belong
+  to this app's boxes, whichever computer a thread runs on. It never drops one
+  unasked, and copies pasted files out of the temp folder.
 - `editableFiles.ts`: the Explorer's markdown/SVG read and save.
 - `loginItem.ts`: opening the app at sign-in (Settings > Environments), which
   brings a shared computer back after a restart. The OS's own switch on macOS

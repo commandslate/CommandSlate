@@ -26,8 +26,7 @@ import { Composer, type SendExtras } from "./_components/Composer.tsx";
 import type { QueueActions } from "./_components/QueuedMessages.tsx";
 import { Question, type QuestionAnswer } from "./_components/Question.tsx";
 import type { ApprovalAnswer } from "./_lib/approvals.ts";
-import { parseTurn } from "./_lib/attachments.ts";
-import { parseQuoted } from "./_lib/quotes.ts";
+import { sentIn, type Recall } from "./_lib/recall.ts";
 import type { CommandCard } from "./_lib/cards.ts";
 import type { ArgumentOption, SlashCommand } from "./_lib/slash.ts";
 import type { SkillOption } from "./_lib/skills.ts";
@@ -52,8 +51,8 @@ export function Chat(props: {
   messages?: ChatMessage[];
   /** Subscribe to `s.chat.messages` and `s.chat.turnOutputTokens` inside a focused child so static chrome does not re-render per streaming token. */
   streamFromStore?: boolean;
-  /** Last user message text when `streamFromStore` is true. */
-  lastSent?: string;
+  /** The operator's messages, for Up in the composer, when `streamFromStore` is true. */
+  recall?: Recall;
   /** The agent is on a turn. */
   working: boolean;
   /** Older messages exist that the engine did not send. */
@@ -227,14 +226,11 @@ export function Chat(props: {
     [props.pending, canRetry, canEdit],
   );
 
-  const propLastSent = useMemo(() => {
-    if (props.streamFromStore) return undefined;
-    const all = withPending(propMessages, props.pending);
-    const last = all.findLast((m) => m.kind === "user");
-    // Its own words: the quotes it carried are not typed again.
-    return last && parseQuoted(parseTurn(last.text).text).text;
-  }, [props.streamFromStore, propMessages, props.pending]);
-  const lastSent = props.streamFromStore ? props.lastSent : propLastSent;
+  // Read as the key is pressed, from the messages last drawn.
+  const drawn = useRef({ messages: propMessages, pending: props.pending });
+  drawn.current = { messages: propMessages, pending: props.pending };
+  const propRecall = useMemo<Recall>(() => ({ sent: () => sentIn(drawn.current.messages, drawn.current.pending) }), []);
+  const recall = props.streamFromStore ? props.recall : propRecall;
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (triggered("findInChat", e)) {
@@ -315,7 +311,7 @@ export function Chat(props: {
         attach={props.attach}
         quotes={props.quotes}
         plus={props.plus}
-        lastSent={lastSent}
+        recall={recall}
         working={props.working}
         onStop={props.onStop}
         queued={props.queued}

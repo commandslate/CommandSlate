@@ -13,6 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { Composer, type SendExtras } from "../chat/_components/Composer.tsx";
 import { parseTurn } from "../chat/_lib/attachments.ts";
+import type { Recall } from "../chat/_lib/recall.ts";
 import { catalog } from "../chat/_lib/slash.ts";
 import { l10n } from "../l10n.ts";
 import { threadOptions } from "../lib/mention.ts";
@@ -79,10 +80,10 @@ export function SideChats() {
     },
     [waiting, composed, threadCommands, cliListed, shownId],
   );
-  const lastSent = useMemo(() => {
-    const last = shown?.exchanges.at(-1);
-    return last && parseTurn(last.question).text;
-  }, [shown]);
+  const recall = useMemo<Recall>(
+    () => ({ sent: () => (shown?.exchanges ?? []).map((e) => ({ id: e.id, text: parseTurn(e.question).text })).filter((sent) => sent.text.trim()) }),
+    [shown],
+  );
   // Under the box, clear of the lists that open over it.
   const why = useMemo(() => (refused ? <Refusal>{refused}</Refusal> : undefined), [refused]);
   // The box takes the caret for a side chat picked or started here. Opened, or on another thread, it leaves it in the thread's own box.
@@ -147,7 +148,7 @@ export function SideChats() {
           commands={commands}
           skills={skills}
           threads={referable}
-          lastSent={lastSent}
+          recall={recall}
           working={waiting}
           onStop={stop}
           takesCaret={caretFor.current === chatKey}

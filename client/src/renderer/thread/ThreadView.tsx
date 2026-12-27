@@ -16,8 +16,7 @@ import { useLandedCard } from "../chat/_lib/landedCard.tsx";
 import { Chat } from "../chat/Chat.tsx";
 import { DeckShowButton } from "../deck/DeckShowButton.tsx";
 import { l10n } from "../l10n.ts";
-import { parseTurn } from "../chat/_lib/attachments.ts";
-import { parseQuoted } from "../chat/_lib/quotes.ts";
+import { sentIn, type Recall } from "../chat/_lib/recall.ts";
 import { PluginCards } from "../plugins/_components/PluginCards.tsx";
 import { ModelPicker } from "../providers/ModelPicker.tsx";
 import { changesAgent, providerName, type TuningPick } from "../providers/providers.ts";
@@ -46,6 +45,7 @@ import {
   loadChatTo,
   loadCodexPrompts,
   loadThreadSkills,
+  getState,
   loadOlderChat,
   moveThreadTo,
   pickTuning,
@@ -93,6 +93,14 @@ import styles from "./ThreadView.module.scss";
 
 /** The chat's page before the oldest turn held, as it scrolls up. */
 const loadOlder = () => void loadOlderChat();
+/** The open thread's sent messages, for Up in its composer. */
+const recall: Recall = {
+  sent: () => {
+    const { chat, threadId, pending } = getState();
+    return chat && threadId && chat.threadId === threadId ? sentIn(chat.messages, pending[sendKey("thread", threadId)]) : [];
+  },
+  older: () => loadOlderChat(),
+};
 
 const EMPTY_MESSAGES: never[] = [];
 
@@ -136,14 +144,6 @@ export function ThreadView() {
   const threadContext = useStore((s) => s.chat?.threadContext);
   // Primitive selectors: Object.is holds across every assistant streaming token.
   const forkFrom = useStore((s) => runningTurn(s.chat?.threadId === s.threadId ? s.chat?.messages : undefined, s.chat?.working ?? false));
-  const lastSent = useStore((s) => {
-    const msgs = s.chat?.messages;
-    if (!msgs || msgs.length === 0) return undefined;
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i]!.kind === "user") return parseQuoted(parseTurn(msgs[i]!.text).text).text;
-    }
-    return undefined;
-  });
   const bootStatus = useStore((s) => (s.threadId ? s.threadBootStatus[s.threadId] : undefined));
   const checkouts = useStore((s) => s.checkouts);
   const sendError = useStore((s) => s.sendError);
@@ -411,7 +411,7 @@ export function ThreadView() {
           chatKey={thread.id}
           pluginTarget={`thread:${thread.id}`}
           streamFromStore
-          lastSent={lastSent}
+          recall={recall}
           working={working}
           more={more}
           empty={hasChat ? (thread.provisionalTitle ? <Greeting project={greetIn} /> : l10n.noMessages) : ""}

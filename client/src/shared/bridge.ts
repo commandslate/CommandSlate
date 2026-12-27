@@ -120,6 +120,8 @@ export type BridgeEvent =
   | { type: "notice"; reply: Reply; environmentId?: string }
   | { type: "menu"; command: WorkspaceCommand }
   /** The keys of the threads and teammates in windows of their own, whenever one pops out or goes back. */
+  /** The prompt stash changed, here or in another window. */
+  | { type: "promptStash" }
   | { type: "popped"; threads: string[] }
   /** A system notification was clicked; `target` is what it was posted for. */
   | { type: "noticeClicked"; target: string }
@@ -346,6 +348,30 @@ export type HostFileSource = {
   path: string;
 };
 
+/** What a composer holds, as it is set aside: its words, its files by path, its quotes, the threads it refers to and its modes. */
+export type PromptDraft = {
+  text: string;
+  files: string[];
+  /** `Quote`s, as the composer's `_lib/quotes.ts` has them. */
+  quotes: object[];
+  refs: { threadId: string; title: string }[];
+  /** The folders a new thread's box had tagged. */
+  repos?: string[];
+  research?: boolean;
+  diagram?: boolean;
+  /** The space it was written in: its thread references mean nothing in another. */
+  workspaceDir?: string;
+  /** The title of the chat it was written in. */
+  from?: string;
+};
+export type StashedPrompt = PromptDraft & {
+  id: string;
+  at: number;
+  /** Those of its files that are not on disk any more. */
+  missing?: string[];
+};
+export type PromptKept = { ok: true; id: string } | { ok: false; why: "full" | "empty" | "failed"; os?: string };
+
 /** An app on this machine that a checkout or a file opens in. */
 export type OpenInApp = {
   id: string;
@@ -509,6 +535,12 @@ export interface Bridge {
   menu(state: MenuState): void;
   /** Pictures the asking window into a PNG under the temp folder and copies it; false when it could not. */
   capture(): Promise<boolean>;
+  /** The prompts set aside from composers, newest first, across windows and restarts. */
+  promptStash(): Promise<StashedPrompt[]>;
+  /** Sets a draft aside; a full stash refuses it. */
+  stashPrompt(draft: PromptDraft): Promise<PromptKept>;
+  /** Takes a prompt off the stash: back in a composer, or, with [deleteFiles], for good. */
+  unstashPrompt(id: string, deleteFiles: boolean): Promise<boolean>;
   /** A markdown or SVG file's text as it is on disk; null for any other file, or one too large or not UTF-8. */
   readEditable(path: string): Promise<string | null>;
   /** Writes a markdown or SVG file's text; when it could not, the file's name and the OS's words. */
@@ -704,6 +736,9 @@ export const CHANNEL = {
   input: "cs:input",
   menu: "cs:menu",
   capture: "cs:capture",
+  promptStash: "cs:prompt-stash",
+  stashPrompt: "cs:stash-prompt",
+  unstashPrompt: "cs:unstash-prompt",
   readEditable: "cs:read-editable",
   saveEditable: "cs:save-editable",
   readShown: "cs:read-shown",

@@ -197,6 +197,9 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     setSpaceEnvironmentDefault: (spaceKey, environmentId) => call(CHANNEL.setSpaceEnvironmentDefault, spaceKey, environmentId),
     menu: () => undefined,
     capture: async () => false,
+    promptStash: () => call(CHANNEL.promptStash),
+    stashPrompt: (draft) => call(CHANNEL.stashPrompt, draft),
+    unstashPrompt: (id, deleteFiles) => call(CHANNEL.unstashPrompt, id, deleteFiles),
     readEditable: (path) => call(CHANNEL.readEditable, path),
     saveEditable: (path, text) => call(CHANNEL.saveEditable, path, text),
     readShown: async (path, environmentId) => {
