@@ -25,9 +25,11 @@ export type HomeItem = {
   detail?: string;
   /** When, already worded ("in 2 h", "09:00 tomorrow", "5 min ago"). */
   when?: string;
+  /** What [when] is in full, on hover: a run's time and what started it. */
+  whenTitle?: string;
   state?: DotState;
   paused?: boolean;
-  /** A run missed while the app was closed, run once when it opened. */
+  /** A run that was missed at its time, and ran once later. */
   caughtUp?: boolean;
   /** For a refused trigger: the mod or source that asked. */
   source?: string;
@@ -113,7 +115,7 @@ function Card(props: { item: HomeItem; showKind: boolean } & HomeActions) {
         {item.state && <Dot state={item.state} />}
         {item.paused && <span className={styles.tag}>{l10n.home.paused}</span>}
         {item.caughtUp && <span className={styles.tag}>{l10n.home.caughtUp}</span>}
-        {item.when && <span className={styles.when}>{item.when}</span>}
+        {item.when && <span className={styles.when} title={item.whenTitle}>{item.when}</span>}
         {actions.length > 0 && <div className={styles.actions}>{actions}</div>}
       </div>
       {opens ? (
@@ -203,8 +205,8 @@ function MemoryNote(props: { text: string; canUndo: boolean } & Pick<HomeActions
 }
 
 /** A bot's Home: its lanes, then its memory. */
-export function TeammateHome(props: { lanes: HomeLanes; memory: HomeMemory | null; error?: string | null } & HomeActions) {
-  const { lanes, memory, error, ...actions } = props;
+export function TeammateHome(props: { lanes: HomeLanes; memory: HomeMemory | null; error?: string | null; runsWhenClosed?: boolean } & HomeActions) {
+  const { lanes, memory, error, runsWhenClosed, ...actions } = props;
   return (
     <div className={styles.home}>
       {error && (
@@ -229,7 +231,7 @@ export function TeammateHome(props: { lanes: HomeLanes; memory: HomeMemory | nul
                 </IconButton>
               )
             }
-            foot={<p className={styles.laneFoot}>{l10n.home.onlyWhileOpen}</p>}
+            foot={<p className={styles.laneFoot}>{runsWhenClosed ? l10n.home.runsWhenClosed : l10n.home.onlyWhileOpen}</p>}
             {...actions}
           />
           <Lane lane="closed" name={l10n.home.closed} icon={CircleCheck} empty={l10n.home.closedEmpty} items={lanes.closed} {...actions} />

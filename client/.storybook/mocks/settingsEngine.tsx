@@ -25,7 +25,7 @@ export const SAMPLE_WORKSPACE = "/Users/sample/Workspaces/acme";
 export const statusWith = (...capabilities: string[]): EngineStatus => ({ ...SAMPLE_STATUS, capabilities });
 
 /** Every capability a settings page, the MCP dialog or the agents dialog checks. */
-export const SETTINGS_STATUS = statusWith("set1", "wset1", "wtm2", "mcp1", "gtw1");
+export const SETTINGS_STATUS = statusWith("set1", "wset1", "wtm2", "mcp1", "gtw1", "tauto2");
 
 /** The three harnesses, each with a short model list, as the engine names them. */
 export const SAMPLE_PROVIDERS: Provider[] = [

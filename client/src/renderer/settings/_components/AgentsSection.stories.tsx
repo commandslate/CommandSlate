@@ -40,6 +40,11 @@ export const Customised: Story = {
 /** Suspend is off, so its delay goes inert. */
 export const DependentRowsInert: Story = { parameters: mocked({ store: { settings: { sessionDaemon: false, autoSuspend: false } } }) };
 
+/** An installed app: automations can start at sign-in, here switched on. */
+export const StartsAtSignIn: Story = {
+  parameters: mocked({ bridge: { methods: { backgroundService: async () => ({ supported: true, on: true }), setBackgroundService: async (on: boolean) => ({ supported: true, on }) } } }),
+};
+
 /** The Advanced fold opened on the claude.ai connectors switch. */
 export const AdvancedOpen: Story = {
   play: async ({ canvasElement }) => {

@@ -95,6 +95,9 @@ const NO_VOICE: VoiceProbe = {
  */
 const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.askPermission, "declined"],
+  // What starts with this computer is changed from the app on it.
+  [CHANNEL.backgroundService, { supported: false, on: false }],
+  [CHANNEL.setBackgroundService, { supported: false, on: false }],
   [CHANNEL.openPermissionSettings, undefined],
   // A tab cannot tell, and the app window it mirrors shows the answer.
   [CHANNEL.localNetworkAccess, "unknown"],

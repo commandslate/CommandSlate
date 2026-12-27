@@ -45,6 +45,7 @@ import { HostTunnels, type Forwarded } from "./hostTunnels.ts";
 import { localNetworkAccess } from "./localNetwork.ts";
 import { sshConfigHosts } from "./sshTargets.ts";
 import { loginItem, setLoginItem } from "./loginItem.ts";
+import { refreshService, serviceState, setService, thisHost, type ServiceSpec } from "./backgroundService.ts";
 import { serveBrowserDriver } from "./browserDriver/serve.ts";
 import { isBrowserControlNotice } from "../shared/browserControl.ts";
 import type { PhoneAction } from "../shared/phone.ts";
@@ -181,6 +182,14 @@ const bundledBuildId = () => (bundledBuildIdAsked ??= bundledEngine ? buildIdOf(
 const appEngineFolder = engineFolder(app.getVersion(), appImageBuildId);
 /** Where this build's engine runs from: out of an AppImage's mount, which goes when the app quits. */
 const appEngine = bundledEngine && app.isPackaged ? stableEngine(bundledEngine, dataDir, appEngineFolder) : bundledEngine;
+/**
+ * The engine started at sign-in (`backgroundService.ts`), for an installed app;
+ * CS_BACKGROUND_SERVICE=1 lets a test's app have it, on a stand-in systemctl.
+ * An installed one follows this app's engine before the last one's copy is deleted.
+ */
+const backgroundSpec: ServiceSpec | null =
+  appEngine && (app.isPackaged || process.env.CS_BACKGROUND_SERVICE === "1") ? { dataDir, executable: appEngine, appVersion: app.getVersion() } : null;
+if (backgroundSpec) refreshService(backgroundSpec, thisHost()).catch((e: Error) => console.warn(`[engine] the background service was not updated: ${e.message}`));
 /** A packaged app keeps the engine on its own build; a dev run (or CS_ENGINE_AUTO_UPGRADE=1) leaves it be. */
 const keeper = keepEngineCurrent({
   appVersion: app.getVersion(),
@@ -648,6 +657,8 @@ handle(CHANNEL.addSshTarget, (_, request: SshTargetRequest, name?: string) =>
 );
 handle(CHANNEL.loginItem, () => loginItem());
 handle(CHANNEL.setLoginItem, (_, on: boolean) => setLoginItem(on === true));
+handle(CHANNEL.backgroundService, () => (backgroundSpec ? serviceState(backgroundSpec, thisHost()) : { supported: false, on: false }));
+handle(CHANNEL.setBackgroundService, (_, on: boolean) => (backgroundSpec ? setService(on === true, backgroundSpec, thisHost()) : { supported: false, on: false }));
 handle(CHANNEL.spaceEnvironmentDefaults, () => envManager.spaceDefaults());
 handle(CHANNEL.setSpaceEnvironmentDefault, (_, spaceKey: string, environmentId: string) => {
   envManager.setSpaceDefault(spaceKey, environmentId);

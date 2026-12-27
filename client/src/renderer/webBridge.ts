@@ -193,6 +193,8 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     phone: () => call(CHANNEL.phone),
     loginItem: () => call(CHANNEL.loginItem),
     setLoginItem: (on) => call(CHANNEL.setLoginItem, on),
+    backgroundService: () => call(CHANNEL.backgroundService),
+    setBackgroundService: (on) => call(CHANNEL.setBackgroundService, on),
     spaceEnvironmentDefaults: () => call(CHANNEL.spaceEnvironmentDefaults),
     setSpaceEnvironmentDefault: (spaceKey, environmentId) => call(CHANNEL.setSpaceEnvironmentDefault, spaceKey, environmentId),
     menu: () => undefined,

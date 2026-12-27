@@ -75,6 +75,12 @@ agents, the Browser, the menu bar, operator prompts) must refuse a tab.
   brings a shared computer back after a restart. The OS's own switch on macOS
   and Windows; on Linux the autostart launcher `autostartEntry.ts` words.
   Packaged builds only.
+- `backgroundService.ts`: the engine alone started at sign-in, for
+  automations (Settings > Agents): a systemd user unit, a launch agent or a
+  Run entry per data folder. Off by default. Its state is read from the
+  system, turning it off removes all of it, and a start points it at the
+  engine this build ships before old copies are pruned. It never stops a
+  running engine. See `docs/automations.md`.
 - `nearbyPairing.ts`: finding sharing computers on the network (UDP) and
   pairing with one by matching six digits, with no code carried between them.
   `environmentManager.ts` holds the pairing under way and stores it only once
@@ -174,7 +180,8 @@ microphone and takes the skip words out.
 
 ## Tests
 
-`engineUpgrade.test.ts`, `registry.test.ts`, `gateway/server.test.ts` (the
+`engineUpgrade.test.ts`, `backgroundService.test.ts` (on a stand-in
+system), `registry.test.ts`, `gateway/server.test.ts` (the
 token, Host, Origin and loopback checks against a real server),
 `gateway/policy.test.ts`, `phone/*.test.ts` (pairing, expiry, revoke, Host
 and Origin, the allow-list, the Serve entry), `contextMenuItems.test.ts` and

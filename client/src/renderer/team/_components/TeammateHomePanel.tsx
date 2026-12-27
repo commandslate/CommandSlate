@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { Automation } from "../../../engine/wire.ts";
+import { useSetting } from "../../lib/settings.ts";
 import { answerRefusedTrigger, dismissTeammateProposal, pauseAutomation, runAutomation, saveAutomations, saveTeammateMemory, selectThread, showTeammatePage, useStore } from "../../store.ts";
 import { withSaved, without } from "../_lib/automationDraft.ts";
 import { homeLanes } from "../_lib/homeLanes.ts";
@@ -20,6 +21,9 @@ export function TeammateHomePanel() {
   const error = useStore((s) => s.homeError);
   const canAutomate = useStore((s) => s.status?.capabilities?.includes("tauto1") ?? false);
   const canWrite = useStore((s) => s.status?.capabilities?.includes("teamw1") ?? false);
+  // The engine runs them alone (tauto2), unless agents are to stop with the app.
+  const unattended = useStore((s) => s.status?.capabilities?.includes("tauto2") ?? false);
+  const runsWhenClosed = useSetting("sessionDaemon") && unattended;
   const [memoryError, setMemoryError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -83,6 +87,7 @@ export function TeammateHomePanel() {
       onEditAutomation={canAutomate && canWrite ? editAutomation : undefined}
       memory={memory}
       error={error ?? memoryError}
+      runsWhenClosed={runsWhenClosed}
       onOpen={open}
       onPause={canAutomate ? (item, paused) => void pauseAutomation(automationId(item), paused) : undefined}
       onRunNow={canAutomate ? (item) => void runAutomation(automationId(item)) : undefined}

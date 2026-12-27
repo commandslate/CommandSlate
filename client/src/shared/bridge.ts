@@ -546,6 +546,10 @@ export interface Bridge {
   /** Whether the app opens when the operator signs in to this computer, which keeps a shared computer reachable after a restart. */
   loginItem(): Promise<{ supported: boolean; on: boolean }>;
   setLoginItem(on: boolean): Promise<{ supported: boolean; on: boolean }>;
+  /** Whether the engine starts when the operator signs in, so automations run before the app is opened. */
+  backgroundService(): Promise<{ supported: boolean; on: boolean }>;
+  /** Rejects with the system's own words when it refuses. */
+  setBackgroundService(on: boolean): Promise<{ supported: boolean; on: boolean }>;
   /** Redraws the menu bar from what the window now shows. */
   menu(state: MenuState): void;
   /** Pictures the asking window into a PNG under the temp folder and copies it; false when it could not. */
@@ -849,6 +853,8 @@ export const CHANNEL = {
   localNetworkAccess: "cs:local-network-access",
   loginItem: "cs:login-item",
   setLoginItem: "cs:login-item-set",
+  backgroundService: "cs:background-service",
+  setBackgroundService: "cs:background-service-set",
   spaceEnvironmentDefaults: "cs:environment-space-defaults",
   setSpaceEnvironmentDefault: "cs:environment-set-space-default",
   event: "cs:event",
