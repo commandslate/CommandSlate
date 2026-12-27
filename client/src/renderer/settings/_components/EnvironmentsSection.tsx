@@ -17,26 +17,11 @@ import { Switch } from "../../ui/Switch.tsx";
 import { Refusal } from "../../ui/Text.tsx";
 import { useWorkspaceSettings } from "../_lib/useWorkspaceSettings.ts";
 import styles from "./EnvironmentsSection.module.scss";
+import { Digits } from "./Digits.tsx";
+import { PhoneGroup } from "./PhoneGroup.tsx";
 import { SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 
 const t = l10n.environments;
-
-/** Six digits as two groups of three, the way they are read aloud. */
-const spaced = (digits: string) => `${digits.slice(0, 3)} ${digits.slice(3)}`;
-
-/** The number two computers compare, one tile per digit, big enough to read across a desk. */
-function Digits(props: { value: string }) {
-  return (
-    <span className={styles.digits} role="img" aria-label={spaced(props.value)} data-digits={props.value}>
-      {[...props.value].map((digit, at) => (
-        <span key={at} className={styles.digit} aria-hidden>
-          {digit}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 
 /**
  * macOS keeps an app off the local network until the operator allows it.
@@ -830,6 +815,8 @@ export function EnvironmentsSection() {
 
         {hostError && <Refusal>{hostError}</Refusal>}
       </SettingGroup>
+
+      <PhoneGroup />
     </>
   );
 }

@@ -1,0 +1,112 @@
+@use "../../styles/mixins" as *;
+
+.mine {
+  align-self: flex-end;
+  max-inline-size: 88%;
+  padding-block: var(--cs-space-md);
+  padding-inline: var(--cs-space-lg);
+  border-radius: var(--cs-radius-xxl);
+  background: var(--cs-accent-subtle);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.words {
+  overflow-wrap: anywhere;
+
+  // Longer lines are read by swiping inside the block.
+  pre {
+    padding: var(--cs-space-lg);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-md);
+    overflow-x: auto;
+  }
+}
+
+.wide {
+  overflow-x: auto;
+}
+
+.step {
+  color: var(--cs-text-secondary);
+  font-size: var(--cs-text-large);
+
+  // Steps in a row read as one list, not as separate messages.
+  & + & {
+    margin-block-start: calc(-1 * var(--cs-space-md));
+  }
+
+  &:not(details),
+  summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cs-space-md);
+    min-block-size: 32px;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  pre {
+    @include mono;
+    max-block-size: 50dvh;
+    margin-block: var(--cs-space-md);
+    padding: var(--cs-space-lg);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-md);
+    background: var(--cs-bg);
+    font-size: var(--cs-text-base);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  p {
+    margin-block: var(--cs-space-md);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+.verb {
+  flex: none;
+  color: var(--cs-text-primary);
+}
+
+.detail {
+  @include mono;
+  @include truncate;
+  min-inline-size: 0;
+  font-size: var(--cs-text-base);
+
+  // Open, it is written out in full below.
+  [open] > summary > & {
+    visibility: hidden;
+  }
+}
+
+.state {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--cs-state-working);
+
+  [data-failed] & {
+    color: var(--cs-danger-text);
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--cs-danger-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--cs-text-tertiary);
+  font-size: var(--cs-text-large);
+  text-align: center;
+}

@@ -502,7 +502,17 @@
     {
       "value": "tauto1",
       "x-rust": "CAP_TEAMMATE_AUTOMATIONS",
-      "description": "A teammate's automations and Home: saveTeammate takes automations (a schedule or a local event each, checked), the engine starts them as turns in the teammate's own chat only while a window hosts the workspace (a missed slot runs once, marked late), teammateHome reads what its Home shows, setTeammateAutomation pauses or resumes one and runTeammateAutomation starts one now (teammateBusy while it is at work). A run moves the Team watch (teamChanged)."
+      "description": "A teammate's automations and Home: saveTeammate takes automations (a schedule or a local event each, checked), the engine starts them as turns in the teammate's own chat (a missed slot runs once, marked late; with no window open too with tauto2), teammateHome reads what its Home shows, setTeammateAutomation pauses or resumes one and runTeammateAutomation starts one now (teammateBusy while it is at work). A run moves the Team watch (teamChanged)."
+    },
+    {
+      "value": "tauto2",
+      "x-rust": "CAP_AUTOMATIONS_UNATTENDED",
+      "description": "Automations run with no window open: in the workspaces last open in one, for as long as the engine runs, which an automation waiting for its time keeps it doing (unless sessionDaemon is off). A run's tool approvals then wait for the operator, whatever unattended_tool_policy says, and one engine alone runs a data folder's automations."
+    },
+    {
+      "value": "thook1",
+      "x-rust": "CAP_WEBHOOKS",
+      "description": "An automation may start on an incoming HTTP POST (when: {on: \"webhook\"}). The engine listens on 127.0.0.1 alone, and only while such an automation with a secret could run. teammateWebhook reads its address, state and delivery log, and replaceWebhookSecret makes its secret, told that once. A delivery is a run on the teammate's Home; its body is given to the agent as data."
     },
     {
       "value": "ttrig1",
@@ -853,6 +863,26 @@
       "value": "prw1",
       "x-rust": "CAP_PULL_REQUEST_WATCH",
       "description": "watchThreadRequests: the engine watches a thread's PRs/MRs while a window hosts its space, and wakes its agent when a check fails, someone the repo trusts comments or reviews, a conflict with the target branch starts, or a request merges or closes. The record carries it as prWatch."
+    },
+    {
+      "value": "agst1",
+      "x-rust": "CAP_STOP_SUB_AGENT",
+      "description": "stopSubAgent, and readThreadChat's subAgents carrying canStop: one sub-agent stopped alone."
+    },
+    {
+      "value": "prr1",
+      "x-rust": "CAP_PULL_REQUEST_REVIEW",
+      "description": "Reviewing a PR/MR in the app: pullRequestReview reads its files with their patches, its threads and the operator's kept draft; pullRequestDraft changes the draft (line comments, summary, replies), kept on disk until the host has it; pullRequestViewed ticks a file; submitPullRequestReview and replyPullRequest post as the operator, once, and only for a client on this computer."
+    },
+    {
+      "value": "shelf1",
+      "x-rust": "CAP_THREAD_SHELF",
+      "description": "Threads out of the main list: snoozeThread until a time, ended early when the thread newly needs the operator, and tidyThread, which the engine also does by itself as the settings tidyMergedThreads and tidyQuietDays say. Both are marks on the top thread's record (snoozed, tidied) that its sub-threads follow; nothing is archived, stopped or deleted. threadsShelved tells the apps what the engine moved."
+    },
+    {
+      "value": "fedit1",
+      "x-rust": "CAP_FILE_EDIT",
+      "description": "putFile takes expect: a checkout file is written over only while it is still the one that was read, whole and with its mode kept, so another computer's app can edit it."
     }
   ],
   "x-error-codes": [
@@ -910,6 +940,11 @@
       "value": "notAGitRead",
       "x-rust": "ERROR_NOT_A_GIT_READ",
       "description": "gitRead was given a command that is not a read, or a read shape the in-process layer leaves to a git that may write (branch, worktree, remote, symbolic-ref), or --output."
+    },
+    {
+      "value": "threadKept",
+      "x-rust": "ERROR_THREAD_KEPT",
+      "description": "tidyThread left the thread in the list. The message is why, for the client to word: archived, pinned, snoozed, working, waiting, watching, uncommitted, unpushed or unknown (a checkout could not be read)."
     },
     {
       "value": "worktreeRefused",
@@ -1387,6 +1422,39 @@
           "description": "A coordinator's group's land order as the operator took it from a plan's suggestion (setLandOrder); absent for the order the threads were made in."
         },
         "prWatch": { "type": "string", "description": "prw1: when the watch on its PRs/MRs was switched on; absent while it is off. The engine takes it off once every request it saw has merged or closed, or after 20 turns." },
+        "snoozed": {
+          "type": "object",
+          "description": "shelf1: out of the main list until a time, on the top thread's record alone. The engine takes it off as it ends.",
+          "properties": {
+            "until": { "type": "integer", "description": "Epoch milliseconds." },
+            "at": { "type": "integer" },
+            "over": { "type": "array", "items": { "type": "string" }, "description": "What already waited on the operator as it was snoozed, which does not wake it." }
+          },
+          "required": ["until", "at"]
+        },
+        "tidied": {
+          "type": "object",
+          "description": "shelf1: tidied out of the main list, on the top thread's record alone.",
+          "properties": {
+            "at": { "type": "integer", "description": "Epoch milliseconds." },
+            "why": { "type": "string", "description": "merged, quiet or asked (the operator)." },
+            "active": { "type": "string", "description": "The family's last activity then: anything newer brings it back." },
+            "days": { "type": "integer", "description": "quiet: the setting that took it." },
+            "request": {
+              "type": "object",
+              "description": "merged: the request, where one was read.",
+              "properties": { "number": { "type": "integer" }, "url": { "type": "string" }, "saysMergeRequest": { "type": "boolean" } }
+            }
+          },
+          "required": ["at", "why"]
+        },
+        "relisted": {
+          "type": "object",
+          "description": "shelf1: when it last came back to the list, which its place there counts from, and why: time, needsYou, failed, activity, replied or asked.",
+          "properties": { "at": { "type": "integer" }, "why": { "type": "string" } },
+          "required": ["at", "why"]
+        },
+        "failedAt": { "type": "integer", "description": "shelf1: when its last turn failed (epoch milliseconds); gone when the next one starts." },
         "coordinatorMerge": {
           "type": "object",
           "description": "A sub-thread's work merged into its coordinator's branch, as its last turn end (or land plan) left it. state is merged (every repo's work is on the coordinator's branch), conflicted (sent back to merge the coordinator's branch in and resolve), pending (waiting on a checkout) or nothing (no commits yet).",
@@ -1894,6 +1962,110 @@
       },
       "required": ["author", "body", "at", "kind"]
     },
+    "PullRequestDraftComment": {
+      "type": "object",
+      "description": "A line comment of a review not sent yet (prr1). side is the diff's: new for added and unchanged lines, old for removed ones, numbered in that version.",
+      "properties": {
+        "id": { "type": "string" },
+        "path": { "type": "string" },
+        "side": { "type": "string", "enum": ["old", "new"] },
+        "startLine": { "type": "integer" },
+        "line": { "type": "integer", "description": "The last line it is on; startLine for one line." },
+        "code": { "type": "array", "items": { "type": "string" }, "description": "Those lines' text, by which it is found again after a push." },
+        "body": { "type": "string" },
+        "fits": { "type": "boolean", "description": "False when the PR/MR's changes no longer hold its lines: it is kept and shown, and not sent." }
+      },
+      "required": ["id", "path", "side", "startLine", "line", "code", "body"]
+    },
+    "PullRequestReplyDraft": {
+      "type": "object",
+      "description": "A reply to a review thread not sent yet (prr1).",
+      "properties": {
+        "discussion": { "type": "string", "description": "The review thread's id." },
+        "body": { "type": "string" }
+      },
+      "required": ["discussion", "body"]
+    },
+    "PullRequestDraft": {
+      "type": "object",
+      "description": "The operator's review of one PR/MR, kept on this computer until the host has it (prr1).",
+      "properties": {
+        "rev": { "type": "integer", "description": "Moves with every change; a submit names the one it was pressed on." },
+        "comments": { "type": "array", "items": { "$ref": "#/$defs/PullRequestDraftComment" } },
+        "summary": { "type": "string" },
+        "replies": { "type": "array", "items": { "$ref": "#/$defs/PullRequestReplyDraft" } },
+        "sending": { "type": "boolean", "description": "A submit is on its way, or the host never said whether it took one." }
+      },
+      "required": ["rev", "comments", "summary", "replies"]
+    },
+    "PullRequestFile": {
+      "type": "object",
+      "description": "One file a PR/MR changes (prr1).",
+      "properties": {
+        "path": { "type": "string" },
+        "oldPath": { "type": "string", "description": "The name a renamed file had." },
+        "change": { "type": "string", "enum": ["added", "deleted", "renamed", "modified"] },
+        "added": { "type": "integer" },
+        "removed": { "type": "integer" },
+        "patch": { "type": "string", "description": "Its hunks as a unified diff, from the first @@; absent when it has none or withheld." },
+        "withheld": { "type": "boolean", "description": "The host left its patch out as too large: pullRequestFile reads it with git." },
+        "viewed": { "type": "string", "enum": ["viewed", "unviewed", "changed"], "description": "changed: ticked before, and changed since." },
+        "sign": { "type": "string", "description": "A sign of what it holds now, given back when it is ticked." }
+      },
+      "required": ["path", "change", "added", "removed", "viewed", "sign"]
+    },
+    "PullRequestThreadComment": {
+      "type": "object",
+      "description": "One comment of a review thread (prr1), as its host wrote it: shown as text, never run or followed.",
+      "properties": {
+        "author": { "type": "string" },
+        "body": { "type": "string" },
+        "at": { "type": "string" }
+      },
+      "required": ["author", "body", "at"]
+    },
+    "PullRequestThread": {
+      "type": "object",
+      "description": "A review thread on a PR/MR's diff (prr1).",
+      "properties": {
+        "discussion": { "type": "string" },
+        "path": { "type": "string" },
+        "side": { "type": "string", "enum": ["old", "new"] },
+        "line": { "type": "integer" },
+        "resolved": { "type": "boolean" },
+        "outdated": { "type": "boolean", "description": "Its lines are no longer in the changes." },
+        "canReply": { "type": "boolean" },
+        "comments": { "type": "array", "items": { "$ref": "#/$defs/PullRequestThreadComment" } }
+      },
+      "required": ["discussion", "path", "side", "resolved", "outdated", "canReply", "comments"]
+    },
+    "PullRequestVerdict": {
+      "type": "object",
+      "description": "A way to submit a review the host has (prr1), and why it would refuse it now.",
+      "properties": {
+        "verdict": { "type": "string", "enum": ["comment", "approve", "requestChanges"] },
+        "blocked": { "type": "string", "enum": ["own", "notOpen", "already", "notAllowed", "unfinishedOnHost"], "description": "The operator's own request, one merged or closed, approved already, no right to, or a review begun on the host's website is in the way." }
+      },
+      "required": ["verdict"]
+    },
+    "PullRequestReview": {
+      "type": "object",
+      "description": "A PR/MR as it is reviewed (prr1): its changes at head, its review threads and the operator's draft.",
+      "properties": {
+        "host": { "type": "string", "enum": ["github", "gitlab"] },
+        "number": { "type": "integer" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "viewer": { "type": "string", "description": "Who the host's CLI is signed in as: the name a review goes under." },
+        "head": { "type": "string", "description": "The commit the files were read at." },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/PullRequestFile" } },
+        "threads": { "type": "array", "items": { "$ref": "#/$defs/PullRequestThread" } },
+        "verdicts": { "type": "array", "items": { "$ref": "#/$defs/PullRequestVerdict" } },
+        "canSubmit": { "type": "boolean", "description": "False for a client on another device: only this computer's operator posts." },
+        "draft": { "$ref": "#/$defs/PullRequestDraft" }
+      },
+      "required": ["host", "number", "title", "viewer", "head", "files", "threads", "verdicts", "canSubmit", "draft"]
+    },
     "PullRequestsRepo": {
       "type": "object",
       "description": "One repo's PRs/MRs (pr1), newest first, with why it shows none.",
@@ -2268,7 +2440,7 @@
       "description": "One Claude Code Workflow call's run (wf1): folded from the CLI's task progress, then from the run's journal.jsonl, agent transcripts and output file. Times are epoch milliseconds.",
       "properties": {
         "id": { "type": "string", "description": "The Workflow call's id." },
-        "messageId": { "type": "string", "description": "The step message the call crossed as, where its card goes." },
+        "messageId": { "type": "string", "description": "The step message the call crossed as, where its line goes." },
         "taskId": { "type": "string" },
         "runId": { "type": "string" },
         "name": { "type": "string" },
@@ -2332,6 +2504,7 @@
         "tokens": { "type": "integer", "description": "The tokens it has used so far, input, cache and output, when its own transcript is at hand: a slash command Claude Code runs in a fork (/code-review), whose id is `forked-task-<task>`. Its own model calls only: what an agent it started in turn used is not counted in." },
         "todos": { "type": "array", "items": { "$ref": "#/$defs/ChatTodo" } },
         "editedFiles": { "type": "array", "items": { "type": "string" } },
+        "canStop": { "type": "boolean", "description": "agst1. At work in a live Claude Code chat, so stopSubAgent can stop it alone. Absent when it cannot." },
         "feed": { "type": "array", "items": { "$ref": "#/$defs/ChatMessage" }, "description": "Its own chat, in the shape of the thread's." }
       },
       "required": ["id", "status", "outputAvailable", "toolCalls", "feed"]
@@ -2901,7 +3074,7 @@
     },
     "Automation": {
       "type": "object",
-      "description": "A turn a teammate takes on its own (tauto1). when is {every: hourly|daily|weekdays|weekly, at: \"HH:MM\" (\":MM\" for hourly), day: \"mon\"…\"sun\" for weekly}, {cron: five fields, local time}, or {on: thread.finished|thread.blocked|check.failed|file.changed|bot.trigger} with thread (one thread id) for the thread events, path (absolute, else under the teammate's first folder) for file.changed and source for bot.trigger.",
+      "description": "A turn a teammate takes on its own (tauto1). when is {every: hourly|daily|weekdays|weekly, at: \"HH:MM\" (\":MM\" for hourly), day: \"mon\"…\"sun\" for weekly}, {cron: five fields, local time}, or {on: thread.finished|thread.blocked|check.failed|file.changed|bot.trigger|webhook} with thread (one thread id) for the thread events, path (absolute, else under the teammate's first folder) for file.changed and source for bot.trigger.",
       "properties": {
         "id": { "type": "string", "description": "Letters, digits, - and _; unique on the teammate." },
         "name": { "type": "string" },
@@ -2925,11 +3098,23 @@
         "endedMs": { "type": "integer" },
         "status": { "enum": ["running", "done", "failed"] },
         "result": { "type": "string", "description": "The start of its reply, or why it failed." },
-        "late": { "type": "boolean", "description": "It ran after its slot: the app was closed or the teammate busy then." },
+        "late": { "type": "boolean", "description": "It ran after its slot: the computer was off or asleep, or the teammate busy then." },
         "slotMs": { "type": "integer" },
         "skipped": { "type": "integer", "description": "Slots missed besides this one, which did not run." }
       },
       "required": ["id", "automationId", "name", "trigger", "startedMs", "status"]
+    },
+    "WebhookDelivery": {
+      "type": "object",
+      "description": "One line of a webhook's log, newest first (the last 20): waiting for the teammate, started, dropped (the automation was paused or changed first), duplicate (its delivery id was seen), badSecret, tooMany (over 30 a minute) or full (20 were waiting). Never the secret or the body.",
+      "properties": {
+        "id": { "type": "string" },
+        "atMs": { "type": "integer" },
+        "outcome": { "enum": ["waiting", "started", "dropped", "duplicate", "badSecret", "tooMany", "full"] },
+        "event": { "type": "string", "description": "The sender's name for what happened, e.g. GitHub's push." },
+        "times": { "type": "integer", "description": "How many of the same refusal in a row; absent for one." }
+      },
+      "required": ["atMs", "outcome"]
     },
     "RefusedTrigger": {
       "type": "object",
@@ -3701,6 +3886,16 @@
       "required": ["workspaceDir", "runId"]
     },
     {
+      "type": "stopSubAgent",
+      "description": "Stop one of a thread's sub-agents (agst1; its canStop) and leave the chat's turn and its other agents running: Claude Code's stop_task control request for the agent's task, on the live chat's stdin. Its status follows from what Claude Code reports. Refused as chatUnavailable when it is not working in a running Claude Code chat. Replies ok.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "agentId": { "type": "string", "description": "The ChatSubAgent's id." }
+      },
+      "required": ["workspaceDir", "threadId", "agentId"]
+    },
+    {
       "type": "resumeAtUsageReset",
       "description": "The usage-limit card's wait (ulim1): the turn the limit stopped goes again, conversation intact, when the account resets, at once with now, or the wait is called off with cancel. The card's phase reads waiting meanwhile. Refused as badRequest when the chat holds no reached limit. Replies ok.",
       "properties": {
@@ -4130,6 +4325,26 @@
         "on": { "type": "boolean" }
       },
       "required": ["workspaceDir", "threadId", "on"]
+    },
+    {
+      "type": "snoozeThread",
+      "description": "Put a thread and its sub-threads out of the main list until a time, or back with a null until (shelf1). A sub-thread stands for its top thread. Refused as badRequest for a time that is past or over a year away, and for an archived thread. Replies thread, the top thread's record.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "until": { "type": ["integer", "null"], "description": "Epoch milliseconds." }
+      },
+      "required": ["workspaceDir", "threadId", "until"]
+    },
+    {
+      "type": "tidyThread",
+      "description": "Tidy a thread and its sub-threads out of the main list, or back (shelf1). A sub-thread stands for its top thread. Refused as threadKept for one that always stays. Replies thread, the top thread's record.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "tidied": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "threadId", "tidied"]
     },
     {
       "type": "setCoordinator",
@@ -5105,6 +5320,91 @@
       "required": ["workspaceDir", "repo", "number"]
     },
     {
+      "type": "pullRequestReview",
+      "description": "Read a PR/MR for review (prr1): files, patches, viewed ticks, threads and the kept draft, its comments placed on the changes as they are now. Replies pullRequestReview.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." }
+      },
+      "required": ["workspaceDir", "repo", "number"]
+    },
+    {
+      "type": "pullRequestFile",
+      "description": "Read one file's patch with git, for one the host withheld as too large (prr1); fetches the request's commits when they are not here. Replies pullRequestFile.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "path": { "type": "string" }
+      },
+      "required": ["workspaceDir", "repo", "number", "path"]
+    },
+    {
+      "type": "pullRequestDraft",
+      "description": "Change the operator's kept review draft (prr1), any of: put adds a line comment or replaces the one with its id, remove takes one away, summary and reply set those texts. Nothing goes to the host. Replies pullRequestDraft.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "put": { "$ref": "#/$defs/PullRequestDraftComment" },
+        "remove": { "type": "string" },
+        "summary": { "type": "string" },
+        "reply": { "$ref": "#/$defs/PullRequestReplyDraft" }
+      },
+      "required": ["workspaceDir", "repo", "number"]
+    },
+    {
+      "type": "pullRequestViewed",
+      "description": "Tick or untick a file as viewed (prr1): GitHub's own tick, or kept here on GitLab, which has none. Replies pullRequestDraft.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "path": { "type": "string" },
+        "sign": { "type": "string", "description": "The file's sign as it was read." },
+        "viewed": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "repo", "number", "path", "sign", "viewed"]
+    },
+    {
+      "type": "submitPullRequestReview",
+      "description": "Post the kept draft as one review under the operator's name (prr1). The operator's click only: refused from another device, while one is going, when the draft is not at rev, and when the request is not at head. Replies pullRequestSent.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "verdict": { "type": "string", "enum": ["comment", "approve", "requestChanges"] },
+        "rev": { "type": "integer" },
+        "head": { "type": "string" }
+      },
+      "required": ["workspaceDir", "repo", "number", "verdict", "rev", "head"]
+    },
+    {
+      "type": "replyPullRequest",
+      "description": "Post the kept reply to one review thread under the operator's name (prr1), under submitPullRequestReview's rules. Replies pullRequestSent.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "discussion": { "type": "string" },
+        "rev": { "type": "integer" }
+      },
+      "required": ["workspaceDir", "repo", "number", "discussion", "rev"]
+    },
+    {
       "type": "runTargets",
       "description": "What each of the workspace's checkouts can run (runt1): its repos' main checkouts, then each open thread's worktrees. Replies runTargets.",
       "properties": {
@@ -5350,6 +5650,26 @@
       "required": ["workspaceDir", "teammateId"]
     },
     {
+      "type": "teammateWebhook",
+      "description": "A webhook automation's address, state and last deliveries (thook1). Refused as badRequest for an automation of another kind. Replies teammateWebhook.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "teammateId": { "type": "string" },
+        "automationId": { "type": "string" }
+      },
+      "required": ["workspaceDir", "teammateId", "automationId"]
+    },
+    {
+      "type": "replaceWebhookSecret",
+      "description": "Give a webhook automation a new secret, its first or in place of the one it had, which stops working at once (thook1). Replies teammateWebhook with the secret, which is never told again.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "teammateId": { "type": "string" },
+        "automationId": { "type": "string" }
+      },
+      "required": ["workspaceDir", "teammateId", "automationId"]
+    },
+    {
       "type": "setTeammateAutomation",
       "description": "Pause or resume one of a teammate's automations (tauto1). A resumed schedule starts from now: what it missed while paused does not run. Replies teammateHome.",
       "properties": {
@@ -5568,6 +5888,7 @@
         "repo": { "type": "string", "description": "A checkout by its repo's folder name." },
         "path": { "type": "string", "description": "Relative to the checkout." },
         "replace": { "type": "boolean", "description": "A file already at path is written over; without it, one there refuses the first piece." },
+        "expect": { "type": "string", "description": "The SHA-256, in hex, of the file as it was read (fedit1): the write is one piece, takes the file's place whole and keeps its mode, and is refused when the file is another by now or gone." },
         "offset": { "type": "integer", "description": "Where this piece goes: 0 starts the file, any other is the size so far." },
         "data": { "type": "string", "description": "The piece's bytes, base64." }
       },
@@ -6028,6 +6349,27 @@
         }
       },
       "required": ["workspaceDir", "threadId", "kind", "requests"]
+    },
+    {
+      "type": "threadsShelved",
+      "description": "The engine moved threads between the list and a shelf by itself (shelf1), told to every watchThreads connection.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "threadId": { "type": "string" },
+              "title": { "type": "string" },
+              "to": { "type": "string", "enum": ["tidied", "list"] },
+              "why": { "type": "string", "description": "tidied: merged or quiet. list: time, needsYou, failed or activity." }
+            },
+            "required": ["threadId", "title", "to", "why"]
+          }
+        }
+      },
+      "required": ["workspaceDir", "moved"]
     },
     {
       "type": "requestsMerged",
@@ -6873,6 +7215,18 @@
         "threads": { "type": "array", "items": { "$ref": "#/$defs/HomeThread" } }
       },
       "required": ["automations", "runs", "refused", "threads"]
+    },
+    {
+      "type": "teammateWebhook",
+      "description": "The answer to teammateWebhook and replaceWebhookSecret (thook1).",
+      "properties": {
+        "automationId": { "type": "string" },
+        "address": { "type": "string", "description": "Where to POST, on this computer; absent without a secret." },
+        "state": { "enum": ["listening", "off", "paused", "noSecret", "portTaken"], "description": "off: its workspace is not one automations run in now, or another engine runs them. portTaken: another program has its port." },
+        "secret": { "type": "string", "description": "replaceWebhookSecret only, this once." },
+        "deliveries": { "type": "array", "items": { "$ref": "#/$defs/WebhookDelivery" } }
+      },
+      "required": ["automationId", "state", "deliveries"]
     },
     {
       "type": "teammateTriggered",
@@ -7795,6 +8149,44 @@
         "unchanged": { "type": "boolean", "description": "True when the file's stamp is unlessStamp: the client's copy is current, and no bytes are sent." }
       },
       "required": ["path", "mime", "base64"]
+    },
+    {
+      "type": "pullRequestReview",
+      "description": "The answer to pullRequestReview (prr1): the request, or why it could not be read.",
+      "properties": {
+        "review": { "$ref": "#/$defs/PullRequestReview" },
+        "error": { "type": "string" }
+      },
+      "required": []
+    },
+    {
+      "type": "pullRequestFile",
+      "description": "The answer to pullRequestFile (prr1): the patch from its first @@, or why it could not be read.",
+      "properties": {
+        "patch": { "type": "string" },
+        "cut": { "type": "boolean", "description": "Its end is left out: it is larger than is read." },
+        "error": { "type": "string" }
+      },
+      "required": []
+    },
+    {
+      "type": "pullRequestDraft",
+      "description": "The answer to pullRequestDraft and pullRequestViewed (prr1): the draft as it is kept now, or why the change was not made.",
+      "properties": {
+        "draft": { "$ref": "#/$defs/PullRequestDraft" },
+        "error": { "type": "string" }
+      },
+      "required": []
+    },
+    {
+      "type": "pullRequestSent",
+      "description": "The answer to submitPullRequestReview and replyPullRequest (prr1), with the draft as it is kept after.",
+      "properties": {
+        "outcome": { "type": "string", "enum": ["sent", "sentNotApproved", "moved", "draftMoved", "busy", "unknown", "refused"], "description": "sentNotApproved: GitLab took the comments and refused the approval. moved: new commits came. draftMoved: the draft changed after what was on screen. unknown: the host never answered, so it may have it. Only sent and sentNotApproved clear what went." },
+        "error": { "type": "string" },
+        "draft": { "$ref": "#/$defs/PullRequestDraft" }
+      },
+      "required": ["outcome"]
     }
   ]
 }

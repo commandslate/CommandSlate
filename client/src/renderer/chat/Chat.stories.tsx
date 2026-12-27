@@ -200,12 +200,3 @@ export const Finding: Story = {
     if (find) await userEvent.type(find, "limit");
   },
 };
-
-/** The Agents window, opened from the tray. */
-export const AgentsWindow: Story = {
-  args: Working.args,
-  play: async ({ canvasElement }) => {
-    const all = canvasElement.querySelector<HTMLButtonElement>('[data-action="sub-agents-view-all"]');
-    if (all) await userEvent.click(all);
-  },
-};

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AUTO_SUSPEND_GRACE_DEFAULT, useSetting } from "../../lib/settings.ts";
 import { l10n } from "../../l10n.ts";
+import { useStore } from "../../store.ts";
 import { Select } from "../../ui/Select.tsx";
 import { Switch } from "../../ui/Switch.tsx";
 import { Note, Refusal } from "../../ui/Text.tsx";
@@ -49,6 +50,8 @@ export function AgentsGroups() {
   const hideAttribution = useSetting("hideClaudeAttribution");
   const { refused, save } = useSave();
   const defaultOf = useDefaultOf(save);
+  const service = useBackgroundService();
+  const unattended = useStore((s) => s.status?.capabilities?.includes("tauto2") ?? false);
 
   return (
     <>
@@ -76,6 +79,24 @@ export function AgentsGroups() {
         <SettingRow name={l10n.prefs.keepAgentsRunning} about={l10n.prefs.keepAgentsRunningSubtitle} words="daemon background closed quit" {...defaultOf("sessionDaemon")}>
           <Switch on={sessionDaemon} label={l10n.prefs.keepAgentsRunning} data-setting="sessionDaemon" onChange={(on) => save("sessionDaemon", on)} />
         </SettingRow>
+        {unattended && service.state?.supported && (
+          // Off while agents stop with the app, since nothing would keep it running; one already on can still be switched off.
+          <SettingRow
+            name={l10n.prefs.backgroundService}
+            about={l10n.prefs.backgroundServiceSubtitle}
+            disabled={!sessionDaemon && !service.state.on}
+            words="automation schedule webhook service startup boot login systemd launchd"
+          >
+            <Switch
+              on={service.state.on}
+              label={l10n.prefs.backgroundService}
+              disabled={service.busy || (!sessionDaemon && !service.state.on)}
+              data-setting="backgroundService"
+              onChange={(on) => void service.set(on)}
+            />
+          </SettingRow>
+        )}
+        {service.refused && <Refusal>{service.refused}</Refusal>}
         <SettingRow name={l10n.prefs.suspendQuiet} about={l10n.prefs.suspendQuietSubtitle} words="suspend sleep memory idle" {...defaultOf("autoSuspend")}>
           <Switch on={autoSuspend} label={l10n.prefs.suspendQuiet} data-setting="autoSuspend" onChange={(on) => save("autoSuspend", on)} />
         </SettingRow>
@@ -101,6 +122,28 @@ export function AgentsGroups() {
       {(refused || workspace.refused) && <Refusal>{refused ?? workspace.refused}</Refusal>}
     </>
   );
+}
+
+/** The engine started at sign-in: the system's to keep, so read from it rather than from the settings. */
+function useBackgroundService() {
+  const [state, setState] = useState<{ supported: boolean; on: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const read = () => window.commandslate.backgroundService().then(setState, () => setState(null));
+  useEffect(() => void read(), []);
+  const set = async (on: boolean) => {
+    setBusy(true);
+    setRefused(null);
+    try {
+      setState(await window.commandslate.setBackgroundService(on));
+    } catch (e) {
+      setRefused((e as Error).message);
+      await read();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { state, busy, refused, set };
 }
 
 /** What Claude Code is started with, folded away: the claude.ai connectors, which each turn pays for, and Slate Agent. */

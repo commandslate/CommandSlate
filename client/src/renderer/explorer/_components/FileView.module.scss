@@ -101,6 +101,7 @@
 .status {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--cs-space-md);
   padding: var(--cs-space-sm) var(--cs-space-lg);
@@ -116,22 +117,8 @@
   color: var(--cs-danger-text);
 }
 
+/* Too narrow for the words and their buttons side by side, the buttons go under. */
 .statusText {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
-}
-
-.editor {
-  @include mono;
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  resize: none;
-  border: 0;
-  outline: none;
-  padding: var(--cs-space-lg);
-  background: transparent;
-  color: var(--cs-text-primary);
-  font-size: var(--cs-text-base);
-  line-height: 1.5;
 }

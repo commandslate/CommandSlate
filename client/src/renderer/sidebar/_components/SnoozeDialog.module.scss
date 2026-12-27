@@ -1,0 +1,56 @@
+@use "../../styles/mixins" as *;
+
+.presets {
+  display: grid;
+  gap: var(--cs-space-xs);
+  margin-block-end: var(--cs-space-lg);
+}
+
+.preset {
+  @include row;
+  gap: var(--cs-space-md);
+  inline-size: 100%;
+  block-size: 32px;
+  padding-inline: var(--cs-space-md);
+  border-radius: var(--cs-radius-md);
+  color: var(--cs-text-primary);
+  cursor: pointer;
+
+  svg {
+    flex: none;
+    color: var(--cs-text-tertiary);
+  }
+
+  &:hover {
+    background: var(--cs-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--cs-border-strong);
+  }
+}
+
+.when {
+  margin-inline-start: auto;
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--cs-space-md);
+  margin-block-end: var(--cs-space-lg);
+  padding-inline: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.past {
+  margin-block: 0 var(--cs-space-lg);
+  padding-inline: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-danger-text);
+}

@@ -1,0 +1,54 @@
+# Your phone (`main/phone/`)
+
+Read your threads, reply, stop a turn, answer questions and allow or deny a tool use from your own phone's browser. It runs over your own Tailscale network. It is off until you turn it on in **Settings > Environments > Your phone**.
+
+## How it works
+
+1. **Connection.** The app runs a small web server on `127.0.0.1` and nowhere else. [Tailscale Serve](https://tailscale.com/kb/1312/serve) gives it an HTTPS address on your tailnet, such as `https://my-computer.example.ts.net/`. The app opens no port and never uses Funnel. If Funnel publishes the port, the app stops answering and says so.
+2. **Serve entry.** The app adds one entry: the root of the first free port of 443, 8443, 10443 and 4443. It never writes over an entry you made. Turning phone access off, or quitting the app, takes away that entry and no other. If the app is killed the entry stays, and is reused or removed when the app next opens.
+3. **Pairing.** **Pair a phone** shows a QR code that works once, for five minutes, and closes after five wrong tries. The phone and the computer then show the same six digits, and you approve on the computer. The phone gets its own key in a cookie that scripts cannot read (`HttpOnly; Secure; SameSite=Strict`). The computer keeps only the key's hash, in `<data>/phone/phones.json`.
+4. **Removing a phone.** **Remove** disconnects it at once. A phone not used for 30 days has to pair again. Turning phone access off disconnects every phone but keeps them paired.
+5. **The page** is a bundle of its own (`client/src/renderer/phone/`, built to `dist/phone`). It needs iOS Safari 17.5 or Chrome 123 or later.
+
+This computer has to be awake with CommandSlate open. A phone does not start the engine.
+
+## What a phone may do
+
+| A phone may | A phone may not |
+| :--- | :--- |
+| List this computer's open threads and read their chats | Open terminals, files, settings or git actions |
+| Reply, in full-access threads too | Send a command that starts with `/` |
+| Stop a turn | Start a thread, or add an agent |
+| Answer a question, or leave it to the agent | Answer an agent's request for another repo |
+| Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
+| | Pair or remove a phone |
+
+The server enforces this (`client/src/main/phone/policy.ts`). It knows five asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+
+A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
+
+## Before you turn it on
+
+- **The computer's name becomes public.** Tailscale gets an HTTPS certificate for the computer's tailnet name, and every certificate is listed in public logs for good. Nobody outside your tailnet can reach the computer with it. The app names it and asks first. To keep a name out of the logs, rename the computer in Tailscale before you turn this on.
+- **A paired phone can tell agents what to do.** A reply in a full-access thread can have the agent run anything. Lock the phone with a passcode, and remove it here if you lose it.
+- **Cookies do not tell ports apart.** Another web server on the same tailnet name, on any port, is sent the phone's cookie when the phone opens it. Do not serve something you do not trust under this computer's name.
+
+## Trying it on a real phone
+
+The tests use a stand-in for Tailscale and a phone-sized desktop browser. These steps check the real ones.
+
+1. Install Tailscale on the computer (Arch Linux: `sudo pacman -S --needed tailscale`, then `sudo systemctl enable --now tailscaled`) and run `sudo tailscale up`. On Linux, let your account change Serve with `sudo tailscale set --operator=$USER`.
+2. In the [Tailscale admin console](https://login.tailscale.com/admin/dns), under **DNS**, turn on **MagicDNS** and **HTTPS Certificates**.
+3. Install the Tailscale app on the phone, sign in to the same tailnet and connect.
+4. In CommandSlate, open **Settings > Environments > Your phone** and turn on **Phone access**. Check the name it shows, then press **Turn On**. If something is missing it says what to do next. Run `tailscale serve status` to see one entry to `http://127.0.0.1:<port>`, with nothing saying Funnel is on.
+5. Press **Pair a phone** and scan the code with the phone's camera. The first load can take up to a minute while the certificate is made. Compare the six digits and press **Approve**.
+6. On the phone, open a thread and reply. In a thread that asks first, have the agent run a command: check that the phone shows that command, press **Deny**, then try again with **Allow once**. Stop a long turn. Check the keyboard does not cover the reply box.
+7. Lock the phone for a minute and unlock it: the page catches up by itself. Turn off Tailscale on the phone: the page says it cannot reach the computer, and recovers when Tailscale is back.
+8. Scan the same QR code again, or open its link on another device: it is refused.
+9. With the page open on the phone, press **Remove** on the computer: the phone says it was removed at once.
+10. Turn **Phone access** off. `tailscale serve status` no longer shows the entry, and any entries of your own are still there.
+11. With Wi-Fi off and Tailscale off, open the address on the phone: it must not load.
+
+## Tests
+
+`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, and which Serve entry is made and removed. `client/src/renderer/lib/qr.test.ts` covers the QR code.

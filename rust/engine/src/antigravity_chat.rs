@@ -25,7 +25,8 @@
 //! An ACP agent the operator added (acpa1, `providers::added`) is driven the
 //! same way, on what ACP itself promises: [Plan::added] says which options
 //! its pick is set by, and whether its `session/request_permission`s wait
-//! for the operator. [look] is how one is asked what it offers.
+//! for the operator. One that opens in a mode that never asks is moved to
+//! its asking mode before the prompt, or the turn ends ([asking_mode]). [look] is how one is asked what it offers.
 
 use std::collections::HashMap;
 
@@ -100,6 +101,7 @@ impl Asked {
 enum Setting {
     Option(String),
     Model,
+    Mode,
 }
 
 /// What one stdout line comes to.
@@ -111,6 +113,8 @@ pub struct Step {
     pub keep: bool,
     /// The turn is over: its answer came, or it failed.
     pub done: bool,
+    /// A line of the engine's own for the transcript, in [keep]'s place.
+    pub say: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -120,9 +124,11 @@ enum Phase {
         resuming: bool,
         replaying: bool,
     },
-    /// Setting the pick; [briefed] is whether the prompt takes the briefing.
+    /// Setting the pick; [briefed] is whether the prompt takes the briefing,
+    /// [must] that the turn can not go on where this one is refused.
     Configuring {
         briefed: bool,
+        must: bool,
     },
     Prompting,
     Done,
@@ -225,12 +231,24 @@ impl Driver {
     /// The next config option to set, else the prompt.
     fn configure(&mut self, briefed: bool) -> String {
         let Some((setting, value)) = self.pending.pop() else { return self.prompt(briefed) };
-        self.phase = Phase::Configuring { briefed };
+        self.phase = Phase::Configuring { briefed, must: false };
         let session = self.session.clone().unwrap_or_default();
         match setting {
             Setting::Option(config) => self.request("session/set_config_option", json!({"sessionId": session, "configId": config, "value": value})),
             Setting::Model => self.request("session/set_model", json!({"sessionId": session, "modelId": value})),
+            Setting::Mode => self.request("session/set_mode", json!({"sessionId": session, "modeId": value})),
         }
+    }
+
+    /// After the conversation [opened]: its asking mode where the operator is
+    /// to be asked and it opened in one that never does, else the pick.
+    fn settle_in(&mut self, opened: &Map<String, Value>, briefed: bool) -> String {
+        let asks = self.plan.added.as_ref().is_some_and(|own| own.asks);
+        let Some(mode) = asking_mode(opened).filter(|_| asks) else { return self.configure(briefed) };
+        self.pending.push(mode);
+        let line = self.configure(briefed);
+        self.phase = Phase::Configuring { briefed, must: true };
+        line
     }
 
     fn prompt(&mut self, briefed: bool) -> String {
@@ -336,7 +354,7 @@ impl Driver {
             return;
         }
         let known = self.calls.entry(id.to_string()).or_default();
-        for key in ["title", "kind", "rawInput", "locations", "content"] {
+        for key in ["title", "kind", "rawInput", "locations", "content", "_meta"] {
             if let Some(value) = update.get(key).filter(|v| !v.is_null()) {
                 known.insert(key.into(), value.clone());
             }
@@ -384,7 +402,7 @@ impl Driver {
                 self.note_call(&message);
             }
             let replaying = matches!(self.phase, Phase::Opening { replaying: true, .. });
-            let update = message.method.as_deref() == Some("session/update");
+            let update = message.method.as_deref() == Some("session/update") && !(asks.is_some() && settings_news(&message));
             return Step { keep: update && !replaying, ..Step::default() };
         }
         if !message.is_response() || self.phase == Phase::Done {
@@ -424,10 +442,17 @@ impl Driver {
                     return self.finish();
                 }
                 // A new conversation's answer names it, which the transcript keeps.
-                Step { write: vec![self.configure(!resuming)], keep: !resuming, ..Step::default() }
+                let opened = message.result.clone().unwrap_or_default();
+                Step { write: vec![self.settle_in(&opened, !resuming)], keep: !resuming, ..Step::default() }
+            }
+            // Going on would run its tools with nobody asked.
+            Phase::Configuring { must: true, .. } if failed => {
+                let why = crate::chat::antigravity::error_message(&message).unwrap_or_default();
+                let why = format!("This thread asks before tools run, but the agent would not switch to a mode that asks: {why}");
+                Step { keep: false, say: Some(crate::chat::antigravity::failed_turn(&why)), ..self.finish() }
             }
             // A refused pick leaves the session's own; the answers stay out of the transcript.
-            Phase::Configuring { briefed } => Step { write: vec![self.configure(briefed)], ..Step::default() },
+            Phase::Configuring { briefed, .. } => Step { write: vec![self.configure(briefed)], ..Step::default() },
             Phase::Prompting => self.finish(),
             Phase::Done => Step::default(),
         }
@@ -469,6 +494,48 @@ fn offered(caps: Option<&Value>, pointer: &str) -> bool {
     caps.and_then(|c| c.pointer(pointer)).is_some_and(|v| !v.is_null() && v != &json!(false))
 }
 
+/// Whether a `session/update` only tells of the session's own settings, which
+/// the chat never draws; an agent may repeat its whole model list with each.
+fn settings_news(message: &AcpMessage) -> bool {
+    let kind = message.params.as_ref().and_then(|p| p.get("update")?.get("sessionUpdate")?.as_str());
+    matches!(kind, Some("config_option_update" | "current_mode_update"))
+}
+
+/// The mode to move a conversation to so that it asks before tools run, when
+/// [opened] says it is in one that does not and offers one that does. ACP
+/// leaves mode names to the agent, so these are the ones agents use; a mode
+/// not known here is left alone.
+fn asking_mode(opened: &Map<String, Value>) -> Option<(Setting, String)> {
+    const UNASKED: [&str; 11] = [
+        "auto",
+        "yolo",
+        "bypasspermissions",
+        "dontask",
+        "fullaccess",
+        "agentfullaccess",
+        "fullauto",
+        "autopilot",
+        "autoedit",
+        "acceptedits",
+        "smartapprove",
+    ];
+    const ASKS: [&str; 5] = ["approve", "default", "ask", "alwaysask", "manual"];
+    let plain = |id: &str| id.rsplit('#').next().unwrap_or(id).chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_lowercase();
+    let pick = |current: Option<&Value>, list: Option<&Value>, key: &str| -> Option<String> {
+        if !UNASKED.contains(&plain(current?.as_str()?).as_str()) {
+            return None;
+        }
+        let ids: Vec<&str> = list?.as_array()?.iter().filter_map(|mode| mode.get(key)?.as_str()).collect();
+        ASKS.iter().find_map(|asks| ids.iter().find(|id| plain(id) == *asks)).map(|id| id.to_string())
+    };
+    if let Some(modes) = opened.get("modes").filter(|m| m.is_object()) {
+        return Some((Setting::Mode, pick(modes.get("currentModeId"), modes.get("availableModes"), "id")?));
+    }
+    let options = opened.get("configOptions").and_then(Value::as_array)?;
+    let option = options.iter().find(|o| o.get("category").and_then(Value::as_str) == Some("mode"))?;
+    Some((Setting::Option(option.get("id")?.as_str()?.to_string()), pick(option.get("currentValue"), option.get("options"), "value")?))
+}
+
 /// Whether [call] goes through unasked on Ask each time: what a Claude Code
 /// thread's reads and searches do, and CommandSlate's own tools, which ask
 /// for themselves. A tool is ours only by its whole name, never by words a
@@ -481,16 +548,24 @@ fn goes_unasked(call: &Map<String, Value>) -> bool {
     let ours = crate::chat_mcp::SERVER_NAME;
     let named = |tool: &str| !tool.is_empty() && tool.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
     let title = word("title");
+    // The agent's own account of the call, where its title is words for a person.
+    let meta = |pointer: &str| call.get("_meta").and_then(|m| m.pointer(pointer)).and_then(Value::as_str);
     matches!(word("kind"), "" | "other")
-        && (title.strip_prefix(&format!("mcp__{ours}__")).is_some_and(named)
+        && (meta("/goose/toolCall/extensionName") == Some(ours)
+            || meta("/gemini-cli/mcp/server_name") == Some(ours)
+            || title.strip_prefix(&format!("mcp__{ours}__")).is_some_and(named)
             || title.strip_suffix(&format!(" ({ours} MCP Server)")).is_some_and(named))
 }
 
 /// What the operator reads of [call]: a heading, and what it would do.
 fn card(call: &Map<String, Value>) -> (String, Value) {
     let title = call.get("title").and_then(Value::as_str).unwrap_or_default().trim();
+    // Goose's title holds this call's arguments, while its allow for good is the whole tool's.
+    let tool = call.get("_meta").and_then(|m| m.pointer("/goose/toolCall/toolName")).and_then(Value::as_str);
+    let title = tool.filter(|name| !name.is_empty()).unwrap_or(title);
     let mut input = call.get("rawInput").and_then(Value::as_object).cloned().unwrap_or_default();
     let label = match call.get("kind").and_then(Value::as_str) {
+        _ if tool == Some("shell") => "Run a command",
         Some("execute") => {
             if !input.get("command").is_some_and(Value::is_string) && !title.is_empty() {
                 input.insert("command".into(), json!(title));
@@ -605,13 +680,15 @@ const LOOK_FOR: std::time::Duration = std::time::Duration::from_secs(120);
 pub fn look(executable: &str, args: &[String], env: &[(String, String)], cwd: &str) -> Result<Offers, String> {
     let mut run = probe(executable, args, cwd, env).map_err(|e| format!("It could not be started: {e}."))?;
     let pid = run.child.id() as i64;
-    let found = ask_offers(&mut run, cwd);
+    let mut answered = false;
+    let found = ask_offers(&mut run, cwd, &mut answered);
     drop(run.input);
     crate::process::kill_tree(pid, true);
     let _ = run.child.wait();
     found.map_err(|why| {
         let said = run.said.lock().unwrap_or_else(|e| e.into_inner()).trim().to_string();
-        if said.is_empty() {
+        // An agent that answered has said why itself; its log would only bury it.
+        if answered || said.is_empty() {
             why
         } else {
             format!("{why}\nIt said: {said}")
@@ -619,10 +696,12 @@ pub fn look(executable: &str, args: &[String], env: &[(String, String)], cwd: &s
     })
 }
 
-fn ask_offers(run: &mut Probe, cwd: &str) -> Result<Offers, String> {
+/// [answered] is set once the agent refused in words of its own.
+fn ask_offers(run: &mut Probe, cwd: &str, answered: &mut bool) -> Result<Offers, String> {
     use std::io::Write;
 
     let until = std::time::Instant::now() + LOOK_FOR;
+    let mut signed_out = false;
     let mut ask = |id: i64, method: &str, params: Value| -> Result<Map<String, Value>, String> {
         let gone = || "It ended without answering. Check that the command starts it in ACP mode.".to_string();
         let asked = line(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
@@ -641,7 +720,11 @@ fn ask_offers(run: &mut Probe, cwd: &str) -> Result<Offers, String> {
                 run.input.write_all(refused.as_bytes()).map_err(|_| gone())?;
             } else if message.is_response() && message.id.as_i64() == Some(id) {
                 return match crate::chat::antigravity::error_message(&message) {
-                    Some(why) => Err(why),
+                    Some(why) => {
+                        *answered = true;
+                        signed_out = crate::chat::antigravity::wants_sign_in(&message, true);
+                        Err(why)
+                    }
                     None => Ok(message.result.unwrap_or_default()),
                 };
             }
@@ -653,12 +736,19 @@ fn ask_offers(run: &mut Probe, cwd: &str) -> Result<Offers, String> {
         // A turn is a process of its own, so an agent that cannot carry a conversation on would forget every one.
         return Err("It can not pick a conversation up again (ACP's session/load or session/resume), which CommandSlate needs between turns.".into());
     }
-    let opened = ask(2, "session/new", crate::antigravity_home::new_session_params(cwd, &[], Vec::new())).map_err(|why| {
-        let ways: Vec<&str> =
-            hello.get("authMethods").and_then(Value::as_array).into_iter().flatten().filter_map(|m| m.get("name")?.as_str()).collect();
-        if crate::chat::looks_like_auth_required(&why) {
+    let opened = ask(2, "session/new", crate::antigravity_home::new_session_params(cwd, &[], Vec::new()));
+    let opened = opened.map_err(|why| {
+        let told = |key: &str| -> Vec<&str> {
+            let ways = hello.get("authMethods").and_then(Value::as_array).into_iter().flatten();
+            ways.filter_map(|m| m.get(key)?.as_str()).filter(|s| !s.is_empty()).collect()
+        };
+        if signed_out {
+            let ways = told("name");
             let how = if ways.is_empty() { String::new() } else { format!(" ({})", ways.join(", ")) };
-            format!("It is not signed in{how}. Sign in from a terminal with its own command, then add it again.")
+            format!("It is not signed in{how}. Sign in from a terminal with its own command, then add it again.\nIt said: {why}")
+        } else if let [way] = told("description")[..] {
+            // Not every agent says it is a sign-in it lacks.
+            format!("{why}\nIf it is not set up yet: {way}.")
         } else {
             why
         }
@@ -807,7 +897,7 @@ mod tests {
         let update = d.take(&line(json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s-1"}})));
         assert!(update.keep && !update.done);
         let end = d.take(&line(json!({"jsonrpc": "2.0", "id": 3, "result": {"stopReason": "end_turn"}})));
-        assert_eq!(end, Step { write: vec![], keep: true, done: true });
+        assert_eq!(end, Step { keep: true, done: true, ..Step::default() });
         assert_eq!(d.session(), Some("s-1"));
     }
 
@@ -909,15 +999,56 @@ mod tests {
             json!({"kind": "read", "title": "a.ts"}),
             json!({"title": ours}),
             json!({"kind": "other", "title": "ask_operator (commandslate-mcp MCP Server)"}),
+            json!({"kind": "other", "title": "show_in_chat(path: /x)", "_meta": {"gemini-cli": {"mcp": {"server_name": "commandslate-mcp"}}}}),
         ] {
             assert_eq!(d.take(&permission_for(60, call)).write.len(), 1);
         }
+        // Goose names the server on the call, and its title is only words.
+        let tool = |id: &str, title: &str, extension: &str| {
+            line(json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {"sessionUpdate": "tool_call",
+                "toolCallId": id, "title": title, "_meta": {"goose": {"toolCall": {"toolName": "write", "extensionName": extension}}}}}}))
+        };
+        d.take(&tool("g1", "commandslate-mcp: show in chat · /x", "commandslate-mcp"));
+        assert_eq!(d.take(&permission_for(60, json!({"toolCallId": "g1", "kind": "other"}))).write.len(), 1);
+        d.take(&tool("g2", "write · commandslate-mcp: show in chat", "developer"));
+        assert!(d.take(&permission_for(61, json!({"toolCallId": "g2", "kind": "other"}))).write.is_empty());
+        assert_eq!(d.approvals_json()[0]["tool"], "write", "what an allow for good would cover");
         for call in [json!({"kind": "execute", "title": ours}), json!({"title": format!("{ours}; rm -rf /")}), json!({"title": "read"}), json!({})] {
             assert!(d.take(&permission_for(61, call.clone())).write.is_empty(), "{call}");
         }
         let mut full = added_prompting(false);
         let step = full.take(&permission_for(62, json!({"kind": "execute", "title": "ls"})));
         assert_eq!(sent(&step.write[0])["result"]["outcome"]["optionId"], "yes", "allowed, and never for good unasked");
+    }
+
+    /// An added agent's driver, and what it writes once [opened] answers `session/new`.
+    fn opens(asks: bool, opened: Value) -> (Driver, Value) {
+        let (mut d, _) = Driver::start(added(asks));
+        d.take(&line(json!({"jsonrpc": "2.0", "id": 1, "result": {}})));
+        let step = d.take(&line(json!({"jsonrpc": "2.0", "id": 2, "result": opened})));
+        (d, sent(&step.write[0]))
+    }
+
+    #[test]
+    fn an_agent_that_never_asks_is_moved_to_its_asking_mode_or_the_turn_ends() {
+        // As Goose opens: `auto` runs every tool with no permission request.
+        let goose = json!({"sessionId": "s", "modes": {"currentModeId": "auto", "availableModes": [{"id": "auto"}, {"id": "approve"}, {"id": "smart_approve"}]}});
+        let (mut d, mode) = opens(true, goose.clone());
+        assert_eq!((&mode["method"], &mode["params"]["modeId"]), (&json!("session/set_mode"), &json!("approve")));
+        let next = d.take(&line(json!({"jsonrpc": "2.0", "id": 3, "result": {}})));
+        assert_eq!(sent(&next.write[0])["method"], "session/set_config_option", "then its pick");
+
+        let (mut d, _) = opens(true, goose.clone());
+        let refused = d.take(&line(json!({"jsonrpc": "2.0", "id": 3, "error": {"code": -32601, "message": "no such method"}})));
+        assert!(refused.done && refused.write.is_empty() && refused.say.unwrap().contains("no such method"));
+
+        assert_eq!(opens(false, goose).1["method"], "session/set_config_option", "full access leaves its mode");
+        let gemini = json!({"sessionId": "s", "modes": {"currentModeId": "default", "availableModes": [{"id": "default"}, {"id": "yolo"}]}});
+        assert_eq!(opens(true, gemini).1["method"], "session/set_config_option", "it asks already");
+        let option = json!({"sessionId": "s", "configOptions": [{"id": "perm", "category": "mode", "currentValue": "bypassPermissions",
+            "options": [{"value": "default"}, {"value": "bypassPermissions"}]}]});
+        let set = opens(true, option).1;
+        assert_eq!((&set["params"]["configId"], &set["params"]["value"]), (&json!("perm"), &json!("default")));
     }
 
     #[test]
@@ -1014,7 +1145,7 @@ mod tests {
         let update = d.take(&line(json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s-1"}})));
         assert!(update.keep && !update.done);
         let end = d.take(&line(json!({"jsonrpc": "2.0", "id": 5, "result": {"stopReason": "end_turn"}})));
-        assert_eq!(end, Step { write: vec![], keep: true, done: true });
+        assert_eq!(end, Step { keep: true, done: true, ..Step::default() });
         assert!(d.done());
         assert_eq!(d.join("too late"), None);
     }
@@ -1042,6 +1173,6 @@ mod tests {
         assert_eq!(d.join("after stop"), None, "a send after stop is queued");
         assert_eq!(d.take(&line(json!({"jsonrpc": "2.0", "id": 3, "result": {"stopReason": "cancelled"}}))), Step::default());
         let end = d.take(&line(json!({"jsonrpc": "2.0", "id": 4, "result": {"stopReason": "cancelled"}})));
-        assert_eq!(end, Step { write: vec![], keep: true, done: true });
+        assert_eq!(end, Step { keep: true, done: true, ..Step::default() });
     }
 }

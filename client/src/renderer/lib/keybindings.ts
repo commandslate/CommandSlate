@@ -28,6 +28,7 @@ export type KeyAction =
   | "themePicker"
   | "editLatestQueued"
   | "steerOldestQueued"
+  | "stashPrompt"
   | "saveFile"
   | "commit"
   | "markdownBold"
@@ -61,6 +62,8 @@ const ACTIONS: Record<KeyAction, { group: KeyGroup; key: string; primary?: boole
   // Both answer in the composer, and only while the queue has a message for them.
   editLatestQueued: { group: "chat", key: "arrowup", alt: true },
   steerOldestQueued: { group: "chat", key: "enter", primary: true, shift: true },
+  // Shares its default with Save file, which only answers in the Explorer's editor.
+  stashPrompt: { group: "chat", key: "s", primary: true },
   saveFile: { group: "editor", key: "s", primary: true },
   commit: { group: "git", key: "enter", primary: true },
   markdownBold: { group: "markdown", key: "b", primary: true },

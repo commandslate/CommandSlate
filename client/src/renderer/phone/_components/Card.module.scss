@@ -1,0 +1,145 @@
+@use "../../styles/mixins" as *;
+
+// What waits on the operator: a tool use to allow or a question to answer.
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-lg);
+  padding: var(--cs-space-xl);
+  border: 1px solid color-mix(in srgb, var(--cs-state-waiting) 45%, transparent);
+  border-radius: var(--cs-radius-xxl);
+  background: var(--cs-surface);
+
+  h2,
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  h2 {
+    font-size: var(--cs-text-lead);
+    font-weight: 600;
+  }
+
+  p {
+    color: var(--cs-text-secondary);
+    font-size: var(--cs-text-large);
+  }
+
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cs-space-md);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    padding-block-end: var(--cs-space-md);
+    color: var(--cs-text-secondary);
+    font-size: var(--cs-text-large);
+  }
+
+  label {
+    display: flex;
+    align-items: baseline;
+    gap: var(--cs-space-lg);
+    padding: var(--cs-space-lg);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-lg);
+    overflow-wrap: anywhere;
+
+    &:has(:checked) {
+      border-color: var(--cs-accent);
+      background: var(--cs-accent-subtle);
+    }
+  }
+
+  input {
+    flex: none;
+    accent-color: var(--cs-accent-solid);
+  }
+
+  small {
+    display: block;
+    color: var(--cs-text-secondary);
+    font-size: var(--cs-text-base);
+  }
+
+  textarea {
+    inline-size: 100%;
+    padding: var(--cs-space-lg);
+    border: 1px solid var(--cs-border-strong);
+    border-radius: var(--cs-radius-lg);
+    background: var(--cs-input-bg);
+    color: inherit;
+    font: inherit;
+    font-size: var(--cs-text-lead);
+    resize: none;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cs-space-md);
+  }
+
+  footer button {
+    flex: 1 1 auto;
+    min-block-size: 46px;
+    padding-inline: var(--cs-space-xl);
+    border: 1px solid var(--cs-border-strong);
+    border-radius: var(--cs-radius-xl);
+    font-weight: 600;
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-sm);
+
+  span {
+    color: var(--cs-text-secondary);
+    font-size: var(--cs-text-base);
+  }
+
+  // All of it, however long: what is allowed is what was shown.
+  pre {
+    @include mono;
+    margin: 0;
+    padding: var(--cs-space-lg);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-md);
+    background: var(--cs-bg);
+    font-size: var(--cs-text-large);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+.card .warning {
+  color: var(--cs-warning-text);
+}
+
+.card .quiet {
+  color: var(--cs-text-tertiary);
+}
+
+.card .plain {
+  background: var(--cs-surface);
+}
+
+.card .main {
+  border-color: transparent;
+  background: var(--cs-accent-solid);
+  color: var(--cs-on-accent);
+}

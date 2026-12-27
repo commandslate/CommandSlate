@@ -110,7 +110,12 @@ export function foldAttempts(rows: MateThread[]): MateThread[] {
 }
 
 const RANK: Record<ThreadState, number> = { needsYou: 0, working: 1, recent: 2 };
-const when = (t: ThreadRecord) => t.lastActiveAt ?? t.createdAt ?? "";
+/** When it was last active, or came back from Snoozed or Tidied away (shelf1), which puts it back at the top. */
+const when = (t: ThreadRecord) => {
+  const active = t.lastActiveAt ?? t.createdAt ?? "";
+  const back = t.relisted ? new Date(t.relisted.at).toISOString() : "";
+  return back > active ? back : active;
+};
 
 /** [subs]' roll-up: every sub-thread under them, at any depth. */
 export function rollupOf(subs: SubNode[]): Rollup {

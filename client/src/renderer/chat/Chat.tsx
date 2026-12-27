@@ -26,12 +26,11 @@ import { Composer, type SendExtras } from "./_components/Composer.tsx";
 import type { QueueActions } from "./_components/QueuedMessages.tsx";
 import { Question, type QuestionAnswer } from "./_components/Question.tsx";
 import type { ApprovalAnswer } from "./_lib/approvals.ts";
-import { parseTurn } from "./_lib/attachments.ts";
-import { parseQuoted } from "./_lib/quotes.ts";
+import { sentIn, type Recall } from "./_lib/recall.ts";
 import type { CommandCard } from "./_lib/cards.ts";
 import type { ArgumentOption, SlashCommand } from "./_lib/slash.ts";
 import type { SkillOption } from "./_lib/skills.ts";
-import { SubAgentsContext } from "./_lib/subAgents.ts";
+import { movesOf, providerAt, SubAgentsContext } from "./_lib/subAgents.ts";
 import { runsByMessage, WorkflowRunsContext } from "./_lib/workflowRuns.ts";
 import { ChatPluginsContext } from "./_lib/chatPlugins.ts";
 import { PendingSendsContext } from "./_lib/pendingContext.ts";
@@ -40,8 +39,6 @@ import { latestChatPluginSaves } from "./_lib/steps.ts";
 import type { FindAt } from "../../shared/bridge.ts";
 import { FindBar, type Revealed } from "./_components/FindBar.tsx";
 import type { FindHit } from "./_lib/find.ts";
-import { SubAgentDialog } from "./_components/SubAgentDialog.tsx";
-import { SubAgentTray } from "./_components/SubAgentTray.tsx";
 import { BackgroundWorkStrip } from "./_components/BackgroundWorkStrip.tsx";
 import { Timeline, type TimelineHandle } from "./_components/Timeline.tsx";
 import { ChatExtrasContext, NO_EXTRAS, type ChatExtras } from "./_lib/chatExtras.ts";
@@ -54,8 +51,8 @@ export function Chat(props: {
   messages?: ChatMessage[];
   /** Subscribe to `s.chat.messages` and `s.chat.turnOutputTokens` inside a focused child so static chrome does not re-render per streaming token. */
   streamFromStore?: boolean;
-  /** Last user message text when `streamFromStore` is true. */
-  lastSent?: string;
+  /** The operator's messages, for Up in the composer, when `streamFromStore` is true. */
+  recall?: Recall;
   /** The agent is on a turn. */
   working: boolean;
   /** Older messages exist that the engine did not send. */
@@ -118,12 +115,16 @@ export function Chat(props: {
   turnCount?: number;
   /** Output tokens the running turn has streamed. */
   turnOutputTokens?: number;
-  /** The sub-agents the chat started, for their cards, the tray and the Agents window. */
+  /** The provider the chat is on, whose mark its sub-agents wear. */
+  provider?: string;
+  /** The sub-agents the chat started, for their lines. */
   subAgents?: ChatSubAgent[];
   /** The Claude Code workflow runs the chat launched, for their cards. */
   workflowRuns?: WorkflowRun[];
   /** Shows a run in the deck's Workflows tab, from its card. */
   onOpenWorkflowRun?: (runId: string) => void;
+  /** Opens a sub-agent's conversation beside the chat, or the list of them all; without it a sub-agent's line opens in place. */
+  onOpenSubAgent?: (id?: string) => void;
   /** The finished turns that changed files: a thread's own chat has them. */
   changes?: Turn[];
   /** A teammate's chat, which shows every step whatever Settings says. */
@@ -193,15 +194,17 @@ export function Chat(props: {
   const chosen = useToolSteps();
   const fullWidth = useSetting("chatFullWidth");
   const steps = props.teammate || finding ? "expanded" : chosen;
-  // The Agents window, and the agent it opens on; `null` while it is shut.
-  const [agentsWindow, setAgentsWindow] = useState<{ id?: string } | null>(null);
-  const subAgents = props.subAgents ?? [];
+  const storeMoves = useStore((s) => (props.streamFromStore ? movesOf(s.chat?.messages) : ""));
+  const moves = props.streamFromStore ? storeMoves : movesOf(props.messages);
+  const provider = useMemo(() => providerAt(moves, props.provider ?? "claude"), [moves, props.provider]);
   const inChat = useMemo(
     () => ({
+      provider,
+      all: steps === "expanded",
       byMessage: new Map((props.subAgents ?? []).flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))),
-      open: (id?: string) => setAgentsWindow({ id }),
+      open: props.onOpenSubAgent,
     }),
-    [props.subAgents],
+    [provider, steps, props.subAgents, props.onOpenSubAgent],
   );
   const { rewind, working, onStop } = props;
   const rewinding = useMemo(() => (rewind ? { ...rewind, working, stop: onStop } : null), [rewind, working, onStop]);
@@ -223,14 +226,11 @@ export function Chat(props: {
     [props.pending, canRetry, canEdit],
   );
 
-  const propLastSent = useMemo(() => {
-    if (props.streamFromStore) return undefined;
-    const all = withPending(propMessages, props.pending);
-    const last = all.findLast((m) => m.kind === "user");
-    // Its own words: the quotes it carried are not typed again.
-    return last && parseQuoted(parseTurn(last.text).text).text;
-  }, [props.streamFromStore, propMessages, props.pending]);
-  const lastSent = props.streamFromStore ? props.lastSent : propLastSent;
+  // Read as the key is pressed, from the messages last drawn.
+  const drawn = useRef({ messages: propMessages, pending: props.pending });
+  drawn.current = { messages: propMessages, pending: props.pending };
+  const propRecall = useMemo<Recall>(() => ({ sent: () => sentIn(drawn.current.messages, drawn.current.pending) }), []);
+  const recall = props.streamFromStore ? props.recall : propRecall;
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (triggered("findInChat", e)) {
@@ -242,7 +242,7 @@ export function Chat(props: {
   return (
     <div className={styles.chat} data-part="chat" data-full-width={fullWidth || undefined} ref={chat} onKeyDown={onKeyDown}>
       {finding && (
-        // Keyed apart from the tray beside it, which is keyed by the chat too.
+        // Keyed apart from what is beside it, keyed by the chat too.
         <FindBarSlot
           key={`find:${props.chatKey}:${findAt?.messageId ?? ""}`}
           at={findAt}
@@ -285,14 +285,12 @@ export function Chat(props: {
       </RewindContext.Provider>
       </ChatExtrasContext.Provider>
       {/* Every key here is namespaced, and a caller's node (proposal,
-          needs) sits in its own keyed Fragment: a sibling sharing a key with the
-          tray made React leak a copy of the tray on every redraw. */}
-      <SubAgentTray key={`tray:${props.chatKey}`} agents={subAgents} onOpenAll={inChat.open} />
+          needs) sits in its own keyed Fragment: siblings sharing a key make React
+          leak a copy of one on every redraw. */}
       {props.subThreads?.pinned && <Fragment key={`sub-threads:${props.chatKey}`}>{props.subThreads.node}</Fragment>}
       <ChatExtrasContext.Provider value={extras}>
         <BackgroundWorkStrip key={`background-work:${props.chatKey}`} />
       </ChatExtrasContext.Provider>
-      {agentsWindow && <SubAgentDialog agents={subAgents} initialId={agentsWindow.id} onClose={() => setAgentsWindow(null)} />}
       <UsageFooter turns={props.turns} turnCount={props.turnCount} />
       {props.onUndoRewind && props.onDismissRewind && <RewindBar notice={props.rewound} onUndo={props.onUndoRewind} onDismiss={props.onDismissRewind} />}
       {props.onAnswer && <Approval waiting={props.approvals ?? []} onAnswer={props.onAnswer} dialog={props.approvalDialog} />}
@@ -313,7 +311,7 @@ export function Chat(props: {
         attach={props.attach}
         quotes={props.quotes}
         plus={props.plus}
-        lastSent={lastSent}
+        recall={recall}
         working={props.working}
         onStop={props.onStop}
         queued={props.queued}

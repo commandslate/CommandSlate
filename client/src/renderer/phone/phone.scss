@@ -1,0 +1,38 @@
+// The phone page itself. A field is at least 16px everywhere on it: iOS
+// zooms the page into a smaller one.
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  block-size: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--cs-bg);
+  color: var(--cs-text-primary);
+  font-family: var(--cs-font-ui, system-ui, -apple-system, sans-serif);
+  font-size: var(--cs-text-reading);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cs-focus-ring);
+  outline-offset: 2px;
+}

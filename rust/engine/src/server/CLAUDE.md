@@ -18,7 +18,9 @@ across an `await`.
   (plan1, bgw1, build1), `chat_images.rs` (img1): what a chat read adds for
   each kind of card.
 - `turn_queue.rs`: queued turns (queue2).
-- `automations.rs`: the tick that starts teammates' automations and settles their runs.
+- `automations.rs`: the tick that starts teammates' automations, window or not, and settles their runs.
+- `pr_review.rs`: reading, drafting and submitting the operator's review of a pull request (prr1).
+- `webhooks.rs`: the webhook listener and what a delivery queues (thook1).
 - `pr_watch.rs`: when a watched thread's pull requests are looked at, and waking it (prw1).
 - `news.rs`: agent news for client notifications (news1).
 
@@ -76,7 +78,8 @@ across an `await`.
 - `plugins.rs`: user plugins (plugin1).
 - `files.rs`: files between paired computers (files1), `putFile` into
   `dropped/` or a thread's checkout and `getFile` out of one, by the rules
-  of `crate::file_transfer`; and `thread_work_of`, the checkouts a
+  of `crate::file_transfer`, with `expect` (fedit1) only over the file that
+  was read, which is how the Explorer edits a paired computer's; and `thread_work_of`, the checkouts a
   `threadWork`-shaped request names.
 - `tunnels.rs`: tunnels (tun1), a connection's own link to a loopback port
   here as output and input frames under a `tun-` id, so a paired computer's

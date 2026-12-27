@@ -1,0 +1,58 @@
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--cs-space-md);
+  padding-block: var(--cs-space-md) calc(var(--cs-space-md) + env(safe-area-inset-bottom));
+  padding-inline: max(var(--cs-space-lg), env(safe-area-inset-left)) max(var(--cs-space-lg), env(safe-area-inset-right));
+  border-block-start: 1px solid var(--cs-border);
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--cs-text-secondary);
+    font-size: var(--cs-text-base);
+  }
+
+  // It grows with its words where the browser can size a field by them, and scrolls elsewhere.
+  textarea {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    max-block-size: 40dvh;
+    padding-block: 10px;
+    padding-inline: var(--cs-space-xl);
+    border: 1px solid var(--cs-border-strong);
+    border-radius: var(--cs-radius-xxl);
+    background: var(--cs-input-bg);
+    color: inherit;
+    font: inherit;
+    font-size: var(--cs-text-lead);
+    field-sizing: content;
+    resize: none;
+  }
+
+  button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 50%;
+  }
+}
+
+.send {
+  background: var(--cs-accent-solid);
+  color: var(--cs-on-accent);
+
+  &:disabled {
+    background: var(--cs-disabled-bg);
+    color: var(--cs-text-disabled);
+  }
+}
+
+.stop {
+  border: 1px solid var(--cs-border-strong);
+}

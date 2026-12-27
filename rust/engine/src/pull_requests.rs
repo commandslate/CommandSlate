@@ -234,6 +234,12 @@ pub fn host_at(dir: &str, configured: Option<Host>) -> Option<Host> {
     (if origin.ok() { host_of(origin.out()) } else { None }).or(configured)
 }
 
+/// The address of [dir]'s origin.
+pub fn origin_of(dir: &str) -> Option<String> {
+    let origin = git(dir, &["remote", "get-url", "origin"]);
+    origin.ok().then(|| origin.out().to_string())
+}
+
 /// The arguments that list [place]'s PRs/MRs.
 pub fn list_args(host: Host, branch: Option<&str>) -> Vec<String> {
     const GH_FIELDS: &str =

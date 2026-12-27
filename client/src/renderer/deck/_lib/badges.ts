@@ -1,8 +1,9 @@
 // What a deck tab says about its surface without being opened, as an editor's
-// view icons do: Source Control's changed files, Checks' roll-up state, and
-// how many of the Terminal's tabs are still running. Read from what the store
+// view icons do: Source Control's changed files, Checks' roll-up state, how
+// many of the Terminal's tabs are still running and how many sub-agents work. Read from what the store
 // already holds, so a tab behind costs no read of its own.
 import type { CiState } from "../../../engine/wire.ts";
+import { isRunning } from "../../chat/_lib/subAgents.ts";
 import { deckCheckouts, openDeckTabs, type State } from "../../store.ts";
 import type { Surface } from "./layout.ts";
 
@@ -22,6 +23,11 @@ export function badgeOf(s: State, surface: Surface): Badge | null {
     case "terminal": {
       const tabs = openDeckTabs(s);
       const count = tabs.ids.filter((id) => s.sessions.find((x) => x.sessionId === id)?.running !== false).length;
+      return count > 0 ? { count } : null;
+    }
+    case "agents": {
+      const agents = s.view === "thread" && s.chat?.threadId === s.threadId ? s.chat?.subAgents : undefined;
+      const count = agents?.filter((a) => isRunning(a.status)).length ?? 0;
       return count > 0 ? { count } : null;
     }
     default:

@@ -89,7 +89,7 @@ export function homeLanes(home: TeammateHomeReply | null, mate: Teammate | undef
     else lanes.inProgress.push({ ...item, detail: l10n.home.threadWorking, state: "working" });
   }
   for (const run of home?.runs ?? []) {
-    const item: HomeItem = { id: `run:${run.id}`, kind: "run", title: run.name, caughtUp: run.late ?? false };
+    const item: HomeItem = { id: `run:${run.id}`, kind: "run", title: run.name, caughtUp: run.late ?? false, whenTitle: l10n.home.ranAt(new Date(run.startedMs).toLocaleString(), run.trigger) };
     if (run.status === "running") lanes.inProgress.push({ ...item, id: `running:${run.id}`, detail: l10n.home.runningSince(since(run.startedMs, now)), state: "working" });
     else lanes.closed.push({ ...item, detail: outcome(run), when: since(run.endedMs ?? run.startedMs, now), state: run.status === "failed" ? "error" : "done" });
   }

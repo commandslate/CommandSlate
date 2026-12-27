@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, Layers, LayoutGrid, SquareTerminal } from "lucide-react";
+import { ChevronRight, Layers, LayoutGrid, SquareTerminal } from "lucide-react";
 import { useState } from "react";
 
 import type { ChatMessage } from "../../../engine/wire.ts";
@@ -8,6 +8,7 @@ import { useChatExtras } from "../_lib/chatExtras.ts";
 import { formatTook } from "../_lib/took.ts";
 import styles from "./ToolCluster.module.scss";
 import { SetupStep } from "./SetupCard.tsx";
+import { SubAgentLogo } from "./SubAgentCard.tsx";
 import { ToolStep } from "./ToolStep.tsx";
 
 /** "Read 3 files · ran 2 commands": counts by what the steps did, not by tool. */
@@ -41,7 +42,8 @@ function clusterLabel(steps: ChatMessage[]): string {
 function ClusterIcon(props: { steps: ChatMessage[] }) {
   const kinds = new Set(props.steps.map(stepKind));
   const only = kinds.size === 1 ? [...kinds][0] : undefined;
-  const Icon = only === "shell" ? SquareTerminal : only === "subAgent" ? Bot : only === "board" ? LayoutGrid : Layers;
+  if (only === "subAgent") return <SubAgentLogo step={props.steps[0]} size={15} />;
+  const Icon = only === "shell" ? SquareTerminal : only === "board" ? LayoutGrid : Layers;
   return <Icon size={15} className={styles.icon} />;
 }
 

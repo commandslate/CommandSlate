@@ -174,6 +174,30 @@ pub fn workspace_folders(data_root: &Path, workspace_dir: &str) -> Option<Vec<St
     Some(entry.get("folders").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default())
 }
 
+/// The folders a sub-thread of [coordinator] may work in: the coordinator's
+/// own, one from outside the workspace's projects included, then [listed]
+/// (the workspace's). A listed folder that shares its name with one of the
+/// coordinator's gives way, so the name means the coordinator's repo.
+pub fn sub_thread_folders(coordinator: &Value, listed: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for f in coordinator.get("folders").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        // The record keeps a lowercased key; git needs the folder as it is spelt.
+        let key = normalize_folder(f);
+        let folder = listed
+            .iter()
+            .find(|l| normalize_folder(l) == key)
+            .cloned()
+            .or_else(|| worktrees::spelt_of(coordinator, f))
+            .unwrap_or_else(|| worktrees::spelt_on_disk(f));
+        if !out.contains(&folder) {
+            out.push(folder);
+        }
+    }
+    let taken: HashSet<String> = out.iter().map(|f| leaf_of(f).to_lowercase()).collect();
+    out.extend(listed.iter().filter(|f| !taken.contains(&leaf_of(f).to_lowercase())).cloned());
+    out
+}
+
 // Git facts.
 
 /// Is it a repo, has it a commit, HEAD's branch.
@@ -569,6 +593,16 @@ pub fn create_stamped(data_root: &Path, workspace_dir: &str, request: &Value, en
     let (Ok(ws), Some(folders)) = (threads::known_workspace(data_root, workspace_dir), workspace_folders(data_root, workspace_dir)) else {
         return made(no("unavailable", NO_WORKSPACE));
     };
+    let folders = match stamp.get("parentId").and_then(Value::as_str) {
+        None => folders,
+        Some(parent) => {
+            let records = threads::read_threads(&ws).unwrap_or_default();
+            match records.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(parent)) {
+                Some(coordinator) => sub_thread_folders(coordinator, &folders),
+                None => return made(no("failed", NOT_CREATED)),
+            }
+        }
+    };
     let request = &with_space_default(request, &ws, env);
     if !(env.ready)(&choice(request).0) {
         return made(no("unavailable", NEEDS_AGENT));
@@ -905,5 +939,56 @@ mod tests {
         assert!(record.get("merge_to_main").is_none());
         assert_eq!(record["mode"], "chat_only");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A thread with no project can still have a repo on it: a sub-thread
+    /// gets a worktree of that repo cut from the coordinator's branch, and
+    /// its commits merge back.
+    #[test]
+    fn a_sub_thread_of_a_projectless_coordinator_works_in_its_repo_and_merges_back() {
+        let data = scratch("projectless-sub");
+        std::fs::write(data.join("settings.json"), json!({"worktreesRoot": data.join("wt")}).to_string()).unwrap();
+        // Records keep folders lowercased, which a case-sensitive disk does not resolve.
+        let app = repo(&data.join("Code").join("App"));
+        let lead = data.join("lead");
+        sh(Path::new(&app), &["worktree", "add", "-q", "-b", "feature/lead", &lead.to_string_lossy()]);
+        sh(&lead, &["commit", "--allow-empty", "-q", "-m", "lead work"]);
+        let (home, _) = crate::threads_home::ensure_at(&data, &data.join("scratch")).unwrap();
+        let home_s = home.to_string_lossy().into_owned();
+        assert_eq!(workspace_folders(&data, &home_s), Some(Vec::new()));
+        let coordinator = json!({"id": "t-lead", "title": "Lead", "dir": "t-lead", "mode": "chat_only", "coordinator": true,
+            "folders": [normalize_folder(&app)],
+            "worktrees": [{"folder": normalize_folder(&app), "path": lead, "branch": "feature/lead", "baseBranch": "main"}]});
+        threads::seed_threads(&home, &json!([coordinator]).to_string());
+
+        let request = json!({"title": "Sub", "context": "Do it", "createWorktrees": true, "branchPrefix": "feature",
+            "repos": [{"folder": "App", "role": "worktree", "baseBranch": "feature/lead"}]});
+        let stamp = json!({"parentId": "t-lead"}).as_object().unwrap().clone();
+        let made = create_stamped(&data, &home_s, &request, &env(&["claude"]), &|_| {}, &stamp);
+        assert!(made.outcome.is_created() && made.outcome.error.is_none(), "{:?}", made.outcome.error);
+
+        let records = threads::read_threads(&home).unwrap();
+        let sub = records.iter().find(|r| r["parentId"] == "t-lead").unwrap();
+        let worktree = Path::new(sub["worktrees"][0]["path"].as_str().unwrap());
+        let head = |dir: &Path| git(&dir.to_string_lossy(), &["rev-parse", "HEAD"], None).out().to_string();
+        assert_eq!(head(worktree), head(&lead), "cut from the coordinator's branch");
+
+        sh(worktree, &["commit", "--allow-empty", "-q", "-m", "sub work"]);
+        let merged = crate::coordinator_merge::merge_into_coordinator(&home, sub["id"].as_str().unwrap()).unwrap();
+        assert_eq!(merged.state(), "merged");
+
+        // The same start with no coordinator reaches no repo the space does not list.
+        let alone = create_stamped(&data, &home_s, &request, &env(&["claude"]), &|_| {}, &Map::new());
+        assert!(!alone.outcome.is_created());
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_sub_threads_folders_are_its_coordinators_first() {
+        let listed = vec!["/w/App".to_string(), "/w/api".to_string()];
+        let lead = json!({"folders": ["/x/app"], "spelt": {"/x/app": "/x/App"}});
+        assert_eq!(sub_thread_folders(&lead, &listed), ["/x/App", "/w/api"], "a name both have is the coordinator's");
+        assert_eq!(sub_thread_folders(&json!({"folders": ["/w/app"]}), &listed), ["/w/App", "/w/api"], "spelt as listed");
+        assert_eq!(sub_thread_folders(&json!({}), &listed), listed);
     }
 }

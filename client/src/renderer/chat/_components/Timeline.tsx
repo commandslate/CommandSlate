@@ -25,8 +25,7 @@ import { JumpToLatest } from "./JumpToLatest.tsx";
 import { ModelSwitchMarker } from "./ModelSwitchMarker.tsx";
 import { RelayMessage } from "./RelayMessage.tsx";
 import { ThinkingStep } from "./ThinkingStep.tsx";
-import { SubAgentCard } from "./SubAgentCard.tsx";
-import { SubAgentGroupCard } from "./SubAgentGroupCard.tsx";
+import { SubAgentLines, SubAgentsAtWork } from "./SubAgentLine.tsx";
 import styles from "./Timeline.module.scss";
 import { ToolCluster } from "./ToolCluster.tsx";
 import { ToolStep } from "./ToolStep.tsx";
@@ -103,7 +102,7 @@ const Item = memo(function Item(props: { item: TimelineItem; streaming: boolean;
         );
       return <ToolStep message={item.message} />;
     case "subAgents":
-      return item.steps.length === 1 ? <SubAgentCard step={item.steps[0]!} /> : <SubAgentGroupCard steps={item.steps} />;
+      return <SubAgentLines steps={item.steps} />;
     default:
   }
   const { message } = item;
@@ -231,6 +230,7 @@ export function Timeline(props: {
     const built = mode === "expanded" ? turnCache.current.items(messages, working, null) : turnCache.current.items(messages, working, folds, mode);
     return (lastItems.current = steady(lastItems.current, built));
   }, [messages, working, folds, mode]);
+  const lastItem = items[items.length - 1];
   const streamingId = working ? messages[messages.length - 1]?.id : undefined;
   // What the live turn does, for its live fold row's words.
   const activity = useMemo(() => liveActivity(messages, working), [messages, working]);
@@ -718,6 +718,7 @@ export function Timeline(props: {
               {end < rows.length && <div style={{ height: Math.max(0, tops[rows.length]! - tops[end]!) }} aria-hidden />}
             </div>
           )}
+          <SubAgentsAtWork last={lastItem?.type === "subAgents" ? lastItem.steps : undefined} />
           <TurnStatus
             working={working}
             since={since}

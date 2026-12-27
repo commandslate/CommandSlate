@@ -1,8 +1,9 @@
 // What was said on one PR/MR (pr2), under its checks once the card is open:
 // the conversation, each review's verdict and the comments on lines of the
 // diff, oldest first, read from the host when the card opens. Folded like an
-// accordion: its row says how many there are and opens them. Read-only; what
-// other people wrote is drawn as markdown with no HTML and no remote images.
+// accordion: its row says how many there are and opens them. Read-only here: a
+// line comment is answered in the review. What other people wrote is drawn as
+// markdown with no HTML and no remote images.
 import { ChevronRight, FileCode, LoaderCircle, MessageSquare, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -21,7 +22,7 @@ const LATEST = 8;
 type Shown = { kind: "reading" } | { kind: "read"; comments: PullRequestComment[] } | { kind: "failed"; error: string };
 
 /** [end] sits at the right of the fold's line, so the card's footer is one line. */
-export function RequestComments(props: { now: number; read: () => Promise<CommentsRead>; end?: ReactNode }) {
+export function RequestComments(props: { now: number; read: () => Promise<CommentsRead>; end?: ReactNode; onReview?: (path: string) => void }) {
   const t = l10n.pullRequests;
   const [shown, setShown] = useState<Shown>({ kind: "reading" });
   const [attempt, setAttempt] = useState(0);
@@ -73,7 +74,7 @@ export function RequestComments(props: { now: number; read: () => Promise<Commen
             )}
             <ol className={styles.list}>
               {shown.comments.slice(hidden).map((c, i) => (
-                <Comment key={`${c.at}-${hidden + i}`} comment={c} now={props.now} />
+                <Comment key={`${c.at}-${hidden + i}`} comment={c} now={props.now} onReview={props.onReview} />
               ))}
             </ol>
           </div>
@@ -83,7 +84,7 @@ export function RequestComments(props: { now: number; read: () => Promise<Commen
   );
 }
 
-function Comment(props: { comment: PullRequestComment; now: number }) {
+function Comment(props: { comment: PullRequestComment; now: number; onReview?: (path: string) => void }) {
   const { comment: c } = props;
   const t = l10n.pullRequests;
   const at = Date.parse(c.at);
@@ -108,6 +109,11 @@ function Comment(props: { comment: PullRequestComment; now: number }) {
         <div className={styles.where}>
           <FileCode size={11} />
           <span>{c.line === undefined ? c.path : `${c.path}:${c.line}`}</span>
+          {props.onReview && (
+            <button className={styles.earlier} data-action="review-comment" onClick={() => props.onReview?.(c.path!)}>
+              {t.reviewing.openAt}
+            </button>
+          )}
         </div>
       )}
       {c.body && <CommentBody text={c.body} />}

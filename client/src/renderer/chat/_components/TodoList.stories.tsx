@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PLAN, PLAN_DONE } from "../../../../.storybook/samples/liveWork.tsx";
 import { TodoList } from "./TodoList.tsx";
 
-/** The checklist an agent's plan draws, in a sub-agent's card and in the turn's work log. */
+/** The checklist an agent's plan draws, in a sub-agent's conversation and in the turn's work log. */
 const meta = {
   title: "Chat/Work/TodoList",
   component: TodoList,

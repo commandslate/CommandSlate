@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, waitFor } from "storybook/test";
 
+import type { EditableRead } from "../../../shared/bridge.ts";
 import { clickFirst } from "../../../../.storybook/fixtures/play.ts";
 import { mocked, type BridgeMock } from "../../../../.storybook/mocks/index.ts";
 import { ARCHITECTURE_SVG, CUT_FILE, deckFrame, FILES, README_MD, threadStore, threadWork, WORKSPACE_DIR, type SampleFiles } from "../../../../.storybook/samples/deck.tsx";
@@ -15,9 +16,12 @@ const APPS = [
 const reads = (files: SampleFiles = {}, methods: BridgeMock["methods"] = {}, extra: Parameters<typeof threadStore>[0] = {}) =>
   mocked({ store: threadStore({ openInApps: APPS, ...extra }), bridge: { ask: { threadWork: threadWork(files) }, methods } });
 
-/** The markdown and SVG files as they are on disk, so they open with Preview and Edit. */
+const read = (text: string, version = "1"): EditableRead => ({ kind: "text", text, version, format: { encoding: "utf8", bom: false, eol: "\n" } });
+
+/** The files as they are on disk, so they open with View (or Preview) and Edit. */
 const onDisk: BridgeMock["methods"] = {
-  readEditable: async (path) => (path.endsWith(".svg") ? ARCHITECTURE_SVG : path.endsWith("README.md") ? README_MD : null),
+  readEditable: async ({ repo, path }, known) =>
+    known ? { kind: "same" } : read(path.endsWith(".svg") ? ARCHITECTURE_SVG : path.endsWith("README.md") ? README_MD : (FILES[`${repo}/${path}`]?.text ?? "")),
 };
 
 const DEEP = "src/components/checkout/payment/limits/RateLimitBanner.tsx";
@@ -37,7 +41,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Source with line numbers, read-only, and its crumbs, copy, Open in and folder buttons. */
+/** Source with line numbers, not editable here with why at the foot, and its crumbs, copy, Open in and folder buttons. */
 export const Source: Story = {};
 
 /** A chat link's line: the file opens there. */
@@ -70,12 +74,28 @@ export const MarkdownEditing: Story = {
 /** A save the disk refused: the status says why, in the OS's words. */
 export const SaveFailed: Story = {
   args: { file: { repo: "acme-api", path: "README.md" } },
-  parameters: reads({}, { ...onDisk, saveEditable: async () => ({ ok: false, name: "README.md", os: "Permission denied" }) }),
+  parameters: reads({}, { ...onDisk, saveEditable: async () => ({ ok: false, why: "failed", os: "Permission denied" }) }),
   play: async (context) => {
     await MarkdownEditing.play?.(context);
     await clickFirst('[data-action="file-save"]:not(:disabled)')(context);
   },
 };
+
+/** Code being edited: coloured as it is typed, with its line numbers. */
+export const CodeEditing: Story = { ...MarkdownEditing, args: { file: { repo: "acme-api", path: "src/server.ts" } } };
+
+/** An agent changed the file under unsaved edits: which one stays is the operator's pick. */
+export const Conflict: Story = {
+  ...CodeEditing,
+  parameters: reads({}, { ...onDisk, saveEditable: async () => ({ ok: false, why: "changed", now: read("// The agent's version\n", "2") }) }),
+  play: async (context) => {
+    await MarkdownEditing.play?.(context);
+    await clickFirst('[data-action="file-save"]:not(:disabled)')(context);
+  },
+};
+
+/** On a computer whose CommandSlate cannot check a save: shown only, with why. */
+export const HostTooOld: Story = { parameters: reads({}, { readEditable: async () => ({ kind: "refused", why: "hostTooOld" }) }) };
 
 /** An SVG drawn as its picture, with its source a click away. */
 export const Svg: Story = {

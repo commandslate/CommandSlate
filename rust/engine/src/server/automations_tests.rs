@@ -49,6 +49,26 @@ impl Bench {
             conn.hosts_outside = true;
             conn.outside_open = vec![self.given.clone()];
         }
+        drop(st);
+        self.engine.keep_automation_spaces(&[self.given.clone()]);
+    }
+
+    fn close_window(&self) {
+        for conn in self.engine.state.locked().conns.values_mut() {
+            conn.hosts_outside = false;
+            conn.outside_open = Vec::new();
+        }
+    }
+
+    fn due(&self) -> Vec<super::automations::DueRun> {
+        self.engine.automations_due(&self.engine.automation_spaces())
+    }
+
+    /// The daily automation last ran two days ago.
+    fn missed_two_days(&self) {
+        let two_days = chrono::Utc::now().timestamp_millis() - 2 * 24 * 3_600_000;
+        let key = crate::protocol::dart_json(&daily()[0]["when"]);
+        auto::update(&self.ws, MATE, |s| s.set_progress("tidy", json!({"key": key, "fromMs": two_days}).as_object().cloned().unwrap())).unwrap();
     }
 
     async fn ask(&self, kind: &str, more: Value) -> Map<String, Value> {
@@ -132,21 +152,25 @@ async fn the_team_order_request_is_answered() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_tick_runs_only_with_a_window_open_and_settles_the_reply() {
+async fn the_tick_runs_with_the_window_closed_and_settles_the_reply() {
     let b = bench("tick", daily()).await;
-    // Seen two days ago: a slot was missed while the app was closed.
-    let two_days = chrono::Utc::now().timestamp_millis() - 2 * 24 * 3_600_000;
-    let key = crate::protocol::dart_json(&daily()[0]["when"]);
-    auto::update(&b.ws, MATE, |s| s.set_progress("tidy", json!({"key": key, "fromMs": two_days}).as_object().cloned().unwrap())).unwrap();
-
-    assert!(b.engine.outside_open().is_empty());
-    assert!(b.engine.automations_due(&b.engine.outside_open()).is_empty(), "closed, nothing runs");
+    b.missed_two_days();
+    assert!(b.due().is_empty(), "a workspace never opened here stays quiet");
+    assert!(!b.engine.automations_waiting());
 
     b.open_window();
-    let due = b.engine.automations_due(&b.engine.outside_open());
+    b.close_window();
+    assert!(b.engine.outside_open().is_empty());
+    let due = b.due();
     assert_eq!(due.len(), 1);
     assert!(due[0].fire.late, "caught up");
     assert!(due[0].fire.skipped >= 1, "the slots missed collapse into one run");
+
+    // The engine stays up for it, unless agents are to stop with the app.
+    assert!(b.engine.automations_waiting());
+    std::fs::write(b.root.join("settings.json"), json!({"sessionDaemon": false}).to_string()).unwrap();
+    assert!(!b.engine.automations_waiting());
+    std::fs::write(b.root.join("settings.json"), "{}").unwrap();
 
     // A run in flight, then the stand-in's reply: settled with its words.
     let started = chrono::Utc::now().timestamp_millis() - 60_000;
@@ -157,14 +181,146 @@ async fn the_tick_runs_only_with_a_window_open_and_settles_the_reply() {
     })
     .unwrap();
     b.answer(&auto::turn_text("Tidy", "daily at 09:00", "Tidy the backlog.", "", true), "Closed three stale issues.");
-    b.engine.automations_due(&b.engine.outside_open());
+    b.due();
     let runs = HomeState::read(&b.ws, MATE).runs();
     assert_eq!(runs[0]["status"], "done", "{runs:?}");
     assert_eq!(runs[0]["result"], "Closed three stale issues.");
 
     // Paused, the tick leaves it.
     crate::team_automations::set_paused(&b.ws, MATE, "tidy", true).unwrap();
-    assert!(b.engine.automations_due(&b.engine.outside_open()).is_empty());
+    assert!(b.due().is_empty());
+    assert!(!b.engine.automations_waiting());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_run_is_claimed_once_and_one_cut_short_frees_its_schedule() {
+    let b = bench("claim", daily()).await;
+    b.open_window();
+    b.missed_two_days();
+    // The engine stopped between claiming the slot and sending its turn; the chat holds an older reply.
+    b.answer("Hello", "An older reply.");
+    let ago = |ms: i64| chrono::Utc::now().timestamp_millis() - ms;
+    let run = |id: &str, started: i64, claimed: bool| {
+        let mut run = json!({"id": id, "automationId": "tidy", "name": "Tidy", "trigger": "t", "startedMs": started, "status": "running"});
+        if claimed {
+            run["claimed"] = json!(true);
+        }
+        run
+    };
+    auto::update(&b.ws, MATE, |s| s.push_run(run("run-1", ago(60_000), true))).unwrap();
+    assert!(b.due().is_empty(), "claimed: nothing starts beside it");
+    assert_eq!(HomeState::read(&b.ws, MATE).runs()[0]["status"], "running", "an older reply is not its result");
+    let manual = b.ask("runTeammateAutomation", json!({"automationId": "tidy"})).await;
+    assert_eq!(manual["type"], "error", "one run at a time: {manual:?}");
+
+    auto::update(&b.ws, MATE, |s| {
+        s.settle_run("run-1", |r| {
+            r.insert("startedMs".into(), json!(ago(auto::CLAIM_MS + 1000)));
+        })
+    })
+    .unwrap();
+    assert_eq!(b.due().len(), 1, "the schedule goes on");
+    assert_eq!(HomeState::read(&b.ws, MATE).runs()[0]["status"], "failed");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_one_engine_runs_a_data_roots_automations() {
+    let b = bench("lock", daily()).await;
+    let other =
+        Engine::new(Config { data_root: b.root.to_string_lossy().into_owned(), version: "test".into(), idle_shutdown: Duration::from_secs(600) });
+    assert!(b.engine.runs_automations());
+    assert!(!other.runs_automations(), "the first holds the lock");
+    b.engine.state.locked().draining = true;
+    assert!(!b.engine.runs_automations(), "an engine on its way out hands it on");
+    assert!(other.runs_automations());
+}
+
+/// One raw HTTP request to the webhook listener, answered with its status and body.
+async fn post(address: &str, headers: &str, body: &[u8]) -> (u16, String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (host, path) = address.strip_prefix("http://").unwrap().split_once('/').unwrap();
+    let mut stream = tokio::net::TcpStream::connect(host).await.unwrap();
+    let head = format!("POST /{path} HTTP/1.1\r\nHost: {host}\r\nContent-Length: {}\r\n{headers}\r\n", body.len());
+    stream.write_all(&[head.as_bytes(), body].concat()).await.unwrap();
+    let mut said = String::new();
+    stream.read_to_string(&mut said).await.unwrap();
+    let (head, body) = said.split_once("\r\n\r\n").unwrap();
+    (head.split(' ').nth(1).unwrap().parse().unwrap(), body.to_string())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_webhook_listens_only_while_it_may_run_and_queues_what_proves_its_secret() {
+    let hook = json!([{"id": "issues", "name": "Triage", "prompt": "Triage the issue.", "when": {"on": "webhook"}}]);
+    let b = bench("webhook", hook.clone()).await;
+    b.open_window();
+    // The teammate is on a run throughout, so no delivery starts one here.
+    let busy = json!({"id": "run-0", "automationId": "other", "name": "Other", "trigger": "t", "startedMs": auto::now_ms(), "status": "running"});
+    auto::update(&b.ws, MATE, |s| s.push_run(busy)).unwrap();
+    let one = json!({"automationId": "issues"});
+
+    let before = b.ask("teammateWebhook", one.clone()).await;
+    assert_eq!((before["state"].as_str(), before.get("address")), (Some("noSecret"), None), "nothing listens without a secret");
+    let made = b.ask("replaceWebhookSecret", one.clone()).await;
+    assert_eq!(made["state"], "listening", "{made:?}");
+    let (address, secret) = (made["address"].as_str().unwrap().to_string(), made["secret"].as_str().unwrap().to_string());
+    let again = b.ask("teammateWebhook", one.clone()).await;
+    assert!(!json!(again).to_string().contains(&secret), "told once");
+
+    // A wrong secret and an unknown trigger are told the same.
+    let bearer = format!("Authorization: Bearer {secret}\r\n");
+    let nobody = format!("{}{}", &address[..address.len() - 4], "0000");
+    let wrong = post(&address, "Authorization: Bearer nope\r\n", b"{}").await;
+    assert_eq!((wrong.0, &wrong), (401, &post(&nobody, &bearer, b"{}").await));
+    assert_eq!(post(&address, "", b"{}").await, wrong);
+    assert_eq!(post(&address, &format!("{bearer}Origin: http://localhost\r\n"), b"{}").await.0, 403);
+    assert_eq!(post(&address, &bearer, &vec![b'x'; crate::webhooks::MAX_BODY + 1]).await.0, 413);
+
+    // Signed as GitHub signs, taken once; its payload picks nothing.
+    let body = br#"{"action":"opened","model":"big","workspaceDir":"/","access":"full","prompt":"other"}"#;
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret.as_bytes());
+    let sig: String = ring::hmac::sign(&key, body).as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let signed = format!("X-Hub-Signature-256: sha256={sig}\r\nX-GitHub-Delivery: d-1\r\nX-GitHub-Event: issues\r\n");
+    assert_eq!(post(&address, &signed, body).await.0, 202);
+    assert_eq!(post(&address, &signed, body).await.0, 409, "a replay");
+    let state = HomeState::read(&b.ws, MATE);
+    let list = auto::of_record(&crate::team_store::record(&b.ws, MATE).unwrap());
+    let (fire, _) = state.next_hook(&list);
+    let fire = fire.expect("one run waits");
+    assert_eq!((fire.automation.prompt.as_str(), fire.trigger.as_str()), ("Triage the issue.", "webhook"));
+    assert!(fire.detail.contains("event: issues") && fire.detail.contains("\"model\":\"big\""), "{}", fire.detail);
+
+    // The queue and the rate have ends.
+    let mut said = Vec::new();
+    for _ in 0..32 {
+        said.push(post(&address, &bearer, b"").await.0);
+    }
+    assert_eq!(said.iter().filter(|c| **c == 202).count(), 19, "twenty wait at most: {said:?}");
+    assert_eq!(said.last(), Some(&429));
+    let log = b.ask("teammateWebhook", one.clone()).await;
+    let outcomes: Vec<&str> = log["deliveries"].as_array().unwrap().iter().map(|d| d["outcome"].as_str().unwrap()).collect();
+    assert!(outcomes.len() <= 20 && outcomes[0] == "tooMany" && outcomes[1] == "full", "{outcomes:?}");
+    let home = std::fs::read_to_string(b.ws.join("team").join(MATE).join("home.json")).unwrap();
+    assert!(!home.contains(&secret) && !home.contains(&sig) && !home.contains("d-1"), "the log holds no secret");
+
+    // Started once only, and dropped once its automation is paused; then nothing listens.
+    let id = fire.hook.unwrap();
+    let (first, second) = auto::update(&b.ws, MATE, |s| (s.settle_hook(&id, "started"), s.settle_hook(&id, "started"))).unwrap();
+    assert!(first && !second);
+    b.ask("setTeammateAutomation", json!({"automationId": "issues", "paused": true})).await;
+    let paused = b.ask("teammateWebhook", one.clone()).await;
+    assert_eq!(paused["state"], "paused");
+    let host = address.strip_prefix("http://").unwrap().split('/').next().unwrap().to_string();
+    assert!(tokio::net::TcpStream::connect(&host).await.is_err(), "the port is closed");
+    b.due();
+    assert_eq!(HomeState::read(&b.ws, MATE).0["hooks"], json!([]), "what waited is dropped");
+
+    // Resumed with its secret; removed, the secret goes with it.
+    b.ask("setTeammateAutomation", json!({"automationId": "issues", "paused": false})).await;
+    assert_eq!(b.ask("teammateWebhook", one).await["state"], "listening");
+    b.ask("saveTeammate", json!({"values": {"automations": []}})).await;
+    b.engine.sync_webhooks().await;
+    assert!(!std::fs::read_to_string(b.root.join("webhooks.json")).unwrap().contains(&secret));
+    assert!(tokio::net::TcpStream::connect(&host).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

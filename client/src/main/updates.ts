@@ -41,6 +41,8 @@ type UpdateHooks = {
   progress: (download: UpdateDownload | null) => void;
   /** Records a failure under Settings > Diagnostics' `update` area. */
   record: (message: string, error: Error) => void;
+  /** Asks about unsaved edits a restart would drop; false to stay. */
+  mayLeave: () => Promise<boolean>;
   /** The running engine's build id (its welcome's buildId); null for none, or no engine. */
   engineBuildId: () => string | null;
 };
@@ -126,7 +128,7 @@ export function startUpdates(hooks: UpdateHooks): void {
   /** Restarts into [version]; [confirmed] when the arrow's dialog already asked. */
   const install = async (version: string, confirmed = false) => {
     if (installing) return;
-    if (!confirmed && !(await agreed(hooks, version))) {
+    if ((!confirmed && !(await agreed(hooks, version))) || !(await hooks.mayLeave())) {
       // "Not now" leaves the arrow up.
       pending = version;
       hooks.announce(pending);

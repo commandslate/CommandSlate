@@ -545,6 +545,17 @@ pub(crate) fn had_work(repo: &str, branch: &str) -> bool {
         })
 }
 
+/// Whether every change [tip] makes is already in [target]: merged, rebased
+/// or squashed in. False for a ref that does not exist.
+pub(crate) fn holds_change(repo: &str, tip: &str, target: &str) -> bool {
+    if git(repo, &["merge-base", "--is-ancestor", tip, target], None).ok {
+        return true;
+    }
+    let merged = git(repo, &["merge-tree", "--write-tree", target, tip], None);
+    let tree = git(repo, &["rev-parse", "--verify", "--quiet", &format!("{target}^{{tree}}")], None);
+    merged.ok && tree.ok && merged.out().lines().next() == Some(tree.out())
+}
+
 /// Where [branch]'s own work has landed in [repo], when it has: [trunk]
 /// locally, then on `origin` as last fetched, then any tag. It needs work of
 /// its own ([had_work]), and every change it makes already there: merged,
@@ -561,12 +572,7 @@ pub(crate) fn landed_in(repo: &str, branch: &str, trunk: &str) -> Option<String>
         if !ref_exists(repo, &target) {
             continue;
         }
-        if git(repo, &["merge-base", "--is-ancestor", &tip, &target], None).ok {
-            return Some(name);
-        }
-        let merged = git(repo, &["merge-tree", "--write-tree", &target, &tip], None);
-        let tree = git(repo, &["rev-parse", &format!("{target}^{{tree}}")], None);
-        if merged.ok && tree.ok && merged.out().lines().next() == Some(tree.out()) {
+        if holds_change(repo, &tip, &target) {
             return Some(name);
         }
     }

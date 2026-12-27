@@ -159,6 +159,8 @@ export type { LucideIcon, LucideProps };
 // tree-shakes the remaining ~1,250 Lucide icons out of the main bundle.
 // Plugins load arbitrary icons lazily through `lucideAll.ts`.
 export {
+  AlarmClock,
+  AlarmClockOff,
   AlertTriangle,
   AppWindow,
   ArrowRightLeft,
@@ -224,6 +226,7 @@ export {
   Laptop,
   LayoutList,
   Link2Off,
+  ListRestart,
   Loader2,
   LoaderCircle,
   LockKeyhole,
@@ -288,6 +291,7 @@ export {
   VolumeOff,
   VolumeX,
   WandSparkles,
+  Webhook,
   Wifi,
 } from "lucide-react";
 

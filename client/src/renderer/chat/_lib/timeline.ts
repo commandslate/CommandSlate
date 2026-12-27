@@ -5,8 +5,8 @@
 //    one cluster, headed by what it counts ("Read 3 files · ran 2
 //    commands"). Edits, questions, sub-agents and commits keep rows of their
 //    own: they are the work. A turn that started more than one sub-agent
-//    shows them as one group card where the first started, under the id the
-//    first one's card had. An error that is not fatal goes to the agent with
+//    shows them together where the first started, under the id the
+//    first one's line had. An error that is not fatal goes to the agent with
 //    its next turn rather than on screen, unless the turn had made nothing
 //    when it came: then it shows, and stays. Reasoning is drawn only once
 //    the answer it led into has started; while it streams, and when it led
@@ -43,7 +43,7 @@ export type TimelineItem =
   | { type: "step"; id: string; message: ChatMessage }
   /** A run of routine steps; `live` while its last step still runs. */
   | { type: "cluster"; id: string; steps: ChatMessage[]; live: boolean }
-  /** The sub-agents a turn started, as one card each, or one group card at the first when it started more. */
+  /** The sub-agents a turn started, a line each, together where the first started. */
   | { type: "subAgents"; id: string; steps: ChatMessage[] }
   /**
    * A run's row. `hidden` when it counts the steps left out beside the ones
@@ -102,7 +102,7 @@ export function buildItems(messages: ChatMessage[], working: boolean): TimelineI
       if (skipped(k)) continue;
       const message = messages[k]!;
       if (isSpawn(message)) {
-        // One id from the first spawn on, so the card that becomes a group card keeps its row.
+        // One id from the first spawn on, so one agent becoming several keeps its row.
         if (message === spawns[0]) items.push({ type: "subAgents", id: `agents:${message.id}`, steps: spawns });
         continue;
       }
@@ -280,7 +280,7 @@ function foldTurn(turn: TimelineItem[], live: boolean, state: FoldState, mode: F
   while (k < turn.length) out.push(turn[k++]!);
 }
 
-/** Quiet's work: steps, thoughts and sub-agents' cards, which the fold leaves in sight but Quiet does not. */
+/** Quiet's work: steps, thoughts and sub-agents' lines, which the fold leaves in sight but Quiet does not. */
 const quietWork = (item: TimelineItem, role: Role): boolean => isWork(role) || item.type === "subAgents";
 
 /** The item Quiet's one row for a turn's work is keyed by: its first step or sub-agent (a thought is drawn only once words follow it). */

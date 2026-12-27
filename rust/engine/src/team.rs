@@ -1208,6 +1208,11 @@ impl DeskFold {
         self.agents.as_ref().map_or_else(Vec::new, SubAgents::forked)
     }
 
+    /// The Claude Code task sub-agent [id] works as (`SubAgents::running_task`).
+    pub fn sub_agent_task(&self, id: &str) -> Option<String> {
+        self.agents.as_ref()?.running_task(id)
+    }
+
     /// The streamed text that has no finished message yet, as the messages
     /// [DeskFold::finish] would end it with.
     pub fn tail(&self) -> Vec<Message> {

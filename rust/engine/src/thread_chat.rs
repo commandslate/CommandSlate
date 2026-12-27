@@ -1054,13 +1054,15 @@ fn thread_folders(workspace_dir: &Path, thread_id: &str) -> Vec<String> {
             .and_then(|w| field(w, "path"))
             .filter(|path| Path::new(path).is_dir())
     };
+    // A repo worked in place: on Linux its lowercased name is another folder, or none.
+    let spelt = |folder: &str| crate::worktrees::spelt_of(record, folder).unwrap_or_else(|| crate::worktrees::spelt_on_disk(folder));
     record
         .get("folders")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .filter_map(|folder| fs::canonicalize(worktree_of(folder).unwrap_or_else(|| folder.to_string())).ok())
+        .filter_map(|folder| fs::canonicalize(worktree_of(folder).unwrap_or_else(|| spelt(folder))).ok())
         .filter(|path| path.is_dir())
         .map(|path| path.to_string_lossy().into_owned())
         .collect()
@@ -1413,6 +1415,7 @@ struct Turns {
     ended: AtomicU64,
     failed: AtomicBool,
     alarmed: AtomicBool,
+    broke: AtomicBool,
     lost: AtomicBool,
     context_tokens: AtomicU64,
     cache_ttl_seconds: AtomicU64,
@@ -1432,6 +1435,9 @@ pub struct TurnState {
     /// "stopped on an error" notice, which leaves out what the workspace
     /// recovers from on its own.
     pub alarmed: bool,
+    /// The last of them failed in any way, a usage limit included, and not
+    /// because the operator stopped it: the thread goes no further alone.
+    pub broke: bool,
     /// The conversation it resumed turned out gone: it was forgotten, and
     /// this process is ended so the next turn starts a new one, unannounced.
     pub lost: bool,
@@ -1752,6 +1758,7 @@ impl Recorder {
                             writer.sync();
                             state.failed.store(false, Ordering::SeqCst);
                             state.alarmed.store(false, Ordering::SeqCst);
+                            state.broke.store(false, Ordering::SeqCst);
                             state.ended.fetch_add(1, Ordering::SeqCst);
                         }
                         if let Some(since) = spell.take() {
@@ -1816,6 +1823,7 @@ impl Recorder {
                             "done"
                         });
                         state.failed.store(failed, Ordering::SeqCst);
+                        state.broke.store(!stopped && (failed || alarmed), Ordering::SeqCst);
                         state.alarmed.store(std::mem::take(&mut alarmed), Ordering::SeqCst);
                         state.ended.fetch_add(1, Ordering::SeqCst);
                         state.open.store(false, Ordering::SeqCst);
@@ -1848,6 +1856,7 @@ impl Recorder {
             ended: self.turns.ended.load(Ordering::SeqCst),
             failed: self.turns.failed.load(Ordering::SeqCst),
             alarmed: self.turns.alarmed.load(Ordering::SeqCst),
+            broke: self.turns.broke.load(Ordering::SeqCst),
             lost: self.turns.lost.load(Ordering::SeqCst),
             context_tokens: self.turns.context_tokens.load(Ordering::SeqCst),
             cache_ttl_seconds: self.turns.cache_ttl_seconds.load(Ordering::SeqCst),
@@ -1927,6 +1936,38 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_turn_broke_unless_the_operator_stopped_it() {
+        let dir = std::env::temp_dir().join(format!("cs-chat-broke-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let target = target(&dir);
+        fs::create_dir_all(&target.thread_dir).unwrap();
+        let recorder = Recorder::start(dir.clone(), target.clone(), "s-broke".into(), Conversation::Thread);
+        let turn = |n: u64, stop: bool, line: &str| {
+            recorder.turn_started(None);
+            if stop {
+                recorder.stopped();
+            }
+            recorder.line(n as i64, line.as_bytes());
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            while recorder.turns().ended < n && std::time::Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(recorder.turns().ended, n);
+            recorder.turns().broke
+        };
+        let api = r#"{"type":"result","subtype":"success","is_error":true,"result":"API Error: 500 Internal server error"}"#;
+        let limit = r#"{"type":"result","subtype":"success","is_error":true,"result":"You've hit your session limit"}"#;
+        let cut = r#"{"type":"result","subtype":"error_during_execution","is_error":true}"#;
+        let done = r#"{"type":"result","subtype":"success","is_error":false,"result":"Done"}"#;
+        assert!(turn(1, false, api));
+        assert!(!turn(2, false, done));
+        assert!(turn(3, false, limit));
+        assert!(!turn(4, true, cut), "a Stop is no failure");
+        assert!(turn(5, false, cut));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_gone_conversation_is_forgotten_and_its_error_kept_out_of_the_chat() {
         let dir = std::env::temp_dir().join(format!("cs-chat-lost-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -1942,7 +1983,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         let turns = recorder.turns();
-        assert!(turns.lost && !turns.open && !turns.failed && !turns.alarmed);
+        assert!(turns.lost && !turns.open && !turns.failed && !turns.alarmed && !turns.broke);
         assert_eq!(stored_session(&dir, &target), None, "forgotten, so the next launch starts anew");
         let transcript = fs::read_to_string(target.transcript()).unwrap_or_default();
         assert!(!transcript.contains("No conversation found"), "never shown");
