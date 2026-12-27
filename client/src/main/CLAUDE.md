@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the seventy asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the seventy-three asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -164,8 +164,12 @@ See `docs/phone.md`.
   words and stops its turn. It adds one to a project it names by digest,
   changes one or removes one (`mateSave`, `mateRemove`): a name, a role the
   engine lists or the job in the operator's words, a colour, a face of a
-  face's own fields (`phoneFace`), what it may do and its style in words, and an installed agent, and nothing else of
-  the record: never its folders, access, automations or trigger sources. It sets what a
+  face's own fields (`phoneFace`), what it may do and its style in words,
+  whether its proposed threads start by themselves, and an installed agent,
+  and nothing else of the record: never its folders. The operator chose to
+  let a phone go further on four things, each an ask of its own: whether a
+  teammate's chat asks before tools (`mateAccess`), that thread-start
+  switch, its automations, and a refused trigger's source. It sets what a
   teammate's chat runs on from what the agent lists (`mateTune`), empties
   that chat (`mateClear`), and sends it pictures as a reply's. It answers the
   tool approval that chat showed with a yes or a no (`mateApprove`), and
@@ -174,9 +178,13 @@ See `docs/phone.md`.
   (`mateProposal`). It reads a teammate's Home (`mateHome`), pauses, resumes
   or runs now an automation that Home lists (`mateAuto`), dismisses a refused
   trigger (`mateRefused`), and reads, replaces or undoes its memory
-  (`mateMemory`, `mateMemorySave`): it never writes an automation's name,
-  prompt or schedule, never allows a trigger's source, and never reads a
-  webhook's address or secret. A file a teammate showed is read as a thread's
+  (`mateMemory`, `mateMemorySave`). It adds, changes or removes an automation
+  (`mateAutoSave`, `mateAutoRemove`): a name, a prompt and a schedule, a cron
+  line or one of the three events its own threads raise (`phoneWhen`), with
+  every other automation kept as read. It never sets a watched path, a mod's
+  trigger or a webhook as when one runs, and never reads a webhook's address
+  or secret. Allowing a refused trigger (`mateRefused` with `allow`) adds
+  that one source. "Always allow" on a tool stays off a phone. A file a teammate showed is read as a thread's
   is (`mateShown`), and its chat is moved between accounts as a thread is
   (`mateAccounts`, `mateAccount`). It reads each
   agent's accounts and moves a thread, or everything on the default, to one

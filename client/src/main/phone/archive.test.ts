@@ -137,8 +137,23 @@ test("a phone pauses, resumes or runs an automation and never writes one", () =>
   assert.equal(phoneAct({ verb: "mateAuto", mate: "m", automation: "a" }), null);
   assert.equal(phoneAct({ verb: "mateAuto", mate: "m", automation: "a", paused: false, run: true }), null);
   for (const extra of ["prompt", "when", "name", "automations", "cron", "secret"]) assert.equal(phoneAct({ verb: "mateAuto", mate: "m", automation: "a", run: true, [extra]: "x" }), null, extra);
-  for (const extra of ["allow", "source", "triggerSources"]) assert.equal(phoneAct({ verb: "mateRefused", mate: "m", refused: "r", [extra]: true }), null, extra);
+  for (const extra of ["source", "triggerSources"]) assert.equal(phoneAct({ verb: "mateRefused", mate: "m", refused: "r", [extra]: true }), null, extra);
   assert.equal(phoneAct({ verb: "mateMemorySave", mate: "m" }), null);
   assert.equal(phoneAct({ verb: "mateMemorySave", mate: "m", text: "a", undo: true }), null);
   assert.equal(phoneAct({ verb: "mateMemorySave", mate: "m", text: "a", path: "C:/x" }), null);
+});
+
+test("an automation from a phone runs on a schedule, a cron line or a thread event, never a path, a mod or a webhook", () => {
+  const base = { verb: "mateAutoSave", mate: "m", name: "Morning", prompt: "Review" };
+  assert.deepEqual(phoneAct({ ...base, when: { every: "weekly", day: "fri", at: "17:00" } }), { ...base, when: { every: "weekly", day: "fri", at: "17:00" } });
+  assert.deepEqual(phoneAct({ ...base, when: { cron: "30 8 * * 1-5" } }), { ...base, when: { cron: "30 8 * * 1-5" } });
+  assert.deepEqual(phoneAct({ ...base, when: { on: "check.failed" } }), { ...base, when: { on: "check.failed" } });
+  assert.deepEqual(phoneAct({ ...base, automation: "a" }), { ...base, automation: "a" });
+  assert.equal(phoneAct(base), null);
+  for (const when of [{ on: "webhook" }, { on: "file.changed", path: "C:/x" }, { on: "bot.trigger", source: "mod" }, { on: "thread.finished", path: "x" }, { every: "daily", at: "25:00" }, { every: "hourly", at: "09:00" }, { cron: "* * *" }, { cron: "* * * * * ; rm" }, { every: "daily", at: "09:00", secret: "s" }]) assert.equal(phoneAct({ ...base, when }), null, JSON.stringify(when));
+  for (const extra of ["paused", "id", "automations", "triggerSources", "secret"]) assert.equal(phoneAct({ ...base, when: { on: "check.failed" }, [extra]: "x" }), null, extra);
+  assert.equal(phoneAct({ verb: "mateAccess", mate: "m", access: "always" }), null);
+  assert.equal(phoneAct({ verb: "mateAccess", mate: "m", access: "full", folders: ["C:/"] }), null);
+  assert.equal(phoneAct({ verb: "mateRefused", mate: "m", refused: "r", allow: false }), null);
+  assert.equal(phoneAct({ verb: "mateSave", mate: "m", name: "Ada", hue: 0, agent: "claude", face: {}, threadStart: "never" }), null);
 });

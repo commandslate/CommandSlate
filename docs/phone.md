@@ -43,7 +43,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Read, type into and end a thread's own terminals (its deck shells and its runs), and open one more shell for it where it works (the phone app) | Choose the shell, the folder or a command to start, start a run, or reach any other terminal on this computer |
 | Change how the thread list looks, and for a thread's space: whether agents ask before tools, what happens to approvals while you are away, whether agents may ask you questions, what the diff counts from, and the agent new threads start on (the phone app) | Any other setting: folders, prompts, connections, accounts, keys, or phone access itself |
 | Snooze a thread or put it away until something moves, bring it back, move it between your groups, and see what your threads have cost (the phone app) | Make, rename or delete a group |
-| See your teammates, read a teammate's chat, send it a message with pictures, stop its turn, clear its chat, answer the tool it asks to run and the thread it proposes, see its Home, pause, resume or run its automations, read and edit its memory, pick its agent, model and reasoning, and add, change or remove a teammate: its name, role or job, colour, face and agent (the phone app) | Change a teammate's folders, access, automations or memory, or answer its thread proposals |
+| See your teammates, read a teammate's chat, send it a message with pictures, stop its turn, clear its chat, answer the tool it asks to run and the thread it proposes, see its Home, add, change, remove, pause, resume or run its automations, give it full access to tools, let its threads start by themselves, allow a blocked trigger, read and edit its memory, pick its agent, model and reasoning, and add, change or remove a teammate: its name, role or job, colour, face and agent (the phone app) | Change a teammate's folders, access, automations or memory, or answer its thread proposals |
 | See archived threads and bring one back, pin a thread, search what was said in your threads, and see how much of each agent's plan is used (the phone app) | Delete a thread; search or see a thread on another computer |
 | See the pipelines on a thread's branches: each check and whether it passed (the phone app) | Rerun a check, or read its log |
 | Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
@@ -55,7 +55,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy-three asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
 

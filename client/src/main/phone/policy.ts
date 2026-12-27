@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb } from "../../shared/phone.ts";
+import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb, type PhoneWhenSet } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -249,8 +249,9 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   mateForm: { fields: ["mate"], act: ({ mate }) => (mate === undefined ? { verb: "mateForm" } : id(mate) ? { verb: "mateForm", mate } : null) },
   mateRemove: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateRemove", mate } : null) },
   mateSave: {
-    fields: ["mate", "project", "name", "role", "job", "hue", "agent", "face", "mayDo", "style"],
-    act: ({ mate, project, name, role, job, hue, agent, face, mayDo, style }) => {
+    fields: ["mate", "project", "name", "role", "job", "hue", "agent", "face", "mayDo", "style", "threadStart"],
+    act: ({ mate, project, name, role, job, hue, agent, face, mayDo, style, threadStart }) => {
+      if (threadStart !== undefined && threadStart !== "propose" && threadStart !== "auto") return null;
       if ((mayDo !== undefined && (typeof mayDo !== "string" || mayDo.length > 4000)) || (style !== undefined && (typeof style !== "string" || style.length > 4000))) return null;
       // One it names, or a new one in a project it names: never both.
       if ((mate === undefined) === (project === undefined) || (mate !== undefined && !id(mate)) || (project !== undefined && !id(project))) return null;
@@ -260,7 +261,7 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       if (typeof hue !== "number" || !Number.isInteger(hue) || hue < 0 || hue > 7) return null;
       const look = phoneFace(face);
       if (!look) return null;
-      return { verb: "mateSave", ...(mate === undefined ? { project: project as string } : { mate }), name: name.trim(), ...(role === undefined ? {} : { role }), ...(job === undefined ? {} : { job }), ...(mayDo === undefined ? {} : { mayDo: (mayDo as string).trim() }), ...(style === undefined ? {} : { style: (style as string).trim() }), hue, agent, face: look };
+      return { verb: "mateSave", ...(mate === undefined ? { project: project as string } : { mate }), name: name.trim(), ...(role === undefined ? {} : { role }), ...(job === undefined ? {} : { job }), ...(mayDo === undefined ? {} : { mayDo: (mayDo as string).trim() }), ...(style === undefined ? {} : { style: (style as string).trim() }), ...(threadStart === undefined ? {} : { threadStart }), hue, agent, face: look };
     },
   },
   mate: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mate", mate } : null) },
@@ -284,6 +285,19 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     },
   },
   mateClear: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateClear", mate } : null) },
+  mateAccess: { fields: ["mate", "access"], act: ({ mate, access }) => (id(mate) && (access === "ask" || access === "full") ? { verb: "mateAccess", mate, access } : null) },
+  // A name, a prompt and one of the shapes of phoneWhen: never a watched path, a mod's trigger or a webhook, which stay the computer's.
+  mateAutoSave: {
+    fields: ["mate", "automation", "name", "prompt", "when"],
+    act: ({ mate, automation, name, prompt, when }) => {
+      if (!id(mate) || (automation !== undefined && !id(automation))) return null;
+      if (typeof name !== "string" || name.trim() === "" || name.length > 120 || typeof prompt !== "string" || prompt.trim() === "" || prompt.length > 20_000) return null;
+      const shaped = when === undefined ? undefined : phoneWhen(when);
+      if (shaped === null || (shaped === undefined && automation === undefined)) return null;
+      return { verb: "mateAutoSave", mate, ...(automation === undefined ? {} : { automation }), name: name.trim(), prompt: prompt.trim(), ...(shaped ? { when: shaped } : {}) };
+    },
+  },
+  mateAutoRemove: { fields: ["mate", "automation"], act: ({ mate, automation }) => (id(mate) && id(automation) ? { verb: "mateAutoRemove", mate, automation } : null) },
   mateShown: { fields: ["mate", "message"], act: ({ mate, message }) => (id(mate) && id(message) ? { verb: "mateShown", mate, message } : null) },
   mateAccounts: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateAccounts", mate } : null) },
   // As a thread's: an account by the digest the list gave, and the chat alone moves.
@@ -307,7 +321,7 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return typeof text === "string" && text.length <= MAX_REPLY ? { verb: "mateMemorySave", mate, text } : null;
     },
   },
-  mateRefused: { fields: ["mate", "refused"], act: ({ mate, refused }) => (id(mate) && id(refused) ? { verb: "mateRefused", mate, refused } : null) },
+  mateRefused: { fields: ["mate", "refused", "allow"], act: ({ mate, refused, allow }) => (id(mate) && id(refused) && (allow === undefined || allow === true) ? { verb: "mateRefused", mate, refused, ...(allow ? { allow } : {}) } : null) },
   // A yes or a no alone: "always allow" is never a phone's.
   mateApprove: { fields: ["mate", "requestId", "allow"], act: ({ mate, requestId, allow }) => (id(mate) && id(requestId) && typeof allow === "boolean" ? { verb: "mateApprove", mate, requestId, allow } : null) },
   // The repo and branch stay the proposal's own: a phone changes the words alone.
@@ -433,6 +447,21 @@ export function createRequest(act: Extract<PhoneAct, { verb: "start" }>, workspa
   return { type: "createThread", workspaceDir, title: line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line, provisionalTitle: true, ...(act.agent ? { provider: act.agent } : {}), ...where };
 }
 
+/** When an automation runs, rebuilt from the fields a phone may set, or null. */
+export function phoneWhen(v: unknown): PhoneWhenSet | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const { every, at, day, cron, on, ...rest } = v as Record<string, unknown>;
+  if (Object.keys(rest).length > 0) return null;
+  if (on !== undefined) return every === undefined && at === undefined && day === undefined && cron === undefined && (on === "thread.finished" || on === "thread.blocked" || on === "check.failed") ? { on } : null;
+  if (cron !== undefined) return every === undefined && at === undefined && day === undefined && typeof cron === "string" && cron.length <= 100 && /^[0-9*\/,\-A-Za-z ]+$/.test(cron) && cron.trim().split(/\s+/).length === 5 ? { cron: cron.trim() } : null;
+  if (typeof at !== "string") return null;
+  if (every === "hourly") return day === undefined && /^:[0-5]\d$/.test(at) ? { every, at } : null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) return null;
+  if (every === "daily" || every === "weekdays") return day === undefined ? { every, at } : null;
+  if (every === "weekly") return typeof day === "string" && /^(mon|tue|wed|thu|fri|sat|sun)$/.test(day) ? { every, day, at } : null;
+  return null;
+}
+
 /** A new thread's first message. */
 export function firstTurn(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, threadId: string, files: string[] = []): RequestBody {
   return { type: "queueTurn", workspaceDir, threadId, text: act.text, ...(act.research ? { research: true } : {}), ...(act.diagram ? { diagram: true } : {}), ...(files.length > 0 ? { attachments: files } : {}) };
@@ -449,7 +478,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

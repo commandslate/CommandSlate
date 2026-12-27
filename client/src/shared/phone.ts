@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount", "mateAccess", "mateAutoSave", "mateAutoRemove"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -70,7 +70,7 @@ export type PhoneAct =
   /** The roles a teammate may be given, and [mate]'s own form when one is named. */
   | { verb: "mateForm"; mate?: string }
   /** Adds a teammate to [project], or changes [mate]: its name, its role or the job in the operator's words, its colour, its face and its agent. */
-  | { verb: "mateSave"; /** What it may do and how it should sound, in the operator's words. */ mayDo?: string; style?: string; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
+  | { verb: "mateSave"; /** Whether the threads it proposes start by themselves. */ threadStart?: "propose" | "auto"; /** What it may do and how it should sound, in the operator's words. */ mayDo?: string; style?: string; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
   /** Takes [mate] off its team, with its chats and what it kept. */
   | { verb: "mateRemove"; mate: string }
   /** The teammates of the spaces a phone sees. */
@@ -83,6 +83,12 @@ export type PhoneAct =
   | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
   /** Empties [mate]'s chat with the operator. */
   | { verb: "mateClear"; mate: string }
+  /** Whether [mate]'s chat asks before each tool or runs them all. */
+  | { verb: "mateAccess"; mate: string; access: "ask" | "full" }
+  /** Adds an automation to [mate], or changes the one named: its name, its prompt and when it runs. A change with no [when] keeps the one it has. */
+  | { verb: "mateAutoSave"; mate: string; automation?: string; name: string; prompt: string; when?: PhoneWhenSet }
+  /** Takes an automation the Home listed off [mate]. */
+  | { verb: "mateAutoRemove"; mate: string; automation: string }
   /** A file [mate] showed in its chat, named by the message it came on. */
   | { verb: "mateShown"; mate: string; message: string }
   /** The accounts each agent is signed in to here, and the one [mate]'s chat is on. */
@@ -98,7 +104,7 @@ export type PhoneAct =
   /** Replaces [mate]'s memory, or undoes the last change to it. */
   | { verb: "mateMemorySave"; mate: string; text?: string; undo?: true }
   /** Dismisses a refused trigger the Home listed. Allowing its source stays the computer's. */
-  | { verb: "mateRefused"; mate: string; refused: string }
+  | { verb: "mateRefused"; mate: string; refused: string; /** Its source may ask from now on, and this ask runs. */ allow?: true }
   /** A yes or no to the tool [mate]'s chat waits on, named as its chat showed it. Never "always". */
   | { verb: "mateApprove"; mate: string; requestId: string; allow: boolean }
   /** Starts the thread [mate] proposed, under a title and brief the operator may have changed, or closes the card. */
@@ -256,13 +262,17 @@ export function phoneFace(raw: unknown): Record<string, string | number> | null 
   }
   return face;
 }
-export type PhoneMateForm = { roles: string[]; mate?: { mayDo?: string; style?: string; name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } };
+export type PhoneMateForm = { roles: string[]; mate?: { threadStart?: "propose" | "auto" | "never"; mayDo?: string; style?: string; name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } };
 /** An agent's accounts on this computer; each named by a digest, and by its name or sign-in. */
 export type PhoneAccounts = { agent: string; name: string; /** The account the thread is on. */ on?: string; slots: { id: string; name: string; plan?: string; signedIn: boolean; system: boolean; limited?: true }[] };
 /** A prompt set aside: its words alone. */
 export type PhoneStashed = { id: string; text: string; at: number };
 /** A teammate's chat: its messages, and what of it waits on the operator. */
+/** When an automation a phone writes runs: a schedule, a cron line, or one of the events a teammate's own threads raise. */
+export type PhoneWhenSet = { every: "hourly" | "daily" | "weekdays" | "weekly"; at: string; day?: string } | { cron: string } | { on: "thread.finished" | "thread.blocked" | "check.failed" };
 export type PhoneMateChat = {
+  /** Whether its chat asks before tools; absent where the agent has no such switch. */
+  access?: "ask" | "full";
   working: boolean;
   messages: ChatMessage[];
   approvals?: ToolApproval[];
