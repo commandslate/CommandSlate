@@ -414,6 +414,27 @@ pub fn custom_folders(record: &Value, own: &Path) -> Vec<String> {
     folders_of(record).into_iter().filter(|f| !crate::worktrees::within(f, &own)).collect()
 }
 
+fn archived(record: &Value) -> bool {
+    record.get("archivedAt").and_then(Value::as_str).is_some_and(|at| !at.is_empty())
+}
+
+/// The archived sub-threads [thread_id] left behind in [from] become threads
+/// of their own there: their parent is in another workspace now, and a
+/// sub-thread with no parent could never be moved or nested again.
+fn release_archived(from: &Path, records: &[Value], thread_id: &str) {
+    for child in records.iter().filter(|r| r.get("parentId").and_then(Value::as_str) == Some(thread_id)) {
+        let Some(id) = child.get("id").and_then(Value::as_str) else { continue };
+        let freed = threads::update_thread(from, id, |r| {
+            threads::edited(r, |m| {
+                m.shift_remove("parentId");
+            })
+        });
+        if let Err((_, why)) = freed {
+            eprintln!("cs-engine: archived sub-thread {id} still names moved thread {thread_id} as its parent: {why}");
+        }
+    }
+}
+
 /// Why [record] cannot move to another workspace, or None when it can:
 /// the rule the app says before it offers the move. [own] is the thread's
 /// own folder when it has no project: repos it made there, in place, move,
@@ -436,8 +457,9 @@ pub fn why_not_movable(records: &[Value], record: &Value, own: Option<&Path>) ->
     if held {
         return Some("a thread with repos keeps them where they are checked out; only a thread with no repos moves");
     }
-    if !threads::descendants(records, id).is_empty() {
-        return Some("a thread with sub-threads moves only once they are closed");
+    // An archived sub-thread holds nothing back: it stays in the archive it is in ([release_archived]).
+    if threads::descendants(records, id).iter().any(|(r, _)| !archived(r)) {
+        return Some("a thread with open sub-threads moves only once they are closed or archived");
     }
     if record.get("dir").and_then(Value::as_str) == Some(".") {
         return Some("this thread is the workspace's own and stays with it");
@@ -753,6 +775,7 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
             return Err(e);
         }
     };
+    release_archived(from, &records, thread_id);
     // Out of the home, its files go into the project or stay where they are, as asked; the brief says which.
     let mut files_at = None;
     let mut note = None;
@@ -1328,6 +1351,35 @@ mod tests {
         assert_eq!(threads::read_threads(&home).unwrap().len(), 4, "nothing moved");
         assert!(threads::read_threads(&project).unwrap().is_empty());
         assert!(move_thread(&home, &home, "t-coord", "P", false, None).is_err(), "not into its own workspace");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn a_thread_moves_once_its_sub_threads_are_archived_and_they_stay_as_their_own() {
+        let data = scratch("archived-subs");
+        let home = home_in(&data);
+        let root = data.join("p");
+        fs::create_dir_all(&root).unwrap();
+        let project = workspaces::create(&data, Some("P"), &[], Some(&root.to_string_lossy())).unwrap();
+        let project = PathBuf::from(project["workspaceDir"].as_str().unwrap());
+        threads::seed_threads(
+            &home,
+            r#"[
+              {"id":"t-coord","title":"C","dir":"t-coord"},
+              {"id":"t-sub","title":"S","dir":"t-sub","parentId":"t-coord","archivedAt":"2026-12-01T10:00:00.000Z"},
+              {"id":"t-deep","title":"D","dir":"t-deep","parentId":"t-sub","archivedAt":"2026-12-01T10:00:00.000Z"}
+            ]"#,
+        );
+        fs::create_dir_all(scratch_of(&home, "t-coord").unwrap()).unwrap();
+        fs::write(scratch_of(&home, "t-coord").unwrap().join("plan.md"), "the plan").unwrap();
+        move_thread(&home, &project, "t-coord", "P", false, Some(Files::Reference)).unwrap();
+        let there: Vec<Value> = threads::read_threads(&project).unwrap();
+        assert_eq!(there.iter().map(|r| r["id"].as_str().unwrap()).collect::<Vec<_>>(), ["t-coord"]);
+        let left = threads::read_threads(&home).unwrap();
+        let of = |id: &str| left.iter().find(|r| r["id"] == id).unwrap();
+        assert!(of("t-sub").get("parentId").is_none(), "its parent went, so it is a thread of its own");
+        assert_eq!(of("t-sub")["archivedAt"], "2026-12-01T10:00:00.000Z", "still archived");
+        assert_eq!(of("t-deep")["parentId"], "t-sub", "the rest of the family is as it was");
         let _ = fs::remove_dir_all(&data);
     }
 

@@ -2361,7 +2361,7 @@ export const l10n = {
     notOpened: (why: string) => `Could not open Threads: ${why}`,
     notMovableRepos: "It has repos checked out, which belong to its project. Only a thread with no repos moves.",
     notMovableSub: "A sub-thread stays with its orchestrator.",
-    notMovableSubs: "It has sub-threads; close them first.",
+    notMovableSubs: "It has open sub-threads; close or archive them first.",
     notMovableTeammate: "A teammate's thread stays with its teammate.",
     notMovableOwn: "It is the workspace's own thread and stays with it.",
     notMovableEmpty: "It has not made anything yet. A thread moves into a project once it has files or a repo.",

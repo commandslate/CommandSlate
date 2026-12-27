@@ -6213,7 +6213,8 @@ export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): st
       ? (thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0
       : (thread.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder)));
   if (repos) return l10n.projectless.notMovableRepos;
-  if (threads.some((t) => t.parentId === thread.id)) return l10n.projectless.notMovableSubs;
+  // An archived sub-thread holds nothing back: it stays in the archive it is in.
+  if (threads.some((t) => t.parentId === thread.id && !t.archivedAt)) return l10n.projectless.notMovableSubs;
   if (thread.dir === ".") return l10n.projectless.notMovableOwn;
   if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
   return null;
