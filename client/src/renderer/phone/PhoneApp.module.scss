@@ -1,0 +1,19 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+}
+
+.banner {
+  flex: none;
+  padding-block: calc(var(--cs-space-md) + env(safe-area-inset-top)) var(--cs-space-md);
+  padding-inline: var(--cs-space-xl);
+  background: var(--cs-warning-subtle);
+  color: var(--cs-warning-text);
+  font-size: var(--cs-text-large);
+}
+
+// The banner took the notch's room, so the screen under it needs none.
+.banner + * {
+  --phone-top: 0px;
+}

@@ -1,11 +1,12 @@
 // `npm run dev`: the window on a Vite dev server, so a saved component or
 // stylesheet shows in the open window without losing its state. The main
-// process and the preload are built once; a change to either needs a restart.
+// process, the preload and the phone page are built once; a change to one needs
+// a restart.
 import { spawn } from "node:child_process";
 
 import { createServer } from "vite";
 
-import { buildAppleSpeech, buildKokoroSidecar, buildMainAndPreload, here, renderer, stageWhisper } from "./bundles.mjs";
+import { buildAppleSpeech, buildKokoroSidecar, buildMainAndPreload, buildPhonePage, here, renderer, stageWhisper } from "./bundles.mjs";
 import { devElectron, devElectronArgs } from "./devApp.mjs";
 
 // Hot reload needs an inline script and a socket, which the shipped page's
@@ -27,6 +28,7 @@ buildKokoroSidecar();
 stageWhisper();
 buildAppleSpeech();
 await buildMainAndPreload();
+await buildPhonePage();
 const server = await createServer({
   ...renderer,
   base: "/",
