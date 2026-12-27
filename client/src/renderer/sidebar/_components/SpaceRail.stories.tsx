@@ -77,7 +77,7 @@ export const ThreadsOnly: Story = {
   args: { spaces: [], current: undefined, threads: { dir: undefined, current: true, waiting: 0, working: false, onOpen: fn() } },
 };
 
-/** + opens a box for the new project's name, with the caret in it. */
+/** + opens a box for the new project's name, with the caret in it, and Open a folder under it. */
 export const NewProject: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(canvasElement.querySelector<HTMLElement>("[data-action=new-space]")!);

@@ -7,7 +7,7 @@ import { BookMarked, Folder, FolderInput, FolderPlus, Link, Lock, MessageSquare,
 import type { HostRepoSource } from "../../../engine/wire.ts";
 import { leaf, within } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
-import { askFor, canLinkFolders, cloneRepo, forWorkspace, hasThreadsHome, linkProject, makeProject, notify, startProjectlessThread, type State } from "../../store.ts";
+import { askFor, cloneRepo, forWorkspace, hasThreadsHome, linkProject, makeProject, notify, startProjectlessThread, type State } from "../../store.ts";
 import { isRepoLink, nameFromLink } from "../../workspaces/_components/CloneDialog.tsx";
 import { rank, type Item, type PageId } from "./rank.ts";
 
@@ -62,22 +62,11 @@ function threadStarts(s: State): Item[] {
   ];
 }
 
-const projectSources = (s: State): Item[] => [
+const projectSources: Item[] = [
   { id: "newProject:repos", kind: "command", label: l10n.paletteSourceRepos, icon: <BookMarked size={ICON} />, detail: l10n.paletteSourceReposDetail, page: "repos" },
   { id: "newProject:link", kind: "command", label: l10n.paletteSourceLink, icon: <Link size={ICON} />, detail: l10n.paletteSourceLinkDetail, page: "link" },
   { id: "newProject:name", kind: "command", label: l10n.paletteSourceName, icon: <FolderPlus size={ICON} />, detail: l10n.paletteSourceNameDetail, page: "name" },
-  ...(canLinkFolders(s)
-    ? [
-        {
-          id: "newProject:folder",
-          kind: "command",
-          label: l10n.paletteSourceFolder,
-          icon: <FolderInput size={ICON} />,
-          detail: l10n.paletteSourceFolderDetail,
-          run: () => askFor("addFolders"),
-        } satisfies Item,
-      ]
-    : []),
+  { id: "newProject:folder", kind: "command", label: l10n.paletteSourceFolder, icon: <FolderInput size={ICON} />, detail: l10n.paletteSourceFolderDetail, run: () => askFor("addFolders") },
 ];
 
 /** Clones [url] into the open space and lists it there. A clone that could not be listed is said and left on disk. */
@@ -153,7 +142,7 @@ export function levelView(level: Level, s: State, typed: string, sources: Source
     case "newThread":
       return filtered(l10n.paletteNewThreadPlaceholder, threadStarts(s));
     case "newProject":
-      return filtered(l10n.paletteNewProjectPlaceholder, projectSources(s));
+      return filtered(l10n.paletteNewProjectPlaceholder, projectSources);
     case "repos":
       return reposView(s, typed, sources);
     case "link":

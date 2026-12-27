@@ -1048,7 +1048,8 @@ over a protocol, never through FFI.
   folder and CommandSlate's own data are refused, as is a second folder of
   the same name, and one refusal adds none. A workspace's `missing` names
   its folders not on disk now (moved, or on a drive not connected), which
-  `updateWorkspace` keeps.
+  `updateWorkspace` keeps. The client offers this on an engine without it
+  too, and says there that the engine is still to be updated.
 - `onb1`: `permissions` and `settlePermissions` read and add to the first
   run's `permissions.json`. The engine never asks the OS; the client with a
   window does and reports the outcome.

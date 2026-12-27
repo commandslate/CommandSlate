@@ -1,11 +1,12 @@
-// New project: a name and Create, nothing else. The project opens on its hub,
-// where the first request is typed and folders are added. The sidebar's +
+// New project: a name and Create, or a folder already on this computer. The project opens on its hub,
+// where the first request is typed and more folders are added. The sidebar's +
 // hangs the box off itself; the palette, the menu and the first run show it
 // in a small dialog.
+import { FolderOpen } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { l10n } from "../l10n.ts";
-import { createProject } from "../store.ts";
+import { askForFolder, createProject } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Field } from "../ui/Field.tsx";
@@ -15,7 +16,7 @@ import styles from "./NewProject.module.scss";
 
 const t = l10n.newProjectBox;
 
-export function NewProjectBox(props: { /** Once the project is open. */ onMade: () => void }) {
+export function NewProjectBox(props: { /** Once the project is open, or the folder dialog is asked for. */ onMade: () => void }) {
   const [name, setName] = useState("");
   const { refused, busy, attempt } = useAttempt(props.onMade);
   const field = useRef<HTMLInputElement>(null);
@@ -36,6 +37,20 @@ export function NewProjectBox(props: { /** Once the project is open. */ onMade: 
           {busy ? t.creating : t.create}
         </Button>
       </div>
+      <Button
+        variant="quiet"
+        className={styles.open}
+        title={t.openWhy}
+        data-action="space-open-folder"
+        disabled={busy}
+        onClick={() => {
+          props.onMade();
+          askForFolder(name);
+        }}
+      >
+        <FolderOpen size={14} />
+        {t.open}
+      </Button>
       {refused && <Refusal>{refused}</Refusal>}
     </form>
   );

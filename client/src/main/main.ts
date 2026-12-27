@@ -460,7 +460,7 @@ const supervisor = Effect.runFork(
         },
       );
       // Read once the keeper knows the engine connected now.
-      status = { ...status, update: keeper.update() ?? undefined };
+      status = { ...status, update: keeper.update() ?? undefined, fromSource: !app.isPackaged || undefined };
       send({ type: "status", status });
       tray?.refresh();
     },
