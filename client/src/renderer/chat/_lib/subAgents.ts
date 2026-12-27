@@ -85,28 +85,40 @@ export function splitAnswer(agent: ChatSubAgent | undefined, step?: ChatMessage)
   return { feed, result: answer };
 }
 
+/** What the agent was asked, did and said, as the messages of a chat of its own. */
+export function conversation(agent: ChatSubAgent): ChatMessage[] {
+  const { feed, status } = agent;
+  const asked = agent.prompt ?? agent.description;
+  const out: ChatMessage[] = [];
+  if (asked && !(feed[0]?.kind === "user" && feed[0].text.trim() === asked.trim())) {
+    out.push({ id: `${agent.id}:asked`, seq: -1, kind: "user", text: asked, at: agent.startedAt ?? feed[0]?.at ?? agent.lastEventAt ?? 0 });
+  }
+  out.push(...feed);
+  if (isRunning(status)) return out;
+  const at = agent.endedAt ?? out.at(-1)?.at ?? 0;
+  const answer = agent.answer?.trim();
+  // A stopped agent's answer can be only what it was asked.
+  const said = !answer || answer === agent.description?.trim() || feed.findLast((m) => m.kind === "assistant")?.text.trim() === answer;
+  if (!said) out.push({ id: `${agent.id}:answer`, seq: Infinity, text: answer, at, ...(status === "failed" ? { kind: "error", fatal: true } : { kind: "assistant" }) });
+  if (status === "aborted") out.push({ id: `${agent.id}:stopped`, seq: Infinity, kind: "error", text: "", at, cancelled: true });
+  return out;
+}
+
 /** "1.2M tokens": what it has used so far, when the engine can count it. */
 export function tokensUsed(agent: ChatSubAgent | undefined): string | undefined {
   return agent?.tokens ? l10n.subAgentTokens(tokenCount(agent.tokens)) : undefined;
 }
 
-/** Who it is and how it stands, its name first: `Explore`, `haiku`, `Working`, `5 tools`, `1m 38s`. */
+/** How it stands: `Working`, `5 tools`, `12k tokens`, `1m 38s`. */
 export function facts(agent: ChatSubAgent | undefined, step: ChatMessage | undefined, now: number): string[] {
   const status = statusOf(agent, step);
   const tools = agent?.toolCalls ?? 0;
   return [
-    naming(agent, step).name,
-    agent?.model,
     agent && isRunning(status) ? reading(agent, now) : statusWord(status),
     tools > 0 ? l10n.subAgentTools(tools) : undefined,
     tokensUsed(agent),
     agent && elapsed(agent, now),
   ].filter((f): f is string => Boolean(f));
-}
-
-/** Its line's tooltip: what it was asked, whole, over its facts. */
-export function summary(agent: ChatSubAgent | undefined, step: ChatMessage | undefined, now: number): string {
-  return [naming(agent, step).description, facts(agent, step, now).join(" · ")].filter(Boolean).join("\n");
 }
 
 /** Markdown as one line of plain text, for a line's preview. */
@@ -143,9 +155,40 @@ export function preview(agent: ChatSubAgent | undefined, result: string | undefi
   return words && words !== agent?.description ? words : undefined;
 }
 
-/** The chat's agents for the lines in its timeline, and what opens the Agents panel, on one's conversation or on them all: absent where there is no panel. */
-type SubAgentsInChat = { byMessage: ReadonlyMap<string, ChatSubAgent>; open?: (id?: string) => void };
+/** The lines a turn shows before the rest fold; one more than this is shown rather than folded. */
+const LINES_KEPT = 3;
 
-export const SubAgentsContext = createContext<SubAgentsInChat>({ byMessage: new Map() });
+/** The steps whose lines stay when a turn started many agents: every failed one, then the working ones, then the first of the rest. */
+export function linesKept(steps: ChatMessage[], statusAt: (step: ChatMessage) => SubAgentStatus): ChatMessage[] {
+  if (steps.length <= LINES_KEPT + 1) return steps;
+  const failed = steps.filter((s) => statusAt(s) === "failed");
+  const working = steps.filter((s) => isRunning(statusAt(s)));
+  const rest = steps.filter((s) => !failed.includes(s) && !working.includes(s));
+  const kept = new Set([...failed, ...[...working, ...rest].slice(0, Math.max(0, LINES_KEPT - failed.length))]);
+  return steps.filter((s) => kept.has(s));
+}
+
+/** Where a chat moved from one provider to another, oldest first, as one string so a store read of it stays equal. */
+export const movesOf = (messages: readonly ChatMessage[] | undefined): string =>
+  (messages ?? []).flatMap((m) => (m.handoff ? [`${m.at} ${m.handoff.from}`] : [])).join("\n");
+
+/** The provider that answered the chat at a time: the one it next moved from, else the one it is on. */
+export function providerAt(moves: string, current: string): (at?: number) => string {
+  const all = moves.split("\n").filter(Boolean).map((m) => ({ at: Number(m.split(" ")[0]), from: m.slice(m.indexOf(" ") + 1) }));
+  return (at) => (at === undefined ? undefined : all.find((m) => m.at > at)?.from) ?? current;
+}
+
+type SubAgentsInChat = {
+  /** The chat's agents, by the step each was started in. */
+  byMessage: ReadonlyMap<string, ChatSubAgent>;
+  /** The provider that answered at a time, whose mark an agent started then wears. */
+  provider: (at?: number) => string;
+  /** Opens the Agents panel, on one's conversation or on them all; absent where there is no panel. */
+  open?: (id?: string) => void;
+  /** Every line shows, however many a turn has. */
+  all?: boolean;
+};
+
+export const SubAgentsContext = createContext<SubAgentsInChat>({ byMessage: new Map(), provider: () => "claude" });
 
 export const useSubAgents = (): SubAgentsInChat => useContext(SubAgentsContext);

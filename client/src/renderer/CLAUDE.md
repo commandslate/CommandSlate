@@ -66,7 +66,7 @@ Stories sit beside their component as `*.stories.tsx`.
   `_lib/sizes.ts` and navigation/scroll sync in `_lib/sync.ts`; the Effect
   test app it opens empty is `e2e/fixtures/sizes-app`, `npm run sizes-app`),
   `terminal/`, `sub-agents/` (the deck's Agents tab: every sub-agent of the
-  thread's chat and one's whole conversation), `workflows/`, `plugins/` (user plugins' A2UI panels and their
+  thread's chat, and one's conversation in the chat's own `Timeline`), `workflows/`, `plugins/` (user plugins' A2UI panels and their
   guards).
 - Pages: `projects/` (where a thread begins), `team/` (with a teammate's
   filed tickets), `insights/`, `settings/` (its CLAUDE.md maps

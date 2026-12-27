@@ -1,6 +1,5 @@
 import {
   BellOff,
-  Bot,
   Circle,
   CircleCheck,
   CircleSlash,
@@ -33,6 +32,7 @@ import { parseFileRef } from "../_lib/fileRef.ts";
 import { stepCategory, stepKind, took, verbOf } from "../_lib/steps.ts";
 import { formatTook } from "../_lib/took.ts";
 import { StepRow } from "./StepRow.tsx";
+import { SubAgentLogo } from "./SubAgentCard.tsx";
 import styles from "./ToolStep.module.scss";
 
 /** The icon a step's kind draws, then its category, then a few of the engine's verbs. */
@@ -42,8 +42,6 @@ function iconOf(step: ChatMessage): LucideIcon {
       return SquareTerminal;
     case "edit":
       return FilePen;
-    case "subAgent":
-      return Bot;
     case "askOperator":
       return MessageCircleQuestion;
     case "board":
@@ -225,7 +223,7 @@ export function ToolStep(props: { message: ChatMessage }) {
   const opens = slim ? Boolean(diffStat || hasResult) : Boolean(diff || result);
   return (
     <StepRow
-      icon={<Icon size={15} />}
+      icon={stepKind(props.message) === "subAgent" ? <SubAgentLogo step={props.message} size={15} /> : <Icon size={15} />}
       verb={verbOf(props.message)}
       detail={detail}
       failed={resultIsError}

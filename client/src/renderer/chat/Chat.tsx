@@ -31,7 +31,7 @@ import { parseQuoted } from "./_lib/quotes.ts";
 import type { CommandCard } from "./_lib/cards.ts";
 import type { ArgumentOption, SlashCommand } from "./_lib/slash.ts";
 import type { SkillOption } from "./_lib/skills.ts";
-import { SubAgentsContext } from "./_lib/subAgents.ts";
+import { movesOf, providerAt, SubAgentsContext } from "./_lib/subAgents.ts";
 import { runsByMessage, WorkflowRunsContext } from "./_lib/workflowRuns.ts";
 import { ChatPluginsContext } from "./_lib/chatPlugins.ts";
 import { PendingSendsContext } from "./_lib/pendingContext.ts";
@@ -116,6 +116,8 @@ export function Chat(props: {
   turnCount?: number;
   /** Output tokens the running turn has streamed. */
   turnOutputTokens?: number;
+  /** The provider the chat is on, whose mark its sub-agents wear. */
+  provider?: string;
   /** The sub-agents the chat started, for their lines. */
   subAgents?: ChatSubAgent[];
   /** The Claude Code workflow runs the chat launched, for their cards. */
@@ -193,12 +195,17 @@ export function Chat(props: {
   const chosen = useToolSteps();
   const fullWidth = useSetting("chatFullWidth");
   const steps = props.teammate || finding ? "expanded" : chosen;
+  const storeMoves = useStore((s) => (props.streamFromStore ? movesOf(s.chat?.messages) : ""));
+  const moves = props.streamFromStore ? storeMoves : movesOf(props.messages);
+  const provider = useMemo(() => providerAt(moves, props.provider ?? "claude"), [moves, props.provider]);
   const inChat = useMemo(
     () => ({
+      provider,
+      all: steps === "expanded",
       byMessage: new Map((props.subAgents ?? []).flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))),
       open: props.onOpenSubAgent,
     }),
-    [props.subAgents, props.onOpenSubAgent],
+    [provider, steps, props.subAgents, props.onOpenSubAgent],
   );
   const { rewind, working, onStop } = props;
   const rewinding = useMemo(() => (rewind ? { ...rewind, working, stop: onStop } : null), [rewind, working, onStop]);

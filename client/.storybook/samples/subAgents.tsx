@@ -209,7 +209,7 @@ export const LONG_FEED: ChatMessage[] = Array.from({ length: 42 }, (_, i) =>
 export const withSubAgents =
   (agents: ChatSubAgent[]): Decorator =>
   (Story) => (
-    <SubAgentsContext.Provider value={{ byMessage: new Map(agents.flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))), open: action("open") }}>
+    <SubAgentsContext.Provider value={{ byMessage: new Map(agents.flatMap((a) => (a.messageId ? [[a.messageId, a] as const] : []))), provider: () => "claude", open: action("open") }}>
       <Story />
     </SubAgentsContext.Provider>
   );

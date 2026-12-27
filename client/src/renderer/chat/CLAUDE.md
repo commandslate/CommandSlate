@@ -40,8 +40,11 @@ draws what it sends.
   `TurnChanges`, `TurnStatus` (with `WorkingSpheres`, its mark while a
   turn works), `UsageFooter`, `CancelledRow`.
 - Sub-agents and workflows: `SubAgentLine` (one line per agent
-  where it was started, and one at the end of the chat counting those that
-  still work; a click opens its conversation in the deck's Agents tab, `sub-agents/`),
+  where it was started, a turn's many folded past a few, and one at the end
+  of the chat counting those that still work; a click opens its conversation
+  in the deck's Agents tab, `sub-agents/`), `SubAgentCard` (its hover card,
+  and `SubAgentLogo`: an agent always wears the mark of the provider that
+  ran it, never a generic one),
   `SubAgentLogRow`, `SubAgentOutput`, `WorkflowRunCard`.
 - A coordinator's sub-threads: `SubThreadsCard` (one live card, pinned over
   the composer while any works, settled into the timeline after), fed by

@@ -56,6 +56,7 @@ import {
   rewindThread,
   setGoal,
   undoRewind,
+  openProvider,
   showSubAgent,
   showWorkflowRun,
   stopThread,
@@ -126,6 +127,7 @@ export function ThreadView() {
   const turns = useStore((s) => s.chat?.turns);
   const turnCount = useStore((s) => s.chat?.turnCount);
   const subAgents = useStore((s) => s.chat?.subAgents);
+  const provider = useStore(openProvider);
   const workflowRuns = useStore((s) => s.chat?.workflowRuns);
   const rewind = useStore((s) => s.chat?.rewind);
   const notices = useStore((s) => s.chat?.notices);
@@ -440,6 +442,7 @@ export function ThreadView() {
           onGoal={canRun ? (change) => void setGoal(change) : undefined}
           turns={turns}
           turnCount={turnCount}
+          provider={provider}
           subAgents={subAgents}
           workflowRuns={workflowRuns}
           onOpenWorkflowRun={showWorkflowRun}

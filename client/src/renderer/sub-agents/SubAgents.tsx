@@ -5,11 +5,13 @@
 //
 // What is said about an agent is `chat/_lib/subAgents.ts`, shared with its
 // line; `_components/` draws the list's row and the conversation.
+import { useMemo } from "react";
+
 import type { ChatSubAgent } from "../../engine/wire.ts";
-import { isRunning } from "../chat/_lib/subAgents.ts";
+import { isRunning, movesOf, providerAt, SubAgentsContext } from "../chat/_lib/subAgents.ts";
 import { l10n } from "../l10n.ts";
 import { useNow } from "../lib/time.ts";
-import { canStopSubAgent, closeSubAgent, openSubAgentOf, showSubAgent, stopSubAgent, useStore } from "../store.ts";
+import { canStopSubAgent, closeSubAgent, openProvider, openSubAgentOf, showSubAgent, stopSubAgent, useStore } from "../store.ts";
 import { AgentConversation } from "./_components/AgentConversation.tsx";
 import { AgentRow } from "./_components/AgentRow.tsx";
 import styles from "./SubAgents.module.scss";
@@ -43,5 +45,13 @@ export function SubAgents() {
   const agents = useStore((s) => (s.chat && s.chat.threadId === s.threadId ? s.chat.subAgents : undefined));
   const openId = useStore(openSubAgentOf);
   const stops = useStore(canStopSubAgent);
-  return <SubAgentsPanel agents={agents ?? NONE} openId={openId} onOpen={showSubAgent} onBack={closeSubAgent} onStop={stops ? (id) => void stopSubAgent(id) : undefined} />;
+  const provider = useStore(openProvider);
+  const moves = useStore((s) => movesOf(s.chat?.messages));
+  // What an agent started in turn has no record here, so its line opens in place.
+  const inChat = useMemo(() => ({ byMessage: new Map<string, ChatSubAgent>(), provider: providerAt(moves, provider || "claude"), all: true }), [moves, provider]);
+  return (
+    <SubAgentsContext.Provider value={inChat}>
+      <SubAgentsPanel agents={agents ?? NONE} openId={openId} onOpen={showSubAgent} onBack={closeSubAgent} onStop={stops ? (id) => void stopSubAgent(id) : undefined} />
+    </SubAgentsContext.Provider>
+  );
 }

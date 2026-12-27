@@ -4258,6 +4258,9 @@ export const l10n = {
   subAgentsNone: "No sub-agents in this chat yet.",
   subAgentsRunning: (n: number) => `Working ${n}`,
   subAgentsAtWork: (n: number) => (n === 1 ? "1 agent working" : `${n} agents working`),
+  subAgentsMore: (n: number, working: number) => (working > 0 ? `${n} more agents · ${working} working` : `${n} more agents`),
+  subAgentsFewer: "Show fewer agents",
+  subAgentOnItsOwn: "Runs on its own",
   subAgentsSettled: (n: number) => `Finished ${n}`,
   subAgentsBack: "All agents",
   /** A file the agent showed in the chat, drawn on its card. */

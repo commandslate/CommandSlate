@@ -4910,7 +4910,7 @@ export type QueuedTurn = { id?: string; text: string; files: string[]; command?:
 export const queuedEditable = (turn: QueuedTurn): boolean => !turn.command && turn.payload === undefined && !turn.text.startsWith("/");
 
 /** The open thread's harness, by its provider id. */
-const openProvider = (s: State): string | undefined => s.chat?.provider || s.threads.find((t) => t.id === s.threadId)?.provider;
+export const openProvider = (s: State): string | undefined => s.chat?.provider || s.threads.find((t) => t.id === s.threadId)?.provider;
 
 /** How the open thread's harness takes a message mid-reply, by the engine's word (`steer1`) or its name. */
 export const openSteer = (s: State): Steer => steerMode(openProvider(s), s.providers, openCaps(s));

@@ -5,7 +5,7 @@
 // whose engine reads them, Side Chats only on a thread that keeps
 // them (`offered`). A user plugin's panel is a surface too, `plugin:<id>`, named and drawn
 // from the plugin: its name, its icon, and plugins/PluginPanel.tsx.
-import { Bot, CircleCheckBig, FolderTree, GitFork, GitPullRequest, Globe, History, MessagesSquare, Network, Puzzle, SquareTerminal, type LucideIcon } from "lucide-react";
+import { CircleCheckBig, FolderTree, GitFork, GitPullRequest, Globe, History, MessagesSquare, Network, Puzzle, SquareTerminal, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
 import type { UserPluginSummary } from "../../engine/wire.ts";
@@ -16,6 +16,7 @@ import { l10n } from "../l10n.ts";
 import { lazyNamed } from "../lib/lazy.tsx";
 import { pluginIcon } from "../plugins/_lib/icons.ts";
 import { useUserPlugins } from "../plugins/_lib/userPlugins.ts";
+import { AgentsIcon } from "../sub-agents/AgentsIcon.tsx";
 import { deckAllows, hasCi, hasProjectCi, hasPullRequests, hasSideChats, type State } from "../store.ts";
 import { useLucideByName } from "../ui/icons/lucideByName.ts";
 import { browserTabOf, pluginIdOf, widgetOf, widgetSurface, type BuiltInSurface, type Surface } from "./_lib/layout.ts";
@@ -39,7 +40,7 @@ export const surfaces: Record<BuiltInSurface, { title: string; icon: LucideIcon;
   prs: { title: l10n.pullRequests.title, icon: GitPullRequest, body: PullRequests },
   turns: { title: l10n.turnDiffs, icon: History, body: TurnDiffs },
   side: { title: l10n.side.title, icon: MessagesSquare, body: SideChats },
-  agents: { title: l10n.subAgentsTitle, icon: Bot, body: SubAgents },
+  agents: { title: l10n.subAgentsTitle, icon: AgentsIcon, body: SubAgents },
   workflows: { title: l10n.workflowsTitle, icon: Network, body: DeckWorkflows },
   browser: { title: l10n.browser, icon: Globe, body: Browser },
   terminal: { title: l10n.terminal, icon: SquareTerminal, body: DeckTerminal },
