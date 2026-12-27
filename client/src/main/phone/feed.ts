@@ -833,7 +833,7 @@ export class PhoneFeed {
       for (const mate of reply.teammates.slice(0, 40)) {
         const id = createHash("sha256").update(`mate:${space.workspaceDir}:${mate.id}`).digest("hex").slice(0, 32);
         this.mates.set(id, { workspaceDir: space.workspaceDir, id: mate.id });
-        found.push({ id, name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
+        found.push({ id, project: projectId(space.workspaceDir), name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
       }
     }
     return found;

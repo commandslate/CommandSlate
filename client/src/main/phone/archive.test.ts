@@ -64,7 +64,7 @@ test("a phone reaches only a teammate the team list named, with words alone", as
   const { team } = await feed.act({ verb: "team" });
   assert.equal(team?.length, 1);
   const ada = team![0]!;
-  assert.deepEqual({ ...ada, id: "" }, { id: "", name: "Ada", role: "Reviewer", hue: 200, face: {}, agent: "claude", space: "Shop", state: "idle" });
+  assert.deepEqual({ ...ada, id: "", project: "" }, { id: "", project: "", name: "Ada", role: "Reviewer", hue: 200, face: {}, agent: "claude", space: "Shop", state: "idle" });
   assert.notEqual(ada.id, "mate-1");
 
   for (const mate of ["mate-1", "nope"]) await assert.rejects(feed.act({ verb: "mateSay", mate, text: "hi" }), mate);

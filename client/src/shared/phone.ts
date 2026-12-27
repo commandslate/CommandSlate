@@ -223,7 +223,7 @@ export function phoneFace(raw: unknown): Record<string, string | number> | null 
   return face;
 }
 export type PhoneMateForm = { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } };
-export type PhoneMate = { face?: Record<string, string | number>; activity?: string; model?: string;  id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
+export type PhoneMate = { /** The project it is on, as `PhoneProject.id`. */ project?: string; face?: Record<string, string | number>; activity?: string; model?: string;  id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
 export type PhoneArchived = { id: string; title: string; space: string; at: string };
 export type PhoneHit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type PhoneUsage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
