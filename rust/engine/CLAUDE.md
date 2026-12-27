@@ -1056,9 +1056,13 @@ over a protocol, never through FFI.
   `providers::get` finds them after `ALL`; a turn runs as Antigravity's does,
   a process each, with `Plan.added` for what differs: options by the names
   the agent gave them, MCP servers over stdio where it takes no HTTP, and
-  its permission requests as approval cards while the workspace asks. They
+  its permission requests as approval cards while the workspace asks. An
+  agent that opens in a mode that never asks (Goose's `auto`) is then moved
+  to its asking one before the prompt, and a refusal ends the turn
+  (`asking_mode`, by the names agents use, since ACP fixes none). They
   run threads only: teammates and quick calls stay on the built-in ones. A
   thread on a removed agent still answers `threadTuning`, so it can be moved.
+  What was tried with real agents: `docs/acp-agents.md`.
 - `lmod1` (`src/local_models.rs`): the models Ollama runs on this computer,
   which Slate uses. `localModels` answers whether Ollama runs, what is
   installed (and whether it can call tools), what suits the memory, and the

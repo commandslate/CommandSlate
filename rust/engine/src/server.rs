@@ -8832,6 +8832,7 @@ impl Engine {
                     if step.keep {
                         recorder.line(line.seq, &line.bytes);
                     }
+                    step.say.into_iter().for_each(|extra| recorder.extra(extra));
                     write = step.write;
                     turn_over |= step.done;
                 } else if let Some(codex) = session.codex.as_mut() {
