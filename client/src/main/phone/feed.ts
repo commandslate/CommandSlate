@@ -468,11 +468,16 @@ export class PhoneFeed {
     const made = await engine.ask(createRequest(act, space.workspaceDir, folders));
     if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
     if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) await engine.ask(tuneRequest(act, space.workspaceDir, made.thread.id, act.agent));
-    const sent = await engine.ask(firstTurn(act, space.workspaceDir, made.thread.id, files));
-    if (sent.type === "error") throw new Refused("the thread was made, but its message could not be sent");
-    // Listed before the answer, so the phone can open it at once.
-    await this.readSpace(engine, space).catch(() => undefined);
+    // Listed from the engine's own answer and told at once: the phone opens the
+    // chat now, and the agent's launch and the first message go on behind it.
+    this.spaces.set(space.workspaceDir, [...(this.spaces.get(space.workspaceDir) ?? []).filter((one) => one.id !== made.thread.id), listed(space, made.thread, undefined)]);
     this.announce();
+    void Promise.resolve()
+      .then(() => engine.ask(firstTurn(act, space.workspaceDir, made.thread.id, files)))
+      .catch(() => undefined)
+      .then(() => this.readSpace(engine, space))
+      .then(() => this.announce())
+      .catch(() => undefined);
     return made.thread.id;
   }
 
