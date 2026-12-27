@@ -164,6 +164,7 @@ export const CAPABILITIES = [
   "tacc1",
   "tmem1",
   "tauto1",
+  "tauto2",
   "ttrig1",
   "btw1",
   "side1",
@@ -3732,7 +3733,8 @@ export type AutomationRun = {
    */
   result?: string;
   /**
-   * It ran after its slot: the app was closed or the teammate busy then.
+   * It ran after its slot: the computer was off or asleep, or the teammate busy
+   * then.
    */
   late?: boolean;
   slotMs?: number;

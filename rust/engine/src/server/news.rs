@@ -53,6 +53,20 @@ pub(super) fn between(before: Reading, now: Reading) -> Vec<News> {
     out
 }
 
+/// Whether [id]'s approvals wait for the operator however long nobody
+/// watches: a teammate's while an automation of it runs, and those of a
+/// thread a teammate started. Neither is allowed, nor refused, by the
+/// workspace's `unattended_tool_policy`: an automation has the access it was
+/// given and no more.
+fn waits_for_operator(ws: &Path, id: &str, teammate: bool) -> bool {
+    if teammate {
+        return crate::team_automations::HomeState::read(ws, id).is_running(None);
+    }
+    threads::read_threads(ws).is_ok_and(|all| {
+        all.iter().any(|r| r.get("id").and_then(Value::as_str) == Some(id) && r.get("fromTeammate").and_then(Value::as_object).is_some())
+    })
+}
+
 /// How long no window may watch before a tool approval is settled by the
 /// workspace's `unattended_tool_policy`, so a window reloading is not
 /// taken for the operator leaving.
@@ -147,15 +161,24 @@ impl Engine {
                     alone_since = Some(Instant::now());
                 }
                 if approvals > 0 && alone_since.is_some_and(|at| at.elapsed() >= UNATTENDED_AFTER) {
-                    let dir = workspace_path.clone();
-                    let allow = tokio::task::spawn_blocking(move || crate::workspace_settings::unattended_allows(&dir)).await.unwrap_or(false);
-                    let mut st = eng.state.locked();
-                    let lines = st.sessions.get_mut(&sid).map_or_else(Vec::new, |s| s.settle_unattended(allow));
-                    log(format!("settled {} tool approvals for {sid} with no window open (allow: {allow})", lines.len()));
-                    for line in &lines {
-                        eng.input(&mut st, &sid, line.as_bytes());
+                    let (dir, who, mate) = (workspace_path.clone(), id.clone(), teammate.is_some());
+                    let allow = tokio::task::spawn_blocking(move || {
+                        (!waits_for_operator(&dir, &who, mate)).then(|| crate::workspace_settings::unattended_allows(&dir))
+                    })
+                    .await
+                    .unwrap_or(None);
+                    if let Some(allow) = allow {
+                        let mut st = eng.state.locked();
+                        let lines = st.sessions.get_mut(&sid).map_or_else(Vec::new, |s| s.settle_unattended(allow));
+                        log(format!("settled {} tool approvals for {sid} with no window open (allow: {allow})", lines.len()));
+                        for line in &lines {
+                            eng.input(&mut st, &sid, line.as_bytes());
+                        }
+                        approvals = 0;
+                    } else {
+                        // Looked at again only every few seconds while it waits.
+                        alone_since = Some(Instant::now());
                     }
-                    approvals = 0;
                 }
                 // A teammate asks nothing through the pane's question file.
                 let asking = if teammate.is_none() {
@@ -257,6 +280,19 @@ mod tests {
         assert!(between(done, done).is_empty());
         let failed = Reading { ended: 2, failed: true, ..Default::default() };
         assert_eq!(between(done, failed), vec![News::Failed]);
+    }
+
+    #[test]
+    fn an_automations_approvals_wait_for_the_operator_whatever_the_policy() {
+        let ws = std::env::temp_dir().join(format!("cs-news-waits-{}", std::process::id())).join("workspaces").join("board");
+        std::fs::create_dir_all(&ws).unwrap();
+        crate::threads::seed_threads(&ws, r#"[{"id": "t-mine"}, {"id": "t-mates", "fromTeammate": {"id": "m-1", "name": "Ops"}}]"#);
+        assert!(!waits_for_operator(&ws, "m-1", true), "a turn the operator asked for follows the policy");
+        crate::team_automations::update(&ws, "m-1", |s| s.push_run(json!({"id": "r", "status": "running"}))).unwrap();
+        assert!(waits_for_operator(&ws, "m-1", true));
+        assert!(waits_for_operator(&ws, "t-mates", false));
+        assert!(!waits_for_operator(&ws, "t-mine", false));
+        let _ = std::fs::remove_dir_all(ws.parent().unwrap().parent().unwrap());
     }
 
     #[test]

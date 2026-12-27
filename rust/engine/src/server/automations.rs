@@ -1,11 +1,16 @@
-//! Runs teammates' automations (`team_automations`) while an app window is
-//! open: a tick every half minute reads each open workspace's team, starts
-//! what is due as a turn in the teammate's own chat, and settles the runs it
-//! started once their reply is in. A teammate at work, or waiting on the
-//! operator, is left to the next tick. The same tick tells subscribed mods
-//! what changed in the threads (`mod_events`), and a mod's trigger
-//! (`teammateTrigger`) runs as a run of its own. It also starts the round
-//! over threads whose pull requests are watched (`pr_watch`).
+//! Runs teammates' automations (`team_automations`), app window or not: a
+//! tick every half minute reads the team of each workspace open in the app
+//! (or that was when its last window closed), starts what is due as a turn in
+//! the teammate's own chat, and settles the runs it started once their reply
+//! is in. A teammate at work, or waiting on the operator, is left to the next
+//! tick. An engine with an automation to wait for does not idle out
+//! ([Engine::automations_waiting]), and only the one holding the data root's
+//! automations lock runs any.
+//!
+//! While a window is open the same tick tells subscribed mods what changed in
+//! the threads (`mod_events`) and starts the round over threads whose pull
+//! requests are watched (`pr_watch`). A mod's trigger (`teammateTrigger`) runs
+//! as a run of its own.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -26,6 +31,16 @@ const SETTLE_GRACE_MS: i64 = 20_000;
 
 /// The most of a run's reply its Home keeps.
 const RESULT_CHARS: usize = 600;
+
+/// The lock one engine per data root holds while it runs automations.
+const LOCK_FILE: &str = "automations.lock";
+
+/// The workspaces last open in the app's window, for when none is.
+const SPACES_FILE: &str = "automation-spaces.json";
+
+/// What a run cut short says on the Home.
+const NEVER_STARTED: &str = "CommandSlate stopped before this run began.";
+const INTERRUPTED: &str = "The run was interrupted before it replied: CommandSlate, its agent or the computer stopped.";
 
 /// An automation to start: where, for whom, and why.
 pub(super) struct DueRun {
@@ -110,16 +125,84 @@ impl Engine {
         });
     }
 
-    async fn automations_tick(self: &Arc<Self>) {
-        // Only while a window hosts the workspace: closed, nothing runs.
+    /// Keeps [open], the workspaces a window has open, for when it closes.
+    pub(super) fn keep_automation_spaces(&self, open: &[String]) {
+        let file = Path::new(&self.config.data_root).join(SPACES_FILE);
+        let body = json!(open).to_string();
+        if std::fs::read_to_string(&file).is_ok_and(|old| old == body) {
+            return;
+        }
+        if let Err((_, why)) = crate::workspaces::write_file(&file, &body) {
+            log(format!("the open workspaces were not kept: {why}"));
+        }
+    }
+
+    /// The workspaces automations run in: those open in the app, else those
+    /// open when its last window closed. One the operator put away stays quiet.
+    pub(super) fn automation_spaces(&self) -> Vec<String> {
         let open = self.outside_open();
+        if !open.is_empty() {
+            return open;
+        }
+        let kept = std::fs::read_to_string(Path::new(&self.config.data_root).join(SPACES_FILE)).unwrap_or_default();
+        serde_json::from_str(&kept).unwrap_or_default()
+    }
+
+    /// Whether this engine is the one that runs this data root's automations:
+    /// it holds the lock file, which the system lets go when a process ends
+    /// (or execs an upgrade, whose engine takes it again). One that is
+    /// stopping hands it on.
+    pub(super) fn runs_automations(&self) -> bool {
+        let leaving = {
+            let st = self.state.locked();
+            st.draining || st.shut_down
+        };
+        let mut held = self.automations_lock.locked();
+        if leaving {
+            *held = None;
+            return false;
+        }
+        if held.is_some() {
+            return true;
+        }
+        let path = Path::new(&self.config.data_root).join(LOCK_FILE);
+        let locked = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| e.to_string());
+        match locked.and_then(|file| file.try_lock().map(|()| file).map_err(|e| e.to_string())) {
+            Ok(file) => *held = Some(file),
+            Err(why) => log(format!("automations are left to another engine: {why}")),
+        }
+        held.is_some()
+    }
+
+    /// Whether an automation waits for its time or its event, so this engine
+    /// stays up with no window: never while agents are to stop with the app
+    /// (`sessionDaemon` off).
+    pub(super) fn automations_waiting(&self) -> bool {
+        let root = PathBuf::from(&self.config.data_root);
+        crate::settings::keeps_agents_running(&root)
+            && self.runs_automations()
+            && self.automation_spaces().iter().filter_map(|given| threads::known_workspace(&root, given).ok()).any(|ws| {
+                let records = crate::team_store::records(&ws).unwrap_or_default();
+                records.iter().filter_map(Value::as_object).any(|record| {
+                    let id = record.get("id").and_then(Value::as_str).unwrap_or_default();
+                    auto::of_record(record).iter().any(auto::Automation::waits) || HomeState::read(&ws, id).is_running(None)
+                })
+            })
+    }
+
+    async fn automations_tick(self: &Arc<Self>) {
+        let windowed = self.outside_open();
+        if !windowed.is_empty() {
+            self.watch_requests(windowed.clone());
+            let eng = self.clone();
+            tokio::task::spawn_blocking(move || eng.tell_mods(&windowed));
+        }
+        let eng = self.clone();
+        let open =
+            tokio::task::spawn_blocking(move || if eng.runs_automations() { eng.automation_spaces() } else { Vec::new() }).await.unwrap_or_default();
         if open.is_empty() {
             return;
         }
-        self.watch_requests(open.clone());
-        let eng = self.clone();
-        let told = open.clone();
-        tokio::task::spawn_blocking(move || eng.tell_mods(&told));
         let eng = self.clone();
         let asked = open.clone();
         let due = tokio::task::spawn_blocking(move || eng.automations_due(&open)).await.unwrap_or_default();
@@ -214,7 +297,7 @@ impl Engine {
                 }
                 // One a tick: the next waits until this one's turn is over.
                 if let Some(fire) = fires.into_iter().next() {
-                    if self.mate_free(&ws, id) {
+                    if self.mate_free(&ws, id) && !HomeState::read(&ws, id).is_running(None) {
                         out.push(DueRun { given: given.clone(), ws: ws.clone(), teammate: id.to_string(), fire });
                     }
                 }
@@ -224,33 +307,51 @@ impl Engine {
     }
 
     /// Settles teammate [id]'s running runs whose turn is over: done with
-    /// its reply, or failed with its error.
+    /// its reply, or failed with its error. One the engine or the computer
+    /// stopped under is failed, so it never holds its schedule up.
     fn settle_automation_runs(&self, ws: &Path, id: &str, state: &HomeState, now: i64) {
-        let settling: Vec<Value> = state
+        let age = |r: &Value| now - r.get("startedMs").and_then(Value::as_i64).unwrap_or(0);
+        let (claimed, taken): (Vec<Value>, Vec<Value>) = state
             .runs()
             .into_iter()
             .filter(|r| r.get("status").and_then(Value::as_str) == Some("running"))
-            .filter(|r| now - r.get("startedMs").and_then(Value::as_i64).unwrap_or(0) > SETTLE_GRACE_MS)
-            .collect();
-        let running: Vec<String> = settling.iter().filter_map(|r| r.get("id").and_then(Value::as_str).map(String::from)).collect();
-        if running.is_empty() {
+            .partition(|r| r.get("claimed").and_then(Value::as_bool) == Some(true));
+        // Claimed and never sent: what the chat holds is another turn's.
+        let lost: Vec<Value> = claimed.into_iter().filter(|r| age(r).abs() > auto::CLAIM_MS).collect();
+        self.settle_runs(ws, id, &lost, "failed", NEVER_STARTED, now);
+        let mut settling: Vec<Value> = taken.into_iter().filter(|r| age(r).abs() > SETTLE_GRACE_MS).collect();
+        if settling.is_empty() {
             return;
         }
         let Ok(mate) = self.mate_now(ws, id) else { return };
-        if mate.working || !mate.answered() {
+        if mate.working {
             return;
+        }
+        if !mate.answered() {
+            settling.retain(|r| age(r).abs() > auto::INTERRUPTED_MS);
+            return self.settle_runs(ws, id, &settling, "failed", INTERRUPTED, now);
         }
         let (status, result) = match &mate.errored {
             Some(why) => ("failed", why.clone()),
             None => ("done", mate.turn_reply()),
         };
+        self.settle_runs(ws, id, &settling, status, &result, now);
+    }
+
+    /// Keeps [settling], teammate [id]'s runs, as over with [result].
+    fn settle_runs(&self, ws: &Path, id: &str, settling: &[Value], status: &str, result: &str, now: i64) {
+        let running: Vec<String> = settling.iter().filter_map(|r| r.get("id").and_then(Value::as_str).map(String::from)).collect();
+        if running.is_empty() {
+            return;
+        }
         // A teammate's ask gets the whole reply back; the Home keeps the start of it.
-        super::teammate_asks::queue_answers(ws, id, &settling, &result, status == "failed");
+        super::teammate_asks::queue_answers(ws, id, settling, result, status == "failed");
         let result: String = result.trim().chars().take(RESULT_CHARS).collect();
         let settled = auto::update(ws, id, |s| {
             for run_id in &running {
                 s.settle_run(run_id, |r| {
                     r.insert("status".into(), json!(status));
+                    r.remove("claimed");
                     r.insert("endedMs".into(), json!(now));
                     r.insert("result".into(), json!(result));
                 });
@@ -407,18 +508,14 @@ impl Engine {
         .map_err(|e| (ERROR_BAD_REQUEST, e.to_string()))?
     }
 
-    /// Sends [run]'s turn and keeps it on the teammate's Home. A refused
-    /// turn is kept as a failed run, and its slot counts as run.
+    /// Sends [run]'s turn and keeps it on the teammate's Home. The run and
+    /// its slot are claimed there first, so an engine stopped half way never
+    /// starts it twice, and one automation never has two runs at once. A
+    /// refused turn is kept as a failed run, and its slot counts as run.
     pub(super) async fn start_automation(self: &Arc<Self>, client: &AsyncClient, run: DueRun) -> Result<String, String> {
         let DueRun { given, ws, teammate, fire } = run;
         let a = &fire.automation;
         let text = auto::turn_text(&a.name, &fire.trigger, &a.prompt, &fire.detail, fire.late);
-        let reply = client.request_any("teammateTurn", json!({"workspaceDir": given, "teammateId": teammate, "text": text})).await;
-        let refused = match &reply {
-            Some(r) if r.get("type").and_then(Value::as_str) != Some("error") => None,
-            Some(r) => Some(r.get("message").and_then(Value::as_str).unwrap_or("refused").to_string()),
-            None => Some("The engine did not answer.".to_string()),
-        };
         let run_id = auto::fresh_id("run");
         let mut entry = json!({
             "id": run_id,
@@ -426,7 +523,8 @@ impl Engine {
             "name": a.name,
             "trigger": fire.trigger,
             "startedMs": now_ms(),
-            "status": if refused.is_some() { "failed" } else { "running" },
+            "status": "running",
+            "claimed": true,
             "late": fire.late,
         });
         if let Some(slot) = fire.slot_ms {
@@ -435,14 +533,40 @@ impl Engine {
         if fire.skipped > 0 {
             entry["skipped"] = json!(fire.skipped);
         }
-        if let Some(why) = &refused {
-            entry["result"] = json!(why);
-        }
-        let (aid, progress, who) = (a.id.clone(), fire.progress.clone(), teammate.clone());
-        tokio::task::spawn_blocking(move || {
-            auto::update(&ws, &who, |s| {
+        let (aid, progress, who, dir) = (a.id.clone(), fire.progress.clone(), teammate.clone(), ws.clone());
+        let claimed = tokio::task::spawn_blocking(move || {
+            auto::update(&dir, &who, |s| {
+                if s.is_running(Some(&aid)) {
+                    return false;
+                }
                 s.push_run(entry);
                 s.set_progress(&aid, progress);
+                true
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        if !claimed {
+            return Err(format!("{} is still on its last run.", a.name));
+        }
+        let reply = client.request_any("teammateTurn", json!({"workspaceDir": given, "teammateId": teammate, "text": text})).await;
+        let refused = match &reply {
+            Some(r) if r.get("type").and_then(Value::as_str) != Some("error") => None,
+            Some(r) => Some(r.get("message").and_then(Value::as_str).unwrap_or("refused").to_string()),
+            None => Some("The engine did not answer.".to_string()),
+        };
+        let (rid, who, why) = (run_id.clone(), teammate.clone(), refused.clone());
+        tokio::task::spawn_blocking(move || {
+            auto::update(&ws, &who, |s| {
+                s.settle_run(&rid, |r| {
+                    r.remove("claimed");
+                    r.insert("startedMs".into(), json!(now_ms()));
+                    if let Some(why) = why {
+                        r.insert("status".into(), json!("failed"));
+                        r.insert("endedMs".into(), json!(now_ms()));
+                        r.insert("result".into(), json!(why));
+                    }
+                })
             })
         })
         .await

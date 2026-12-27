@@ -472,12 +472,19 @@ pub const CAP_TEAMMATE_MEMORY: &str = "tmem1";
 
 /// A teammate's automations and Home: saveTeammate takes automations (a
 /// schedule or a local event each, checked), the engine starts them as turns in
-/// the teammate's own chat only while a window hosts the workspace (a missed
-/// slot runs once, marked late), teammateHome reads what its Home shows,
+/// the teammate's own chat (a missed slot runs once, marked late; with no
+/// window open too with tauto2), teammateHome reads what its Home shows,
 /// setTeammateAutomation pauses or resumes one and runTeammateAutomation starts
 /// one now (teammateBusy while it is at work). A run moves the Team watch
 /// (teamChanged).
 pub const CAP_TEAMMATE_AUTOMATIONS: &str = "tauto1";
+
+/// Automations run with no window open: in the workspaces last open in one, for
+/// as long as the engine runs, which an automation waiting for its time keeps
+/// it doing (unless sessionDaemon is off). A run's tool approvals then wait for
+/// the operator, whatever unattended_tool_policy says, and one engine alone
+/// runs a data folder's automations.
+pub const CAP_AUTOMATIONS_UNATTENDED: &str = "tauto2";
 
 /// Mods start teammate turns: teammateTrigger asks for one from a mod that
 /// lists bot.trigger in contributes.hooks, run only when the mod is in the
@@ -961,7 +968,7 @@ pub const CAP_THREAD_SHELF: &str = "shelf1";
 pub const CAP_FILE_EDIT: &str = "fedit1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 154] = [
+pub const CAPABILITIES: [&str; 155] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1042,6 +1049,7 @@ pub const CAPABILITIES: [&str; 154] = [
     CAP_TEAMMATE_ACCESS,
     CAP_TEAMMATE_MEMORY,
     CAP_TEAMMATE_AUTOMATIONS,
+    CAP_AUTOMATIONS_UNATTENDED,
     CAP_TEAMMATE_TRIGGERS,
     CAP_SIDE_QUESTION,
     CAP_SIDE_CHATS,

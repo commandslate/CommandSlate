@@ -49,6 +49,26 @@ impl Bench {
             conn.hosts_outside = true;
             conn.outside_open = vec![self.given.clone()];
         }
+        drop(st);
+        self.engine.keep_automation_spaces(&[self.given.clone()]);
+    }
+
+    fn close_window(&self) {
+        for conn in self.engine.state.locked().conns.values_mut() {
+            conn.hosts_outside = false;
+            conn.outside_open = Vec::new();
+        }
+    }
+
+    fn due(&self) -> Vec<super::automations::DueRun> {
+        self.engine.automations_due(&self.engine.automation_spaces())
+    }
+
+    /// The daily automation last ran two days ago.
+    fn missed_two_days(&self) {
+        let two_days = chrono::Utc::now().timestamp_millis() - 2 * 24 * 3_600_000;
+        let key = crate::protocol::dart_json(&daily()[0]["when"]);
+        auto::update(&self.ws, MATE, |s| s.set_progress("tidy", json!({"key": key, "fromMs": two_days}).as_object().cloned().unwrap())).unwrap();
     }
 
     async fn ask(&self, kind: &str, more: Value) -> Map<String, Value> {
@@ -132,21 +152,25 @@ async fn the_team_order_request_is_answered() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_tick_runs_only_with_a_window_open_and_settles_the_reply() {
+async fn the_tick_runs_with_the_window_closed_and_settles_the_reply() {
     let b = bench("tick", daily()).await;
-    // Seen two days ago: a slot was missed while the app was closed.
-    let two_days = chrono::Utc::now().timestamp_millis() - 2 * 24 * 3_600_000;
-    let key = crate::protocol::dart_json(&daily()[0]["when"]);
-    auto::update(&b.ws, MATE, |s| s.set_progress("tidy", json!({"key": key, "fromMs": two_days}).as_object().cloned().unwrap())).unwrap();
-
-    assert!(b.engine.outside_open().is_empty());
-    assert!(b.engine.automations_due(&b.engine.outside_open()).is_empty(), "closed, nothing runs");
+    b.missed_two_days();
+    assert!(b.due().is_empty(), "a workspace never opened here stays quiet");
+    assert!(!b.engine.automations_waiting());
 
     b.open_window();
-    let due = b.engine.automations_due(&b.engine.outside_open());
+    b.close_window();
+    assert!(b.engine.outside_open().is_empty());
+    let due = b.due();
     assert_eq!(due.len(), 1);
     assert!(due[0].fire.late, "caught up");
     assert!(due[0].fire.skipped >= 1, "the slots missed collapse into one run");
+
+    // The engine stays up for it, unless agents are to stop with the app.
+    assert!(b.engine.automations_waiting());
+    std::fs::write(b.root.join("settings.json"), json!({"sessionDaemon": false}).to_string()).unwrap();
+    assert!(!b.engine.automations_waiting());
+    std::fs::write(b.root.join("settings.json"), "{}").unwrap();
 
     // A run in flight, then the stand-in's reply: settled with its words.
     let started = chrono::Utc::now().timestamp_millis() - 60_000;
@@ -157,14 +181,58 @@ async fn the_tick_runs_only_with_a_window_open_and_settles_the_reply() {
     })
     .unwrap();
     b.answer(&auto::turn_text("Tidy", "daily at 09:00", "Tidy the backlog.", "", true), "Closed three stale issues.");
-    b.engine.automations_due(&b.engine.outside_open());
+    b.due();
     let runs = HomeState::read(&b.ws, MATE).runs();
     assert_eq!(runs[0]["status"], "done", "{runs:?}");
     assert_eq!(runs[0]["result"], "Closed three stale issues.");
 
     // Paused, the tick leaves it.
     crate::team_automations::set_paused(&b.ws, MATE, "tidy", true).unwrap();
-    assert!(b.engine.automations_due(&b.engine.outside_open()).is_empty());
+    assert!(b.due().is_empty());
+    assert!(!b.engine.automations_waiting());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_run_is_claimed_once_and_one_cut_short_frees_its_schedule() {
+    let b = bench("claim", daily()).await;
+    b.open_window();
+    b.missed_two_days();
+    // The engine stopped between claiming the slot and sending its turn; the chat holds an older reply.
+    b.answer("Hello", "An older reply.");
+    let ago = |ms: i64| chrono::Utc::now().timestamp_millis() - ms;
+    let run = |id: &str, started: i64, claimed: bool| {
+        let mut run = json!({"id": id, "automationId": "tidy", "name": "Tidy", "trigger": "t", "startedMs": started, "status": "running"});
+        if claimed {
+            run["claimed"] = json!(true);
+        }
+        run
+    };
+    auto::update(&b.ws, MATE, |s| s.push_run(run("run-1", ago(60_000), true))).unwrap();
+    assert!(b.due().is_empty(), "claimed: nothing starts beside it");
+    assert_eq!(HomeState::read(&b.ws, MATE).runs()[0]["status"], "running", "an older reply is not its result");
+    let manual = b.ask("runTeammateAutomation", json!({"automationId": "tidy"})).await;
+    assert_eq!(manual["type"], "error", "one run at a time: {manual:?}");
+
+    auto::update(&b.ws, MATE, |s| {
+        s.settle_run("run-1", |r| {
+            r.insert("startedMs".into(), json!(ago(auto::CLAIM_MS + 1000)));
+        })
+    })
+    .unwrap();
+    assert_eq!(b.due().len(), 1, "the schedule goes on");
+    assert_eq!(HomeState::read(&b.ws, MATE).runs()[0]["status"], "failed");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_one_engine_runs_a_data_roots_automations() {
+    let b = bench("lock", daily()).await;
+    let other =
+        Engine::new(Config { data_root: b.root.to_string_lossy().into_owned(), version: "test".into(), idle_shutdown: Duration::from_secs(600) });
+    assert!(b.engine.runs_automations());
+    assert!(!other.runs_automations(), "the first holds the lock");
+    b.engine.state.locked().draining = true;
+    assert!(!b.engine.runs_automations(), "an engine on its way out hands it on");
+    assert!(other.runs_automations());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

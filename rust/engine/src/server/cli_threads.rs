@@ -667,7 +667,8 @@ impl Engine {
         let Some((client, _events)) = AsyncClient::connect(&self.config.data_root).await else {
             return Answer::error("unavailable", crate::slatectl_catalog::APP_NOT_OPEN);
         };
-        let open = self.outside_open();
+        // Its automations run with no window open, and need their verbs then too.
+        let open = self.automation_spaces();
         let mut hosts = Verbs::hosts(&client, &open).await;
         if hosts.is_empty() {
             return Answer::error("unavailable", NO_WORKSPACE);

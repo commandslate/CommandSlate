@@ -78,6 +78,7 @@ impl Engine {
             .and_then(Value::as_array)
             .map(|all| all.iter().filter_map(Value::as_str).map(String::from).collect())
             .unwrap_or_default();
+        self.keep_automation_spaces(&open);
         {
             let mut st = self.state.locked();
             if let Some(conn) = st.conns.get_mut(&cid) {

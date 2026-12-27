@@ -9,16 +9,18 @@
 //! schedule's last slot, each run and its result, and the triggers refused
 //! by who-can-ask. Only the engine writes it.
 //!
-//! A schedule runs only while the app is open. A slot missed while it was
-//! closed runs once when it opens, however many were missed; the first look
-//! at a new or changed schedule starts from then, never from the past.
+//! A schedule runs while the engine does, app window or not. A slot missed
+//! while the computer was off or asleep runs once when it is back, however
+//! many were missed; the first look at a new or changed schedule starts from
+//! then, never from the past. Clock changes are [Cron::next_after]'s and
+//! [CLOCK_SLACK_MS]'s.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Local, NaiveDateTime, TimeZone, Timelike};
 use serde_json::{json, Map, Value};
 
 use crate::team::{scope_of, HOME_STATE};
@@ -33,6 +35,17 @@ const KEPT_ASKS: usize = 10;
 
 /// A run started this long after its slot is a catch-up.
 pub const LATE_MS: i64 = 3 * 60_000;
+
+/// How far a schedule's last slot may lie in the future before it counts as a
+/// clock that was wrong: within it the schedule waits, so a small correction
+/// never runs a slot twice; past it, it starts again from now.
+pub const CLOCK_SLACK_MS: i64 = 3_600_000;
+
+/// How long a run may be claimed without its turn being taken, and how long a
+/// taken one may show neither work nor reply, before it counts as interrupted
+/// (the engine or the computer stopped under it).
+pub const CLAIM_MS: i64 = 2 * 60_000;
+pub const INTERRUPTED_MS: i64 = 5 * 60_000;
 
 /// A five-field cron spec as sets of the values each field allows.
 #[derive(Clone, Debug, PartialEq)]
@@ -100,7 +113,7 @@ impl Cron {
         Ok(Cron { minutes, hours, days, months, weekdays, any_day, any_weekday })
     }
 
-    fn matches<T: TimeZone>(&self, t: &DateTime<T>) -> bool {
+    fn matches(&self, t: &NaiveDateTime) -> bool {
         let day = self.days.contains(&t.day());
         let weekday = self.weekdays.contains(&t.weekday().num_days_from_sunday());
         // As cron has it: with both restricted, either one will do.
@@ -114,17 +127,45 @@ impl Cron {
     }
 
     /// The first minute after [after] it runs at, within a year and a day.
+    ///
+    /// Where the clocks change, a schedule that names its hours keeps them: a
+    /// time the clocks skip runs at the first minute after the gap, and one
+    /// they repeat runs the first time only. One for every hour goes by the
+    /// hours that pass.
     pub fn next_after<T: TimeZone>(&self, after: &DateTime<T>) -> Option<DateTime<T>> {
-        let mut t = after.clone() + chrono::Duration::seconds(60 - after.second() as i64);
-        t = t.with_nanosecond(0)?;
+        self.next_until(after, None)
+    }
+
+    /// [next_after], looking no further than [until].
+    fn next_until<T: TimeZone>(&self, after: &DateTime<T>, until: Option<&DateTime<T>>) -> Option<DateTime<T>> {
+        let minute = chrono::Duration::minutes(1);
+        let named_hours = self.hours.len() < 24;
+        // By instants alone: a repeated local time names no single one to set fields on.
+        let into = chrono::Duration::seconds(after.second() as i64) + chrono::Duration::nanoseconds(after.nanosecond() as i64);
+        let mut t = after.clone() + minute - into;
+        let mut before = (t.clone() - minute).naive_local();
         for _ in 0..(367 * 24 * 60) {
-            if self.matches(&t) {
+            if until.is_some_and(|until| t > *until) {
+                return None;
+            }
+            let local = t.naive_local();
+            let skipped = (local - before).num_minutes() - 1;
+            if named_hours && (1..=24 * 60).contains(&skipped) && (1..=skipped).any(|n| self.matches(&(before + minute * n as i32))) {
                 return Some(t);
             }
-            t += chrono::Duration::minutes(1);
+            if self.matches(&local) && !(named_hours && is_repeat(&t, &local)) {
+                return Some(t);
+            }
+            before = local;
+            t += minute;
         }
         None
     }
+}
+
+/// Whether [t], whose local time is [local], is the second time the clocks show it.
+fn is_repeat<T: TimeZone>(t: &DateTime<T>, local: &NaiveDateTime) -> bool {
+    matches!(t.timezone().from_local_datetime(local), chrono::MappedLocalTime::Ambiguous(first, _) if first != *t)
 }
 
 /// What an automation waits for.
@@ -144,6 +185,14 @@ pub struct Automation {
     pub paused: bool,
     /// The record's `when`, to tell a changed schedule.
     pub key: String,
+}
+
+impl Automation {
+    /// Whether it waits for a time or an event the engine sees by itself. A
+    /// mod's trigger comes from the app, so nothing is waited for without it.
+    pub fn waits(&self) -> bool {
+        !self.paused && !matches!(&self.when, When::Event { on, .. } if on == "bot.trigger")
+    }
 }
 
 fn hh_mm(at: &str) -> Result<(u32, u32), String> {
@@ -276,16 +325,11 @@ pub struct Due {
 /// collapses into one run, the newest.
 pub fn due<T: TimeZone>(cron: &Cron, from_ms: i64, now: &DateTime<T>) -> Option<Due> {
     let tz = now.timezone();
-    let from = tz.timestamp_millis_opt(from_ms).single()?;
-    let first = cron.next_after(&from)?;
-    if first > *now {
-        return None;
-    }
+    // A year of misses says no more than the last one does.
+    let from = tz.timestamp_millis_opt(from_ms.max(now.timestamp_millis() - 366 * 24 * 3_600_000)).single()?;
+    let first = cron.next_until(&from, Some(now))?;
     let (mut slot, mut skipped) = (first.clone(), 0);
-    while let Some(next) = cron.next_after(&slot) {
-        if next > *now || skipped > 100_000 {
-            break;
-        }
+    while let Some(next) = cron.next_until(&slot, Some(now)) {
         slot = next;
         skipped += 1;
     }
@@ -405,7 +449,7 @@ pub fn plan(automations: &[Automation], state: &HomeState, look: &Look, base: &P
         }
         match &a.when {
             When::Schedule { cron, said } => {
-                let from = old.get("fromMs").and_then(Value::as_i64).filter(|_| !fresh);
+                let from = old.get("fromMs").and_then(Value::as_i64).filter(|from| !fresh && *from <= look.now_ms + CLOCK_SLACK_MS);
                 let Some(from) = from else {
                     progress.insert("fromMs".into(), json!(look.now_ms));
                     quiet.push((a.id.clone(), progress));
@@ -547,7 +591,8 @@ pub fn home_json(record: &Map<String, Value>, state: &HomeState, thread_records:
             let mut out = raw.iter().find(|r| r.get("id").and_then(Value::as_str) == Some(a.id.as_str())).cloned().unwrap_or_default();
             if let (When::Schedule { cron, .. }, false) = (&a.when, a.paused) {
                 // Due from its last slot, else from now.
-                let from = state.progress(&a.id).get("fromMs").and_then(Value::as_i64).unwrap_or(now_ms);
+                let kept = state.progress(&a.id).get("fromMs").and_then(Value::as_i64);
+                let from = kept.filter(|from| *from <= now_ms + CLOCK_SLACK_MS).unwrap_or(now_ms);
                 let at = Local.timestamp_millis_opt(from).single().unwrap_or(now);
                 if let Some(next) = cron.next_after(&at) {
                     out["nextMs"] = json!(next.timestamp_millis().max(now_ms));
@@ -633,7 +678,7 @@ pub fn threads_note(record: &Map<String, Value>, thread_records: &[Value]) -> Op
 
 /// The message an automation's turn carries.
 pub fn turn_text(name: &str, trigger: &str, prompt: &str, detail: &str, late: bool) -> String {
-    let late = if late { " (caught up: it was due while CommandSlate was closed or the teammate was busy)" } else { "" };
+    let late = if late { " (caught up: it was due while the computer was off or asleep, or the teammate was busy)" } else { "" };
     let detail = if detail.is_empty() { String::new() } else { format!("\n\n{detail}") };
     crate::teammate_chat::render_text(
         include_str!("../../../prompts/teammates/automation_turn.md"),
@@ -726,6 +771,14 @@ impl HomeState {
             change(run);
         }
         self.0.insert("runs".into(), Value::Array(list));
+    }
+
+    /// Whether a run is under way, or claimed: of automation [id], or of any with none named.
+    pub fn is_running(&self, id: Option<&str>) -> bool {
+        self.runs().iter().any(|r| {
+            r.get("status").and_then(Value::as_str) == Some("running")
+                && id.is_none_or(|id| r.get("automationId").and_then(Value::as_str) == Some(id))
+        })
     }
 
     pub fn push_refused(&mut self, refused: Value) {
@@ -898,6 +951,86 @@ mod tests {
         assert_eq!((after.slot_ms, after.late, after.skipped), (at(2026, 12, 11, 9, 0).timestamp_millis(), true, 3));
         // That slot run, nothing more until the next one.
         assert_eq!(due(&daily, after.slot_ms, &at(2026, 12, 11, 18, 0)), None);
+    }
+
+    /// Central Europe in 2027: 02:00 becomes 03:00 on 28 March, 03:00 becomes 02:00 on 31 October.
+    #[derive(Clone, Copy, Debug)]
+    struct Berlin;
+
+    impl TimeZone for Berlin {
+        type Offset = chrono::FixedOffset;
+        fn from_offset(_: &chrono::FixedOffset) -> Self {
+            Berlin
+        }
+        fn offset_from_local_date(&self, _: &chrono::NaiveDate) -> chrono::MappedLocalTime<chrono::FixedOffset> {
+            unreachable!()
+        }
+        fn offset_from_local_datetime(&self, local: &NaiveDateTime) -> chrono::MappedLocalTime<chrono::FixedOffset> {
+            let hours = [2, 1].map(|h| chrono::FixedOffset::east_opt(h * 3600).unwrap());
+            let fits: Vec<_> = hours.into_iter().filter(|o| self.offset_from_utc_datetime(&(*local - *o)) == *o).collect();
+            match fits[..] {
+                [] => chrono::MappedLocalTime::None,
+                [one] => chrono::MappedLocalTime::Single(one),
+                _ => chrono::MappedLocalTime::Ambiguous(fits[0], fits[1]),
+            }
+        }
+        fn offset_from_utc_date(&self, _: &chrono::NaiveDate) -> chrono::FixedOffset {
+            unreachable!()
+        }
+        fn offset_from_utc_datetime(&self, utc: &NaiveDateTime) -> chrono::FixedOffset {
+            let (from, to) = (at(2027, 3, 28, 1, 0).naive_utc(), at(2027, 10, 31, 1, 0).naive_utc());
+            chrono::FixedOffset::east_opt(if *utc >= from && *utc < to { 7200 } else { 3600 }).unwrap()
+        }
+    }
+
+    /// Every slot of [when] from [from], in UTC, looking every half minute as the tick does.
+    fn runs_between(when: Value, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<DateTime<Utc>> {
+        let cron = cron_of(when);
+        let (mut last, mut now, mut ran) = (from.timestamp_millis(), from, Vec::new());
+        while now < to {
+            if let Some(d) = due(&cron, last, &now.with_timezone(&Berlin)) {
+                assert_eq!((d.late, d.skipped), (false, 0));
+                last = d.slot_ms;
+                ran.push(Utc.timestamp_millis_opt(d.slot_ms).unwrap());
+            }
+            now += chrono::Duration::seconds(30);
+        }
+        ran
+    }
+
+    #[test]
+    fn a_time_the_clocks_skip_runs_once_after_the_gap() {
+        let night = runs_between(json!({"every": "daily", "at": "02:30"}), at(2027, 3, 27, 12, 0), at(2027, 3, 29, 12, 0));
+        assert_eq!(night, [at(2027, 3, 28, 1, 0), at(2027, 3, 29, 0, 30)], "03:00 that night, 02:30 the next");
+        let hourly = runs_between(json!({"every": "hourly", "at": ":15"}), at(2027, 3, 28, 0, 0), at(2027, 3, 28, 3, 0));
+        assert_eq!(hourly, [at(2027, 3, 28, 0, 15), at(2027, 3, 28, 1, 15), at(2027, 3, 28, 2, 15)]);
+    }
+
+    #[test]
+    fn a_time_the_clocks_repeat_runs_once() {
+        let night = runs_between(json!({"every": "daily", "at": "02:30"}), at(2027, 10, 30, 12, 0), at(2027, 11, 1, 12, 0));
+        assert_eq!(night, [at(2027, 10, 31, 0, 30), at(2027, 11, 1, 1, 30)]);
+        let hourly = runs_between(json!({"every": "hourly", "at": ":15"}), at(2027, 10, 31, 0, 0), at(2027, 10, 31, 3, 0));
+        assert_eq!(hourly.len(), 3, "every hour that passes: {hourly:?}");
+    }
+
+    #[test]
+    fn a_clock_set_back_neither_reruns_a_slot_nor_stalls_the_schedule() {
+        let list = automations(json!([{"id": "d", "name": "Daily", "prompt": "p", "when": {"every": "hourly", "at": ":00"}}]));
+        let mut state = HomeState::default();
+        let nine = Local.with_ymd_and_hms(2026, 12, 7, 9, 0, 0).unwrap().timestamp_millis();
+        let (minute, hour) = (60_000, 3_600_000);
+        let look = |now_ms| Look { now_ms, ..Default::default() };
+        step(&list, &mut state, &look(nine - 5 * minute));
+        assert_eq!(step(&list, &mut state, &look(nine)).len(), 1);
+        // Corrected by ten minutes: nine o'clock comes again and does not run again.
+        assert!(step(&list, &mut state, &look(nine - 10 * minute)).is_empty());
+        assert!(step(&list, &mut state, &look(nine)).is_empty());
+        assert_eq!(step(&list, &mut state, &look(nine + hour)).len(), 1);
+        // It was days ahead: the schedule starts again from now.
+        let back = nine - 72 * hour + 30 * minute;
+        assert!(step(&list, &mut state, &look(back)).is_empty());
+        assert_eq!(step(&list, &mut state, &look(back + 30 * minute)).len(), 1);
     }
 
     #[test]

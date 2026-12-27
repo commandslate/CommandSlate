@@ -307,6 +307,11 @@ pub fn background_fetch(data_root: &Path) -> bool {
     stored(data_root).ok().and_then(|all| all.get(BACKGROUND_FETCH)?.as_bool()).unwrap_or(true)
 }
 
+/// `sessionDaemon` ("Agents keep working after you close the app"), on unless switched off.
+pub fn keeps_agents_running(data_root: &Path) -> bool {
+    stored(data_root).ok().and_then(|all| all.get("sessionDaemon")?.as_bool()).unwrap_or(true)
+}
+
 /// `autoSyncRemotes` ("Keep repos up to date"), on unless switched off: off,
 /// a background fetch fetches and never moves a branch or a working tree.
 pub fn auto_sync_remotes(data_root: &Path) -> bool {

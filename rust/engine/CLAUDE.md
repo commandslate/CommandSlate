@@ -170,9 +170,17 @@ over a protocol, never through FFI.
   watch (`team::home_files`).
 - `tauto1` (`src/team_automations.rs`, `server/automations.rs`): a
   teammate's `automations` in `team.json` (a schedule as cron, or a local
-  event) start turns in its own chat. A tick every 30 s runs them only for
-  the workspaces a window hosts (`outside_open`); a missed slot runs once,
-  marked late, and a new, changed or resumed one starts from now. The
+  event) start turns in its own chat. A tick every 30 s runs them, window or
+  not (`tauto2`): in the workspaces a window hosts, else those the last one
+  had open (`automation_spaces`, kept in `<data>/automation-spaces.json`). An
+  engine with one to wait for does not idle out (`automations_waiting`), and
+  only the holder of `<data>/automations.lock` runs any. A run and its slot
+  are claimed on the Home before the turn is sent, so none starts twice; one
+  cut short settles as failed. Its tool approvals wait for the operator
+  whatever `unattended_tool_policy` says (`news.rs` `waits_for_operator`). A
+  missed slot runs once, marked late, and a new, changed or resumed one
+  starts from now; clock changes are `Cron::next_after`'s. `docs/automations.md`
+  is the operator's page. The
   events: `thread.finished` and `thread.blocked` from the threads it
   started, `check.failed` from their branches' CI (`ci::take_due` paces the
   reads; read only for a teammate with such an automation), `file.changed`

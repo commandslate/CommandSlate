@@ -502,7 +502,12 @@
     {
       "value": "tauto1",
       "x-rust": "CAP_TEAMMATE_AUTOMATIONS",
-      "description": "A teammate's automations and Home: saveTeammate takes automations (a schedule or a local event each, checked), the engine starts them as turns in the teammate's own chat only while a window hosts the workspace (a missed slot runs once, marked late), teammateHome reads what its Home shows, setTeammateAutomation pauses or resumes one and runTeammateAutomation starts one now (teammateBusy while it is at work). A run moves the Team watch (teamChanged)."
+      "description": "A teammate's automations and Home: saveTeammate takes automations (a schedule or a local event each, checked), the engine starts them as turns in the teammate's own chat (a missed slot runs once, marked late; with no window open too with tauto2), teammateHome reads what its Home shows, setTeammateAutomation pauses or resumes one and runTeammateAutomation starts one now (teammateBusy while it is at work). A run moves the Team watch (teamChanged)."
+    },
+    {
+      "value": "tauto2",
+      "x-rust": "CAP_AUTOMATIONS_UNATTENDED",
+      "description": "Automations run with no window open: in the workspaces last open in one, for as long as the engine runs, which an automation waiting for its time keeps it doing (unless sessionDaemon is off). A run's tool approvals then wait for the operator, whatever unattended_tool_policy says, and one engine alone runs a data folder's automations."
     },
     {
       "value": "ttrig1",
@@ -3088,7 +3093,7 @@
         "endedMs": { "type": "integer" },
         "status": { "enum": ["running", "done", "failed"] },
         "result": { "type": "string", "description": "The start of its reply, or why it failed." },
-        "late": { "type": "boolean", "description": "It ran after its slot: the app was closed or the teammate busy then." },
+        "late": { "type": "boolean", "description": "It ran after its slot: the computer was off or asleep, or the teammate busy then." },
         "slotMs": { "type": "integer" },
         "skipped": { "type": "integer", "description": "Slots missed besides this one, which did not run." }
       },

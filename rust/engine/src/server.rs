@@ -294,6 +294,8 @@ pub struct Engine {
     /// and the sign-ins waiting on the operator.
     outside: Mutex<outside_endpoint::OutsideHost>,
     outside_gate: outside_endpoint::StartGate,
+    /// Held while this engine runs the data root's automations (`automations`).
+    automations_lock: Mutex<Option<std::fs::File>>,
     /// Lands under way or settled this session, by id (`thread land`).
     lands: Mutex<HashMap<String, lands::Land>>,
     /// ship1: by thread id, whether the turn its chat is answering came from
@@ -1020,6 +1022,7 @@ impl Engine {
             browser_waits: Mutex::new(browser_serve::BrowserWaits::default()),
             outside: Mutex::new(outside_endpoint::OutsideHost::default()),
             outside_gate: outside_endpoint::StartGate::new(()),
+            automations_lock: Mutex::default(),
             lands: Mutex::new(HashMap::new()),
             operator_turns: Mutex::new(HashMap::new()),
             state: Mutex::new(State::default()),
@@ -9245,7 +9248,8 @@ impl Engine {
 
     /// Exits after the idle period with nothing held. Disconnects alone never
     /// stop it, and neither does quiet while this computer is shared: its
-    /// paired clients reach it only while it runs (env1).
+    /// paired clients reach it only while it runs (env1). Nor while an
+    /// automation waits for its time, looked at again each idle period.
     fn arm_idle(self: &Arc<Self>, st: &mut State) {
         st.idle_gen += 1;
         if st.draining || st.shut_down || !st.sessions.is_empty() || !st.conns.is_empty() {
@@ -9258,7 +9262,16 @@ impl Engine {
         let eng = self.clone();
         let idle = self.config.idle_shutdown;
         tokio::spawn(async move {
-            tokio::time::sleep(idle).await;
+            loop {
+                tokio::time::sleep(idle).await;
+                if eng.state.locked().idle_gen != gen {
+                    return;
+                }
+                let looking = eng.clone();
+                if !tokio::task::spawn_blocking(move || looking.automations_waiting()).await.unwrap_or(false) {
+                    break;
+                }
+            }
             let mut st = eng.state.locked();
             if st.idle_gen != gen || !st.sessions.is_empty() || !st.conns.is_empty() || eng.lan.locked().config.enabled {
                 return;
