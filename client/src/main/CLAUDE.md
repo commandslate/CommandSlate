@@ -119,7 +119,7 @@ file instead of opening a browser, for scripted checks.
 
 ## phone/
 
-Settings > Environments > Your phone: the operator's threads on their own
+Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
 gets the bridge, only the nineteen asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.

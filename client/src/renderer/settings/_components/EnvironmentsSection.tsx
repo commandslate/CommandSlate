@@ -18,7 +18,6 @@ import { Refusal } from "../../ui/Text.tsx";
 import { useWorkspaceSettings } from "../_lib/useWorkspaceSettings.ts";
 import styles from "./EnvironmentsSection.module.scss";
 import { Digits } from "./Digits.tsx";
-import { PhoneGroup } from "./PhoneGroup.tsx";
 import { SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 
 const t = l10n.environments;
@@ -815,8 +814,6 @@ export function EnvironmentsSection() {
 
         {hostError && <Refusal>{hostError}</Refusal>}
       </SettingGroup>
-
-      <PhoneGroup />
     </>
   );
 }

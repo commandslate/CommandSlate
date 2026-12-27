@@ -1,4 +1,4 @@
-import { Check, RefreshCw, Smartphone, Trash2 } from "lucide-react";
+import { Check, Laptop, RefreshCw, Smartphone, Trash2, Wifi } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { canServePhones, type PhoneAction, type PhonePairingView, type PhoneState, type PhoneStatus } from "../../../shared/phone.ts";
@@ -160,6 +160,25 @@ function Pairing(props: { pairing: PhonePairingView; busy: boolean; act: (action
  * one by QR code and digits, and the phones paired, each removable. Only an
  * app window has it, on an engine that can serve one.
  */
+/** Settings > Phone: the group, or why this window has none. */
+/** Tailscale's mark: nine dots, the middle row and the one under it lit. */
+function TailscaleMark() {
+  const lit = new Set([3, 4, 5, 7]);
+  return (
+    <svg width={17} height={17} viewBox="0 0 13 13" aria-hidden>
+      {Array.from({ length: 9 }, (_unused, at) => (
+        <circle key={at} cx={2 + (at % 3) * 4.5} cy={2 + Math.floor(at / 3) * 4.5} r={1.6} fill="currentColor" opacity={lit.has(at) ? 1 : 0.3} />
+      ))}
+    </svg>
+  );
+}
+
+export function PhoneSection() {
+  const able = useStore((s) => canServePhones(s.status?.capabilities));
+  if (CAPABILITIES.phones && able) return <PhoneGroup />;
+  return <SettingGroup title={l10n.environments.phone.heading} note={l10n.environments.phone.notHere} children={null} />;
+}
+
 export function PhoneGroup() {
   const able = useStore((s) => canServePhones(s.status?.capabilities));
   const [status, setStatus] = useState<PhoneStatus | null>(null);
@@ -207,6 +226,32 @@ export function PhoneGroup() {
 
   return (
     <SettingGroup title={t.heading}>
+      <SettingBlock>
+        <div className={styles.ways}>
+          <div className={styles.wayCard}>
+            <div className={styles.wayPicture} aria-hidden>
+              <Laptop size={22} />
+              <span className={styles.wayLink}>
+                <TailscaleMark />
+              </span>
+              <Smartphone size={22} />
+            </div>
+            <div className={styles.wayName}>{t.ways.anywhere}</div>
+            <div className={styles.wayAbout}>{t.ways.anywhereNeeds}</div>
+          </div>
+          <div className={styles.wayCard}>
+            <div className={styles.wayPicture} aria-hidden>
+              <Laptop size={22} />
+              <span className={styles.wayLink}>
+                <Wifi size={17} />
+              </span>
+              <Smartphone size={22} />
+            </div>
+            <div className={styles.wayName}>{t.ways.home}</div>
+            <div className={styles.wayAbout}>{t.ways.homeNeeds}</div>
+          </div>
+        </div>
+      </SettingBlock>
       <SettingRow name={t.toggle} about={t.about} words="phone mobile iphone android tailscale remote away browser">
         <Switch on={on} label={t.toggle} disabled={busy} data-setting="phone-access" onChange={(next) => void (next ? begin() : act({ do: "turnOff" }))} />
       </SettingRow>
@@ -256,7 +301,7 @@ export function PhoneGroup() {
       )}
 
       {status.phones.length > 0 && (
-        <SettingBlock name={t.phones} about={t.phonesAbout} words="revoke remove disconnect">
+        <SettingBlock name={t.phones} words="revoke remove disconnect">
           <div className={shared.list}>
             {status.phones.map((phone) => {
               const used = new Date(phone.lastUsedAt).toISOString();

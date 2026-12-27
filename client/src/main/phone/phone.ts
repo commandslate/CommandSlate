@@ -1,5 +1,5 @@
 // Phone access: the operator's threads on their own phone, over their own
-// Tailscale network. Off until Settings > Environments turns it on.
+// Tailscale network. Off until Settings > Phone turns it on.
 //
 // On, it runs the phone page's server on 127.0.0.1 (`server.ts`), a feed on
 // an engine connection of its own (`feed.ts`), and one Tailscale Serve entry

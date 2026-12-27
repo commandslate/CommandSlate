@@ -1,6 +1,6 @@
 # Your phone (`main/phone/`)
 
-Read your threads, reply, stop a turn, answer questions and allow or deny a tool use from your own phone's browser. It runs over your own Tailscale network. It is off until you turn it on in **Settings > Environments > Your phone**.
+Read your threads, reply, stop a turn, answer questions and allow or deny a tool use from your own phone's browser. It runs over your own Tailscale network. It is off until you turn it on in **Settings > Phone**.
 
 ## How it works
 
@@ -62,7 +62,7 @@ The tests use a stand-in for Tailscale and a phone-sized desktop browser. These 
 1. Install Tailscale on the computer (Arch Linux: `sudo pacman -S --needed tailscale`, then `sudo systemctl enable --now tailscaled`) and run `sudo tailscale up`. On Linux, let your account change Serve with `sudo tailscale set --operator=$USER`.
 2. In the [Tailscale admin console](https://login.tailscale.com/admin/dns), under **DNS**, turn on **MagicDNS** and **HTTPS Certificates**.
 3. Install the Tailscale app on the phone, sign in to the same tailnet and connect.
-4. In CommandSlate, open **Settings > Environments > Your phone** and turn on **Phone access**. Check the name it shows, then press **Turn On**. If something is missing it says what to do next. Run `tailscale serve status` to see one entry to `http://127.0.0.1:<port>`, with nothing saying Funnel is on.
+4. In CommandSlate, open **Settings > Phone** and turn on **Phone access**. Check the name it shows, then press **Turn On**. If something is missing it says what to do next. Run `tailscale serve status` to see one entry to `http://127.0.0.1:<port>`, with nothing saying Funnel is on.
 5. Press **Pair a phone** and scan the code with the phone's camera. The first load can take up to a minute while the certificate is made. Compare the six digits and press **Approve**.
 6. On the phone, open a thread and reply. In a thread that asks first, have the agent run a command: check that the phone shows that command, press **Deny**, then try again with **Allow once**. Stop a long turn. Check the keyboard does not cover the reply box.
 7. Lock the phone for a minute and unlock it: the page catches up by itself. Turn off Tailscale on the phone: the page says it cannot reach the computer, and recovers when Tailscale is back.

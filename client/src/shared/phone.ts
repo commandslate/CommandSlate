@@ -1,4 +1,4 @@
-// What the phone page, its server (`main/phone/`) and Settings > Environments
+// What the phone page, its server (`main/phone/`) and Settings > Phone
 // say to each other. A phone never sees the bridge or an engine request: it
 // asks for one of `PHONE_VERBS`, which `main/phone/policy.ts` checks.
 import type { ChatMessage, OperatorQuestion, ThreadChatReply, ThreadChatUpdateReply, ToolApproval } from "../engine/wire.ts";
