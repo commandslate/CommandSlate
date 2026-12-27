@@ -135,6 +135,9 @@ export const projectId = (workspaceDir: string): string => createHash("sha256").
 
 const cut = (text: string | undefined): string | undefined => (text !== undefined && text.length > MAX_STEP ? `${text.slice(0, MAX_STEP)}\n…` : text);
 
+/** The operator's turn without the engine's trailing line of attached files: a phone is told no path. */
+export const wordsAlone = (m: ChatMessage): ChatMessage => (m.kind === "user" && m.text ? { ...m, text: m.text.replace(/(?: — )?Attached file\(s\): (?:[A-Za-z]:[\\/]|\\\\|\/|…[\\/])[^\n]*$/, "").trimEnd() } : m);
+
 const messageOf = (m: ChatMessage): ChatMessage => ({
   id: m.id,
   seq: m.seq,
@@ -578,7 +581,7 @@ export class PhoneFeed {
       }
       const read = await engine.ask({ type: "readTeammateChat", ...at });
       if (read.type !== "teammateChat") throw new Refused("the teammate's chat could not be read");
-      return { mate: { working: read.working || read.waking === true, messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf) } };
+      return { mate: { working: read.working || read.waking === true, messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf).map(wordsAlone) } };
     }
     if (act.verb === "archived") return { archived: await this.archivedThreads(engine) };
     if (act.verb === "restore") {
