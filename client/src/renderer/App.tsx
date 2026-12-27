@@ -26,6 +26,7 @@ import { BottomBar } from "./shell/BottomBar.tsx";
 import { Sized } from "./shell/Sized.tsx";
 import { ThreadPanel } from "./shell/ThreadPanel.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
+import { SnoozeQuestion } from "./sidebar/_components/SnoozeDialog.tsx";
 import { MoveThreadQuestion } from "./thread/_components/MoveThreadDialog.tsx";
 import { ThemeStack } from "./theme-stack/ThemeStack.tsx";
 import {
@@ -111,6 +112,7 @@ export function App() {
       {/* A component that fails redraws the screen rather than leaving the window on its backdrop alone. */}
       <ScreenBoundary>
         <Screen firstRun={firstRun} welcome={ready && workspacesLoaded && !hasWorkspace && !projectless} />
+        <SnoozeQuestion />
         <ThemeStack enabled={chords} />
       </ScreenBoundary>
       {/* Every title in the window shows as the app's own tooltip, quicker than the OS's. */}

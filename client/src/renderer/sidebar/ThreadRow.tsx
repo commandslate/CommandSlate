@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Laptop, Split } from "lucide-react";
+import { AlarmClock, ArrowRightLeft, BrushCleaning, Laptop, Split } from "lucide-react";
 import { memo, useMemo, useState } from "react";
 
 import type { ThreadRecord } from "../../engine/wire.ts";
@@ -61,6 +61,9 @@ export const ThreadRow = memo(function ThreadRow(props: {
   onScreen?: boolean;
   /** The space named under the row, in the Needs you strip. */
   tag?: Workspace;
+  /** On a shelf (shelf1), when it comes back or why it was moved there, and the longer words for a pointer. */
+  shelfSays?: string;
+  shelfTitle?: string;
   /** A coordinator's sub-threads: how many, and how many work and wait on the operator. */
   groupSize?: number;
   groupWorking?: number;
@@ -253,6 +256,12 @@ export const ThreadRow = memo(function ThreadRow(props: {
           <div className={cx(styles.fork, indented(layout) && styles.indent)} data-moving-tag={move?.waiting ? "waiting" : "moving"}>
             <ArrowRightLeft size={11} />
             <span className={styles.forkOf}>{move?.waiting ? l10n.environments.waitingToMove(movingTo) : l10n.environments.moving(movingTo)}</span>
+          </div>
+        )}
+        {props.shelfSays && (
+          <div className={cx(styles.fork, indented(layout) && styles.indent)} data-shelf-says title={props.shelfTitle}>
+            {thread.snoozed ? <AlarmClock size={11} /> : <BrushCleaning size={11} />}
+            <span className={styles.forkOf}>{props.shelfSays}</span>
           </div>
         )}
         {props.tag && (

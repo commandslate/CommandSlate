@@ -50,6 +50,12 @@ Stories sit beside their component as `*.stories.tsx`.
   engine's `watching` status into working), so it spins, sorts and counts
   with the working, and its line says what it watches (`rowWord` with the
   row's `watching`) unless something waits on the operator.
+  Snoozed and tidied threads (`shelf1`) leave the list for two folds at its
+  foot (`_components/ShelfFold.tsx`): `shelves.ts` splits a space's threads
+  by the marks on each group's top thread, before `spaceRows`, so what is
+  away is in no row, count or Close idle. The engine decides what moves; the
+  window only draws it. Times are worked out in `lib/snoozeTimes.ts` and sent
+  as one moment.
 - `thread/`: the centre panel on a thread.
 - `chat/`: the timeline and composer, for a thread or a teammate. Its
   CLAUDE.md maps it.

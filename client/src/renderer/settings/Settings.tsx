@@ -189,6 +189,9 @@ const ALL_CATEGORIES: Category[] = [
       p.hideClaudeAttribution,
       p.loadClaudeAiConnectors,
       p.slateAgent,
+      l10n.shelf.settings,
+      l10n.shelf.settingsMerged,
+      l10n.shelf.settingsQuiet,
       l10n.settingsThreadNaming,
       l10n.settingsThreadNamerTitle,
       l10n.settingsPrText,
@@ -203,7 +206,7 @@ const ALL_CATEGORIES: Category[] = [
       "threads names pull request text",
       "permissions approve trust folders hooks tools away unattended",
     ],
-    appKeys: ["sessionDaemon", "autoSuspend", "autoSuspendGraceMinutes", "hideClaudeAttribution", "loadClaudeAiConnectors", "slateAgent"],
+    appKeys: ["sessionDaemon", "autoSuspend", "autoSuspendGraceMinutes", "hideClaudeAttribution", "loadClaudeAiConnectors", "slateAgent", "tidyMergedThreads", "tidyQuietDays"],
     workspaceKeys: ["custom_system_prompt", "allow_operator_questions", "thread_namer_prompt", "pr_text_prompt", "unattended_tool_policy"],
   },
   {

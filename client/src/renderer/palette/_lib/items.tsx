@@ -1,7 +1,7 @@
 // The palette's rows, built from what the window holds: threads and bots of
 // every space the sidebar lists (each wearing its space), the projects, views
 // and commands, kind by kind in the board's order.
-import { Archive, ArchiveRestore, Camera, CornerDownLeft, Eye, EyeOff, Folder, FolderPlus, FolderTree, Globe, Import, Layers, MessageSquare, Pin, PinOff, Play, Search, Settings, SquarePen, SquareTerminal, X } from "lucide-react";
+import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, BrushCleaning, Camera, CornerDownLeft, Eye, EyeOff, Folder, FolderPlus, FolderTree, Globe, Import, Layers, ListRestart, MessageSquare, Pin, PinOff, Play, Search, Settings, SquarePen, SquareTerminal, X } from "lucide-react";
 
 import { SURFACES, widgetSurface } from "../../deck/_lib/layout.ts";
 import { PluginIcon } from "../../plugins/_lib/iconSpec.tsx";
@@ -13,10 +13,14 @@ import { leaf, within } from "../../lib/paths.ts";
 import { toolStepsOf, type ToolSteps } from "../../lib/settings.ts";
 import { l10n } from "../../l10n.ts";
 import { showRunTools } from "../../run/_lib/runTools.ts";
+import { wakeTime } from "../../lib/snoozeTimes.ts";
+import { shelfOf, topThreadOf } from "../../sidebar/shelves.ts";
 import { repoLine } from "../../sidebar/threadGroups.ts";
 import {
   archiveThread,
   askFor,
+  askSnooze,
+  canShelve,
   CAPABILITIES,
   captureApp,
   closeFrontTab,
@@ -32,7 +36,9 @@ import {
   setSetting,
   showSurface,
   showView,
+  snoozeThread,
   startProjectlessThread,
+  tidyThread,
   type State,
   type Workspace,
 } from "../../store.ts";
@@ -41,6 +47,7 @@ import { roleWords } from "../../team/_lib/draft.ts";
 import { GlyphMark, SurfaceMark } from "../../ui/SurfaceMark.tsx";
 import { WorkspaceTile } from "../../workspaces/_components/WorkspaceTile.tsx";
 import { canMakeProjects } from "./pages.tsx";
+import type { ThreadRecord } from "../../../engine/wire.ts";
 import type { Action, Item } from "./rank.ts";
 
 const ICON = 15;
@@ -83,12 +90,16 @@ function threads(s: State): Item[] {
     // The engine's calls take the space; the one on screen's is the default.
     const space = here ? undefined : dir!;
     const open = () => forWorkspace(here ? { kind: "thread", id: thread.id } : { kind: "thread", id: thread.id, workspaceDir: dir! });
+    const top = topThreadOf(thread, here ? s.threads : (s.spaceThreads[dir!] ?? []));
+    const shelf = shelfOf(top);
+    const away = shelf === "snoozed" ? l10n.shelf.until(wakeTime(top.snoozed!.until)) : shelf && l10n.shelf.tidied;
     const actions: Action[] = [
       { label: l10n.paletteOpen, icon: <CornerDownLeft size={ICON} />, run: open },
       ...(canPin
         ? [{ label: thread.pinned ? l10n.threadUnpin : l10n.threadPin, icon: thread.pinned ? <PinOff size={ICON} /> : <Pin size={ICON} />, run: () => quietly(pinThread(thread.id, !thread.pinned, space)) }]
         : []),
       { label: archived ? l10n.unarchive : l10n.archive, icon: archived ? <ArchiveRestore size={ICON} /> : <Archive size={ICON} />, run: () => quietly(archiveThread(thread.id, !archived, space)) },
+      ...(archived ? [] : shelfActions(s, top, space, false)),
     ];
     return {
       id: `thread:${thread.id}`,
@@ -98,13 +109,27 @@ function threads(s: State): Item[] {
       detail: repoLine(thread) || undefined,
       space: spaceTag(s, workspace),
       spaceDir: dir ?? undefined,
-      state: needsYou ? l10n.groupNeedsYou : working ? l10n.groupWorking : archived ? l10n.paletteArchived : undefined,
+      state: needsYou ? l10n.groupNeedsYou : working ? l10n.groupWorking : archived ? l10n.paletteArchived : away,
       tone: needsYou ? "needsYou" : working ? "working" : "neutral",
       needsYou,
       run: open,
       actions,
     };
   });
+}
+
+/** What moves [top]'s group out of the list and back (shelf1); worded for "this thread" as commands. */
+function shelfActions(s: State, top: ThreadRecord, space: string | undefined, asCommand: boolean): (Action & { id: string })[] {
+  if (!canShelve(s, top.id)) return [];
+  const words = l10n.shelf;
+  const shelf = shelfOf(top);
+  const snooze =
+    shelf === "snoozed"
+      ? { id: "unsnooze", label: asCommand ? words.unsnoozeThis : words.unsnooze, icon: <AlarmClockOff size={ICON} />, run: () => void snoozeThread(top.id, null, space) }
+      : { id: "snooze", label: asCommand ? words.snoozeThis : words.snoozeOpen, icon: <AlarmClock size={ICON} />, run: () => void askSnooze(top.id, space) };
+  if (shelf === "tidied") return [snooze, { id: "untidy", label: asCommand ? words.bringBackThis : words.bringBack, icon: <ListRestart size={ICON} />, run: () => void tidyThread(top.id, false, space) }];
+  if (shelf || top.pinned) return [snooze];
+  return [snooze, { id: "tidy", label: asCommand ? words.tidyThis : words.tidy, icon: <BrushCleaning size={ICON} />, run: () => void tidyThread(top.id, true, space) }];
 }
 
 /** Every space's bots, the space on screen's first; one of another space opens that space first. */
@@ -196,6 +221,7 @@ function commands(s: State): Item[] {
   // The board's rebindable commands show their live chords.
   const keys = (action: KeyAction) => keyHint(s, action);
   const quiet = toolStepsOf(s.settings.chatToolSteps) === "quiet";
+  const front = s.view === "thread" ? s.threads.find((t) => t.id === s.threadId) : undefined;
   return [
     // Quick search, Source Control, Close tab and the capture act on the window
     // the palette is over; the rest belong to the workspace window.
@@ -223,6 +249,8 @@ function commands(s: State): Item[] {
     ...(importsConversations(s) && s.workspaceDir
       ? [command("importConversations", l10n.importConversations.command, <Import size={ICON} />, () => forWorkspace({ kind: "importConversations" }))]
       : []),
+    // On the thread in front, or the coordinator it is under.
+    ...(front && !front.archivedAt ? shelfActions(s, topThreadOf(front, s.threads), undefined, true).map((a) => command(a.id, a.label, a.icon, a.run)) : []),
     command("newTerminal", l10n.menu.newTerminal, <SquareTerminal size={ICON} />, () => forWorkspace({ kind: "newTerminal" })),
     command("worktrees", l10n.worktreesButton, <FolderTree size={ICON} />, () => forWorkspace({ kind: "worktrees" })),
     command("settings", l10n.paletteOpenSettings, <Settings size={ICON} />, () => forWorkspace({ kind: "settings" }), chord(mac, ",")),

@@ -116,6 +116,7 @@ import { coalesce } from "./lib/coalesce.ts";
 import { type SyncMode, syncMode } from "./lib/syncMode.ts";
 import { steady } from "./lib/steady.ts";
 import { watchAsWorking } from "./sidebar/rowStatus.ts";
+import type { Shelf } from "./sidebar/shelves.ts";
 import { untilDone } from "./lib/untilDone.ts";
 import { steerMode, steersFor, type Steer, type SteerMode } from "./lib/steerMode.ts";
 import { titleOf } from "./lib/title.ts";
@@ -624,6 +625,10 @@ export type State = {
   /** The window's width in CSS pixels, so after the UI scale, as the fit of the panels reads it. */
   windowWidth: number;
   showArchived: boolean;
+  /** The one of Snoozed and Tidied away open at the list's foot (shelf1). */
+  openShelf: Shelf | null;
+  /** The thread the snooze dialog asks about; null while it is closed. */
+  snoozing: { threadId: string; workspaceDir: string } | null;
   /** Each resizable panel's width or height in pixels. */
   sizes: Record<PanelName, number>;
   /** Which bottom bar segments show, and in what order; this machine's own. */
@@ -849,6 +854,8 @@ let state: State = {
   flyout: null,
   windowWidth: typeof window === "undefined" ? 1280 : window.innerWidth,
   showArchived: false,
+  openShelf: null,
+  snoozing: null,
   sizes: savedSizes(),
   bottomBar: savedBar(),
   runningSessionCount: 0,
@@ -2065,7 +2072,7 @@ async function hostBrowserControl(environmentId: string, notice: BrowserControlN
 }
 
 /** The notices a host sends about its threads that this window acts on as it does its own engine's. */
-const REMOTE_NOTICES: ReadonlySet<string> = new Set(["threadChatUpdate", "threadRecords", "threadChatChanged", "chatWake", "agentNews", "runsChanged", "terminalStarted", "sideQuestionChanged", "sideChatsChanged", "exited", "previewRequest"]);
+const REMOTE_NOTICES: ReadonlySet<string> = new Set(["threadChatUpdate", "threadRecords", "threadChatChanged", "chatWake", "agentNews", "runsChanged", "terminalStarted", "sideQuestionChanged", "sideChatsChanged", "exited", "previewRequest", "threadsShelved"]);
 
 /**
  * A notice from [environmentId] as this window reads it, or null when it is
@@ -7072,6 +7079,63 @@ export async function pinThread(threadId: string, pinned: boolean, workspaceDir:
   await rereadSpace(workspaceDir);
 }
 
+/** Whether [threadId]'s engine keeps threads out of the main list (shelf1). */
+export const canShelve = (s: State, threadId: string): boolean => capsOf(s, threadId).includes("shelf1");
+
+/** One of shelf1's writes; the engine's reason for keeping a thread where it is comes up as a notice, never as a failure. */
+async function moveShelved(workspaceDir: string, body: RequestBody, failed: string): Promise<void> {
+  try {
+    await ask(body, "thread");
+  } catch (e) {
+    const kept = e instanceof Refused && e.code === "threadKept" ? l10n.shelf.kept[e.message] : undefined;
+    if (kept) return notify("warning", [kept]);
+    return reportFailure("threads", failed, e);
+  }
+  await rereadSpace(workspaceDir);
+}
+
+/** Puts [threadId] and its sub-threads out of the list until [until] (epoch ms), or back in it with null. */
+export async function snoozeThread(threadId: string, until: number | null, workspaceDir: string | null = state.workspaceDir): Promise<void> {
+  if (workspaceDir) await moveShelved(workspaceDir, { type: "snoozeThread", workspaceDir, threadId, until }, until === null ? l10n.shelf.backFailed : l10n.shelf.snoozeFailed);
+}
+
+/** Tidies [threadId] and its sub-threads out of the list, or brings them back. */
+export async function tidyThread(threadId: string, tidied: boolean, workspaceDir: string | null = state.workspaceDir): Promise<void> {
+  if (workspaceDir) await moveShelved(workspaceDir, { type: "tidyThread", workspaceDir, threadId, tidied }, tidied ? l10n.shelf.tidyFailed : l10n.shelf.backFailed);
+}
+
+export const askSnooze = (threadId: string, workspaceDir: string | null = state.workspaceDir) => workspaceDir && set({ snoozing: { threadId, workspaceDir } });
+export const closeSnoozeAsk = () => set({ snoozing: null });
+
+/**
+ * What the engine moved by itself: a snooze that ran out, and the threads it
+ * tidied away, with why. One that came back since it needs the operator, or
+ * failed, has its own notice.
+ */
+function shelvedNotice(reply: Extract<Reply, { type: "threadsShelved" }>): void {
+  if (!HOST_WINDOW) return;
+  const { workspaceDir } = reply;
+  const words = l10n.shelf;
+  const named = (title: string) => title || l10n.untitled;
+  const back = reply.moved.find((m) => m.to === "list" && m.why === "time");
+  if (back) notify("success", [words.back(named(back.title))], undefined, { label: words.open, run: () => openSpaceThread(workspaceDir, back.threadId) });
+  const tidied = reply.moved.filter((m) => m.to === "tidied");
+  const first = tidied[0];
+  if (!first) return;
+  if (tidied.length === 1) {
+    const say = first.why === "merged" ? words.tidiedMerged : words.tidiedQuiet;
+    return notify("success", [say(named(first.title))], undefined, { label: words.undo, run: () => void tidyThread(first.threadId, false, workspaceDir) });
+  }
+  const merged = tidied.filter((m) => m.why === "merged").length;
+  notify("success", [words.tidiedMany(tidied.length, merged, tidied.length - merged)], undefined, {
+    label: words.show,
+    run: () => {
+      if (workspaceDir !== state.workspaceDir) selectWorkspace(workspaceDir);
+      set({ openShelf: "tidied", showArchived: false });
+    },
+  });
+}
+
 /**
  * Whether the thread menu offers Make coordinator on [thread] (mkco1): a
  * top-level thread, not archived and not a coordinator already. A sub-thread
@@ -8620,7 +8684,9 @@ if (typeof window !== "undefined") {
   subscribeStore(send);
   send();
 }
-export const toggleArchived = () => set({ showArchived: !state.showArchived });
+// The list's foot holds one open drawer at a time.
+export const toggleArchived = () => set({ showArchived: !state.showArchived, openShelf: null });
+export const toggleShelf = (shelf: Shelf) => set({ openShelf: state.openShelf === shelf ? null : shelf, showArchived: false });
 
 /** `git <args>` in [dir], reads only; stdout decoded as text. */
 export async function gitRead(dir: string, args: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }> {
@@ -9941,6 +10007,7 @@ bridge.onEvent((event) => {
       // Another computer mirrored a space here, or took one away: the list is the engine's, read again.
       else if (reply.type === "workspacesChanged") void loadWorkspaces();
       else if (turnsChanged(reply)) return;
+      else if (reply.type === "threadsShelved") shelvedNotice(reply);
       else if (reply.type === "agentNews") void agentNews(reply);
       else if (reply.type === "terminalStarted" && reply.workspaceDir === state.workspaceDir) void terminalStarted(reply.threadId, reply.sessionId, reply.paneId);
       else if (reply.type === "runsChanged" && reply.workspaceDir === state.workspaceDir) {

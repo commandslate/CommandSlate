@@ -1,4 +1,4 @@
-// A thread row's right-click menu: where it sits in the list, its name, its
+// A thread row's right-click menu: where it sits in the list (pinned, archived, snoozed, tidied away), its name, its
 // changes, merging a fork back, its agent and build output, how the rows are
 // laid out, and closing it.
 import { Archive, ArchiveRestore, BrushCleaning, CirclePause, CornerUpLeft, ExternalLink, FileDiff, GitFork, GitMerge, LayoutList, Network, Pencil, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
@@ -28,6 +28,7 @@ import {
 } from "../../store.ts";
 import { MoveItems } from "../../thread/_components/MoveItems.tsx";
 import { NewSection } from "../newSection.ts";
+import { ShelfItems } from "./ShelfItems.tsx";
 import { MoveToProject } from "./MoveToProject.tsx";
 import { ContextMenu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import { threadTarget, usePluginMenuItems } from "../../plugins/_components/PluginMenuItems.tsx";
@@ -112,6 +113,7 @@ export function ThreadMenu(props: {
       >
         {archived ? l10n.unarchive : l10n.archive}
       </MenuItem>
+      <ShelfItems thread={thread} workspaceDir={workspaceDir} />
       {props.onRename && (
         <MenuItem icon={<Pencil size={ICON} />} data-action="rename-thread" shortcut="r" onClick={props.onRename}>
           {l10n.threadRenameTitle}

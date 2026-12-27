@@ -34,6 +34,8 @@ import {
   openThreadsHome,
   orderTeam,
   pinThread,
+  snoozeThread,
+  tidyThread,
   renameThreadGroup,
   selectWorkspace,
   setSpaceSharing,
@@ -57,6 +59,8 @@ import { Note } from "../ui/Text.tsx";
 import { PluginNavRows } from "../plugins/_components/PluginNavRows.tsx";
 import { showable, useUserPlugins } from "../plugins/_lib/userPlugins.ts";
 import { formatBytes } from "../lib/bytes.ts";
+import { wakeTime } from "../lib/snoozeTimes.ts";
+import { since } from "../lib/time.ts";
 import { useWorktreeUsage } from "../source-control/worktreeUsage.ts";
 import { CleanUpSpaceDialog } from "../workspaces/CleanUpSpaceDialog.tsx";
 import { RemoveWorkspaceDialog } from "../workspaces/RemoveWorkspaceDialog.tsx";
@@ -74,6 +78,7 @@ import { MoveFilesDialog } from "./_components/MoveFilesDialog.tsx";
 import { ThreadsSection } from "./_components/ThreadsSection.tsx";
 import { groupDropIndex, groupedRows, groupOf, groupStep, movesInto, type GroupedRows, type GroupSection } from "./listGroups.ts";
 import { ArchiveFold } from "./_components/ArchiveFold.tsx";
+import { ShelfFold } from "./_components/ShelfFold.tsx";
 import { SidebarPlugins } from "./_components/SidebarPlugins.tsx";
 import { TeamFold } from "./_components/TeamFold.tsx";
 import { SidebarTop } from "./_components/SidebarTop.tsx";
@@ -100,6 +105,7 @@ import { AttemptFold } from "./_components/AttemptFold.tsx";
 import { MateThreads } from "./_components/MateThreads.tsx";
 import { useRowLayout } from "./rowLayout.ts";
 import { archivedThreads, nestThreads, subtreeOf } from "./threadGroups.ts";
+import { shelfOf, shelfOrder, shelve, tidiedWhy, topThreadOf } from "./shelves.ts";
 import { SubThreads } from "./SubThreadRow.tsx";
 import { TeammateRow } from "./TeammateRow.tsx";
 import { ThreadRow } from "./ThreadRow.tsx";
@@ -116,6 +122,18 @@ const GROUPS_FOLDED = "cs.threadGroupsFolded";
 const GROUP_DRAG = "application/x-cs-thread-group";
 /** A space with no groups of its own, one list for all. */
 const NO_GROUPS: ThreadGroup[] = [];
+
+/** The rows of threads with no team above them. */
+const onlyThreads = (threads: ThreadRecord[], stateOf: SpaceData["stateOf"]): MateThread[] =>
+  spaceRows(threads, [], stateOf).filter((row): row is MateThread => row.kind === "thread");
+
+/** What a row on a shelf (shelf1) says of it: when it comes back, or why it was moved; nothing for one in the list. */
+function shelfWords(thread: ThreadRecord): { shelfSays?: string; shelfTitle?: string } {
+  if (thread.snoozed) return { shelfSays: l10n.shelf.until(wakeTime(thread.snoozed.until)) };
+  if (!thread.tidied) return {};
+  const { unit, count } = since(thread.tidied.at);
+  return { shelfSays: tidiedWhy(thread), shelfTitle: l10n.shelf.tidiedAt(l10n.ago(unit, count)) };
+}
 
 /** A list of ids kept under [key]; anything unreadable is an empty one. */
 function keptList(key: string): string[] {
@@ -210,6 +228,7 @@ export function Sidebar() {
   const workingDirs = useStore((s) => s.workingWorkspaces);
   const mac = useStore((s) => s.machine?.platform === "darwin");
   const showArchived = useStore((s) => s.showArchived);
+  const openShelf = useStore((s) => s.openShelf);
   const showsTeam = useSidebarRows().includes("team");
   // One step for every row's spacing (Sidebar.module.scss), from Settings > Sidebar > Thread rows.
   const density = useRowLayout().density;
@@ -336,7 +355,7 @@ export function Sidebar() {
     () =>
       spaces.map((space): Section => {
         const { threads: list, team, stateOf } = data.get(space.workspaceDir)!;
-        return { space, rows: spaceRows(list, team, stateOf) };
+        return { space, rows: spaceRows(shelve(list).listed, team, stateOf) };
       }),
     [spaces, data],
   );
@@ -345,9 +364,17 @@ export function Sidebar() {
   const homeOnScreen = homeDir !== undefined && homeDir === onScreenDir;
   const homeRows = useMemo(() => {
     const homeData = homeDir ? data.get(homeDir) : undefined;
-    return homeData ? spaceRows(homeData.threads, [], homeData.stateOf).filter((row): row is MateThread => row.kind === "thread") : [];
+    return homeData ? onlyThreads(shelve(homeData.threads).listed, homeData.stateOf) : [];
   }, [homeDir, data]);
   const here = sections.find((s) => s.space.workspaceDir === onScreenDir);
+  // Snoozed and Tidied away (shelf1), of the space on screen or the threads with no project.
+  const shelfDir = here ? undefined : homeOnScreen ? undefined : homeDir;
+  const shelves = useMemo(() => {
+    const listed = data.get((here ? onScreenDir : homeDir) ?? "");
+    const away = listed ? shelve(listed.threads) : { snoozed: [], tidied: [] };
+    const rows = (threads: ThreadRecord[]) => (listed ? onlyThreads(threads, listed.stateOf).sort((a, b) => shelfOrder(a.thread, b.thread)) : []);
+    return { snoozed: rows(away.snoozed), tidied: rows(away.tidied) };
+  }, [data, here, onScreenDir, homeDir]);
   // Every right-click in the open space's list offers New section; one on nothing with a menu of its own opens [menuAt]'s.
   const newSection = canGroup && here ? () => startNewGroup(here.space.workspaceDir) : undefined;
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
@@ -367,9 +394,10 @@ export function Sidebar() {
     const order: string[] = [];
     const above = hereLaid ? [...hereLaid.lead, ...hereLaid.groups.filter((g) => !foldedGroups.has(g.group.id)).flatMap((g) => g.rows)] : [];
     for (const row of [...above, ...hereLoose]) order.push(...rowThreadIds(row));
+    if (openShelf) for (const row of shelves[openShelf]) order.push(...rowThreadIds(row));
     if (showArchived) archived.forEach((t) => order.push(t.id, ...subtreeOf(t.id, subThreads).map((s) => s.id)));
     setDrawnOrder(order);
-  }, [hereLoose, hereLaid, foldedGroups, archived, subThreads, showArchived]);
+  }, [hereLoose, hereLaid, foldedGroups, archived, subThreads, showArchived, shelves, openShelf]);
   // Delete or Backspace closes the marked rows behind one confirmation; Escape drops the marks.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -389,6 +417,9 @@ export function Sidebar() {
   const isCurrentThread = (id: string) => view === "thread" && id === threadId;
   const isCurrentMate = (id: string) => view === "team" && id === teammateId;
   const dragged = threads.find((t) => t.id === dragging);
+  // A dragged thread that is snoozed or tidied away comes back to the list where it is let go on it.
+  const draggedTop = dragged && topThreadOf(dragged, threads);
+  const draggedShelf = draggedTop && shelfOf(draggedTop);
   const pinnable = canPin && dragged !== undefined && !dragged.pinned && !dragged.archivedAt;
   const quietly = (work: Promise<unknown>) => void work.catch(() => undefined);
   // Let go on its space's head, a thread is pinned: the gesture the Pinned heading used to take.
@@ -402,6 +433,7 @@ export function Sidebar() {
     const thread = threads.find((t) => t.id === id);
     setDragging(null);
     if (thread?.archivedAt) quietly(archiveThread(id, false));
+    else if (draggedTop && draggedShelf) void (draggedShelf === "snoozed" ? snoozeThread(draggedTop.id, null) : tidyThread(draggedTop.id, false));
     else if (onScreenDir && groupOf(hereGroups, id)) quietly(setThreadGroup(onScreenDir, id, null));
     else if (thread?.pinned) quietly(pinThread(id, false));
   };
@@ -478,6 +510,7 @@ export function Sidebar() {
       onMoveDrag={onMoveDrag}
       workspaceDir={dir}
       onScreen={!dir}
+      {...shelfWords(row.thread)}
       {...heldBy(row)}
     />
   );
@@ -708,6 +741,7 @@ export function Sidebar() {
       {body}
     </section>
   );
+  const nextBack = shelves.snoozed[0]?.thread.snoozed?.until;
   const railSpaces = sections.map(({ space, rows }) => ({
     workspace: space,
     waiting: spaceWaitCount(rows),
@@ -777,7 +811,7 @@ export function Sidebar() {
 
           {/* The space on screen, or the threads with no project, then the plugins. Let go on the list, a pinned
               thread is unpinned and an archived one comes back. */}
-          <DropZone zone="list" active={dragged !== undefined && Boolean(dragged.pinned || dragged.archivedAt || draggedGroup)} onDrop={dropOnList} className={styles.scroll}>
+          <DropZone zone="list" active={dragged !== undefined && Boolean(dragged.pinned || dragged.archivedAt || draggedGroup || draggedShelf)} onDrop={dropOnList} className={styles.scroll}>
             {showsHome && (
               <ThreadsSection count={homeRows.length} onNew={() => void startProjectlessThread()}>
                 {homeRows.map((row) => rowWithSubs(row, homeOnScreen ? undefined : homeDir))}
@@ -787,6 +821,12 @@ export function Sidebar() {
             {sidebarPlugins > 0 && <SidebarPlugins />}
           </DropZone>
 
+          <ShelfFold shelf="snoozed" count={shelves.snoozed.length} note={nextBack === undefined ? undefined : l10n.shelf.next(wakeTime(nextBack))}>
+            {shelves.snoozed.map((row) => rowWithSubs(row, shelfDir))}
+          </ShelfFold>
+          <ShelfFold shelf="tidied" count={shelves.tidied.length}>
+            {shelves.tidied.map((row) => rowWithSubs(row, shelfDir))}
+          </ShelfFold>
           {/* The Archive: its own fold, and where a dragged thread goes to be archived. */}
           <ArchiveFold threads={archived} dragging={archivable} onDrop={dropOnArchive} onCloseAll={() => setClosing(archived)} subThreads={subThreads} onDrag={setDragging} />
 
