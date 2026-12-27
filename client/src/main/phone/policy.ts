@@ -282,6 +282,18 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     },
   },
   mateClear: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateClear", mate } : null) },
+  // A yes or a no alone: "always allow" is never a phone's.
+  mateApprove: { fields: ["mate", "requestId", "allow"], act: ({ mate, requestId, allow }) => (id(mate) && id(requestId) && typeof allow === "boolean" ? { verb: "mateApprove", mate, requestId, allow } : null) },
+  // The repo and branch stay the proposal's own: a phone changes the words alone.
+  mateProposal: {
+    fields: ["mate", "proposal", "start", "title", "brief"],
+    act: ({ mate, proposal, start, title, brief }) => {
+      if (!id(mate) || !id(proposal) || typeof start !== "boolean") return null;
+      if (title !== undefined && (!start || typeof title !== "string" || title.trim() === "" || title.length > MAX_TITLE)) return null;
+      if (brief !== undefined && (!start || typeof brief !== "string" || brief.trim() === "" || brief.length > MAX_REPLY)) return null;
+      return { verb: "mateProposal", mate, proposal, start, ...(title === undefined ? {} : { title: (title as string).trim() }), ...(brief === undefined ? {} : { brief: (brief as string).trim() }) };
+    },
+  },
   accounts: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "accounts", thread } : null) },
   // An account is named by the digest the list gave: a phone never adds one, signs one in or out, renames or removes one.
   account: {
@@ -411,7 +423,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

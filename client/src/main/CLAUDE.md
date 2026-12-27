@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the sixty asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the sixty-two asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -167,7 +167,11 @@ See `docs/phone.md`.
   face's own fields (`phoneFace`) and an installed agent, and nothing else of
   the record: never its folders, access, automations or trigger sources. It sets what a
   teammate's chat runs on from what the agent lists (`mateTune`), empties
-  that chat (`mateClear`), and sends it pictures as a reply's. It reads each
+  that chat (`mateClear`), and sends it pictures as a reply's. It answers the
+  tool approval that chat showed with a yes or a no (`mateApprove`), and
+  starts the thread a teammate proposed, on the repo and branch the proposal
+  names with only the title and brief changed, or closes the card
+  (`mateProposal`). It reads each
   agent's accounts and moves a thread, or everything on the default, to one
   the engine lists as signed in (`accounts`, `account`), named by a digest:
   it never adds an account, signs one in or out, renames or removes one. Of

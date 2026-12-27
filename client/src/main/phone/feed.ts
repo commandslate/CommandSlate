@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" }>;
 
 /** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
 export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
@@ -565,7 +565,7 @@ export class PhoneFeed {
       if (saved.type === "error") throw new Refused(saved.message || "that could not be set");
       return { team: await this.team(engine) };
     }
-    if (act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop") {
+    if (act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "mateApprove" || act.verb === "mateProposal") {
       // Only a teammate the team list named.
       if (!this.mates.has(act.mate)) await this.team(engine);
       const mate = this.mates.get(act.mate);
@@ -579,9 +579,62 @@ export class PhoneFeed {
         const stopped = await engine.ask({ type: "stopTeammate", ...at });
         if (stopped.type === "error") throw new Refused(stopped.message || "the teammate could not be stopped");
       }
+      let started: string | undefined;
+      if (act.verb === "mateApprove" || act.verb === "mateProposal") {
+        const now = await engine.ask({ type: "readTeammateChat", ...at });
+        if (now.type !== "teammateChat") throw new Refused("the teammate's chat could not be read");
+        if (act.verb === "mateApprove") {
+          // Only the very approval its chat showed: the token carries a digest of the tool use.
+          const waiting = now.approvals?.find((a) => approvalToken(a) === act.requestId);
+          if (!waiting) throw new Refused("the chat is not waiting on that");
+          const answered = await engine.ask({ type: "answerApproval", ...at, requestId: waiting.requestId, allow: act.allow });
+          if (answered.type === "error") throw new Refused(answered.message || "that could not be answered");
+        } else {
+          const p = now.proposal;
+          if (!p || p.id !== act.proposal || p.status !== "proposed") throw new Refused("the teammate proposes no such thread now");
+          const proposal = { type: "teammateProposal", ...at, proposalId: p.id } as const;
+          if (!act.start) {
+            const closed = await engine.ask({ ...proposal, action: "dismiss" });
+            if (closed.type === "error") throw new Refused(closed.message || "the proposal could not be closed");
+          } else {
+            // On the repo and branch the teammate named, in its own project: a phone names neither.
+            const folders = (this.known.get(mate.workspaceDir)?.folders ?? []).filter((folder) => !this.known.get(mate.workspaceDir)?.missing?.includes(folder));
+            const key = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+            const wanted = key((p.repo ?? "").trim());
+            const folder = (wanted ? (folders.find((f) => key(f) === wanted) ?? folders.find((f) => basename(key(f)) === wanted)) : undefined) ?? (folders.length === 1 ? folders[0] : undefined);
+            if (!folder) throw new Refused("the proposal names no repo of this project");
+            const title = act.title ?? p.title;
+            const brief = act.brief ?? p.brief ?? "";
+            const claimed = await engine.ask({ ...proposal, action: "claim" });
+            if (claimed.type === "error") throw new Refused(claimed.message || "the proposal was taken elsewhere");
+            try {
+              const made = await engine.ask({ type: "createThread", workspaceDir: mate.workspaceDir, title, repos: [folder], ...(p.branch ? { branch: p.branch } : {}), teammateId: mate.id, proposalId: p.id });
+              if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
+              started = made.thread.id;
+              if (brief) await engine.ask({ type: "queueTurn", workspaceDir: mate.workspaceDir, threadId: started, text: brief });
+              await engine.ask({ ...proposal, action: "started", threadId: started, title, brief });
+              const space = this.known.get(mate.workspaceDir);
+              if (space) void this.readSpace(engine, space).then(() => this.announce()).catch(() => undefined);
+            } catch (error) {
+              if (!started) await engine.ask({ ...proposal, action: "release" }).catch(() => undefined);
+              throw error;
+            }
+          }
+        }
+      }
       const read = await engine.ask({ type: "readTeammateChat", ...at });
       if (read.type !== "teammateChat") throw new Refused("the teammate's chat could not be read");
-      return { mate: { working: read.working || read.waking === true, messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf).map(wordsAlone) } };
+      return {
+        mate: {
+          working: read.working || read.waking === true,
+          messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf).map(wordsAlone),
+          ...(read.approvals?.length ? { approvals: read.approvals.map((a) => ({ requestId: approvalToken(a), tool: a.tool, input: a.input, reason: a.reason, canRemember: false })) } : {}),
+          ...(read.proposal ? { proposal: { id: read.proposal.id, title: cut(read.proposal.title) ?? "", ...(read.proposal.brief ? { brief: read.proposal.brief.slice(0, 20_000) } : {}), ...(read.proposal.repo ? { repo: basename(read.proposal.repo.replace(/\\/g, "/")) } : {}), ...(read.proposal.branch ? { branch: read.proposal.branch.slice(0, 200) } : {}), busy: read.proposal.status !== "proposed" } } : {}),
+          ...(read.drafting ? { drafting: (read.drafting.title ?? "").slice(0, 200) } : {}),
+          ...(read.workflowRuns?.length ? { workflowRuns: read.workflowRuns.map(runOf) } : {}),
+          ...(started ? { started } : {}),
+        },
+      };
     }
     if (act.verb === "archived") return { archived: await this.archivedThreads(engine) };
     if (act.verb === "restore") {

@@ -122,3 +122,11 @@ test("a teammate's model is a pick alone, and a stashed prompt is words alone", 
   assert.equal(phoneAct({ verb: "stashDrop", stash: "../prompts" }), null);
   assert.equal(phoneAct({ verb: "mateSay", mate: "m", text: "see", photos: ["../x.png"] }), null);
 });
+
+test("a teammate's approval is a yes or a no, and its proposal keeps its own repo and branch", () => {
+  assert.deepEqual(phoneAct({ verb: "mateApprove", mate: "m", requestId: "d:r", allow: true }), { verb: "mateApprove", mate: "m", requestId: "d:r", allow: true });
+  for (const extra of ["remember", "always", "canRemember"]) assert.equal(phoneAct({ verb: "mateApprove", mate: "m", requestId: "d:r", allow: true, [extra]: true }), null, extra);
+  assert.deepEqual(phoneAct({ verb: "mateProposal", mate: "m", proposal: "p", start: true, title: " Fix it ", brief: "Do this" }), { verb: "mateProposal", mate: "m", proposal: "p", start: true, title: "Fix it", brief: "Do this" });
+  for (const extra of ["repo", "branch", "folder", "repos", "agent", "workspaceDir"]) assert.equal(phoneAct({ verb: "mateProposal", mate: "m", proposal: "p", start: true, [extra]: "main" }), null, extra);
+  assert.equal(phoneAct({ verb: "mateProposal", mate: "m", proposal: "p", start: false, brief: "x" }), null);
+});
