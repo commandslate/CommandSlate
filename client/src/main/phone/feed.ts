@@ -15,7 +15,7 @@ import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneD
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import { PHONE_PREFS, type PhoneArchived, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { PHONE_PREFS, type PhoneArchived, type PhoneMate, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -233,6 +233,7 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     ...(waiting === "you" && needs ? { note: needs } : {}),
     working: row?.working === true,
     ...(thread.pinned === true ? { pinned: true as const } : {}),
+    ...(thread.parentId ? { parent: thread.parentId } : {}),
     at: thread.lastActiveAt ?? thread.lastWorkedAt ?? thread.createdAt ?? "",
     row: rowFacts(thread, row),
     workspaceDir: space.workspaceDir,
@@ -330,6 +331,8 @@ const MAX_SHOWN_KEPT = 2000;
 
 export class PhoneFeed {
   private rows: PhoneRows = rowsForPhone({});
+  /** Teammates last listed for a phone, by the digest it names them with. */
+  private readonly mates = new Map<string, { workspaceDir: string; id: string }>();
   /** Archived threads last shown to a phone, each with its space. */
   private readonly shelved = new Map<string, string>();
   private readonly screens = new Map<string, { screen: Screen; readAt: number }>();
@@ -464,6 +467,25 @@ export class PhoneFeed {
       return {};
     }
     if (act.verb === "start") return { thread: await this.start(engine, act, files) };
+    if (act.verb === "team") return { team: await this.team(engine) };
+    if (act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop") {
+      // Only a teammate the team list named.
+      if (!this.mates.has(act.mate)) await this.team(engine);
+      const mate = this.mates.get(act.mate);
+      if (!mate) throw new Refused("no such teammate");
+      const at = { workspaceDir: mate.workspaceDir, teammateId: mate.id };
+      if (act.verb === "mateSay") {
+        const said = await engine.ask({ type: "teammateTurn", ...at, text: act.text });
+        if (said.type === "error") throw new Refused(said.message || "the teammate did not take it");
+      }
+      if (act.verb === "mateStop") {
+        const stopped = await engine.ask({ type: "stopTeammate", ...at });
+        if (stopped.type === "error") throw new Refused(stopped.message || "the teammate could not be stopped");
+      }
+      const read = await engine.ask({ type: "readTeammateChat", ...at });
+      if (read.type !== "teammateChat") throw new Refused("the teammate's chat could not be read");
+      return { mate: { working: read.working || read.waking === true, messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf) } };
+    }
     if (act.verb === "archived") return { archived: await this.archivedThreads(engine) };
     if (act.verb === "restore") {
       // Only one this phone was just shown in the archive.
@@ -694,6 +716,23 @@ export class PhoneFeed {
         const n = session.key.paneId.startsWith(shell) ? session.key.paneId.slice(shell.length) : "";
         return /^\d+$/.test(n) ? [{ session, run: false, title: session.label || "Terminal" }] : [];
       });
+  }
+
+  /** The teammates of the spaces a phone sees, each named by a digest that is kept for its chat. */
+  private async team(engine: FeedEngine): Promise<PhoneMate[]> {
+    if (this.known.size === 0) await this.readAll();
+    const found: PhoneMate[] = [];
+    this.mates.clear();
+    for (const space of this.known.values()) {
+      const reply = await engine.ask({ type: "listTeam", workspaceDir: space.workspaceDir }).catch(() => null);
+      if (reply?.type !== "team") continue;
+      for (const mate of reply.teammates.slice(0, 40)) {
+        const id = createHash("sha256").update(`mate:${space.workspaceDir}:${mate.id}`).digest("hex").slice(0, 32);
+        this.mates.set(id, { workspaceDir: space.workspaceDir, id: mate.id });
+        found.push({ id, name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
+      }
+    }
+    return found;
   }
 
   /** The archived threads of the spaces a phone sees, newest first; their spaces are kept for a restore. */

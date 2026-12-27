@@ -24,6 +24,8 @@ function feedWith() {
       if (b.type === "threadList") return reply({ type: "threadList", workspaceDir: DIR, rows: [] });
       if (b.type === "searchMessages")
         return reply({ type: "messagesFound", query: b.query, left: 0, hits: [{ workspaceDir: DIR, threadId: "open", messageId: "m1", mine: true, at: 5, text: "the cache key", start: 4, end: 9, find: "cache" }, { workspaceDir: DIR, threadId: "gone", messageId: "m2", mine: false, at: 6, text: "cache", start: 0, end: 5, find: "cache" }, { workspaceDir: "/data/workspaces/hidden", threadId: "open", messageId: "m3", mine: false, at: 7, text: "cache", start: 0, end: 5, find: "cache" }] });
+      if (b.type === "listTeam") return reply({ type: "team", workspaceDir: DIR, teammates: [{ id: "mate-1", name: "Ada", role: "Reviewer", hue: 200, face: {}, provider: "claude", state: "idle" }] });
+      if (b.type === "readTeammateChat") return reply({ type: "teammateChat", workspaceDir: DIR, teammateId: b.teammateId, provider: "claude", live: false, working: false, messages: [{ id: "m1", kind: "assistant", text: "Hello" }] });
       return reply({ type: "ok" });
     },
   });
@@ -53,5 +55,25 @@ test("a search tells a phone only what was said in a thread it lists", async () 
 
 test("the new asks take their own fields and no more", () => {
   for (const body of [{ verb: "archived", workspaceDir: DIR }, { verb: "restore", thread: "t", workspaceDir: DIR }, { verb: "restore" }, { verb: "pin", thread: "t" }, { verb: "pin", thread: "t", pinned: "yes" }, { verb: "search", text: "a" }, { verb: "search", text: "cache", workspaceDir: DIR }, { verb: "search", text: "x".repeat(201) }, { verb: "usage", refresh: true }])
+    assert.equal(phoneAct(body), null, JSON.stringify(body));
+});
+
+test("a phone reaches only a teammate the team list named, with words alone", async () => {
+  const { feed, asked } = feedWith();
+  await new Promise((done) => setTimeout(done, 50));
+  const { team } = await feed.act({ verb: "team" });
+  assert.equal(team?.length, 1);
+  const ada = team![0]!;
+  assert.deepEqual({ ...ada, id: "" }, { id: "", name: "Ada", role: "Reviewer", hue: 200, agent: "claude", space: "Shop", state: "idle" });
+  assert.notEqual(ada.id, "mate-1");
+
+  for (const mate of ["mate-1", "nope"]) await assert.rejects(feed.act({ verb: "mateSay", mate, text: "hi" }), mate);
+  assert.equal(asked.some((a) => a.type === "teammateTurn"), false);
+
+  const { mate } = await feed.act({ verb: "mateSay", mate: ada.id, text: "look at the cache" });
+  assert.deepEqual(asked.filter((a) => a.type === "teammateTurn"), [{ type: "teammateTurn", workspaceDir: DIR, teammateId: "mate-1", text: "look at the cache" }]);
+  assert.equal(mate?.messages.length, 1);
+  for (const type of ["saveTeammate", "removeTeammate", "teammateProposal", "clearTeammateChat"]) assert.equal(asked.some((a) => a.type === type), false, type);
+  for (const body of [{ verb: "mateSay", mate: "m", text: "hi", attachments: ["/x"] }, { verb: "mateSay", mate: "m", text: "hi", workspaceDir: DIR }, { verb: "mateSay", mate: "m", text: " " }, { verb: "mate", mate: "m", outsideAgentId: "a" }, { verb: "team", workspaceDir: DIR }])
     assert.equal(phoneAct(body), null, JSON.stringify(body));
 });

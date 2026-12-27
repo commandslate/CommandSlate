@@ -18,7 +18,7 @@ A second switch, **On your local network**, lets the CommandSlate phone app reac
 
 1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
 2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
-3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same forty-one asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same forty-five asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
 4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
 
 Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
@@ -42,6 +42,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Read a thread's side chats and ask a side question (the phone app) | Bring a side chat into the thread, or remove one |
 | Read, type into and end a thread's own terminals (its deck shells and its runs), and open one more shell for it where it works (the phone app) | Choose the shell, the folder or a command to start, start a run, or reach any other terminal on this computer |
 | Change how the thread list looks, and for a thread's space: whether agents ask before tools, what happens to approvals while you are away, whether agents may ask you questions, what the diff counts from, and the agent new threads start on (the phone app) | Any other setting: folders, prompts, connections, accounts, keys, or phone access itself |
+| See your teammates, read a teammate's chat, send it a message and stop its turn (the phone app) | Add, change or remove a teammate, or answer its thread proposals |
 | See archived threads and bring one back, pin a thread, search what was said in your threads, and see how much of each agent's plan is used (the phone app) | Delete a thread; search or see a thread on another computer |
 | See the pipelines on a thread's branches: each check and whether it passed (the phone app) | Rerun a check, or read its log |
 | Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
@@ -53,7 +54,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows forty-one asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows forty-five asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
 

@@ -239,6 +239,17 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "prefSet", pref: pref as PhonePref, value: value as string | boolean | null, ...(thread ? { thread: thread as string } : {}) };
     },
   },
+  team: { fields: [], act: () => ({ verb: "team" }) },
+  mate: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mate", mate } : null) },
+  mateStop: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateStop", mate } : null) },
+  // Words alone: a teammate's own rails (read-only, no push) are the engine's and stay as they are.
+  mateSay: {
+    fields: ["mate", "text"],
+    act: ({ mate, text }) => {
+      const said = id(mate) && typeof text === "string" && text.length <= MAX_REPLY ? text.trim() : "";
+      return said === "" ? null : { verb: "mateSay", mate: mate as string, text: said };
+    },
+  },
   archived: { fields: [], act: () => ({ verb: "archived" }) },
   restore: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "restore", thread } : null) },
   pin: { fields: ["thread", "pinned"], act: ({ thread, pinned }) => (id(thread) && typeof pinned === "boolean" ? { verb: "pin", thread, pinned } : null) },
@@ -352,7 +363,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":
