@@ -9,7 +9,7 @@ import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" ? null : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -54,6 +54,8 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     tune: { thread: "t", model: "opus" },
     shown: { thread: "t", message: "m" },
     confirm: { confirm: "c", approve: true },
+    runs: { thread: "t" },
+    preview: { thread: "t", run: "r" },
   };
   assert.deepEqual(Object.keys(allowed).sort(), [...PHONE_VERBS].sort());
   const extras = ["remember", "always", "level", "accessLevel", "fullAccess", "permissionMode", "model", "effort", "command", "payload", "attachments", "files", "workspaceDir", "threadId", "teammateId", "outsideAgentId", "type", "id", "constructor"];

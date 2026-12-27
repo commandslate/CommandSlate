@@ -18,6 +18,7 @@ import { PhoneFeed } from "./feed.ts";
 import { lanAddress, lanIdentity, type LanIdentity } from "./lan.ts";
 import { PAIRING_MS, PhonePairing } from "./pairing.ts";
 import { PhonesStore } from "./phonesStore.ts";
+import { startPreviewDoor, type PreviewDoor } from "./preview.ts";
 import { startPhoneServer, type LanListener, type PhoneServer } from "./server.ts";
 import { Tailscale, TailscaleTrouble, unserveNow } from "./tailscale.ts";
 
@@ -55,6 +56,9 @@ export function createPhone(options: PhoneOptions): Phone {
   const pairing = new PhonePairing();
   const feed = new PhoneFeed(join(options.dataDir, "workspaces"));
   let server: PhoneServer | null = null;
+  let door: PreviewDoor | null = null;
+  /** Where phones open a web app, without a scheme; null until the first is asked for. */
+  let previewAddress: string | null = null;
   let unlink: (() => void) | null = null;
   let recheck: NodeJS.Timeout | undefined;
   let expiry: NodeJS.Timeout | undefined;
@@ -112,7 +116,7 @@ export function createPhone(options: PhoneOptions): Phone {
 
   const listening = async (): Promise<PhoneServer> => {
     if (server) return server;
-    const common = { address: () => address, pageDir: options.pageDir, photosDir: join(options.dataDir, "phone", "photos"), phones: store, pairing, feed, changed };
+    const common = { preview, address: () => address, pageDir: options.pageDir, photosDir: join(options.dataDir, "phone", "photos"), phones: store, pairing, feed, changed };
     // The last run's port, so what Serve points at still holds; else any free one.
     server = await startPhoneServer({ ...common, port: store.port }).catch((error: unknown) => {
       if (store.port === 0) throw error;
@@ -120,6 +124,43 @@ export function createPhone(options: PhoneOptions): Phone {
     });
     store.setPort(server.port);
     return server;
+  };
+
+  /**
+   * A link for [phone] to open the web app on [target]. The door and its Serve
+   * entry are made the first time one is asked for, so nothing more is served
+   * until the operator opens a web app from their phone. Tailscale only: a
+   * phone's browser cannot be told the local network listener's pin.
+   */
+  async function preview(phone: string, target: { port: number; path: string }): Promise<string | null> {
+    if (!store.on || state !== "ready" || !machine || !server) return null;
+    // Never this app's own listeners.
+    if ([server.port, door?.port, lanListener?.port].includes(target.port)) return null;
+    const paired = (id: string) => store.list().some((one) => one.id === id);
+    await inTurn(async () => {
+      if (!store.on || !machine) return;
+      door ??= await startPreviewDoor({ port: store.previewPort, address: () => previewAddress, paired }).catch(() => startPreviewDoor({ port: 0, address: () => previewAddress, paired }));
+      store.setPreviewPort(door.port);
+      const entry = await tailscale.serve(`http://${LOOPBACK}:${door.port}`, store.preview, (made) => store.setPreview(made));
+      previewAddress = entry.httpsPort === 443 ? machine : `${machine}:${entry.httpsPort}`;
+    }).catch(() => {
+      previewAddress = null;
+      options.log("[phone] web apps could not be served");
+    });
+    if (!door || !previewAddress || target.port === door.port) return null;
+    return `https://${previewAddress}${door.ticket(phone, target.port, target.path)}`;
+  }
+  /** Takes the web apps' Serve entry and door away. */
+  const previewDown = async () => {
+    previewAddress = null;
+    if (store.preview) {
+      await tailscale.unserve(store.preview).then(
+        () => store.setPreview(undefined),
+        () => undefined,
+      );
+    }
+    await door?.close();
+    door = null;
   };
 
   /** Brings phone access up, or finds what stands in the way; the same again while it is up changes nothing. */
@@ -171,6 +212,7 @@ export function createPhone(options: PhoneOptions): Phone {
     address = null;
     state = "off";
     trouble = {};
+    await previewDown();
     await unserve();
     await rest();
   };
@@ -294,6 +336,7 @@ export function createPhone(options: PhoneOptions): Phone {
       case "revoke":
         store.revoke(action.id);
         server?.cut(action.id);
+        door?.cut(action.id);
         return;
     }
   };
@@ -308,6 +351,8 @@ export function createPhone(options: PhoneOptions): Phone {
       if (store.on) void bringUp().catch(() => undefined);
       // Left by a run that could not take it away.
       else if (store.serve) void inTurn(unserve).catch(() => undefined);
+      // The web apps' entry is made afresh when one is next asked for.
+      if (store.preview) void inTurn(previewDown).catch(() => undefined);
       if (store.lan) void bringLanUp().catch(() => undefined);
     },
     heard: (reply) => feed.heard(reply),
@@ -316,6 +361,9 @@ export function createPhone(options: PhoneOptions): Phone {
       clearTimeout(expiry);
       address = null;
       feed.stop();
+      previewAddress = null;
+      if (store.preview && door && unserveNow(store.preview)) store.setPreview(undefined);
+      void door?.close();
       if (store.serve && server && !unserveNow(store.serve)) options.log("[phone] the Tailscale Serve entry may still be there");
       void server?.close();
     },

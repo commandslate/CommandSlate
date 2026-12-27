@@ -180,6 +180,15 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     fields: ["confirm", "approve"],
     act: ({ confirm, approve }) => (id(confirm) && typeof approve === "boolean" ? { verb: "confirm", confirm, approve } : null),
   },
+  // A web app a thread's own run serves, named by that run: never an address or a port.
+  runs: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "runs", thread } : null),
+  },
+  preview: {
+    fields: ["thread", "run"],
+    act: ({ thread, run }) => (id(thread) && id(run) ? { verb: "preview", thread, run } : null),
+  },
   // A read of a file the agent itself showed, named by the message it came on: never by a path.
   shown: {
     fields: ["thread", "message"],
@@ -228,7 +237,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

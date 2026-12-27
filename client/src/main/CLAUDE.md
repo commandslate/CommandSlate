@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Environments > Your phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the seventeen asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the nineteen asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -147,10 +147,18 @@ See `docs/phone.md`.
 - `shown.ts`: a file an agent showed in its chat, for a phone's card. A phone
   names the message it was sent, never a path; only a file in a chat's own
   `shown/` folder is read, of a listed kind, up to 4 MB.
+- `preview.ts`: a phone trying a web app a thread's run serves here. A door on
+  127.0.0.1 behind a second Serve entry, made the first time one is asked for
+  and taken away with phone access. A phone names a run of a thread, never an
+  address or a port; the link it gets holds a ticket that works once, which
+  becomes a cookie the page cannot read. Only loopback targets the engine's
+  `runList` names for that thread, never this app's own ports, and not over
+  the local network listener (a browser cannot be told its pin).
 - `pairing.ts`, `phonesStore.ts`: the single-use code and the digits; the
   phones in `<data>/phone/phones.json`, as hashes of their keys.
 - `tailscale.ts`: the `tailscale` command, only ever to read its status and to
-  add or take away this app's own Serve entry. Never `funnel`, `up` or `reset`.
+  add or take away this app's own Serve entries (the phone server's, and the
+  web apps' door's). Never `funnel`, `up` or `reset`.
 - `lan.ts`: the second way in, for the phone app with no Tailscale (its own
   switch, off by default). This computer's self-signed certificate, whose
   SHA-256 the pairing link carries as the pin, and its one private address.

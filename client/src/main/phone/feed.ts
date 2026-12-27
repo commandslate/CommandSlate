@@ -13,6 +13,8 @@ import type { PhoneConfirm } from "../../shared/phone.ts";
 import type { OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { readShown, shownKind } from "./shown.ts";
+import { localTarget } from "./preview.ts";
+import type { RunRow } from "../../engine/wire.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
 
 /** A thread list is reread this long after the last news of it, so a burst is one read. */
@@ -30,7 +32,10 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" }>;
+
+/** A run as a phone names it: a digest, so no session id or folder is told. */
+export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
 
 const MAX_CONFIRM_LINES = 40;
 const MAX_CONFIRM_LINE = 400;
@@ -353,6 +358,8 @@ export class PhoneFeed {
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
+    if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
+    if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
     if (act.verb === "shown") {
       const at = this.shownAt.get(`${act.thread}:${act.message}`);
       const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
@@ -435,6 +442,31 @@ export class PhoneFeed {
       if (!found || found.workspaceDir !== thread.workspaceDir || found.id === thread.id) throw new Refused("no such thread to refer to");
       return { threadId: found.id, title: found.title };
     });
+  }
+
+  /** [thread]'s own runs that are up and printed an address on this computer. */
+  private async served(engine: FeedEngine, thread: Listed): Promise<{ row: RunRow; target: { port: number; path: string } }[]> {
+    const reply = await engine.ask({ type: "runList", workspaceDir: thread.workspaceDir });
+    if (reply.type !== "runList") throw new Refused("the runs could not be read");
+    return reply.groups
+      .filter((group) => group.threadId === thread.id)
+      .flatMap((group) => group.sessions)
+      .filter((row) => row.running && row.threadId === thread.id && row.url)
+      .flatMap((row) => {
+        const target = localTarget(row.url!);
+        return target ? [{ row, target }] : [];
+      });
+  }
+
+  /** Where on this computer the run a phone named is served, checked against the engine now; throws when it is not one of [thread]'s. */
+  async runTarget(threadId: string, run: string): Promise<{ port: number; path: string }> {
+    const engine = this.ready();
+    if (!this.find(threadId)) await this.readAll();
+    const thread = this.find(threadId);
+    if (!thread) throw new Refused("no such thread");
+    const found = (await this.served(engine, thread)).find(({ row }) => runId(row.sessionId) === run);
+    if (!found) throw new Refused("that is not running");
+    return found.target;
   }
 
   /** [act] held against what its thread waits on now: the very approval shown, an answer its question offers, and a command its chat offers. */
