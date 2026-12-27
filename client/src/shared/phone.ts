@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -70,7 +70,7 @@ export type PhoneAct =
   /** The roles a teammate may be given, and [mate]'s own form when one is named. */
   | { verb: "mateForm"; mate?: string }
   /** Adds a teammate to [project], or changes [mate]: its name, its role or the job in the operator's words, its colour, its face and its agent. */
-  | { verb: "mateSave"; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
+  | { verb: "mateSave"; /** What it may do and how it should sound, in the operator's words. */ mayDo?: string; style?: string; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
   /** Takes [mate] off its team, with its chats and what it kept. */
   | { verb: "mateRemove"; mate: string }
   /** The teammates of the spaces a phone sees. */
@@ -83,6 +83,12 @@ export type PhoneAct =
   | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
   /** Empties [mate]'s chat with the operator. */
   | { verb: "mateClear"; mate: string }
+  /** A file [mate] showed in its chat, named by the message it came on. */
+  | { verb: "mateShown"; mate: string; message: string }
+  /** The accounts each agent is signed in to here, and the one [mate]'s chat is on. */
+  | { verb: "mateAccounts"; mate: string }
+  /** Moves [mate]'s chat to an account the list gave. */
+  | { verb: "mateAccount"; mate: string; agent: string; slot: string }
   /** What [mate]'s Home shows: its automations, their runs, the threads it started and the triggers it refused. */
   | { verb: "mateHome"; mate: string }
   /** Pauses or resumes an automation the Home listed, or runs it now. Never writes one. */
@@ -250,7 +256,7 @@ export function phoneFace(raw: unknown): Record<string, string | number> | null 
   }
   return face;
 }
-export type PhoneMateForm = { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } };
+export type PhoneMateForm = { roles: string[]; mate?: { mayDo?: string; style?: string; name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } };
 /** An agent's accounts on this computer; each named by a digest, and by its name or sign-in. */
 export type PhoneAccounts = { agent: string; name: string; /** The account the thread is on. */ on?: string; slots: { id: string; name: string; plan?: string; signedIn: boolean; system: boolean; limited?: true }[] };
 /** A prompt set aside: its words alone. */
@@ -294,6 +300,8 @@ export const PIN_PARAM = "&pin=";
 
 /** One thread in the phone's list. */
 export type PhoneThread = {
+  /** The teammate that started it, as the team list names it. */
+  mate?: string;
   id: string;
   title: string;
   /** The space it is in, as shown; empty for a thread with none. */

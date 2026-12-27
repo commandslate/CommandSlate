@@ -249,8 +249,9 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   mateForm: { fields: ["mate"], act: ({ mate }) => (mate === undefined ? { verb: "mateForm" } : id(mate) ? { verb: "mateForm", mate } : null) },
   mateRemove: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateRemove", mate } : null) },
   mateSave: {
-    fields: ["mate", "project", "name", "role", "job", "hue", "agent", "face"],
-    act: ({ mate, project, name, role, job, hue, agent, face }) => {
+    fields: ["mate", "project", "name", "role", "job", "hue", "agent", "face", "mayDo", "style"],
+    act: ({ mate, project, name, role, job, hue, agent, face, mayDo, style }) => {
+      if ((mayDo !== undefined && (typeof mayDo !== "string" || mayDo.length > 4000)) || (style !== undefined && (typeof style !== "string" || style.length > 4000))) return null;
       // One it names, or a new one in a project it names: never both.
       if ((mate === undefined) === (project === undefined) || (mate !== undefined && !id(mate)) || (project !== undefined && !id(project))) return null;
       if (typeof name !== "string" || name.trim() === "" || name.length > 80 || !id(agent)) return null;
@@ -259,7 +260,7 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       if (typeof hue !== "number" || !Number.isInteger(hue) || hue < 0 || hue > 7) return null;
       const look = phoneFace(face);
       if (!look) return null;
-      return { verb: "mateSave", ...(mate === undefined ? { project: project as string } : { mate }), name: name.trim(), ...(role === undefined ? {} : { role }), ...(job === undefined ? {} : { job }), hue, agent, face: look };
+      return { verb: "mateSave", ...(mate === undefined ? { project: project as string } : { mate }), name: name.trim(), ...(role === undefined ? {} : { role }), ...(job === undefined ? {} : { job }), ...(mayDo === undefined ? {} : { mayDo: (mayDo as string).trim() }), ...(style === undefined ? {} : { style: (style as string).trim() }), hue, agent, face: look };
     },
   },
   mate: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mate", mate } : null) },
@@ -283,6 +284,10 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     },
   },
   mateClear: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateClear", mate } : null) },
+  mateShown: { fields: ["mate", "message"], act: ({ mate, message }) => (id(mate) && id(message) ? { verb: "mateShown", mate, message } : null) },
+  mateAccounts: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateAccounts", mate } : null) },
+  // As a thread's: an account by the digest the list gave, and the chat alone moves.
+  mateAccount: { fields: ["mate", "agent", "slot"], act: ({ mate, agent, slot }) => (id(mate) && setting(agent) && photoId(slot) ? { verb: "mateAccount", mate, agent, slot } : null) },
   mateHome: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateHome", mate } : null) },
   // One of pause, resume or run now, on an automation by its id: its name, prompt and schedule are never a phone's to write.
   mateAuto: {
@@ -444,7 +449,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

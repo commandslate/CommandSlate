@@ -37,13 +37,15 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" }>;
 
 /** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
 export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
 /** What of the engine's account view a phone is told from. */
 type AccountSlot = { id: string; isAmbient: boolean; nickname?: string; label?: { email?: string; subscriptionType?: string }; state: string; duplicateOf?: string; limit?: { status?: string; resetsAt?: number } };
 type AccountProvider = { id: string; displayName: string; resolvedSlotId: string; threadSlotId?: string | null; slots: AccountSlot[] };
+/** A teammate as a phone names it: a digest, as the team list gives it. */
+const mateKey = (workspaceDir: string, id: string): string => createHash("sha256").update(`mate:${workspaceDir}:${id}`).digest("hex").slice(0, 32);
 /** An account as a phone names it: a digest, so no slot id or home folder is told. */
 export const slotKey = (provider: string, slot: string): string => createHash("sha256").update(`slot:${provider}:${slot}`).digest("hex").slice(0, 32);
 const stashKey = (id: string): string => createHash("sha256").update(`stash:${id}`).digest("hex").slice(0, 32);
@@ -238,6 +240,7 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
   const needs = thread.needsYou;
   const waiting = row?.questions ? "question" : row?.waitingOnYou ? "approval" : needs !== undefined ? "you" : undefined;
   return {
+    ...(thread.fromTeammate?.id ? { mate: mateKey(space.workspaceDir, thread.fromTeammate.id) } : {}),
     id: thread.id,
     title: thread.title ?? "",
     space: space.threadsHome ? "" : space.label,
@@ -504,7 +507,7 @@ export class PhoneFeed {
         const read = await engine.ask({ type: "teammate", workspaceDir: mate.workspaceDir, teammateId: mate.id });
         if (read.type !== "teammateRecord") throw new Refused("the teammate could not be read");
         const one = read.teammate;
-        return { form: { roles: roles.map((role) => role.key), mate: { name: one.name.slice(0, 80), ...(one.role ? { role: one.role } : {}), job: one.intent.slice(0, 4000), hue: one.hue ?? 0, agent: one.providerId ?? "claude", face: faceOf(one.face) } } };
+        return { form: { roles: roles.map((role) => role.key), mate: { name: one.name.slice(0, 80), ...(one.role ? { role: one.role } : {}), job: one.intent.slice(0, 4000), ...(one.mayDo ? { mayDo: one.mayDo.slice(0, 4000) } : {}), ...(one.style ? { style: one.style.slice(0, 4000) } : {}), hue: one.hue ?? 0, agent: one.providerId ?? "claude", face: faceOf(one.face) } } };
       }
       if (act.verb === "mateRemove") {
         const gone = await engine.ask({ type: "removeTeammate", workspaceDir: mate!.workspaceDir, teammateId: mate!.id });
@@ -529,7 +532,7 @@ export class PhoneFeed {
             : {};
       if (!role && typeof job.intent === "string" && job.intent === "") throw new Refused("say what its job is");
       const agent = before && (before.providerId ?? "claude") === act.agent ? {} : { providerId: act.agent, model: "", effort: "" };
-      const saved = await engine.ask({ type: "saveTeammate", workspaceDir, ...(mate ? { teammateId: mate.id } : {}), values: { name: act.name, hue: act.hue, face: { ...(before?.face ?? {}), ...act.face }, ...job, ...agent } });
+      const saved = await engine.ask({ type: "saveTeammate", workspaceDir, ...(mate ? { teammateId: mate.id } : {}), values: { name: act.name, hue: act.hue, face: { ...(before?.face ?? {}), ...act.face }, ...job, ...(act.mayDo === undefined ? {} : { mayDo: act.mayDo }), ...(act.style === undefined ? {} : { style: act.style }), ...agent } });
       if (saved.type === "error") throw new Refused(saved.message || "the teammate could not be saved");
       return { team: await this.team(engine) };
     }
@@ -588,6 +591,19 @@ export class PhoneFeed {
           threads: read.threads.slice(0, 60).map((t) => ({ thread: t.threadId, title: t.title.slice(0, 200), status: t.status, ...(t.note ? { note: t.note.slice(0, 400) } : {}) })),
         },
       };
+    }
+    if (act.verb === "mateShown" || act.verb === "mateAccounts" || act.verb === "mateAccount") {
+      if (!this.mates.has(act.mate)) await this.team(engine);
+      const mate = this.mates.get(act.mate);
+      if (!mate) throw new Refused("no such teammate");
+      if (act.verb === "mateShown") {
+        const at = this.shownAt.get(`mate:${act.mate}:${act.message}`);
+        const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
+        if (!shown) throw new Refused("that could not be shown");
+        return { shown };
+      }
+      // Its chat as the account hub knows it, moved and pinned as a thread is.
+      return this.accountsAt(engine, { workspaceDir: mate.workspaceDir, threadId: `team-${mate.id}` }, act.verb === "mateAccount" ? { agent: act.agent, slot: act.slot } : undefined);
     }
     if (act.verb === "mateTune" || act.verb === "mateClear") {
       if (!this.mates.has(act.mate)) await this.team(engine);
@@ -681,7 +697,7 @@ export class PhoneFeed {
         mate: {
           ...(skills?.type === "threadSkills" ? { commands: ["deep-dive", "brainstorm", ...skills.skills.map((one) => one.name).filter((name) => /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(name))].slice(0, 80) } : {}),
           working: read.working || read.waking === true,
-          messages: (read.messages as unknown as ChatMessage[]).slice(-200).map(messageOf).map(wordsAlone),
+          messages: (read.messages as unknown as ChatMessage[]).slice(-200).map((m) => (m.shown && shownKind(m.shown.path) && this.shownAt.set(`mate:${act.mate}:${m.id}`, { title: m.shown.title, path: m.shown.path }), m)).map(messageOf).map(wordsAlone),
           ...(read.approvals?.length ? { approvals: read.approvals.map((a) => ({ requestId: approvalToken(a), tool: a.tool, input: a.input, reason: a.reason, canRemember: false })) } : {}),
           ...(read.proposal ? { proposal: { id: read.proposal.id, title: cut(read.proposal.title) ?? "", ...(read.proposal.brief ? { brief: read.proposal.brief.slice(0, 20_000) } : {}), ...(read.proposal.repo ? { repo: basename(read.proposal.repo.replace(/\\/g, "/")) } : {}), ...(read.proposal.branch ? { branch: read.proposal.branch.slice(0, 200) } : {}), busy: read.proposal.status !== "proposed" } } : {}),
           ...(read.drafting ? { drafting: (read.drafting.title ?? "").slice(0, 200) } : {}),
@@ -732,11 +748,18 @@ export class PhoneFeed {
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
-    if (act.verb === "accounts" || act.verb === "account") {
-      const at = { workspaceDir: thread.workspaceDir, threadId: thread.id };
+    if (act.verb === "accounts" || act.verb === "account") return this.accountsAt(engine, { workspaceDir: thread.workspaceDir, threadId: thread.id }, act.verb === "account" ? act : undefined);
+    if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
+    return this.onThread(engine, act, thread, files);
+  }
+
+  /** The accounts for the chat [at] names, after moving it to the one [move] picks. */
+  private async accountsAt(engine: FeedEngine, at: { workspaceDir: string; threadId: string }, move?: { agent: string; slot: string; all?: true }): Promise<PhoneDone> {
+    {
       let view = await engine.ask({ type: "harnessAccounts", ...at });
       if (view.type !== "harnessAccounts") throw new Refused("the accounts could not be read");
-      if (act.verb === "account") {
+      if (move) {
+        const act = move;
         // Only an account the engine lists now and has signed in: a phone never adds one, signs one in or removes one.
         const provider = (view.providers as AccountProvider[]).find((one) => one.id === act.agent);
         const slot = provider?.slots.find((one) => slotKey(provider.id, one.id) === act.slot);
@@ -757,7 +780,10 @@ export class PhoneFeed {
         })),
       };
     }
-    if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
+  }
+
+  /** The rest of what a phone asks of a thread it names. */
+  private async onThread(engine: FeedEngine, act: Exclude<Extract<PhoneAct, { thread: string }>, { verb: "restore" | "tune" | "accounts" | "account" | "preview" }>, thread: Listed, files: string[]): Promise<PhoneDone> {
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
     if (act.verb === "prs") {
       const reply = await engine.ask({ type: "pullRequests", workspaceDir: thread.workspaceDir, threadId: thread.id });
