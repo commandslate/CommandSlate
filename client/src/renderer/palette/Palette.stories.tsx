@@ -98,11 +98,6 @@ export const NewProject: Story = {
 /** Opened on New project, as the hub's New project button does: the search is one Backspace up. */
 export const OpenedOnNewProject: Story = { parameters: mocked({ store: { ...BOARD, palettePage: "newProject" } }) };
 
-/** An engine that adds folders where they are (link1): a fourth source, folders from anywhere on this computer. */
-export const FromAnyFolder: Story = {
-  parameters: mocked({ store: { ...BOARD, status: { ...READY, capabilities: [...(READY.capabilities ?? []), "link1"] }, palettePage: "newProject" } }),
-};
-
 /** The repos the signed-in gh and glab can see, filtered by what is typed; Enter clones one. */
 export const YourRepos: Story = {
   parameters: mocked({ bridge: { ask: { hostRepos: () => ({ type: "hostRepos", sources: REPOS }) } } }),

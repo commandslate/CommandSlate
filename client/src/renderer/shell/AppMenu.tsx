@@ -6,7 +6,7 @@ import { SearchModal } from "../search/SearchModal.tsx";
 import { WorktreesDialog } from "../source-control/_components/WorktreesDialog.tsx";
 import { closeAsking, drawMenu, menuState, showWorkspaceSettings, useStore } from "../store.ts";
 import { ImportConversationsDialog } from "../workspaces/ImportConversationsDialog.tsx";
-import { AddFolders } from "../workspaces/_components/AddFolders.tsx";
+import { AddFolders, OpenFolder } from "../workspaces/_components/AddFolders.tsx";
 import { NewProjectDialog } from "../workspaces/NewProject.tsx";
 import { WorkspaceSettingsDialog } from "../workspaces/WorkspaceSettingsDialog.tsx";
 
@@ -28,6 +28,7 @@ export function AppMenu() {
   if (asking === "search") return <SearchModal onClose={closeAsking} />;
   if (asking === "worktrees") return <WorktreesDialog onClose={closeAsking} />;
   if (asking === "newSpace") return <NewProjectDialog onClose={closeAsking} />;
+  if (asking === "openFolder") return <OpenFolder onDone={closeAsking} />;
   if (asking === "addFolders") return <AddFolders onDone={closeAsking} />;
   if (asking === "importConversations") return <ImportConversationsDialog onClose={closeAsking} />;
   if (asking === "insights") {
