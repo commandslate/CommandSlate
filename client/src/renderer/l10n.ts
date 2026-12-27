@@ -70,7 +70,7 @@ export const l10n = {
   ideaHints: [
     "fix the flaky sign-in test",
     "add a health check endpoint that reports the database",
-    "coordinate 3 threads to split up the checkout rewrite",
+    "orchestrate 3 threads to split up the checkout rewrite",
     "match the settings page to this screenshot",
     "make a plugin that shows the build status",
     "write the README's getting started section",
@@ -107,9 +107,9 @@ export const l10n = {
   newProjectNotLinked: (name: string) => `${name} was cloned but could not be added to this project`,
   ideaPlugin: "Plugin",
   ideaPluginWhy: "A plugin or theme for CommandSlate: the agent builds it with CommandSlate's plugin and theme tools, not as code in a repo",
-  ideaCoordinate: "Coordinate",
+  ideaCoordinate: "Orchestrate",
   ideaCoordinateWhy:
-    "The thread splits the request into sub-threads nested under it, on the providers you name (\"coordinate 6 threads: 2 Claude, 2 Codex, 2 Grok\"), and gathers their work into its branch, so you merge once",
+    "The thread splits the request into sub-threads nested under it, on the providers you name (\"orchestrate 6 threads: 2 Claude, 2 Codex, 2 Grok\"), and gathers their work into its branch, so you merge once",
   checkout: { worktree: "Worktree", local: "Main checkout" },
   // A folder for repos chosen inside one that syncs, or that macOS guards.
   riskyFolder: {

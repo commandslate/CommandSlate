@@ -3,9 +3,9 @@ import { Network } from "lucide-react";
 import { l10n } from "../../l10n.ts";
 import styles from "./CoordinateChip.module.scss";
 
-/** A request that asks for a coordinator in words: "coordinate 6 threads…". */
+/** A request that asks for a coordinator in words: "orchestrate 6 threads…", or "coordinate…". */
 export function asksToCoordinate(text: string): boolean {
-  return /\bcoordinat(e|es|ing|or)\b/i.test(text);
+  return /\b(coordinat|orchestrat)(e|es|ing|or)\b/i.test(text);
 }
 
 /**
