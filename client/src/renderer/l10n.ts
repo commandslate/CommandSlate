@@ -2463,6 +2463,10 @@ export const l10n = {
     create: "Create",
     creating: "Creating…",
     taken: (name: string) => `You already have a project named ${name}.`,
+    open: "Open a folder…",
+    openWhy: "Make a project from a folder anywhere on this computer. It stays where it is.",
+    openMessage: "Choose a folder from anywhere on this computer. It stays where it is.",
+    openPrompt: "Open",
   },
   /** Folders from anywhere on this computer put on a project, each left where it is. */
   addFolders: {

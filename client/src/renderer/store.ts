@@ -529,6 +529,8 @@ export type State = {
   keyCapturing: boolean;
   /** A dialog the menu bar opened over the window. */
   asking: Asking | null;
+  /** The name typed for the project the openFolder dialog makes; blank names it after the folder. */
+  openFolderAs: string;
   /** The page the palette opens on in place of its search; the search is one Backspace up from it. */
   palettePage: PalettePage | null;
   /** The message a search landed on: its chat opens with find on it. */
@@ -804,6 +806,7 @@ let state: State = {
   settingsPage: null,
   keyCapturing: false,
   asking: null,
+  openFolderAs: "",
   palettePage: null,
   chatFind: null,
   providers: [],
@@ -3599,12 +3602,14 @@ export function takePairLinkCode(): string | null {
   return code;
 }
 
-export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace" | "addFolders" | "importConversations";
+export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace" | "openFolder" | "addFolders" | "importConversations";
 export const askFor = (asking: Asking) => set({ asking, palettePage: null });
 export const closeAsking = () => set({ asking: null, palettePage: null });
 
 /** New project: its name, in a small dialog of its own. */
 export const openNewSpace = () => askFor("newSpace");
+/** A project from a folder anywhere on this computer, named [openFolderAs] or after the folder. */
+export const askForFolder = (openFolderAs: string) => set({ asking: "openFolder", openFolderAs, palettePage: null });
 /** Opens the palette on one of its pages: what a button that asks the page's question does. */
 export const openPalette = (page: PalettePage) => set({ asking: "palette", palettePage: page });
 
@@ -4021,6 +4026,69 @@ export async function createProject(name: string): Promise<void> {
 }
 
 /**
+ * Puts [picked] on project [workspaceDir] where they are (link1); one with
+ * no git goes on only if [initialise] says yes. With [replaces], the first
+ * takes that one's place. A refusal comes back with what was added before it.
+ */
+async function linkPicked(
+  workspaceDir: string,
+  picked: string[],
+  initialise: (folder: string) => Promise<boolean>,
+  replaces?: string,
+): Promise<{ added: string[]; declined: boolean; refused?: string }> {
+  const added: string[] = [];
+  let bare: string[] = [];
+  // Once one has taken the replaced folder's place, the rest only join.
+  const link = async (folders: string[], yes = false) => {
+    const answer = await ask({ type: "linkFolders", workspaceDir, folders, initialise: yes || undefined, replaces: added.length === 0 ? replaces : undefined }, "foldersLinked");
+    added.push(...answer.added);
+    return answer.notRepos;
+  };
+  try {
+    bare = await link(picked);
+    const wanted: string[] = [];
+    for (const folder of bare) if (await initialise(folder)) wanted.push(folder);
+    if (wanted.length > 0) await link(wanted, true);
+  } catch (e) {
+    return { added, declined: bare.length > 0, refused: failureReason(e) };
+  }
+  return { added, declined: bare.length > 0 };
+}
+
+/**
+ * A project made from folders the operator picks from anywhere on this
+ * computer, each left where it is, and opened: named [name], else after the
+ * first folder. A folder that is a project of its own already opens that
+ * one. With none added (refused, or no git and not wanted) no project stays.
+ */
+export async function openFolderAsProject(initialise: (folder: string) => Promise<boolean>, name = ""): Promise<void> {
+  const t = l10n.newProjectBox;
+  const taken = (wanted: string) => state.workspaces.some((w) => [w.label, w.name].some((other) => other.toLowerCase() === wanted.toLowerCase()));
+  try {
+    let label = name.trim();
+    if (label && taken(label)) throw new Error(t.taken(label));
+    const picked = await bridge.pickFolders({ message: t.openMessage, prompt: t.openPrompt, many: true });
+    if (picked.length === 0) return;
+    const [first] = picked as [string];
+    const own = !label && picked.length === 1 ? state.workspaces.find((w) => w.folders.length === 1 && samePath(w.folders[0]!, first)) : undefined;
+    if (own) return void (selectWorkspace(own.workspaceDir), newThread());
+    if (!label) for (let n = 1; !label; n++) if (!taken(n === 1 ? leaf(first) : `${leaf(first)} ${n}`)) label = n === 1 ? leaf(first) : `${leaf(first)} ${n}`;
+    const { workspace } = await ask({ type: "createWorkspace", folders: [], name: label, root: await newSpaceFolder(label) }, "workspace");
+    const { workspaceDir } = workspace;
+    const { added, refused } = await linkPicked(workspaceDir, picked, initialise);
+    if (added.length === 0) await ask({ type: "removeWorkspace", workspaceDir }, "ok");
+    await loadWorkspaces();
+    if (refused) notify("error", [refused]);
+    if (added.length === 0) return;
+    selectWorkspace(workspaceDir);
+    newThread();
+    void findWorkspaceIcon(workspaceDir).catch((e: unknown) => recordQuiet("workspace", "Could not find a project's logo", e));
+  } catch (e) {
+    notify("error", [failureReason(e)]);
+  }
+}
+
+/**
  * The folders the operator picks from anywhere on this computer, on project
  * [workspaceDir] (the open one unless given) where they are (link1); a
  * folder of repos adds the repos in it. One with no git goes on only if
@@ -4032,22 +4100,15 @@ export async function addFolders(initialise: (folder: string) => Promise<boolean
   const space = state.workspaces.find((w) => w.workspaceDir === workspaceDir);
   if (!workspaceDir || !space) return [];
   const t = l10n.addFolders;
-  const added: string[] = [];
-  // Once one has taken the replaced folder's place, the rest only join.
-  const link = async (folders: string[], yes = false) => {
-    const answer = await ask({ type: "linkFolders", workspaceDir, folders, initialise: yes || undefined, replaces: added.length === 0 ? to.replaces : undefined }, "foldersLinked");
-    added.push(...answer.added);
-    return answer.notRepos;
-  };
+  let added: string[] = [];
   try {
     const picked = await bridge.pickFolders({ message: to.replaces ? t.findMessage(leaf(to.replaces)) : t.message(space.label), prompt: t.prompt, many: !to.replaces });
     if (picked.length === 0) return [];
-    const bare = await link(picked);
-    const wanted: string[] = [];
-    for (const folder of bare) if (await initialise(folder)) wanted.push(folder);
-    if (wanted.length > 0) await link(wanted, true);
-    if (added.length > 0) notify("success", [t.added(added.map(leaf), space.label)]);
-    else if (bare.length === 0) notify("success", [t.already(space.label)]);
+    const linked = await linkPicked(workspaceDir, picked, initialise, to.replaces);
+    added = linked.added;
+    if (linked.refused) notify("error", [linked.refused]);
+    else if (added.length > 0) notify("success", [t.added(added.map(leaf), space.label)]);
+    else if (!linked.declined) notify("success", [t.already(space.label)]);
   } catch (e) {
     notify("error", [failureReason(e)]);
   }
