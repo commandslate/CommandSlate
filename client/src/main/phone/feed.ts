@@ -37,7 +37,16 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" }>;
+
+/** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
+export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
+/** What of the engine's account view a phone is told from. */
+type AccountSlot = { id: string; isAmbient: boolean; nickname?: string; label?: { email?: string; subscriptionType?: string }; state: string; duplicateOf?: string; limit?: { status?: string; resetsAt?: number } };
+type AccountProvider = { id: string; displayName: string; resolvedSlotId: string; threadSlotId?: string | null; slots: AccountSlot[] };
+/** An account as a phone names it: a digest, so no slot id or home folder is told. */
+export const slotKey = (provider: string, slot: string): string => createHash("sha256").update(`slot:${provider}:${slot}`).digest("hex").slice(0, 32);
+const stashKey = (id: string): string => createHash("sha256").update(`stash:${id}`).digest("hex").slice(0, 32);
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -351,7 +360,10 @@ export class PhoneFeed {
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
   private readonly shownAt = new Map<string, { title: string; path: string }>();
   /** [workspacesDir]: `<data>/workspaces`, the only place a shown file is read from; without it none is. */
-  constructor(private readonly workspacesDir?: string) {}
+  constructor(
+    private readonly workspacesDir?: string,
+    private readonly stash?: PhoneStash,
+  ) {}
 
   private note(reply: ThreadChatReply | ThreadChatUpdateReply): void {
     const noted = (m: ChatMessage) => {
@@ -518,6 +530,38 @@ export class PhoneFeed {
       if (saved.type === "error") throw new Refused(saved.message || "the teammate could not be saved");
       return { team: await this.team(engine) };
     }
+    if (act.verb === "stash" || act.verb === "stashKeep" || act.verb === "stashDrop") {
+      if (!this.stash) throw new Refused("the stash is not here");
+      if (act.verb === "stashKeep" && !(await this.stash.keep(act.text))) throw new Refused("the stash is full");
+      if (act.verb === "stashDrop") {
+        // Only a prompt the stash holds now, found by the digest its list gave.
+        const held = (await this.stash.list()).find((one) => stashKey(one.id) === act.stash);
+        if (!held) throw new Refused("no such prompt");
+        await this.stash.drop(held.id);
+      }
+      return { stash: (await this.stash.list()).filter((one) => one.text.trim() !== "").slice(0, 100).map((one) => ({ id: stashKey(one.id), text: one.text.slice(0, 20_000), at: one.at })) };
+    }
+    if (act.verb === "mateTune" || act.verb === "mateClear") {
+      if (!this.mates.has(act.mate)) await this.team(engine);
+      const mate = this.mates.get(act.mate);
+      if (!mate) throw new Refused("no such teammate");
+      const at = { workspaceDir: mate.workspaceDir, teammateId: mate.id };
+      if (act.verb === "mateClear") {
+        const cleared = await engine.ask({ type: "clearTeammateChat", ...at });
+        if (cleared.type === "error") throw new Refused(cleared.message || "the chat could not be cleared");
+        return { mate: { working: false, messages: [] } };
+      }
+      const read = await engine.ask({ type: "teammate", ...at });
+      if (read.type !== "teammateRecord") throw new Refused("the teammate could not be read");
+      const on = read.teammate.providerId ?? "claude";
+      const agent = act.agent ?? on;
+      // Only an installed agent, and a model and level it lists; another agent starts on its own unless one is named.
+      this.offered(agent, act);
+      const moved = agent !== on;
+      const saved = await engine.ask({ type: "saveTeammate", ...at, values: { ...(moved ? { providerId: agent, model: act.model ?? "", effort: act.effort ?? "" } : { ...(act.model === undefined ? {} : { model: act.model }), ...(act.effort === undefined ? {} : { effort: act.effort }) }) } });
+      if (saved.type === "error") throw new Refused(saved.message || "that could not be set");
+      return { team: await this.team(engine) };
+    }
     if (act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop") {
       // Only a teammate the team list named.
       if (!this.mates.has(act.mate)) await this.team(engine);
@@ -525,7 +569,7 @@ export class PhoneFeed {
       if (!mate) throw new Refused("no such teammate");
       const at = { workspaceDir: mate.workspaceDir, teammateId: mate.id };
       if (act.verb === "mateSay") {
-        const said = await engine.ask({ type: "teammateTurn", ...at, text: act.text });
+        const said = await engine.ask({ type: "teammateTurn", ...at, text: act.text, ...(files.length > 0 ? { attachments: files } : {}) });
         if (said.type === "error") throw new Refused(said.message || "the teammate did not take it");
       }
       if (act.verb === "mateStop") {
@@ -578,6 +622,31 @@ export class PhoneFeed {
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
+    if (act.verb === "accounts" || act.verb === "account") {
+      const at = { workspaceDir: thread.workspaceDir, threadId: thread.id };
+      let view = await engine.ask({ type: "harnessAccounts", ...at });
+      if (view.type !== "harnessAccounts") throw new Refused("the accounts could not be read");
+      if (act.verb === "account") {
+        // Only an account the engine lists now and has signed in: a phone never adds one, signs one in or removes one.
+        const provider = (view.providers as AccountProvider[]).find((one) => one.id === act.agent);
+        const slot = provider?.slots.find((one) => slotKey(provider.id, one.id) === act.slot);
+        if (!provider || !slot) throw new Refused("no such account");
+        if (slot.state !== "signedIn") throw new Refused("that account is not signed in");
+        view = await engine.ask({ type: "harnessAccountAction", action: act.all ? "switch" : "moveThread", providerId: provider.id, slotId: slot.id, ...at });
+        if (view.type !== "harnessAccounts") throw new Refused(view.type === "error" && view.message ? view.message : "the account could not be switched");
+      }
+      return {
+        accounts: (view.providers as AccountProvider[]).slice(0, 12).map((p) => ({
+          agent: p.id,
+          name: String(p.displayName).slice(0, 60),
+          on: slotKey(p.id, p.threadSlotId ?? p.resolvedSlotId),
+          slots: p.slots
+            .filter((slot) => !slot.duplicateOf)
+            .slice(0, 12)
+            .map((slot) => ({ id: slotKey(p.id, slot.id), name: (slot.nickname || slot.label?.email || "").slice(0, 120), ...(slot.label?.subscriptionType ? { plan: slot.label.subscriptionType.slice(0, 40) } : {}), signedIn: slot.state === "signedIn", system: slot.isAmbient, ...(slot.limit?.status === "reached" && (slot.limit.resetsAt === undefined || slot.limit.resetsAt > Date.now()) ? { limited: true as const } : {}) })),
+        })),
+      };
+    }
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
     if (act.verb === "prs") {
@@ -840,7 +909,7 @@ export class PhoneFeed {
       for (const mate of reply.teammates.slice(0, 40)) {
         const id = createHash("sha256").update(`mate:${space.workspaceDir}:${mate.id}`).digest("hex").slice(0, 32);
         this.mates.set(id, { workspaceDir: space.workspaceDir, id: mate.id });
-        found.push({ id, project: projectId(space.workspaceDir), name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
+        found.push({ id, project: projectId(space.workspaceDir), name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), ...(mate.effort ? { effort: mate.effort.slice(0, 40) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
       }
     }
     return found;

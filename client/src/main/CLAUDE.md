@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the fifty-three asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the sixty asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -165,7 +165,14 @@ See `docs/phone.md`.
   changes one or removes one (`mateSave`, `mateRemove`): a name, a role the
   engine lists or the job in the operator's words, a colour, a face of a
   face's own fields (`phoneFace`) and an installed agent, and nothing else of
-  the record: never its folders, access, automations or trigger sources. It
+  the record: never its folders, access, automations or trigger sources. It sets what a
+  teammate's chat runs on from what the agent lists (`mateTune`), empties
+  that chat (`mateClear`), and sends it pictures as a reply's. It reads each
+  agent's accounts and moves a thread, or everything on the default, to one
+  the engine lists as signed in (`accounts`, `account`), named by a digest:
+  it never adds an account, signs one in or out, renames or removes one. Of
+  the prompt stash it reads the words, sets words aside and takes one off
+  (`stash`, `stashKeep`, `stashDrop`): never a file. It
   snoozes a thread only for one of `PHONE_SNOOZE_HOURS`, moves it only into a
   group its space has now, and never makes, renames or deletes a group.
 - `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,

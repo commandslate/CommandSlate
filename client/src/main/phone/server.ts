@@ -242,7 +242,7 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
         return link ? answer(response, 200, { preview: link }) : no(response, 409, "failed", "previews need Tailscale");
       }
       // Only pictures this very phone sent, each used once.
-      const files = (asked.verb === "reply" || asked.verb === "start") && asked.photos ? photos?.take(phone, asked.photos) : [];
+      const files = (asked.verb === "reply" || asked.verb === "start" || asked.verb === "mateSay") && asked.photos ? photos?.take(phone, asked.photos) : [];
       if (!files) return no(response, 409, "failed", "no such picture");
       const done = await feed.act(asked, files);
       // Removed while the engine worked: it hears nothing more.

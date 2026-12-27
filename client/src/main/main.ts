@@ -108,6 +108,20 @@ const phone = createPhone({
   link: (feed) => linkFeed(dataDir, feed),
   changed: (status) => send({ type: "phone", status }),
   log: (line) => console.log(line),
+  // Read when a phone asks, which is long after the stash below is made.
+  stash: {
+    list: () => promptStash.list(),
+    keep: async (text) => {
+      const kept = await promptStash.keep({ text });
+      if (kept.ok) send({ type: "promptStash" });
+      return kept.ok;
+    },
+    drop: async (id) => {
+      const gone = await promptStash.remove(id, false);
+      if (gone) send({ type: "promptStash" });
+      return gone;
+    },
+  },
 });
 
 /** The engine to start when none is running: the override, the bundled one, else a dev build. */

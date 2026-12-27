@@ -266,12 +266,38 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   mateStop: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateStop", mate } : null) },
   // Words alone: a teammate's own rails (read-only, no push) are the engine's and stay as they are.
   mateSay: {
-    fields: ["mate", "text"],
-    act: ({ mate, text }) => {
+    fields: ["mate", "text", "photos"],
+    act: ({ mate, text, photos }) => {
       const said = id(mate) && typeof text === "string" && text.length <= MAX_REPLY ? text.trim() : "";
-      return said === "" ? null : { verb: "mateSay", mate: mate as string, text: said };
+      if (photos !== undefined && (!Array.isArray(photos) || photos.length === 0 || photos.length > MAX_PHOTOS || !photos.every(photoId) || new Set(photos).size !== photos.length)) return null;
+      return said === "" ? null : { verb: "mateSay", mate: mate as string, text: said, ...(photos ? { photos: [...(photos as string[])] } : {}) };
     },
   },
+  mateTune: {
+    fields: ["mate", "agent", "model", "effort"],
+    act: ({ mate, agent, model, effort }) => {
+      if (!id(mate) || (agent === undefined && model === undefined && effort === undefined)) return null;
+      if ((agent !== undefined && !setting(agent)) || (model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
+      return { verb: "mateTune", mate, ...(agent === undefined ? {} : { agent }), ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
+    },
+  },
+  mateClear: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateClear", mate } : null) },
+  accounts: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "accounts", thread } : null) },
+  // An account is named by the digest the list gave: a phone never adds one, signs one in or out, renames or removes one.
+  account: {
+    fields: ["thread", "agent", "slot", "all"],
+    act: ({ thread, agent, slot, all }) => (id(thread) && setting(agent) && photoId(slot) && (all === undefined || all === true) ? { verb: "account", thread, agent, slot, ...(all ? { all } : {}) } : null),
+  },
+  stash: { fields: [], act: () => ({ verb: "stash" }) },
+  // Words alone: a stashed prompt from a phone names no file, folder or thread.
+  stashKeep: {
+    fields: ["text"],
+    act: ({ text }) => {
+      const kept = typeof text === "string" && text.length <= MAX_REPLY ? text.trim() : "";
+      return kept === "" ? null : { verb: "stashKeep", text: kept };
+    },
+  },
+  stashDrop: { fields: ["stash"], act: ({ stash }) => (photoId(stash) ? { verb: "stashDrop", stash } : null) },
   archived: { fields: [], act: () => ({ verb: "archived" }) },
   restore: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "restore", thread } : null) },
   pin: { fields: ["thread", "pinned"], act: ({ thread, pinned }) => (id(thread) && typeof pinned === "boolean" ? { verb: "pin", thread, pinned } : null) },
@@ -385,7 +411,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

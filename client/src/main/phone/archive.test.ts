@@ -103,3 +103,22 @@ test("a phone moves a thread to another agent by its id alone", () => {
   assert.equal(phoneAct({ verb: "tune", thread: "t", agent: "codex", provider: "x" }), null);
   assert.equal(phoneAct({ verb: "tune", thread: "t", agent: 5 }), null);
 });
+
+test("a phone names an account by its digest and never adds, signs in or removes one", () => {
+  const slot = "0123456789abcdef0123456789abcdef";
+  assert.deepEqual(phoneAct({ verb: "account", thread: "t", agent: "claude", slot }), { verb: "account", thread: "t", agent: "claude", slot });
+  assert.deepEqual(phoneAct({ verb: "account", thread: "t", agent: "claude", slot, all: true }), { verb: "account", thread: "t", agent: "claude", slot, all: true });
+  for (const extra of ["action", "code", "name", "slotId", "providerId"]) assert.equal(phoneAct({ verb: "account", thread: "t", agent: "claude", slot, [extra]: "add" }), null, extra);
+  assert.equal(phoneAct({ verb: "account", thread: "t", agent: "claude", slot: "../home" }), null);
+  assert.equal(phoneAct({ verb: "account", thread: "t", agent: "claude", slot, all: false }), null);
+});
+
+test("a teammate's model is a pick alone, and a stashed prompt is words alone", () => {
+  assert.deepEqual(phoneAct({ verb: "mateTune", mate: "m", agent: "codex", effort: "high" }), { verb: "mateTune", mate: "m", agent: "codex", effort: "high" });
+  assert.equal(phoneAct({ verb: "mateTune", mate: "m" }), null);
+  for (const extra of ["folders", "access", "automations", "triggerSources", "values"]) assert.equal(phoneAct({ verb: "mateTune", mate: "m", model: "opus", [extra]: "full" }), null, extra);
+  assert.deepEqual(phoneAct({ verb: "stashKeep", text: " later " }), { verb: "stashKeep", text: "later" });
+  for (const extra of ["files", "workspaceDir", "repos", "refs"]) assert.equal(phoneAct({ verb: "stashKeep", text: "later", [extra]: ["C:/x"] }), null, extra);
+  assert.equal(phoneAct({ verb: "stashDrop", stash: "../prompts" }), null);
+  assert.equal(phoneAct({ verb: "mateSay", mate: "m", text: "see", photos: ["../x.png"] }), null);
+});
