@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the twenty-one asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the twenty-four asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -131,7 +131,12 @@ See `docs/phone.md`.
   and streams events from a POST. It answers nobody while the address is unknown.
 - `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
   and refuses one with any other field. Add nothing here that reaches a
-  terminal, a file, a setting, an agent's access or "always allow". Work
+  terminal, a setting, an agent's access or "always allow". A phone reads a
+  folder and reads or saves a text file only inside a checkout the engine
+  lists for that thread (`files`, `file`, `fileSave`): the repo by its
+  digest, the path relative and held to the checkout after links resolve
+  (`checkoutText.ts`), never `.git`, a save only over the version it read,
+  and no new file, delete, rename or move. Work
   leaves a thread from a phone two ways. `confirm` is a yes or no to the
   push, merge, pull request, land or release card the engine itself put up,
   matched to the card's words. `gitDo` is one of `PHONE_GIT_OPS` (commit

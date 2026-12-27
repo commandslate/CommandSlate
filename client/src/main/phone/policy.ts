@@ -29,6 +29,11 @@ const MAX_NAME = 200;
 export const PAGE_TURNS = 8;
 
 const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
+/** The most text a phone saves into one file. */
+export const MAX_FILE_TEXT = 512 * 1024;
+/** A path that stays inside a checkout: relative, `/` between its parts, no `.`, `..` or `.git`. */
+export const inside = (v: unknown): v is string =>
+  typeof v === "string" && v.length > 0 && v.length <= 1024 && !/[\\\0:]/.test(v) && !v.startsWith("/") && v.split("/").every((part) => part !== "" && part !== "." && part !== ".." && part.toLowerCase() !== ".git");
 const words = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_REPLY;
 
 /**
@@ -195,6 +200,20 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "gitDo", thread, repo, op: op as PhoneGitOp, ...(words ? { message: words } : {}) };
     },
   },
+  // A thread's own files, by a path inside one of its checkouts: relative, with no `..`, and never
+  // git's own store. The disk is checked again where the file is opened (`checkoutText.ts`).
+  files: {
+    fields: ["thread", "repo", "path"],
+    act: ({ thread, repo, path }) => (id(thread) && id(repo) && (path === undefined || path === "" || inside(path)) ? { verb: "files", thread, repo, ...(path ? { path } : {}) } : null),
+  },
+  file: {
+    fields: ["thread", "repo", "path"],
+    act: ({ thread, repo, path }) => (id(thread) && id(repo) && inside(path) ? { verb: "file", thread, repo, path } : null),
+  },
+  fileSave: {
+    fields: ["thread", "repo", "path", "text", "version"],
+    act: ({ thread, repo, path, text, version }) => (id(thread) && id(repo) && inside(path) && typeof text === "string" && text.length <= MAX_FILE_TEXT && id(version) ? { verb: "fileSave", thread, repo, path, text, version } : null),
+  },
   // A web app a thread's own run serves, named by that run: never an address or a port.
   runs: {
     fields: ["thread"],
@@ -252,7 +271,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

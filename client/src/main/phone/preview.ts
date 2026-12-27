@@ -43,6 +43,20 @@ export function localTarget(url: string, own: readonly number[] = []): { port: n
   return { port, path: `${at.pathname}${at.search}` };
 }
 
+/** This computer by its two loopback addresses. A dev server often listens on one alone (Vite and Astro take `::1` where `localhost` reads so). */
+const LOOPBACKS = [LOOPBACK, "::1"] as const;
+
+/** Which loopback address answers on [port]: the first that takes a connection, else the IPv4 one. */
+function loopbackOf(port: number): Promise<string> {
+  const tried = (host: string) =>
+    new Promise<boolean>((done) => {
+      const socket = connect(port, host);
+      socket.setTimeout(1500, () => (socket.destroy(), done(false)));
+      socket.once("connect", () => (socket.destroy(), done(true))).once("error", () => done(false));
+    });
+  return LOOPBACKS.reduce<Promise<string | null>>(async (found, host) => (await found) ?? ((await tried(host)) ? host : null), Promise.resolve(null)).then((host) => host ?? LOOPBACK);
+}
+
 type Pass = { phone: string; port: number; usedAt: number };
 type Ticket = { phone: string; port: number; path: string; until: number };
 
@@ -88,6 +102,16 @@ export async function startPreviewDoor(options: DoorOptions): Promise<PreviewDoo
   const passes = new Map<string, Pass>();
   const tickets = new Map<string, Ticket>();
   const open = new Map<string, Set<Duplex>>();
+
+  /** The loopback address each target answers on, found once and forgotten when it stops answering. */
+  const hosts = new Map<number, string>();
+  const hostOf = async (port: number): Promise<string> => {
+    const known = hosts.get(port);
+    if (known) return known;
+    const host = await loopbackOf(port);
+    hosts.set(port, host);
+    return host;
+  };
 
   const allowed = (request: IncomingMessage): number => {
     const address = options.address();
@@ -140,20 +164,24 @@ export async function startPreviewDoor(options: DoorOptions): Promise<PreviewDoo
     if ((request.url ?? "").split("?")[0] === OPEN_PATH) return enter(request, response);
     const pass = passOf(request);
     if (!pass) return refuse(response, 401);
-    const upstream = httpRequest({ host: LOOPBACK, port: pass.port, method: request.method, path: request.url, headers: forwarded(request, pass.port) }, (answer) => {
-      response.writeHead(answer.statusCode ?? 502, answer.headers);
-      answer.pipe(response);
+    // Held until the address is known, so a body is not lost meanwhile.
+    request.pause();
+    void hostOf(pass.port).then((host) => {
+      const upstream = httpRequest({ host, port: pass.port, method: request.method, path: request.url, headers: forwarded(request, pass.port) }, (answer) => {
+        response.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(response);
+      });
+      upstream.on("error", () => (hosts.delete(pass.port), response.headersSent ? response.destroy() : refuse(response, 502)));
+      response.on("close", () => upstream.destroy());
+      request.pipe(upstream);
     });
-    upstream.on("error", () => (response.headersSent ? response.destroy() : refuse(response, 502)));
-    response.on("close", () => upstream.destroy());
-    request.pipe(upstream);
   });
 
   // A dev server's live reload is a WebSocket: the same checks, then the bytes passed both ways.
   server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const pass = allowed(request) === 0 ? passOf(request) : null;
     if (!pass) return socket.destroy();
-    const upstream: Socket = connect(pass.port, LOOPBACK, () => {
+    const upstream: Socket = connect(pass.port, hosts.get(pass.port) ?? LOOPBACK, () => {
       const lines = [`${request.method} ${request.url} HTTP/1.1`];
       for (const [name, value] of Object.entries(forwarded(request, pass.port))) for (const one of Array.isArray(value) ? value : [value]) lines.push(`${name}: ${one}`);
       upstream.write(`${lines.join("\r\n")}\r\n\r\n`);

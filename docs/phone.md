@@ -18,7 +18,7 @@ A second switch, **On your local network**, lets the CommandSlate phone app reac
 
 1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
 2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
-3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same twenty-one asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same twenty-four asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
 4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
 
 Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
@@ -37,7 +37,8 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Stop a turn | Add an agent |
 | Start a thread in a project the list names, as a plain chat, on an agent installed here (the phone app) | Pick its model, access, repos or folders: those are this computer's defaults |
 | Rename a thread, or put it in the Archive (the phone app) | Bring one back from the Archive, or delete one |
-| Read which turns changed files, and a turn's diff (the phone app) | Name a file or folder to read, or change one |
+| Read which turns changed files, and a turn's diff (the phone app) | |
+| Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
 | Say yes or no to a push, merge, pull request, land or release an agent asked for, on the card as shown (the phone app) | Start a merge, a pull request, a land or a release |
 | See where each of a thread's repos stands, and commit everything changed, fetch, pull (fast-forward only) or push in one (the phone app) | Name a branch, remote, file or folder, switch or make a branch, discard changes, force anything or skip a hook |
 | Open a web app one of the thread's own runs serves on this computer, over Tailscale (the phone app) | Name an address or a port, reach anything else on this computer, or open one over the local network way in |
@@ -46,7 +47,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows twenty-one asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows twenty-four asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
 

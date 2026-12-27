@@ -4,7 +4,7 @@
 // `shown/` folder under `<data>/workspaces` is read, only of a kind listed
 // here, and only up to a size a phone can hold.
 import { readFile, realpath, stat } from "node:fs/promises";
-import { extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { isShownPath } from "../../shared/fileMode.ts";
 import type { PhoneShown, PhoneShownKind } from "../../shared/phone.ts";
@@ -39,8 +39,11 @@ export async function readShown(workspacesDir: string, path: string, title: stri
   try {
     // Links are resolved first, so one that points out of the folder is refused.
     const real = await realpath(resolve(path));
-    const rel = relative(await realpath(workspacesDir), real);
-    if (!rel || rel.startsWith("..") || isAbsolute(rel) || !isShownPath(rel.split(sep))) return null;
+    // A data folder an older build made keeps its workspaces under `boards`, as the engine still reads them.
+    const homes = [workspacesDir, join(dirname(workspacesDir), "boards")];
+    const rels = await Promise.all(homes.map((home) => realpath(home).then((at) => relative(at, real), () => "")));
+    const rel = rels.find((one) => one && !one.startsWith("..") && !isAbsolute(one));
+    if (!rel || !isShownPath(rel.split(sep))) return null;
     const about = await stat(real);
     if (!about.isFile() || about.size > MAX_SHOWN) return null;
     const bytes = await readFile(real);

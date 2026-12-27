@@ -35,14 +35,15 @@ import { assertPrivate, type LanIdentity } from "./lan.ts";
 import type { PhonePairing } from "./pairing.ts";
 import { PHONE_IDLE_MS, type PhonesStore } from "./phonesStore.ts";
 import { PhonePhotos } from "./photos.ts";
-import { MAX_PHOTO_TEXT, MAX_REPLY, phoneAct } from "./policy.ts";
+import { MAX_FILE_TEXT, MAX_PHOTO_TEXT, MAX_REPLY, phoneAct } from "./policy.ts";
 
 /** The `__Host-` prefix has the browser itself insist on Secure, this host alone and the whole site's path. */
 export const COOKIE = "__Host-cs-phone";
 /** A reply at its longest, in bytes, with room for its JSON. */
 const MAX_BODY = MAX_REPLY * 4 + 4096;
 /** A paired phone's ask may be a picture. */
-const MAX_ACT_BODY = Math.max(MAX_BODY, MAX_PHOTO_TEXT + 4096);
+// A saved file's text may be all escapes, so its room is counted at the JSON's worst.
+const MAX_ACT_BODY = Math.max(MAX_BODY, MAX_PHOTO_TEXT + 4096, MAX_FILE_TEXT * 6 + 8192);
 const BEAT_MS = 20_000;
 /** Streams one phone may hold: a few tabs. The oldest gives way. */
 const MAX_STREAMS = 4;

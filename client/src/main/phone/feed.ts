@@ -15,6 +15,8 @@ import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneD
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, RunRow } from "../../engine/wire.ts";
+import { readText, saveText } from "../checkoutText.ts";
+import { MAX_FILE_TEXT } from "./policy.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
 
 /** A thread list is reread this long after the last news of it, so a burst is one read. */
@@ -32,7 +34,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -432,6 +434,7 @@ export class PhoneFeed {
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
     if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map(gitForPhone) };
     if (act.verb === "gitDo") return { gitDone: await this.gitDo(engine, act, thread) };
+    if (act.verb === "files" || act.verb === "file" || act.verb === "fileSave") return this.files(engine, act, thread);
     if (act.verb === "shown") {
       const at = this.shownAt.get(`${act.thread}:${act.message}`);
       const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
@@ -544,6 +547,37 @@ export class PhoneFeed {
     if (act.op !== "commit") return write(act.op);
     const staged = await write("stageAll");
     return staged.ok ? write("commit", act.message) : staged;
+  }
+
+  /**
+   * A folder's names, a text file, or a save, in the checkout a phone named,
+   * found among [thread]'s own as the engine lists them now. The engine lists
+   * a folder and refuses a path that leaves the checkout; a file is opened by
+   * `checkoutText`, which holds the path to the checkout after links resolve
+   * and saves only over the version that was read. A phone makes no new file.
+   */
+  private async files(engine: FeedEngine, act: Extract<PhoneAct, { verb: "files" | "file" | "fileSave" }>, thread: Listed): Promise<PhoneDone> {
+    const checkout = (await this.checkouts(engine, thread)).find((one) => repoId(one.folder) === act.repo);
+    if (!checkout || checkout.error) throw new Refused("no such repo on that thread");
+    if (act.verb === "files") {
+      const reply = await engine.ask({ type: "threadWork", workspaceDir: thread.workspaceDir, threadId: thread.id, read: "files", repo: basename(checkout.folder.replace(/\\/g, "/")), path: act.path ?? "" });
+      if (reply.type !== "threadWork" || reply.result.ok !== true) throw new Refused("that folder could not be read");
+      const entries = Array.isArray(reply.result.entries) ? (reply.result.entries as { name?: unknown; dir?: unknown; size?: unknown }[]) : [];
+      return {
+        folder: {
+          entries: entries.filter((one) => typeof one.name === "string").slice(0, 2000).map((one) => ({ name: (one.name as string).slice(0, 255), dir: one.dir === true, ...(typeof one.size === "number" ? { size: one.size } : {}) })),
+          cut: reply.result.truncated === true || entries.length > 2000,
+        },
+      };
+    }
+    if (act.verb === "file") {
+      const read = await readText(checkout.path, act.path);
+      if (read.kind === "text") return { file: read.text.length > MAX_FILE_TEXT ? { kind: "refused", why: "tooLarge" } : { kind: "text", text: read.text, version: read.version } };
+      return { file: { kind: "refused", why: read.kind === "refused" ? read.why : "failed" } };
+    }
+    // The format is the file's own: it is only asked for when a file is made again, which a phone never does.
+    const saved = await saveText(checkout.path, act.path, act.text, act.version, { encoding: "utf8", bom: false, eol: "\n" });
+    return { saved: saved.ok ? { ok: true, version: saved.version } : { ok: false, why: saved.why } };
   }
 
   /** [thread]'s own runs that are up and printed an address on this computer. */
