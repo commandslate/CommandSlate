@@ -64,7 +64,7 @@ test("a phone reaches only a teammate the team list named, with words alone", as
   const { team } = await feed.act({ verb: "team" });
   assert.equal(team?.length, 1);
   const ada = team![0]!;
-  assert.deepEqual({ ...ada, id: "" }, { id: "", name: "Ada", role: "Reviewer", hue: 200, agent: "claude", space: "Shop", state: "idle" });
+  assert.deepEqual({ ...ada, id: "" }, { id: "", name: "Ada", role: "Reviewer", hue: 200, face: {}, agent: "claude", space: "Shop", state: "idle" });
   assert.notEqual(ada.id, "mate-1");
 
   for (const mate of ["mate-1", "nope"]) await assert.rejects(feed.act({ verb: "mateSay", mate, text: "hi" }), mate);
@@ -76,4 +76,12 @@ test("a phone reaches only a teammate the team list named, with words alone", as
   for (const type of ["saveTeammate", "removeTeammate", "teammateProposal", "clearTeammateChat"]) assert.equal(asked.some((a) => a.type === type), false, type);
   for (const body of [{ verb: "mateSay", mate: "m", text: "hi", attachments: ["/x"] }, { verb: "mateSay", mate: "m", text: "hi", workspaceDir: DIR }, { verb: "mateSay", mate: "m", text: " " }, { verb: "mate", mate: "m", outsideAgentId: "a" }, { verb: "team", workspaceDir: DIR }])
     assert.equal(phoneAct(body), null, JSON.stringify(body));
+});
+
+test("a phone snoozes only for a listed time and moves a thread only into a group its space has", async () => {
+  assert.equal(phoneAct({ verb: "snooze", thread: "t", hours: 5 }), null);
+  assert.equal(phoneAct({ verb: "snooze", thread: "t", hours: 24, until: 1 }), null);
+  assert.equal(phoneAct({ verb: "group", thread: "t", group: "g", name: "x" }), null);
+  assert.equal(phoneAct({ verb: "groups", thread: "t", create: "x" }), null);
+  assert.deepEqual(phoneAct({ verb: "tidy", thread: "t", tidied: true }), { verb: "tidy", thread: "t", tidied: true });
 });

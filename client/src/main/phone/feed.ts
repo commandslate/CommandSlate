@@ -15,7 +15,7 @@ import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneD
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import { PHONE_PREFS, type PhoneArchived, type PhoneMate, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { PHONE_PREFS, PHONE_FACE_KEYS, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "snooze" | "tidy" | "groups" | "group" | "insights" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -222,7 +222,7 @@ export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): Ph
   return { ...kept, messages: r.messages.map(messageOf) } as unknown as PhoneChat;
 }
 
-function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | undefined): Listed {
+function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | undefined, group?: string): Listed {
   const needs = thread.needsYou;
   const waiting = row?.questions ? "question" : row?.waitingOnYou ? "approval" : needs !== undefined ? "you" : undefined;
   return {
@@ -234,6 +234,8 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     working: row?.working === true,
     ...(thread.pinned === true ? { pinned: true as const } : {}),
     ...(thread.parentId ? { parent: thread.parentId } : {}),
+    ...(thread.snoozed ? { away: "snoozed" as const, until: thread.snoozed.until } : thread.tidied ? { away: "tidied" as const } : {}),
+    ...(group ? { group: group.slice(0, 80) } : {}),
     at: thread.lastActiveAt ?? thread.lastWorkedAt ?? thread.createdAt ?? "",
     row: rowFacts(thread, row),
     workspaceDir: space.workspaceDir,
@@ -244,6 +246,17 @@ const leaf = (folder: string): string => basename(folder.replace(/\\/g, "/"));
 const short = (words: string): string => words.slice(0, 80);
 
 /** What a row's parts say of [thread], each rebuilt from the field named. */
+/** A teammate's face for a phone: its known fields alone, each a short word, a dial or a drawn outline. */
+function faceOf(raw: Record<string, unknown> | undefined): Record<string, string | number> {
+  const face: Record<string, string | number> = {};
+  for (const key of PHONE_FACE_KEYS) {
+    const value = raw?.[key];
+    if (typeof value === "number" && Number.isFinite(value)) face[key] = value;
+    else if (typeof value === "string" && value.length <= (key === "path" ? 4000 : 24) && (key !== "path" || /^[MLHVCSQTAZmlhvcsqtaz0-9eE+\-., ]*$/.test(value))) face[key] = value;
+  }
+  return face;
+}
+
 function rowFacts(thread: ThreadRecord, row: ThreadListRow | undefined): PhoneRowFacts {
   const trees = thread.worktrees ?? [];
   const folders = trees.length > 0 ? trees.map((tree) => tree.folder) : (thread.folders ?? []);
@@ -467,6 +480,7 @@ export class PhoneFeed {
       return {};
     }
     if (act.verb === "start") return { thread: await this.start(engine, act, files) };
+    if (act.verb === "insights") return { insights: await this.insights(engine) };
     if (act.verb === "team") return { team: await this.team(engine) };
     if (act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop") {
       // Only a teammate the team list named.
@@ -545,6 +559,25 @@ export class PhoneFeed {
       return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: one.error.slice(0, 400) } : {}) })) })) };
     }
     if (act.verb === "terms") return { terms: await this.termsOf(engine, thread) };
+    if (act.verb === "snooze" || act.verb === "tidy") {
+      const at = { workspaceDir: thread.workspaceDir, threadId: thread.id };
+      const done = await engine.ask(act.verb === "snooze" ? { type: "snoozeThread", ...at, until: act.hours === 0 ? null : Date.now() + act.hours * 3_600_000 } : { type: "tidyThread", ...at, tidied: act.tidied });
+      if (done.type === "error") throw new Refused(done.message || "the thread could not be put away");
+      return {};
+    }
+    if (act.verb === "groups" || act.verb === "group") {
+      const read = await engine.ask({ type: "threadGroups", workspaceDir: thread.workspaceDir });
+      if (read.type !== "threadGroups") throw new Refused("the groups could not be read");
+      let groups = read.groups;
+      if (act.verb === "group") {
+        // Only a group this space has now.
+        if (act.group !== undefined && !groups.some((one) => one.id === act.group)) throw new Refused("no such group");
+        const moved = await engine.ask({ type: "setThreadGroup", workspaceDir: thread.workspaceDir, threadId: thread.id, ...(act.group === undefined ? {} : { groupId: act.group }) });
+        if (moved.type !== "threadGroups") throw new Refused(moved.type === "error" ? moved.message || "the thread could not be moved" : "the thread could not be moved");
+        groups = moved.groups;
+      }
+      return { groups: groups.slice(0, 60).map((one) => ({ id: one.id, name: one.name.slice(0, 80), on: one.threadIds.includes(thread.id) })) };
+    }
     if (act.verb === "pin") {
       const done = await engine.ask({ type: "pinThread", workspaceDir: thread.workspaceDir, threadId: thread.id, pinned: act.pinned });
       if (done.type === "error") throw new Refused(done.message || "the thread could not be pinned");
@@ -718,6 +751,41 @@ export class PhoneFeed {
       });
   }
 
+  /** What the spaces a phone sees have spent, summed: in all, by model, by day and by thread. */
+  private async insights(engine: FeedEngine): Promise<PhoneInsights> {
+    if (this.known.size === 0) await this.readAll();
+    const none = (): PhoneSpend => ({ turns: 0, tokens: 0, cost: null });
+    const add = (to: PhoneSpend, u: { turns: number; inputTokens: number; outputTokens: number; costUsd: number | null }) => {
+      to.turns += u.turns;
+      to.tokens += u.inputTokens + u.outputTokens;
+      if (u.costUsd !== null) to.cost = (to.cost ?? 0) + u.costUsd;
+    };
+    const total = none();
+    const models = new Map<string, PhoneSpend>();
+    const days = new Map<string, PhoneSpend>();
+    const threads: (PhoneSpend & { title: string; space: string })[] = [];
+    for (const space of this.known.values()) {
+      const reply = await engine.ask({ type: "insights", workspaceDir: space.workspaceDir }).catch(() => null);
+      if (reply?.type !== "insights") continue;
+      for (const thread of reply.threads) {
+        if (thread.environmentId && thread.environmentId !== "local") continue;
+        add(total, thread);
+        const one = { ...none(), title: thread.title.slice(0, 200), space: space.threadsHome ? "" : space.label };
+        add(one, thread);
+        threads.push(one);
+        for (const u of thread.models) if (u.model) add(models.get(u.model) ?? models.set(u.model, none()).get(u.model)!, u);
+        for (const u of thread.days) if (u.day) add(days.get(u.day) ?? days.set(u.day, none()).get(u.day)!, u);
+      }
+    }
+    const most = (a: PhoneSpend, b: PhoneSpend) => (b.cost ?? 0) - (a.cost ?? 0) || b.tokens - a.tokens;
+    return {
+      total,
+      models: [...models].map(([model, spend]) => ({ model: model.slice(0, 80), ...spend })).sort(most).slice(0, 8),
+      days: [...days].map(([day, spend]) => ({ day, ...spend })).sort((a, b) => a.day.localeCompare(b.day)).slice(-14),
+      threads: threads.sort(most).slice(0, 15),
+    };
+  }
+
   /** The teammates of the spaces a phone sees, each named by a digest that is kept for its chat. */
   private async team(engine: FeedEngine): Promise<PhoneMate[]> {
     if (this.known.size === 0) await this.readAll();
@@ -729,7 +797,7 @@ export class PhoneFeed {
       for (const mate of reply.teammates.slice(0, 40)) {
         const id = createHash("sha256").update(`mate:${space.workspaceDir}:${mate.id}`).digest("hex").slice(0, 32);
         this.mates.set(id, { workspaceDir: space.workspaceDir, id: mate.id });
-        found.push({ id, name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
+        found.push({ id, name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
       }
     }
     return found;
@@ -1032,12 +1100,14 @@ export class PhoneFeed {
 
   private async readSpace(engine: FeedEngine, space: Workspace): Promise<void> {
     const { workspaceDir } = space;
-    const [records, rows] = await Promise.all([engine.ask({ type: "threads", workspaceDir }), engine.ask({ type: "threadList", workspaceDir })]);
+    const [records, rows, grouped] = await Promise.all([engine.ask({ type: "threads", workspaceDir }), engine.ask({ type: "threadList", workspaceDir }), engine.ask({ type: "threadGroups", workspaceDir }).catch(() => null)]);
+    const groupOf = new Map<string, string>();
+    if (grouped?.type === "threadGroups") for (const group of grouped.groups) for (const id of group.threadIds) groupOf.set(id, group.name);
     if (records.type !== "threads" || rows.type !== "threadList" || this.engine !== engine) return;
     const byId = new Map(rows.rows.map((row) => [row.id, row]));
     this.spaces.set(
       workspaceDir,
-      records.threads.filter(here).map((thread) => listed(space, thread, byId.get(thread.id))),
+      records.threads.filter(here).map((thread) => listed(space, thread, byId.get(thread.id), groupOf.get(thread.id))),
     );
   }
 

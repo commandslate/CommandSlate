@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the forty-five asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the fifty asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -161,7 +161,9 @@ See `docs/phone.md`.
   agent lists. It brings back only a thread the archive just listed, never
   deletes one, and a search answers only what was said in a thread it lists. A teammate
   is named by a digest the team list gave; a phone reads its chat, sends it
-  words and stops its turn, and never adds, changes or removes one.
+  words and stops its turn, and never adds, changes or removes one. It
+  snoozes a thread only for one of `PHONE_SNOOZE_HOURS`, moves it only into a
+  group its space has now, and never makes, renames or deletes a group.
 - `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
   which never starts an engine). A phone names a project by a digest of its
   folder (`projectId`), never by a path, and a thread it starts is a plain

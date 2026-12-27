@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb } from "../../shared/phone.ts";
+import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -239,6 +239,11 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "prefSet", pref: pref as PhonePref, value: value as string | boolean | null, ...(thread ? { thread: thread as string } : {}) };
     },
   },
+  snooze: { fields: ["thread", "hours"], act: ({ thread, hours }) => (id(thread) && (PHONE_SNOOZE_HOURS as readonly unknown[]).includes(hours) ? { verb: "snooze", thread, hours: hours as number } : null) },
+  tidy: { fields: ["thread", "tidied"], act: ({ thread, tidied }) => (id(thread) && typeof tidied === "boolean" ? { verb: "tidy", thread, tidied } : null) },
+  groups: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "groups", thread } : null) },
+  group: { fields: ["thread", "group"], act: ({ thread, group }) => (id(thread) && (group === undefined || id(group)) ? { verb: "group", thread, ...(group === undefined ? {} : { group }) } : null) },
+  insights: { fields: [], act: () => ({ verb: "insights" }) },
   team: { fields: [], act: () => ({ verb: "team" }) },
   mate: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mate", mate } : null) },
   mateStop: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateStop", mate } : null) },
@@ -363,7 +368,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "snooze" | "tidy" | "groups" | "group" | "insights" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":
