@@ -4,6 +4,7 @@
 import { useCallback, useRef, useSyncExternalStore } from "react";
 
 import type {
+  ImportableConversation,
   Automation,
   DataRowsReply,
   ThreadBranchesReply,
@@ -3565,7 +3566,7 @@ export function takePairLinkCode(): string | null {
   return code;
 }
 
-export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace";
+export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace" | "importConversations";
 export const askFor = (asking: Asking) => set({ asking, palettePage: null });
 export const closeAsking = () => set({ asking: null, palettePage: null });
 
@@ -3650,6 +3651,7 @@ function runMenu(command: WorkspaceCommand): void {
       return openNewSpace();
     case "worktrees":
     case "search":
+    case "importConversations":
       return askFor(command.kind);
     case "palette":
       return togglePalette();
@@ -5156,6 +5158,19 @@ export async function forkThread(turnId: string): Promise<void> {
   } catch (e) {
     set({ sendError: actionFailed("threads", "Could not fork the thread", e) });
   }
+}
+
+/** The engine lists what was said in Claude Code and Codex outside this app, and makes threads of it (convi1). */
+export const importsConversations = (s: State): boolean => s.status?.capabilities?.includes("convi1") ?? false;
+
+/** The conversations that can be brought into the open space. Throws the engine's refusal. */
+export const importableConversations = () => ask({ type: "importableConversations", workspaceDir: state.workspaceDir ?? "" }, "importableConversations");
+
+/** Makes a thread of one in the open space and answers its id. Throws the engine's refusal. */
+export async function importConversation(from: ImportableConversation): Promise<string> {
+  const { thread } = await ask({ type: "importConversation", workspaceDir: state.workspaceDir ?? "", provider: from.provider, session: from.session }, "thread");
+  await loadThreads();
+  return thread.id;
 }
 
 /** What merging the fork [threadId] back would post: its agent's last words, for the operator to edit. Throws the engine's refusal. */

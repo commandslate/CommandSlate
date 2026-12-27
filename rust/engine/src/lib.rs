@@ -23,6 +23,7 @@ pub mod cli_updater;
 pub mod client;
 pub mod commit_detail;
 pub mod content_search;
+pub mod conversation_import;
 pub mod devtools_retired;
 pub mod disclaim;
 pub mod endpoint;

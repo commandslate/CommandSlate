@@ -1,4 +1,4 @@
-import { AppWindow, BrushCleaning, CircleCheckBig, Copy, Ellipsis, Folder, FolderCog, FolderGit2, FolderInput, FolderOpen, GitFork, GitPullRequest, LayoutGrid, LayoutList, Monitor, MonitorCheck, MonitorDown, Plus, Puzzle, Settings2, Sparkles, SquarePen, Trash2, UserPlus } from "lucide-react";
+import { AppWindow, BrushCleaning, CircleCheckBig, Copy, Ellipsis, Folder, FolderCog, FolderGit2, FolderInput, FolderOpen, Import, GitFork, GitPullRequest, LayoutGrid, LayoutList, Monitor, MonitorCheck, MonitorDown, Plus, Puzzle, Settings2, Sparkles, SquarePen, Trash2, UserPlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { OpenInApp, RepoSurface } from "../../../shared/bridge.ts";
@@ -38,6 +38,7 @@ export type SpaceActions = {
   closeIdle?: { count: number; run: () => void };
   /** Opens the question that frees the space's worktrees; absent while the engine is not up. */
   cleanUp?: () => void;
+  importConversations?: () => void;
   /**
    * Whether the space shows on paired computers: true or false as chosen, null for Auto (the Run on pick).
    * Absent with no computer paired, in a space mirrored from another computer, or before it is read.
@@ -122,6 +123,7 @@ function spaceMenuItems(a: SpaceActions, machine: Machine, done: (run: () => voi
           ))}
         </MenuSub>
       )}
+      {item("import-conversations", <Import size={ICON} />, m.importConversations, a.importConversations)}
       {item("choose-repos", <FolderCog size={ICON} />, m.chooseRepos, a.chooseRepos)}
       {item("change-root", <FolderInput size={ICON} />, m.changeRoot, a.changeRoot)}
       {item("reveal-root", <FolderOpen size={ICON} />, m.reveal, a.reveal)}

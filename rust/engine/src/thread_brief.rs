@@ -117,6 +117,7 @@ fn source(key: &str) -> &'static str {
         "rewind/replay" => prompt!("rewind/replay"),
         "fork/replay" => prompt!("fork/replay"),
         "handoff/replay" => prompt!("handoff/replay"),
+        "import/replay" => prompt!("import/replay"),
         "move/replay" => prompt!("move/replay"),
         "move/project" => prompt!("move/project"),
         "brought/intro" => prompt!("brought/intro"),

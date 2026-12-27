@@ -1004,6 +1004,14 @@ over a protocol, never through FFI.
   holds nothing of its own and can be deleted: each search first brings it up
   to date by size and time, and drops what a removed thread said. A pass past
   400 ms goes on alone, and `left` tells the client to ask again.
+- `convi1` (`src/conversation_import.rs`): `importableConversations` lists
+  the sessions in Claude Code's and Codex's own homes, leaving out those a
+  program ran (`entrypoint` `sdk*`, Codex `exec` and this app's originator),
+  and `importConversation` makes a thread of one. The session file is only
+  read: its lines are turned into a transcript the harness's own parser
+  reads, ending in a `handoff` mark with `imported`, so the first turn goes
+  out in a fresh session with `prompts/import/replay.md`. A session is named
+  by its file's stem and looked up among the files found, never as a path.
 - `acpa1` (`src/providers/added.rs`): agents the operator adds by their
   command, any that speaks the Agent Client Protocol and can load or resume
   a session. Kept in `<data root>/acp-agents.json` (0600; `acpAgents` names

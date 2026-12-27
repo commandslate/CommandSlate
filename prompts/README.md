@@ -382,6 +382,14 @@ Prompts the Chat composer sends for Codex slash commands (`rust/engine/src/serve
 | --- | --- | --- |
 | `replay.md` | first message of a fork: the conversation it was forked from, up to the forked turn | `title`, `transcript` |
 
+### `import/`
+
+`rust/engine/src/thread_fork.rs`, for a thread made by `rust/engine/src/conversation_import.rs`.
+
+| File | Who receives it, and when | Slots |
+| --- | --- | --- |
+| `replay.md` | first message of a thread brought in from Claude Code or Codex: the conversation it had there | `agent`, `where`, `transcript` |
+
 ### `brought/`
 
 `rust/engine/src/brought.rs`.

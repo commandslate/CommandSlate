@@ -27,6 +27,7 @@ import {
   moveThreadToProject,
   moveThreadToThreads,
   newTeammate,
+  importsConversations,
   newThread,
   openFolder,
   openPalette,
@@ -229,6 +230,7 @@ export function Sidebar() {
   // space settings (wset1), for a space of this computer's own (not one mirrored here). Each is read once.
   // The head's mark shows only while the space is visible on a connected (ready) computer: Enabled, or Auto
   // with its Run on that computer (showsOnComputer); the menu stays to set it ahead.
+  const canImport = useStore(importsConversations);
   const canShare = useStore((s) => s.environments.length > 0 && (s.status?.capabilities?.includes("wset1") ?? false));
   const readyKey = useStore((s) => s.environments.filter((e) => e.state === "ready").map((e) => e.id).join("\n"));
   const runOn = useStore((s) => s.spaceEnvironmentDefaults);
@@ -441,6 +443,8 @@ export function Sidebar() {
       settings: () => showWorkspaceSettings(dir),
       remove: () => setRemoving(space),
       cleanUp: engineUp ? () => setCleaning(space) : undefined,
+      // They are this computer's, so not for a space whose threads run on another.
+      importConversations: canImport && !space.mirroredFrom ? () => enter(dir, () => askFor("importConversations")) : undefined,
       sharing:
         canShare && !space.mirroredFrom && dir in spaceSharing
           ? { value: spaceSharing[dir] ?? null, shown: shownOnReady(dir, spaceSharing[dir] ?? null), set: (next) => void setSpaceSharing(dir, next).catch(() => undefined) }

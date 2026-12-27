@@ -208,6 +208,7 @@ export const CAPABILITIES = [
   "lmod1",
   "acpa1",
   "msrch1",
+  "convi1",
   "cliup1",
   "out1",
   "out2",
@@ -554,6 +555,44 @@ export type MessageHit = {
 };
 
 /**
+ * A conversation held in a CLI outside this app (convi1).
+ */
+export type ImportableConversation = {
+  /**
+   * claude or codex.
+   */
+  provider: string;
+  /**
+   * What importConversation names it by.
+   */
+  session: string;
+  /**
+   * The CLI's title for it, else the start of its first message.
+   */
+  title: string;
+  /**
+   * The folder it was held in; empty when the file does not say.
+   */
+  cwd: string;
+  /**
+   * The space's folder that cwd is or is inside, which the thread would work
+   * in; absent when it is in none.
+   */
+  folder?: string;
+  /**
+   * When it was last added to, epoch ms.
+   */
+  at: number;
+  /**
+   * The newest thread already made from it.
+   */
+  imported?: {
+    workspaceDir: string;
+    threadId: string;
+  };
+};
+
+/**
  * A harness the engine knows: its CLI, its models and its reasoning levels.
  */
 export type Provider = {
@@ -746,6 +785,14 @@ export type ThreadRecord = {
      */
     title: string;
     turnId?: string;
+    at?: string;
+  };
+  /**
+   * convi1: the CLI's session this thread was made from (importConversation).
+   */
+  importedFrom?: {
+    provider: string;
+    session: string;
     at?: string;
   };
   /**
@@ -2119,6 +2166,15 @@ export type ChatMessage = {
      * and to are then the same provider.
      */
     project?: string;
+    /**
+     * convi1: the conversation was brought in from the CLI itself
+     * (importConversation); from and to are then the same provider.
+     */
+    imported?: boolean;
+    /**
+     * convi1: the folder it was held in.
+     */
+    cwd?: string;
   };
   /**
    * readThreadChat only, on a relay message. The operator made the thread a
@@ -6925,6 +6981,39 @@ export type SearchMessagesRequest = {
 };
 
 /**
+ * The conversations held in Claude Code and Codex on the engine's computer that
+ * can be brought into the space, newest first, five hundred at most (convi1).
+ * Ones a program ran, this app's among them, and sub-agents' are left out.
+ * Replies importableConversations.
+ */
+export type ImportableConversationsRequest = {
+  type: "importableConversations";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+};
+
+/**
+ * Makes a thread of a conversation importableConversations listed (convi1), on
+ * the same provider, with its messages and steps, dated as it was, in the
+ * space's folder it was held in if there is one. Its first turn goes out in a
+ * fresh session briefed with the conversation; the CLI's own session is not
+ * touched. Replies thread, as createThread does.
+ */
+export type ImportConversationRequest = {
+  type: "importConversation";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  provider: string;
+  session: string;
+};
+
+/**
  * The ACP agents the operator added (acpa1). Replies acpAgents.
  */
 export type AcpAgentsRequest = {
@@ -9160,6 +9249,8 @@ export type Request =
   | LocalModelsRequest
   | LocalModelActionRequest
   | SearchMessagesRequest
+  | ImportableConversationsRequest
+  | ImportConversationRequest
   | AcpAgentsRequest
   | AcpAgentActionRequest
   | CliUpdatesRequest
@@ -9610,6 +9701,23 @@ export type MessagesFoundReply = {
    * How many transcripts are still to be read; ask again while any are.
    */
   left: number;
+};
+
+/**
+ * The answer to importableConversations.
+ */
+export type ImportableConversationsReply = {
+  type: "importableConversations";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  conversations: ImportableConversation[];
+  /**
+   * How many older ones the list leaves out.
+   */
+  more: number;
 };
 
 /**
@@ -12884,6 +12992,7 @@ export type Reply =
   | HarnessAuthReply
   | HarnessAccountsReply
   | MessagesFoundReply
+  | ImportableConversationsReply
   | AcpAgentsReply
   | LocalModelsReply
   | CliUpdatesReply

@@ -1396,6 +1396,7 @@ export const l10n = {
   switchAgent: "Switch",
   /** The line in a conversation where the thread moved to another agent. */
   handoffMarker: (from: string, to: string) => `Moved from ${from} to ${to}. The conversation came with it.`,
+  importedMarker: (agent: string) => `Imported from ${agent}. The original conversation is unchanged.`,
   computerMarker: (computer: string, here?: string) =>
     `Moved from ${computer}${here ? ` to ${here}` : ""}. The conversation and branches came with it; work not committed came as a WIP commit.`,
   repositories: "Repositories",
@@ -2256,6 +2257,7 @@ export const l10n = {
     repos: "Repositories",
     /** The plugins' pages, each ticked while it shows under this space. */
     mods: "Plugins enabled",
+    importConversations: "Import conversations…",
     chooseRepos: "Choose repos…",
     changeRoot: "Change root folder…",
     reveal: "Reveal root folder",
@@ -2280,6 +2282,25 @@ export const l10n = {
     sharingShown: "Sharing enabled: shown on paired computers",
     /** A space mirrored here from another computer: its threads run there. */
     sharedFrom: (computer: string) => `Shared from ${computer}: its threads run there`,
+  },
+  /** Bringing in what was said in Claude Code and Codex outside the app. */
+  importConversations: {
+    command: "Import conversations from Claude Code or Codex",
+    title: (space: string) => `Import conversations into ${space}`,
+    lead: "Each becomes a thread you can carry on here. The original stays in Claude Code or Codex, unchanged.",
+    search: "Search by title or folder",
+    reading: "Looking for conversations…",
+    nothing: "No Claude Code or Codex conversations found on this computer.",
+    noMatches: "None match.",
+    hereOnly: "Only from this project's folders",
+    noFolder: "not in this project, so the thread starts with no repo",
+    already: "Already imported",
+    pick: (title: string) => `Import ${title}`,
+    more: (n: number) => (n === 1 ? "1 older conversation is not listed." : `${n} older conversations are not listed.`),
+    run: (n: number) => (n < 2 ? "Import" : `Import ${n}`),
+    running: "Importing…",
+    done: "Imported",
+    partly: (failed: number) => (failed === 1 ? "1 could not be imported." : `${failed} could not be imported.`),
   },
   /** Clean up space: one question over what a space's worktrees can give back without losing work. */
   cleanUpSpace: {

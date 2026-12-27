@@ -1846,6 +1846,8 @@ impl Engine {
             | "harnessUsage"
             | "insights"
             | "searchMessages"
+            | "importableConversations"
+            | "importConversation"
             | "harnessAuth"
             | "harnessAccounts"
             | "harnessAccountAction"
@@ -2293,6 +2295,7 @@ impl Engine {
             "harnessUsage" => self.harness_usage(cid, m, rid).await,
             "insights" => self.insights(cid, m, rid).await,
             "searchMessages" => self.search_messages(cid, m, rid).await,
+            "importableConversations" | "importConversation" => self.conversation_import(cid, kind, m, rid).await,
             "harnessAuth" | "cliUpdates" | "updateCli" | "localModels" | "localModelAction" | "acpAgents" | "acpAgentAction" => {
                 self.settings_tools(cid, kind, m, rid).await
             }
@@ -3075,6 +3078,38 @@ impl Engine {
         let reply = match found {
             Ok(v) => with_id(msg(v), &rid),
             Err(e) => coded_error(&rid, ERROR_THREADS_UNREADABLE, &e),
+        };
+        self.reply(&st, cid, reply);
+    }
+
+    /// `importableConversations` and `importConversation` (convi1).
+    async fn conversation_import(self: &Arc<Self>, cid: u64, kind: &str, m: &Map<String, Value>, rid: Option<Value>) {
+        use crate::conversation_import::{import, list, Homes};
+        let root = PathBuf::from(&self.config.data_root);
+        let given = |key: &str| m.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+        let (dir, provider, session) = (given("workspaceDir"), given("provider"), given("session"));
+        let one = kind == "importConversation";
+        let at = dir.clone();
+        let done = tokio::task::spawn_blocking(move || {
+            let ws = threads::known_workspace(&root, &at).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
+            if one {
+                let thread = import(&root, &ws, &Homes::ambient(), &provider, &session)?;
+                return Ok(json!({"type": "thread", "workspaceDir": at, "thread": thread}));
+            }
+            let (rows, more) = list(&root, &ws, &Homes::ambient());
+            Ok(json!({"type": "importableConversations", "workspaceDir": at, "conversations": rows, "more": more}))
+        })
+        .await
+        .unwrap_or_else(|e| Err((ERROR_THREADS_UNREADABLE, e.to_string())));
+        let st = self.state.locked();
+        let reply = match done {
+            Ok(body) => {
+                if let Some(id) = body["thread"]["id"].as_str() {
+                    self.announce_thread(&st, &dir, id);
+                }
+                with_id(msg(body), &rid)
+            }
+            Err((code, e)) => coded_error(&rid, code, &e),
         };
         self.reply(&st, cid, reply);
     }

@@ -1,7 +1,7 @@
 // The palette's rows, built from what the window holds: threads and bots of
 // every space the sidebar lists (each wearing its space), the projects, views
 // and commands, kind by kind in the board's order.
-import { Archive, ArchiveRestore, Camera, CornerDownLeft, Eye, EyeOff, Folder, FolderPlus, FolderTree, Globe, Layers, MessageSquare, Pin, PinOff, Play, Search, Settings, SquarePen, SquareTerminal, X } from "lucide-react";
+import { Archive, ArchiveRestore, Camera, CornerDownLeft, Eye, EyeOff, Folder, FolderPlus, FolderTree, Globe, Import, Layers, MessageSquare, Pin, PinOff, Play, Search, Settings, SquarePen, SquareTerminal, X } from "lucide-react";
 
 import { SURFACES, widgetSurface } from "../../deck/_lib/layout.ts";
 import { PluginIcon } from "../../plugins/_lib/iconSpec.tsx";
@@ -23,6 +23,7 @@ import {
   deckShown,
   forWorkspace,
   hasThreadsHome,
+  importsConversations,
   openAppInBrowser,
   openNewSpace,
   pinThread,
@@ -217,6 +218,10 @@ function commands(s: State): Item[] {
           command("captureScreenshot", l10n.keys.actions.captureScreenshot, <Camera size={ICON} />, () => void setTimeout(() => void captureApp(), 300), keys("captureScreenshot")),
           command("openInBrowser", l10n.paletteOpenInBrowser, <Globe size={ICON} />, () => void openAppInBrowser()),
         ]
+      : []),
+    // It asks about the open space, so there has to be one.
+    ...(importsConversations(s) && s.workspaceDir
+      ? [command("importConversations", l10n.importConversations.command, <Import size={ICON} />, () => forWorkspace({ kind: "importConversations" }))]
       : []),
     command("newTerminal", l10n.menu.newTerminal, <SquareTerminal size={ICON} />, () => forWorkspace({ kind: "newTerminal" })),
     command("worktrees", l10n.worktreesButton, <FolderTree size={ICON} />, () => forWorkspace({ kind: "worktrees" })),

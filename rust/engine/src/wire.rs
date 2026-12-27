@@ -756,6 +756,12 @@ pub const CAP_ACP_AGENTS: &str = "acpa1";
 /// was typed.
 pub const CAP_MESSAGE_SEARCH: &str = "msrch1";
 
+/// Conversations the operator had in Claude Code or Codex outside this app:
+/// importableConversations lists the ones on this computer, and
+/// importConversation makes a thread of one. The CLI's own session is only
+/// read.
+pub const CAP_CONVERSATION_IMPORT: &str = "convi1";
+
 /// The agent CLI updater: each harness CLI checked once a day while
 /// agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a
 /// network failure), updated only when none of its chats is on a turn, and its
@@ -930,7 +936,7 @@ pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 149] = [
+pub const CAPABILITIES: [&str; 150] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1055,6 +1061,7 @@ pub const CAPABILITIES: [&str; 149] = [
     CAP_LOCAL_MODELS,
     CAP_ACP_AGENTS,
     CAP_MESSAGE_SEARCH,
+    CAP_CONVERSATION_IMPORT,
     CAP_CLI_UPDATES,
     CAP_OUTSIDE_AGENTS,
     CAP_OUTSIDE_ENDPOINT,
@@ -2211,6 +2218,19 @@ pub mod request {
     /// has read them all. Replies messagesFound.
     pub const SEARCH_MESSAGES: &str = "searchMessages";
 
+    /// The conversations held in Claude Code and Codex on the engine's computer
+    /// that can be brought into the space, newest first, five hundred at most
+    /// (convi1). Ones a program ran, this app's among them, and sub-agents' are
+    /// left out. Replies importableConversations.
+    pub const IMPORTABLE_CONVERSATIONS: &str = "importableConversations";
+
+    /// Makes a thread of a conversation importableConversations listed
+    /// (convi1), on the same provider, with its messages and steps, dated as it
+    /// was, in the space's folder it was held in if there is one. Its first
+    /// turn goes out in a fresh session briefed with the conversation; the
+    /// CLI's own session is not touched. Replies thread, as createThread does.
+    pub const IMPORT_CONVERSATION: &str = "importConversation";
+
     /// The ACP agents the operator added (acpa1). Replies acpAgents.
     pub const ACP_AGENTS: &str = "acpAgents";
 
@@ -2906,6 +2926,9 @@ pub mod reply {
 
     /// The answer to searchMessages, newest first.
     pub const MESSAGES_FOUND: &str = "messagesFound";
+
+    /// The answer to importableConversations.
+    pub const IMPORTABLE_CONVERSATIONS: &str = "importableConversations";
 
     /// The answer to acpAgents and acpAgentAction.
     pub const ACP_AGENTS: &str = "acpAgents";

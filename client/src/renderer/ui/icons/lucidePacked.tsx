@@ -218,6 +218,7 @@ export {
   ImagePlus,
   ImageUp,
   ImageUpscale,
+  Import,
   Inbox,
   Italic,
   Laptop,

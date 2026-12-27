@@ -284,6 +284,7 @@ export type WorkspaceCommand =
   | { kind: "thread"; id: string; workspaceDir?: string; find?: FindAt }
   | { kind: "teammate"; id: string; workspaceDir?: string }
   | { kind: "view"; view: "team" | "insights" }
+  | { kind: "importConversations" }
   | { kind: "newThread"; repos?: string[] };
 
 /** What a new terminal starts with on this machine. */

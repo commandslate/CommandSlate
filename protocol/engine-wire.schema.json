@@ -725,6 +725,11 @@
       "description": "searchMessages: the messages of every thread on this engine that hold what was typed."
     },
     {
+      "value": "convi1",
+      "x-rust": "CAP_CONVERSATION_IMPORT",
+      "description": "Conversations the operator had in Claude Code or Codex outside this app: importableConversations lists the ones on this computer, and importConversation makes a thread of one. The CLI's own session is only read."
+    },
+    {
       "value": "cliup1",
       "x-rust": "CAP_CLI_UPDATES",
       "description": "The agent CLI updater: each harness CLI checked once a day while agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a network failure), updated only when none of its chats is on a turn, and its idle chats restarted on the new version (cliUpdates); updateCli is Update now."
@@ -1185,6 +1190,25 @@
       },
       "required": ["workspaceDir", "threadId", "messageId", "mine", "at", "text", "start", "end", "find"]
     },
+    "ImportableConversation": {
+      "type": "object",
+      "description": "A conversation held in a CLI outside this app (convi1).",
+      "properties": {
+        "provider": { "type": "string", "description": "claude or codex." },
+        "session": { "type": "string", "description": "What importConversation names it by." },
+        "title": { "type": "string", "description": "The CLI's title for it, else the start of its first message." },
+        "cwd": { "type": "string", "description": "The folder it was held in; empty when the file does not say." },
+        "folder": { "type": "string", "description": "The space's folder that cwd is or is inside, which the thread would work in; absent when it is in none." },
+        "at": { "type": "integer", "description": "When it was last added to, epoch ms." },
+        "imported": {
+          "type": "object",
+          "description": "The newest thread already made from it.",
+          "properties": { "workspaceDir": { "type": "string" }, "threadId": { "type": "string" } },
+          "required": ["workspaceDir", "threadId"]
+        }
+      },
+      "required": ["provider", "session", "title", "cwd", "at"]
+    },
     "Provider": {
       "type": "object",
       "description": "A harness the engine knows: its CLI, its models and its reasoning levels.",
@@ -1295,6 +1319,16 @@
             "at": { "type": "string" }
           },
           "required": ["threadId", "title"]
+        },
+        "importedFrom": {
+          "type": "object",
+          "description": "convi1: the CLI's session this thread was made from (importConversation).",
+          "properties": {
+            "provider": { "type": "string" },
+            "session": { "type": "string" },
+            "at": { "type": "string" }
+          },
+          "required": ["provider", "session"]
         },
         "movedFrom": {
           "type": "object",
@@ -2118,7 +2152,9 @@
             "to": { "type": "string", "description": "The provider it was moved to." },
             "computer": { "type": "string", "description": "tmove1: the thread was moved here from this computer (importThread); from and to are then the same provider." },
             "toComputer": { "type": "string", "description": "tmove1: this computer, as the one it was moved from calls it; absent when that one did not say." },
-            "project": { "type": "string", "description": "home1: the thread was moved into this project (moveThreadToSpace); from and to are then the same provider." }
+            "project": { "type": "string", "description": "home1: the thread was moved into this project (moveThreadToSpace); from and to are then the same provider." },
+            "imported": { "type": "boolean", "description": "convi1: the conversation was brought in from the CLI itself (importConversation); from and to are then the same provider." },
+            "cwd": { "type": "string", "description": "convi1: the folder it was held in." }
           },
           "required": ["from", "to"]
         },
@@ -4644,6 +4680,24 @@
       "required": ["query"]
     },
     {
+      "type": "importableConversations",
+      "description": "The conversations held in Claude Code and Codex on the engine's computer that can be brought into the space, newest first, five hundred at most (convi1). Ones a program ran, this app's among them, and sub-agents' are left out. Replies importableConversations.",
+      "properties": {
+        "workspaceDir": { "type": "string" }
+      },
+      "required": ["workspaceDir"]
+    },
+    {
+      "type": "importConversation",
+      "description": "Makes a thread of a conversation importableConversations listed (convi1), on the same provider, with its messages and steps, dated as it was, in the space's folder it was held in if there is one. Its first turn goes out in a fresh session briefed with the conversation; the CLI's own session is not touched. Replies thread, as createThread does.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "provider": { "type": "string" },
+        "session": { "type": "string" }
+      },
+      "required": ["workspaceDir", "provider", "session"]
+    },
+    {
       "type": "acpAgents",
       "description": "The ACP agents the operator added (acpa1). Replies acpAgents.",
       "properties": {}
@@ -5849,6 +5903,16 @@
         "left": { "type": "integer", "description": "How many transcripts are still to be read; ask again while any are." }
       },
       "required": ["query", "hits", "left"]
+    },
+    {
+      "type": "importableConversations",
+      "description": "The answer to importableConversations.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "conversations": { "type": "array", "items": { "$ref": "#/$defs/ImportableConversation" } },
+        "more": { "type": "integer", "description": "How many older ones the list leaves out." }
+      },
+      "required": ["workspaceDir", "conversations", "more"]
     },
     {
       "type": "acpAgents",
