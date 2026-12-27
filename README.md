@@ -17,7 +17,7 @@ branch and worktree, across every repo you ship. Review every diff, then say
 
 [Website](https://commandslate.ai) · [Downloads](#downloads) · [Why CommandSlate](#why-commandslate) · [Shipping](#shipping-your-way) · [Quick start](#quick-start) · [Privacy](#privacy) · [Open source](#open-source) · [Development](#development) · [Changelog](CHANGELOG.md)
 
-<img src="assets/screenshots/hero.jpg" alt="CommandSlate with a space's threads in the sidebar, an agent's chat in the middle, and the page it built beside its diff on the right" width="900">
+<img src="assets/screenshots/hero.jpg" alt="CommandSlate with a project's threads in the sidebar, an agent's chat in the middle, and the page it built beside its diff on the right" width="900">
 
 </div>
 
@@ -25,23 +25,27 @@ branch and worktree, across every repo you ship. Review every diff, then say
 
 ## Why CommandSlate
 
-Monorepo or many repos, CommandSlate splits your work into **spaces**, one per
-product. Create one and import your repos, or start from scratch.
+Monorepo or many repos, CommandSlate splits your work into **projects**, one
+per product. Add folders from anywhere on your computer (they stay where they
+are), or start from scratch.
 
 - **Parallel.** Each thread gets its own branch, worktree and ports in every
   repo it edits, so agents never collide.
-- **A team per space.** Its own LLM account and default model, and its own
+- **A team per project.** Its own LLM account and default model, and its own
   bots: scope, teach, research, review, or whatever you define.
-- **You decide what ships.** Agents only commit. Every push, PR and merge
-  waits on your say-so unless you choose otherwise, and production always
-  needs your click.
-- **Share and pair.** Share a device over SSH, pair over your local network.
+- **You decide what ships.** Agents only commit. A push, PR or merge happens
+  when you ask for it, and production always needs your click.
+- **On your other devices.** Run threads on a second computer, over your local
+  network or SSH, and answer them [from your phone](docs/phone.md).
 - **No extra bill.** It runs the real agent CLIs on your own subscriptions: no
   API key, no account, no telemetry.
 
-| Agents | Git hosts |
+| | |
 | --- | --- |
-| Claude Code, Codex, Grok Build, Antigravity | GitHub (`gh`), GitLab (`glab`) |
+| **Agents** | Claude Code, Codex, Grok Build, Antigravity |
+| **Local models** | Slate, our own agent, on models you run with [Ollama](https://ollama.com) (**Settings > Local models**) |
+| **Other agents** | Any agent that speaks the Agent Client Protocol, such as Gemini CLI or Goose (**Settings > Connections**; [what we tried](docs/acp-agents.md)) |
+| **Git hosts** | GitHub (`gh`), GitLab (`glab`) |
 
 ## One ask, start to finish
 
@@ -67,12 +71,30 @@ Only the thread's own branches are pushed, never a base branch, and never forced
 
 ## Also in the box
 
-- **Spaces hub:** every repo, its threads and its commit graph in one place.
+- **Project hub:** every repo, its threads and its commit graph in one place.
 - **Scoper:** turns a rough idea into a thread with a title, branch and brief.
-- **Review comments:** ask a thread to read and fix them. Nothing pushes until
-  you say so.
-- **Built-in browser, source control and file explorer.**
+- **Pull request review:** read the changes, comment on lines and submit your
+  review in the app. Or ask a thread to read and fix a reviewer's comments.
+- **Pull request watching:** press the bell and a failed check, a comment or a
+  conflict wakes the thread. Off until you turn it on.
+- **Automations:** bots that run on a schedule, on an event or from a webhook,
+  also with the app window closed. See [docs/automations.md](docs/automations.md).
+- **Built-in browser:** click an element on a page to send it to the chat.
+- **Source control and a file explorer** that edits any text file.
+- **Search and import:** find what was said in any thread, and bring in
+  conversations from Claude Code and Codex.
+- **A tidy list:** snooze a thread until later, and have merged ones put away.
 - **Eight themes, scenes and mods.** MIT licensed: fork it and change anything.
+
+## Guides
+
+| Guide | What it covers |
+| --- | --- |
+| [Phone](docs/phone.md) | Pairing your phone over Tailscale, and what it may do |
+| [Automations](docs/automations.md) | Schedules, webhooks, and running with the app closed |
+| [Environments](docs/environments.md) | Threads on another computer, and moving them |
+| [Other agents](docs/acp-agents.md) | Which ACP agents were tried, and how far |
+| [Plugins](docs/plugins/README.md) | Writing a plugin, theme or backdrop |
 
 ## Downloads
 
@@ -94,18 +116,20 @@ version and each file's SHA-512. The nightly is the same layout under
 ## Quick start
 
 1. Install the prerequisites: Git, the GitHub or GitLab CLI, and at least one
-   agent CLI you are signed in to, for example `claude`.
+   agent CLI you are signed in to, for example `claude`. With
+   [Ollama](https://ollama.com), a model on your own computer will do instead.
 2. Install CommandSlate from [Downloads](#downloads).
-3. Open CommandSlate and set up your first space in three steps: name it after
-   your product, add its repos (or choose **Add later**), and read what a space
-   holds. It opens on the space's board.
-4. Start a thread from the board's idea box: describe the task (or pick a
+3. Open CommandSlate and choose **Set up a project**: name it after your
+   product, then say what to build or add folders you already have. Or choose
+   **Start without one** and add folders later.
+4. Start a thread from the project's prompt box: describe the task (or pick a
    ticket) and choose the repos it touches, or leave them out. A thread that
    names repos gets its own branch and worktree in each; without any it starts
    plain and can find and create them as it goes.
 5. Start more threads in parallel, review each one's diff, and ask for a PR
    or a merge when it's right.
-6. Another product? Add another space with **New space** in the sidebar.
+6. Another product? Choose **New project** in the sidebar: give it a name, or
+   open a folder from anywhere on your computer.
 
 ## Development
 
@@ -177,7 +201,8 @@ CommandSlate is built privacy first, and the app collects **no telemetry**:
 - **Your code stays with your agents.** Threads run the real Claude Code, Codex,
   Grok and Antigravity CLIs on your own subscriptions, so your code and prompts
   go only to the provider whose CLI you chose. CommandSlate makes no LLM calls
-  of its own and holds no API keys.
+  of its own. Slate, the agent that comes with the app, runs models on your own
+  computer unless you point it at another service yourself.
 - **Everything is local.** Threads, chats, settings and teammates' memory live
   on your machine.
 - **The only call it makes on its own is the update check**, a plain request
@@ -185,6 +210,8 @@ CommandSlate is built privacy first, and the app collects **no telemetry**:
   requests (which file, platform and channel) with no IP address or identifier
   stored. Past that, it connects only to what you ask for: your agent CLIs,
   your git host, MCP servers you add, and downloads you start.
+- **Nothing listens until you say so.** Sharing with another computer, phone
+  access and webhooks are each off until you set them up.
 - **Check it yourself.** It is open source, so the claim above is one you can
   verify in the code.
 
