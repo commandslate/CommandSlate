@@ -191,9 +191,11 @@ impl Engine {
                 if quiet {
                     news.retain(|n| *n == News::NeedsYou);
                 }
-                // shelf1: what needs the operator ends a snooze now, not at the next tick.
-                if teammate.is_none() && news.iter().any(|n| *n != News::Finished) {
-                    eng.shelf_look(&workspace_path, &id, news.contains(&News::Failed)).await;
+                // shelf1: what needs the operator ends a snooze now, not at the next
+                // tick. Any failed turn does, those the app does not announce too.
+                let broke = turns.broke && !now.open && now.ended > before.ended;
+                if teammate.is_none() && (broke || news.contains(&News::NeedsYou)) {
+                    eng.shelf_look(&workspace_path, &id, broke).await;
                 }
                 if !news.is_empty() {
                     let turn_ms = started.map(|at| at.elapsed().as_millis() as u64);
