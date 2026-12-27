@@ -49,6 +49,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--cs-space-xs) var(--cs-space-lg);
   align-items: baseline;
+  align-content: center;
   inline-size: 100%;
   min-block-size: 60px;
   padding-block: var(--cs-space-lg);
@@ -62,7 +63,7 @@
 
 .title {
   @include truncate;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .when {
@@ -86,6 +87,6 @@
 
   [data-waiting] & {
     color: var(--cs-state-waiting);
-    font-weight: 550;
+    font-weight: 500;
   }
 }

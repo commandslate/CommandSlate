@@ -11,6 +11,18 @@
   white-space: pre-wrap;
 }
 
+.words {
+  overflow-wrap: anywhere;
+
+  // Longer lines are read by swiping inside the block.
+  pre {
+    padding: var(--cs-space-lg);
+    border: 1px solid var(--cs-border);
+    border-radius: var(--cs-radius-md);
+    overflow-x: auto;
+  }
+}
+
 .wide {
   overflow-x: auto;
 }

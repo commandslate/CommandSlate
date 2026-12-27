@@ -24,10 +24,12 @@ function Rows(props: { title?: string; threads: PhoneThread[]; onOpen: (id: stri
               <button className={styles.row} data-thread={thread.id} data-waiting={thread.waiting} data-working={thread.working || undefined} onClick={() => props.onOpen(thread.id)}>
                 <span className={styles.title}>{thread.title || t.untitled}</span>
                 <span className={styles.when}>{ago(thread.at, now)}</span>
-                <span className={styles.about}>
-                  {state && <span className={styles.state}>{state}</span>}
-                  {thread.space && <span>{thread.space}</span>}
-                </span>
+                {(state || thread.space) && (
+                  <span className={styles.about}>
+                    {state && <span className={styles.state}>{state}</span>}
+                    {thread.space && <span>{thread.space}</span>}
+                  </span>
+                )}
               </button>
             </li>
           );

@@ -10,8 +10,9 @@ import styles from "./Card.module.scss";
 /** Every part of what the tool would be given, whole: the command first, then each other value under its name. */
 function partsOf(approval: ToolApproval): { name?: string; value: string }[] {
   const command = commandOf(approval);
-  const { command: _first, description: _shown, ...rest } = approval.input;
-  const others = Object.entries(command ? rest : { ...rest, ...("command" in approval.input ? { command: approval.input.command } : {}) });
+  const purpose = purposeOf(approval);
+  // Only what is shown elsewhere on the card is left out: a value of a shape nobody expects stays in the list.
+  const others = Object.entries(approval.input).filter(([name]) => !(name === "command" && command) && !(name === "description" && purpose));
   return [...(command ? [{ value: command }] : []), ...others.map(([name, value]) => ({ name, value: typeof value === "string" ? value : JSON.stringify(value, null, 2) }))];
 }
 

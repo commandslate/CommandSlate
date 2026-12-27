@@ -68,7 +68,7 @@ export const Message = memo(function Message(props: { message: ChatMessage }) {
       );
     case "assistant":
       return (
-        <div className={markdown.markdown} data-message={kind}>
+        <div className={`${markdown.markdown} ${styles.words}`} data-message={kind}>
           <ReactMarkdown remarkPlugins={GFM} components={components}>
             {text}
           </ReactMarkdown>
