@@ -219,13 +219,12 @@ impl Engine {
                 .and_then(|sid| st.sessions.get(sid))
                 .filter(|s| s.running() && s.recorder.is_some() && target.provider == "claude")
                 .map(|s| s.streamed_chars);
-            let approvals = st.by_key.get(&key).and_then(|sid| st.sessions.get(sid)).filter(|s| s.running()).map_or_else(
-                || json!([]),
-                |s| match &s.codex {
-                    Some(codex) => Value::Array(codex.approvals_json()),
-                    None => s.approvals.to_json(),
-                },
-            );
+            let approvals = st
+                .by_key
+                .get(&key)
+                .and_then(|sid| st.sessions.get(sid))
+                .filter(|s| s.running())
+                .map_or_else(|| json!([]), |s| Value::Array(s.waiting_approvals()));
             (Self::live_sid(&st, &key).map(|_| ()), approvals, streamed)
         };
         let ws = Self::chat_workspace(target);
@@ -388,7 +387,7 @@ impl Engine {
         if let Some(rewind) = rewind {
             reply["rewind"] = rewind.to_json();
         }
-        if matches!(target.provider.as_str(), "claude" | "antigravity" | "slate") {
+        if matches!(target.provider.as_str(), "claude" | "slate") || crate::providers::acp(&target.provider) {
             // What a probe read ahead of an Antigravity chat's turn stands until that turn reports.
             let probed = self.probed_commands(target);
             let commands = probed.as_deref().unwrap_or(cache.slash_commands());

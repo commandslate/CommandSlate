@@ -21,6 +21,8 @@ pub const LOGIN_COMMAND: &str = "agy acp --login";
 
 #[derive(Default)]
 pub struct LineParser {
+    /// An agent the operator added (acpa1): plain ACP, with none of `agy`'s own names.
+    added: bool,
     sub_agents: SubAgentRouter,
     /// The newest `usage_update`: tokens in the context, and its size.
     context: Option<(Value, Value)>,
@@ -31,6 +33,10 @@ impl LineParser {
         Self::default()
     }
 
+    pub fn added() -> Self {
+        Self { added: true, ..Self::default() }
+    }
+
     pub fn parse_line(&mut self, line: &str) -> Vec<ChatEvent> {
         if !is_json_rpc(line) {
             return Vec::new();
@@ -38,7 +44,7 @@ impl LineParser {
         let Some(mut message) = decode_acp_line(line) else {
             return Vec::new();
         };
-        if let Some(events) = error_events(&message) {
+        if let Some(events) = error_events(&message, (!self.added).then_some(LOGIN_COMMAND)) {
             return events;
         }
         if let Some(update) = message.params.as_mut().and_then(|p| p.get_mut("update")).and_then(Value::as_object_mut) {
@@ -47,7 +53,7 @@ impl LineParser {
                     let figure = |key: &str| update.get(key).filter(|v| v.is_number()).cloned();
                     self.context = figure("used").zip(figure("size")).or(self.context.take());
                 }
-                Some("tool_call" | "tool_call_update") => neutral_tool(update),
+                Some("tool_call" | "tool_call_update") if !self.added => neutral_tool(update),
                 _ => {}
             }
         }
@@ -208,7 +214,7 @@ fn command_result(update: &mut Object) {
 /// The words of an error answer, its `data` detail after them when it has one.
 pub fn error_message(message: &AcpMessage) -> Option<String> {
     let error = message.error.as_ref().filter(|_| message.is_response())?;
-    let mut words = non_empty(error.get("message")).unwrap_or("Antigravity error.").to_string();
+    let mut words = non_empty(error.get("message")).unwrap_or("The agent answered with an error.").to_string();
     let detail = match error.get("data") {
         Some(Value::String(s)) => Some(s.trim().to_string()),
         Some(Value::Object(m)) => non_empty(m.get("message").or(m.get("details"))).map(|s| s.trim().to_string()),
@@ -222,10 +228,10 @@ pub fn error_message(message: &AcpMessage) -> Option<String> {
 
 /// An error answer as the turn's end: a sign-in it needs, a usage limit, or
 /// a fatal error.
-fn error_events(message: &AcpMessage) -> Option<Vec<ChatEvent>> {
+fn error_events(message: &AcpMessage, login: Option<&str>) -> Option<Vec<ChatEvent>> {
     let words = error_message(message)?;
     let first = if looks_like_auth_required(&words) {
-        ChatEvent::AuthRequiredError { message: words, login_command: Some(LOGIN_COMMAND.into()) }
+        ChatEvent::AuthRequiredError { message: words, login_command: login.map(String::from) }
     } else if let Some(limit) = usage_limit::from_text(&words) {
         ChatEvent::UsageLimitNotice(limit)
     } else {

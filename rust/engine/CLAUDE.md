@@ -998,6 +998,18 @@ over a protocol, never through FFI.
   `pane-tuning.json` as `PaneTuningStore` does, refused as `threadsBusy`
   while an app window has the workspace open. A pick takes effect when the
   chat is next started, by the app or by `run1`.
+- `acpa1` (`src/providers/added.rs`): agents the operator adds by their
+  command, any that speaks the Agent Client Protocol and can load or resume
+  a session. Kept in `<data root>/acp-agents.json` (0600; `acpAgents` names
+  their variables and never answers the values), as ids `acp-<slug>`.
+  `acpAgentAction` starts an agent once (`antigravity_chat::look`) and keeps
+  it only once it answers, with the models and reasoning levels it offered.
+  `providers::get` finds them after `ALL`; a turn runs as Antigravity's does,
+  a process each, with `Plan.added` for what differs: options by the names
+  the agent gave them, MCP servers over stdio where it takes no HTTP, and
+  its permission requests as approval cards while the workspace asks. They
+  run threads only: teammates and quick calls stay on the built-in ones. A
+  thread on a removed agent still answers `threadTuning`, so it can be moved.
 - `lmod1` (`src/local_models.rs`): the models Ollama runs on this computer,
   which Slate uses. `localModels` answers whether Ollama runs, what is
   installed (and whether it can call tools), what suits the memory, and the

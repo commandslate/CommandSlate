@@ -80,7 +80,8 @@ pub fn pick(asked: Option<&str>) -> Option<Pick> {
 /// else the quick pick on [asked], so a removed CLI still gets an answer.
 pub fn pick_for(chosen: Option<&crate::settings::WriterModel>, asked: Option<&str>) -> Option<Pick> {
     let own = chosen.and_then(|w| {
-        let provider = providers::get(&w.provider)?;
+        // An agent the operator added has no one-shot mode to write in.
+        let provider = providers::ALL.into_iter().find(|p| p.id == w.provider)?;
         let cli = provider.resolve()?;
         Some(Pick { provider, cli, model: Some(w.model.clone()), effort: w.effort.clone(), env: Vec::new() })
     });

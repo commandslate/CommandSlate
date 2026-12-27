@@ -3,8 +3,8 @@
 //! levels its picker offers.
 //!
 //! Adding one is a new file beside these with a `Provider` const, and its
-//! line in [ALL]. Everything that lists, validates or describes providers
-//! reads [ALL], so nothing else names a harness.
+//! line in [ALL]. The operator adds more by their command ([added]), so what
+//! lists, validates or describes providers asks [every], [known] and [get].
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ use serde_json::{json, Map, Value};
 use crate::protocol::dart_json_indented;
 use crate::wire::{ERROR_BAD_REQUEST, ERROR_THREADS_UNREADABLE};
 
+pub mod added;
 pub mod antigravity;
 mod claude;
 mod codex;
@@ -22,7 +23,7 @@ mod slate;
 
 pub(crate) use slate::forget as forget_slate_models;
 
-/// Every provider, in the order a picker lists them.
+/// The built-in providers, in the order a picker lists them.
 pub const ALL: [&Provider; 5] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY, &slate::SLATE];
 
 /// [ALL]'s ids, in the same order.
@@ -148,9 +149,10 @@ impl Provider {
         models.iter().find(|m| !flagship(m.id)).or(models.first()).map(|m| m.id)
     }
 
-    /// Medium when offered, else the lowest.
+    /// The one an added agent starts on, else medium when offered, else the lowest.
     pub fn default_effort(&self) -> Option<&'static str> {
-        self.efforts.iter().find(|e| **e == DEFAULT_EFFORT).or(self.efforts.first()).copied()
+        let own = added::agent(self.id).and_then(|a| a.offers.effort.as_deref()).and_then(|own| self.efforts.iter().find(|e| **e == own));
+        own.or_else(|| self.efforts.iter().find(|e| **e == DEFAULT_EFFORT)).or(self.efforts.first()).copied()
     }
 
     /// Whether its CLI is on this machine: on PATH, or where its installer puts it.
@@ -211,7 +213,23 @@ impl Provider {
 }
 
 pub fn get(id: &str) -> Option<&'static Provider> {
-    ALL.iter().find(|p| p.id == id).copied()
+    ALL.iter().find(|p| p.id == id).copied().or_else(|| added::get(id))
+}
+
+/// Every provider here: the built-in ones, then those the operator added.
+pub fn every() -> impl Iterator<Item = &'static Provider> {
+    ALL.into_iter().chain(added::all())
+}
+
+/// Whether [id] names a chat's provider: one here, or an added agent since
+/// removed, whose chats still read.
+pub fn known(id: &str) -> bool {
+    IDS.contains(&id) || added::shaped(id)
+}
+
+/// Whether [id]'s turns are driven over ACP (`antigravity_chat`).
+pub fn acp(id: &str) -> bool {
+    id == "antigravity" || added::shaped(id)
 }
 
 /// What Send now does on [id]'s chat mid-turn; an unknown one queues.
@@ -223,21 +241,26 @@ pub fn steer(id: &str) -> Steer {
 /// per turn too, but in one long-lived app-server.
 const PROCESS_PER_TURN: [&str; 2] = ["grok", "antigravity"];
 
-/// Whether [id]'s chat is a process per turn (Grok, Antigravity): nothing
+/// Whether [id]'s chat is a process per turn (Grok, Antigravity, an added
+/// ACP agent): nothing
 /// runs between turns, and a turn ends with its process.
 pub fn per_turn(id: &str) -> bool {
-    PROCESS_PER_TURN.contains(&id)
+    PROCESS_PER_TURN.contains(&id) || added::shaped(id)
 }
 
 /// The `providers` reply.
 pub fn describe_all() -> Value {
-    let providers: Vec<Value> = ALL.iter().map(|p| p.describe()).collect();
+    let providers: Vec<Value> = every().map(|p| p.describe()).collect();
     json!({"type": "providers", "providers": providers})
 }
 
 /// Where the CLI [binary] is on this machine: beside the engine, where the app
 /// ships its own (`slate`, `slate-agent`), else the first of [search_dirs] that has it.
+/// One named by its whole path is that file.
 pub(crate) fn find_cli(binary: &str) -> Option<PathBuf> {
+    if Path::new(binary).is_absolute() {
+        return Some(PathBuf::from(binary)).filter(|path| path.is_file());
+    }
     let names: Vec<String> =
         if cfg!(windows) { ["exe", "cmd", "bat"].iter().map(|ext| format!("{binary}.{ext}")).collect() } else { vec![binary.to_string()] };
     let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));

@@ -600,7 +600,7 @@ fn take_owed(workspace_dir: &Path, thread_id: &str, key: &str) -> bool {
 /// Moves a thread to [provider]: the record names it, and its transcript
 /// becomes the one written last, which is how [resolve_chat] picks a chat.
 pub fn set_provider(workspace_dir: &Path, thread_id: &str, provider: &str) -> Result<Value, WriteError> {
-    if !CHAT_PROVIDERS.contains(&provider) {
+    if crate::providers::get(provider).is_none() {
         return Err((crate::wire::ERROR_BAD_REQUEST, format!("no provider {provider}")));
     }
     let record = update_thread(workspace_dir, thread_id, |r| {
@@ -753,7 +753,7 @@ pub fn create_thread(
 pub fn new_thread_title(title: &str, provider: Option<&str>) -> Result<String, WriteError> {
     let title = clean_title(title)?;
     if let Some(p) = provider {
-        if !CHAT_PROVIDERS.contains(&p) {
+        if crate::providers::get(p).is_none() {
             return Err((crate::wire::ERROR_BAD_REQUEST, format!("no chat provider {p}")));
         }
     }
@@ -878,11 +878,11 @@ pub fn chat_of_record(workspace_dir: &Path, record: &Value) -> Result<ChatTarget
     // move and a teammate switch all write it. A transcript is only read
     // for a record with none, so a chat that started on another harness
     // (a pre-warm racing a provider switch) never takes the thread over.
-    if let Some(provider) = record.get("provider").and_then(Value::as_str).filter(|p| CHAT_PROVIDERS.contains(p)) {
+    if let Some(provider) = record.get("provider").and_then(Value::as_str).filter(|p| crate::providers::known(p)) {
         return Ok(ChatTarget { thread_id: thread_id.into(), thread_dir, provider: provider.into() });
     }
     let mut newest: Option<(SystemTime, &str)> = None;
-    for provider in CHAT_PROVIDERS {
+    for provider in crate::providers::every().map(|p| p.id) {
         let target = ChatTarget { thread_id: thread_id.into(), thread_dir: thread_dir.clone(), provider: provider.into() };
         if let Ok(modified) = fs::metadata(target.transcript()).and_then(|m| m.modified()) {
             if newest.is_none_or(|(t, _)| modified > t) {

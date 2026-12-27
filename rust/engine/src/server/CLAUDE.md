@@ -83,7 +83,7 @@ across an `await`.
   Browser opens a dev server a thread runs here. `handle_frame` routes
   their input before sessions; they close with the connection.
 - `settings_tools.rs`: harness sign-ins, the agent CLI updater, the
-  account switcher and outside agents.
+  account switcher, outside agents and the agents added by their command.
 - `upgrade.rs`: replacing the engine with a newer build in place (upg1).
 
 ## Tests

@@ -943,6 +943,7 @@ pub fn turn(
                 resume,
                 words: prompt.to_string(),
                 briefed: crate::thread_chat::briefed_turn(Some(s.brief.clone()), prompt),
+                added: None,
             };
             let launch = Launch { executable: s.executable, args, cwd: s.scratch, ..Launch::default() };
             Ok(Turn { launch, session: None, plan: Some(plan) })

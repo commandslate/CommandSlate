@@ -444,10 +444,7 @@ impl Drop for Taking<'_> {
 fn chat_busy(s: &Session) -> crate::wake::Busy {
     crate::wake::Busy {
         working: s.recorder.as_ref().is_some_and(|r| r.turns().open) || s.quiet_turn,
-        at_prompt: match &s.codex {
-            Some(codex) => !codex.approvals_json().is_empty(),
-            None => s.approvals.to_json().as_array().is_some_and(|a| !a.is_empty()),
-        },
+        at_prompt: !s.waiting_approvals().is_empty(),
         pending: false,
         watching: false,
     }
@@ -601,6 +598,42 @@ impl Session {
     /// Its chat resumed a conversation the CLI no longer has (`TurnState::lost`).
     fn lost_conversation(&self) -> bool {
         self.recorder.as_ref().is_some_and(|r| r.turns().lost)
+    }
+
+    /// The tool uses it waits on the operator for, as the wire's
+    /// `ToolApproval`s, from whichever driver holds them.
+    fn waiting_approvals(&self) -> Vec<Value> {
+        if let Some(codex) = &self.codex {
+            return codex.approvals_json();
+        }
+        if let Some(acp) = &self.acp {
+            return acp.approvals_json();
+        }
+        self.approvals.to_json().as_array().cloned().unwrap_or_default()
+    }
+
+    /// The operator's answer to one of them; None when nothing waits on it.
+    /// Codex and an ACP agent keep an allow for good themselves; nothing goes in the file.
+    fn settle_approval(&mut self, request_id: &str, allow: bool, remember: bool) -> Option<crate::tool_approvals::Settled> {
+        let own = |line: String| crate::tool_approvals::Settled { lines: vec![line], remembered: None };
+        if let Some(codex) = self.codex.as_mut() {
+            return codex.settle(request_id, allow, remember).map(own);
+        }
+        if let Some(acp) = self.acp.as_mut() {
+            return acp.settle(request_id, allow, remember).map(own);
+        }
+        self.approvals.settle(request_id, allow, remember)
+    }
+
+    /// Settles all of them with nobody there to ask.
+    fn settle_unattended(&mut self, allow: bool) -> Vec<String> {
+        if let Some(codex) = self.codex.as_mut() {
+            return codex.settle_unattended(allow);
+        }
+        if let Some(acp) = self.acp.as_mut() {
+            return acp.settle_unattended(allow);
+        }
+        self.approvals.settle_unattended(allow)
     }
 
     fn kind(&self) -> &'static str {
@@ -1819,6 +1852,8 @@ impl Engine {
             | "updateCli"
             | "localModels"
             | "localModelAction"
+            | "acpAgents"
+            | "acpAgentAction"
             | "outsideAgents"
             | "outsideAgentAction"
             | "hostOutsideAgents"
@@ -2256,7 +2291,9 @@ impl Engine {
             "resources" => self.resources(cid, m, rid).await,
             "harnessUsage" => self.harness_usage(cid, m, rid).await,
             "insights" => self.insights(cid, m, rid).await,
-            "harnessAuth" | "cliUpdates" | "updateCli" | "localModels" | "localModelAction" => self.settings_tools(cid, kind, m, rid).await,
+            "harnessAuth" | "cliUpdates" | "updateCli" | "localModels" | "localModelAction" | "acpAgents" | "acpAgentAction" => {
+                self.settings_tools(cid, kind, m, rid).await
+            }
             "harnessAccounts" | "harnessAccountAction" => self.harness_accounts(cid, kind, m, rid).await,
             "outsideAgents" | "outsideAgentAction" | "cliPath" | "cliPathAction" => self.outside_tools(cid, kind, m, rid).await,
             "hostOutsideAgents" => self.host_outside(cid, m, rid).await,
@@ -2775,6 +2812,10 @@ impl Engine {
                     tokio::task::spawn_blocking(move || {
                         let text = |key: &str| m.get(key).and_then(Value::as_str);
                         let id = text("provider").unwrap_or(&target.provider);
+                        // A thread whose added agent was removed still says what it is on, so it can be moved.
+                        if !write && crate::providers::get(id).is_none() && crate::providers::known(id) {
+                            return Ok(json!({"type": "tuning", "provider": id, "picked": false}));
+                        }
                         let provider = crate::providers::get(id).ok_or((ERROR_BAD_REQUEST, format!("no chat provider {id}")))?;
                         let workspace = PathBuf::from(text("workspaceDir").unwrap_or_default());
                         let pane = &target.thread_id;
@@ -3108,10 +3149,7 @@ impl Engine {
         let working: HashSet<String> = with_runs(working_threads(&st, &records), &records, &runs).into_iter().collect();
         for target in &targets {
             let up = st.by_key.get(&target.session_key()).and_then(|sid| st.sessions.get(sid)).filter(|s| s.running());
-            let approval = up.is_some_and(|s| match &s.codex {
-                Some(codex) => !codex.approvals_json().is_empty(),
-                None => s.approvals.to_json().as_array().is_some_and(|a| !a.is_empty()),
-            });
+            let approval = up.is_some_and(|s| !s.waiting_approvals().is_empty());
             // A harness that runs a process per turn has nothing to wake between turns.
             let asleep = up.is_none() && !crate::providers::per_turn(&target.provider) && inputs.said.contains(&target.thread_id);
             let live = crate::thread_list::Live { working: working.contains(&target.thread_id), approval, asleep };
@@ -4646,7 +4684,7 @@ impl Engine {
         // or changed the shipping setting of (setThreadShip) mid-thread.
         let (ws, id) = (workspace.to_path_buf(), target.thread_id.clone());
         wired.owed = tokio::task::spawn_blocking(move || thread_chat::owed(&ws, &id)).await.unwrap_or_default();
-        if target.provider == "antigravity" {
+        if crate::providers::acp(&target.provider) {
             return self.start_antigravity_turn(workspace, target, record, text, wired).await;
         }
         let (ws, t, words) = (workspace.to_path_buf(), target.clone(), text.to_string());
@@ -6127,15 +6165,7 @@ impl Engine {
         let remembered = {
             let mut st = self.state.locked();
             let (allow, remember) = (flag("allow"), flag("remember"));
-            let settled = sid.as_ref().and_then(|sid| st.sessions.get_mut(sid)).and_then(|s| {
-                // Codex keeps an allow for the session itself; nothing goes in the file.
-                match s.codex.as_mut() {
-                    Some(codex) => {
-                        codex.settle(request_id, allow, remember).map(|line| crate::tool_approvals::Settled { lines: vec![line], remembered: None })
-                    }
-                    None => s.approvals.settle(request_id, allow, remember),
-                }
-            });
+            let settled = sid.as_ref().and_then(|sid| st.sessions.get_mut(sid)).and_then(|s| s.settle_approval(request_id, allow, remember));
             let (Some(sid), Some(settled)) = (sid, settled) else {
                 let why = "the chat is not waiting on that";
                 self.reply(&st, cid, coded_error(&rid, ERROR_CHAT_UNAVAILABLE, why));

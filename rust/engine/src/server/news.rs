@@ -127,10 +127,7 @@ impl Engine {
                     let mut st = eng.state.locked();
                     st.sessions.get_mut(&sid).map(|s| {
                         let turns = s.recorder.as_ref().map(|r| r.turns()).unwrap_or_default();
-                        let approvals = match &s.codex {
-                            Some(codex) => codex.approvals_json().len(),
-                            None => s.approvals.to_json().as_array().map_or(0, Vec::len),
-                        };
+                        let approvals = s.waiting_approvals().len();
                         // The engine's own turn is quiet until it ends.
                         let quiet = s.quiet_turn;
                         if quiet && turns.ended > before.ended && !turns.open {
@@ -153,10 +150,7 @@ impl Engine {
                     let dir = workspace_path.clone();
                     let allow = tokio::task::spawn_blocking(move || crate::workspace_settings::unattended_allows(&dir)).await.unwrap_or(false);
                     let mut st = eng.state.locked();
-                    let lines = st.sessions.get_mut(&sid).map_or_else(Vec::new, |s| match s.codex.as_mut() {
-                        Some(codex) => codex.settle_unattended(allow),
-                        None => s.approvals.settle_unattended(allow),
-                    });
+                    let lines = st.sessions.get_mut(&sid).map_or_else(Vec::new, |s| s.settle_unattended(allow));
                     log(format!("settled {} tool approvals for {sid} with no window open (allow: {allow})", lines.len()));
                     for line in &lines {
                         eng.input(&mut st, &sid, line.as_bytes());

@@ -206,6 +206,7 @@ export const CAPABILITIES = [
   "hauth1",
   "hacct1",
   "lmod1",
+  "acpa1",
   "cliup1",
   "out1",
   "out2",
@@ -490,6 +491,31 @@ export type PreflightRepoResult = {
   status: "ok" | "no_remote" | "branch_not_on_remote" | "unpushed_commits";
   aheadCount?: number;
   message?: string;
+};
+
+/**
+ * An ACP agent the operator added (acpa1).
+ */
+export type AcpAgent = {
+  /**
+   * Its provider id, acp- and a slug of its first name; a rename keeps it.
+   */
+  id: string;
+  name: string;
+  command: string;
+  /**
+   * The names of its environment variables. Their values stay on the engine's
+   * computer.
+   */
+  variables: string[];
+  /**
+   * Its command was found on this machine.
+   */
+  installed: boolean;
+  /**
+   * How many models it offered when it was added; 0 when it gives no choice.
+   */
+  models: number;
 };
 
 /**
@@ -6842,6 +6868,45 @@ export type LocalModelActionRequest = {
 };
 
 /**
+ * The ACP agents the operator added (acpa1). Replies acpAgents.
+ */
+export type AcpAgentsRequest = {
+  type: "acpAgents";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+};
+
+/**
+ * Changes the ACP agents the operator added (acpa1): save starts the agent by
+ * command, asks what it offers (up to two minutes, since its command may
+ * download it first) and keeps it, as agentId when given, else as a new one;
+ * remove takes agentId off. Refused with why an agent can not be used. Replies
+ * acpAgents.
+ */
+export type AcpAgentActionRequest = {
+  type: "acpAgentAction";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  action: "save" | "remove";
+  agentId?: string;
+  name?: string;
+  /**
+   * The command line that starts it in ACP mode: spaces part the words, quotes
+   * hold them together. No shell runs it.
+   */
+  command?: string;
+  /**
+   * All its variables, by name: a string is the value, null keeps the one
+   * stored.
+   */
+  env?: Record<string, unknown>;
+};
+
+/**
  * The agent CLI updater's state for each harness (cliup1). Replies cliUpdates.
  */
 export type CliUpdatesRequest = {
@@ -9037,6 +9102,8 @@ export type Request =
   | HarnessAccountActionRequest
   | LocalModelsRequest
   | LocalModelActionRequest
+  | AcpAgentsRequest
+  | AcpAgentActionRequest
   | CliUpdatesRequest
   | UpdateCliRequest
   | OutsideAgentsRequest
@@ -9468,6 +9535,18 @@ export type HarnessAccountsReply = {
    * and restarted (its idle chat was started again on the new account).
    */
   moved?: Record<string, unknown>;
+};
+
+/**
+ * The answer to acpAgents and acpAgentAction.
+ */
+export type AcpAgentsReply = {
+  type: "acpAgents";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  agents: AcpAgent[];
 };
 
 /**
@@ -12729,6 +12808,7 @@ export type Reply =
   | HarnessUsageReply
   | HarnessAuthReply
   | HarnessAccountsReply
+  | AcpAgentsReply
   | LocalModelsReply
   | CliUpdatesReply
   | OutsideAgentsReply

@@ -746,6 +746,12 @@ pub const CAP_HARNESS_ACCOUNTS: &str = "hacct1";
 /// and localModelAction downloads, cancels, deletes, or starts Ollama.
 pub const CAP_LOCAL_MODELS: &str = "lmod1";
 
+/// ACP agents the operator adds by their command: acpAgents lists them, and
+/// acpAgentAction adds or changes one, once it has been started and asked what
+/// it offers, or removes it. Each is then a provider like any other, with an id
+/// that begins acp-.
+pub const CAP_ACP_AGENTS: &str = "acpa1";
+
 /// The agent CLI updater: each harness CLI checked once a day while
 /// agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a
 /// network failure), updated only when none of its chats is on a turn, and its
@@ -920,7 +926,7 @@ pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 147] = [
+pub const CAPABILITIES: [&str; 148] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1043,6 +1049,7 @@ pub const CAPABILITIES: [&str; 147] = [
     CAP_HARNESS_AUTH,
     CAP_HARNESS_ACCOUNTS,
     CAP_LOCAL_MODELS,
+    CAP_ACP_AGENTS,
     CAP_CLI_UPDATES,
     CAP_OUTSIDE_AGENTS,
     CAP_OUTSIDE_ENDPOINT,
@@ -2190,6 +2197,16 @@ pub mod request {
     /// removes it, start starts Ollama. Replies localModels.
     pub const LOCAL_MODEL_ACTION: &str = "localModelAction";
 
+    /// The ACP agents the operator added (acpa1). Replies acpAgents.
+    pub const ACP_AGENTS: &str = "acpAgents";
+
+    /// Changes the ACP agents the operator added (acpa1): save starts the agent
+    /// by command, asks what it offers (up to two minutes, since its command
+    /// may download it first) and keeps it, as agentId when given, else as a
+    /// new one; remove takes agentId off. Refused with why an agent can not be
+    /// used. Replies acpAgents.
+    pub const ACP_AGENT_ACTION: &str = "acpAgentAction";
+
     /// The agent CLI updater's state for each harness (cliup1). Replies
     /// cliUpdates.
     pub const CLI_UPDATES: &str = "cliUpdates";
@@ -2872,6 +2889,9 @@ pub mod reply {
     /// kind with its arguments, worded by the client. No credential and no
     /// pasted code is ever in it.
     pub const HARNESS_ACCOUNTS: &str = "harnessAccounts";
+
+    /// The answer to acpAgents and acpAgentAction.
+    pub const ACP_AGENTS: &str = "acpAgents";
 
     /// The answer to localModels and localModelAction: whether Ollama runs, is
     /// stopped or is not installed; whether Slate, the agent that runs the

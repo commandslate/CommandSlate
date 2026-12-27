@@ -715,6 +715,11 @@
       "description": "Models that run on the engine's own computer through Ollama: localModels lists what is installed, what suits its memory and the downloads under way, and localModelAction downloads, cancels, deletes, or starts Ollama."
     },
     {
+      "value": "acpa1",
+      "x-rust": "CAP_ACP_AGENTS",
+      "description": "ACP agents the operator adds by their command: acpAgents lists them, and acpAgentAction adds or changes one, once it has been started and asked what it offers, or removes it. Each is then a provider like any other, with an id that begins acp-."
+    },
+    {
       "value": "cliup1",
       "x-rust": "CAP_CLI_UPDATES",
       "description": "The agent CLI updater: each harness CLI checked once a day while agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a network failure), updated only when none of its chats is on a turn, and its idle chats restarted on the new version (cliUpdates); updateCli is Update now."
@@ -1145,6 +1150,19 @@
         "message": { "type": "string" }
       },
       "required": ["name", "folder", "status"]
+    },
+    "AcpAgent": {
+      "type": "object",
+      "description": "An ACP agent the operator added (acpa1).",
+      "properties": {
+        "id": { "type": "string", "description": "Its provider id, acp- and a slug of its first name; a rename keeps it." },
+        "name": { "type": "string" },
+        "command": { "type": "string" },
+        "variables": { "type": "array", "items": { "type": "string" }, "description": "The names of its environment variables. Their values stay on the engine's computer." },
+        "installed": { "type": "boolean", "description": "Its command was found on this machine." },
+        "models": { "type": "integer", "description": "How many models it offered when it was added; 0 when it gives no choice." }
+      },
+      "required": ["id", "name", "command", "variables", "installed", "models"]
     },
     "Provider": {
       "type": "object",
@@ -4596,6 +4614,23 @@
       "required": ["action"]
     },
     {
+      "type": "acpAgents",
+      "description": "The ACP agents the operator added (acpa1). Replies acpAgents.",
+      "properties": {}
+    },
+    {
+      "type": "acpAgentAction",
+      "description": "Changes the ACP agents the operator added (acpa1): save starts the agent by command, asks what it offers (up to two minutes, since its command may download it first) and keeps it, as agentId when given, else as a new one; remove takes agentId off. Refused with why an agent can not be used. Replies acpAgents.",
+      "properties": {
+        "action": { "type": "string", "enum": ["save", "remove"] },
+        "agentId": { "type": "string" },
+        "name": { "type": "string" },
+        "command": { "type": "string", "description": "The command line that starts it in ACP mode: spaces part the words, quotes hold them together. No shell runs it." },
+        "env": { "type": "object", "description": "All its variables, by name: a string is the value, null keeps the one stored." }
+      },
+      "required": ["action"]
+    },
+    {
       "type": "cliUpdates",
       "description": "The agent CLI updater's state for each harness (cliup1). Replies cliUpdates.",
       "properties": {}
@@ -5774,6 +5809,14 @@
         "moved": { "type": "object", "description": "moveThread's outcome: threadId, providerId, slotId, midTurn (the chat was mid-turn, so it moves on its next start, and the note went into its chat) and restarted (its idle chat was started again on the new account)." }
       },
       "required": ["revision", "providers"]
+    },
+    {
+      "type": "acpAgents",
+      "description": "The answer to acpAgents and acpAgentAction.",
+      "properties": {
+        "agents": { "type": "array", "items": { "$ref": "#/$defs/AcpAgent" } }
+      },
+      "required": ["agents"]
     },
     {
       "type": "localModels",

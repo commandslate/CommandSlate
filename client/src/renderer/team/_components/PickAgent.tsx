@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { l10n } from "../../l10n.ts";
 import { ProviderLogo } from "../../providers/ProviderLogo.tsx";
+import { isAddedAgent } from "../../providers/providers.ts";
 import { pickTeammateTuning, recheckAgents, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { EmptyState } from "../../ui/EmptyState.tsx";
@@ -21,7 +22,7 @@ export function PickAgent(props: { name: string }) {
   // A CLI installed since the app started counts: with just one, the engine's reread gives it that one.
   useEffect(() => void recheckAgents(), []);
 
-  const offered = providers.filter((p) => everyHarness || p.id === "claude");
+  const offered = providers.filter((p) => (everyHarness ? !isAddedAgent(p.id) : p.id === "claude"));
   const installed = offered.filter((p) => p.installed);
   const pick = (provider: string) => {
     setPicking(provider);

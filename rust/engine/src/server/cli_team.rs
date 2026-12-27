@@ -253,11 +253,7 @@ impl Engine {
         let Some(s) = st.by_key.get(&target.session_key()).and_then(|sid| st.sessions.get(sid)).filter(|s| s.running()) else {
             return Vec::new();
         };
-        let pending = match &s.codex {
-            Some(codex) => Value::Array(codex.approvals_json()),
-            None => s.approvals.to_json(),
-        };
-        pending.as_array().cloned().unwrap_or_default()
+        s.waiting_approvals()
     }
 
     /// Teammate chat [chat] now, read from its transcript and session.

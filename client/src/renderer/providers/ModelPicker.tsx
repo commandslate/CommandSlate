@@ -15,7 +15,7 @@ import { AccessToggle, ConfirmFullAccess, useAccessServed } from "./AccessPicker
 import { favouriteKey, toggleFavourite, useFavourites } from "./favourites.ts";
 import styles from "./ModelPicker.module.scss";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
-import { boostWords, describePick, effortIsHeavy, effortName, modelName, useEveryAgentRuns, useProvider, type Model, type Tuning, type TuningPick } from "./providers.ts";
+import { boostWords, describePick, effortIsHeavy, effortName, isAddedAgent, modelName, useEveryAgentRuns, useProvider, type Model, type Tuning, type TuningPick } from "./providers.ts";
 import { POPPED_WINDOW, showSettings, useStore } from "../store.ts";
 import { MAX_ATTEMPTS } from "../attempts/_lib/attempts.ts";
 
@@ -324,6 +324,9 @@ function Panel(props: {
   );
 }
 
+/** An added agent that is no longer there, so a thread still on it can be moved to another. */
+const removedAgent = (id: string): Provider => ({ id, name: l10n.acpAgents.removed, installed: false, takesTurns: false, steer: "none", models: [], efforts: [] });
+
 /**
  * The quiet chip on a composer's foot line, and the panel it opens. It
  * shows [tuning] and reports a pick; who stores the pick is the caller's.
@@ -355,7 +358,8 @@ export function ModelPicker(props: {
   onAlso?: (also: Tuning[]) => void;
 }) {
   const { tuning } = props;
-  const provider = useProvider(tuning?.provider);
+  const listed = useProvider(tuning?.provider);
+  const provider = listed ?? (tuning && isAddedAgent(tuning.provider) ? removedAgent(tuning.provider) : undefined);
   const everyAgent = useStore((s) => s.providers);
   const everyAgentRuns = useEveryAgentRuns();
   const served = useAccessServed();

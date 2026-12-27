@@ -17,7 +17,7 @@ import { threadOptions } from "../lib/mention.ts";
 import { PluginCards } from "../plugins/_components/PluginCards.tsx";
 import { AccessSwitch } from "../providers/AccessPicker.tsx";
 import { ModelPicker } from "../providers/ModelPicker.tsx";
-import { picked, providerName, type TuningPick } from "../providers/providers.ts";
+import { picked, providerName, threadsOnly, type TuningPick } from "../providers/providers.ts";
 import { PoppedActions } from "../shell/PoppedActions.tsx";
 import { View } from "../shell/View.tsx";
 import {
@@ -150,7 +150,7 @@ export function TeamView() {
       <>
         {canBar && pick ? (
           <>
-            <ModelPicker noBoost start oneAgent={!everyHarness} tuning={tuning} onPick={pick} />
+            <ModelPicker noBoost start barred={threadsOnly} oneAgent={!everyHarness} tuning={tuning} onPick={pick} />
             {askedReadOnly && (
               <span className={styles.readOnlyNote} role="img" aria-label={askedReadOnly} title={askedReadOnly} data-note="harness-read-only">
                 <TriangleAlert size={13} />

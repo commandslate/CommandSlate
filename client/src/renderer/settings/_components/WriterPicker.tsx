@@ -9,7 +9,7 @@ import { l10n } from "../../l10n.ts";
 import { useObject } from "../../lib/settings.ts";
 import { ModelPicker } from "../../providers/ModelPicker.tsx";
 import { ProviderLogo } from "../../providers/ProviderLogo.tsx";
-import { modelName, picked, type Tuning, type TuningPick } from "../../providers/providers.ts";
+import { modelName, picked, threadsOnly, type Tuning, type TuningPick } from "../../providers/providers.ts";
 import { useStore } from "../../store.ts";
 import { cx } from "../../ui/cx.ts";
 import styles from "./WriterPicker.module.scss";
@@ -97,7 +97,7 @@ export function WriterPicker(props: { settingKey: string; autoHint: string; disa
         />
       ))}
       <Tile on={other} title={l10n.prefs.writerOther} hint={otherHint} icon={<ProviderLogo id={other && pick ? pick.provider : (base?.id ?? "claude")} size={15} />} action="other" disabled={props.disabled}>
-        {!props.disabled && <ModelPicker tuning={tuning} onPick={onPick} noBoost />}
+        {!props.disabled && <ModelPicker tuning={tuning} onPick={onPick} noBoost barred={threadsOnly} />}
       </Tile>
     </div>
   );

@@ -1,0 +1,24 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cs-space-xs);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-secondary);
+}
+
+.hint {
+  font-size: var(--cs-text-micro);
+  color: var(--cs-text-tertiary);
+}
+
+/* What the agent printed keeps its lines. */
+.failed {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
