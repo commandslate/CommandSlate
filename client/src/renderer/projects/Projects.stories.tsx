@@ -58,6 +58,23 @@ export const NoProjects: Story = {
   parameters: mocked({ store: hubStore({ workspaces: [{ ...SAMPLE_WORKSPACE, folders: [] }], threads: [] }) }),
 };
 
+const LINKS = { ...HUB_STATUS, capabilities: [...HUB_STATUS.capabilities, "link1"] };
+
+/** A project just made: the first request, or folders from anywhere on this computer. */
+export const JustMade: Story = {
+  parameters: mocked({ store: hubStore({ status: LINKS, workspaces: [{ ...SAMPLE_WORKSPACE, folders: [] }], threads: [] }) }),
+};
+
+/** A folder on a drive that is not connected, in the open list: found again or removed. */
+export const FolderMissing: Story = {
+  parameters: mocked({
+    store: hubStore({ status: LINKS, workspaces: [{ ...SAMPLE_WORKSPACE, folders: [...SAMPLE_FOLDERS, "/Volumes/Work/invoice-tracker"], missing: ["/Volumes/Work/invoice-tracker"] }] }),
+  }),
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /folders/ }));
+  },
+};
+
 const many = Array.from({ length: 14 }, (_, i) => `${SAMPLE_ROOT}/${i === 3 ? "a-service-whose-name-runs-on-far-longer-than-the-row-can-hold" : `service-${String(i + 1).padStart(2, "0")}`}`);
 
 /** Many repos, in a project whose name is long. */

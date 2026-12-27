@@ -266,16 +266,22 @@ pub fn write_manifest(dir: &Path, label: &str, folders: &[String], root: Option<
 }
 
 /// Folder paths a request gave, checked: absolute directories that exist,
-/// without a trailing separator, each once. It may be empty; the callers
-/// then hold the workspace to a root.
-fn checked_folders(given: &[Value]) -> Result<Vec<String>, WsError> {
+/// without a trailing separator, each once. One of [kept], the workspace's
+/// already, may be gone from disk: a drive not plugged in must not block a
+/// change to the rest. It may be empty; the callers then hold the workspace
+/// to a root.
+fn checked_folders(given: &[Value], kept: &[String]) -> Result<Vec<String>, WsError> {
     let bad = |m: String| (ERROR_BAD_REQUEST, m);
     let mut out: Vec<String> = Vec::new();
     for item in given {
         let Some(raw) = item.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
             return Err(bad("a folder is not a path".into()));
         };
-        let path = checked_dir(raw)?;
+        let key = normalize_folder_path(raw);
+        let path = match kept.iter().find(|f| normalize_folder_path(f) == key) {
+            Some(listed) => listed.clone(),
+            None => checked_dir(raw)?,
+        };
         let key = normalize_folder_path(&path);
         if !out.iter().any(|f| normalize_folder_path(f) == key) {
             out.push(path);
@@ -308,10 +314,19 @@ fn entry_dir(data_root: &Path, entry: &Map<String, Value>) -> Option<PathBuf> {
     Some(threads::workspaces_data_root(data_root).join(name))
 }
 
-/// [workspace], a [describe]d one, with its icon when it has one: what a
-/// client is answered with. The engine's own lookups go without, so they do
-/// not read every workspace's picture to compare dirs.
+/// [workspace], a [describe]d one, with its icon when it has one and the
+/// folders of it that are not on disk (link1): what a client is answered
+/// with. The engine's own lookups go without, so they do not read every
+/// workspace's picture to compare dirs.
 pub fn with_icon(mut workspace: Value) -> Value {
+    let missing: Vec<Value> = workspace
+        .get("folders")
+        .and_then(Value::as_array)
+        .map(|all| all.iter().filter(|f| f.as_str().is_some_and(|f| !Path::new(f).is_dir())).cloned().collect())
+        .unwrap_or_default();
+    if let (false, Some(item)) = (missing.is_empty(), workspace.as_object_mut()) {
+        item.insert("missing".into(), Value::Array(missing));
+    }
     let icon = workspace.get("workspaceDir").and_then(Value::as_str).and_then(|dir| crate::workspace_icon::data_url(Path::new(dir)));
     if let (Some(icon), Some(item)) = (icon, workspace.as_object_mut()) {
         item.insert("icon".into(), icon.into());
@@ -384,7 +399,7 @@ pub fn root_of(data_root: &Path, workspace_dir: &str) -> Result<PathBuf, WsError
 
 /// `createWorkspace`: a new entry, listed first, with its dir and manifest.
 pub fn create(data_root: &Path, name: Option<&str>, folders: &[Value], root: Option<&str>) -> Result<Value, WsError> {
-    let folders = checked_folders(folders)?;
+    let folders = checked_folders(folders, &[])?;
     let root = match root.map(str::trim).filter(|r| !r.is_empty()) {
         Some(r) => Some(checked_dir(r)?),
         None => None,
@@ -446,12 +461,9 @@ pub struct Change {
 }
 
 /// `updateWorkspace`: the entry changed in place. Its dir stays the one it
-/// has, as `boardDirName` is the hint that survives a folder edit.
+/// has, as `boardDirName` is the hint that survives a folder edit. Two
+/// workspaces may come to list the same folders.
 pub fn update(data_root: &Path, workspace_dir: &str, change: Change) -> Result<Value, WsError> {
-    let folders = match &change.folders {
-        Some(given) => Some(checked_folders(given)?),
-        None => None,
-    };
     let root = match change.root.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
         Some(r) => Some(checked_dir(r)?),
         None => None,
@@ -461,6 +473,10 @@ pub fn update(data_root: &Path, workspace_dir: &str, change: Change) -> Result<V
     let at = index_of(data_root, &entries, workspace_dir)?;
     let Some(Value::Object(mut entry)) = entries.get(at).cloned() else {
         return Err((ERROR_UNKNOWN_WORKSPACE, format!("no workspace at {workspace_dir}")));
+    };
+    let folders = match &change.folders {
+        Some(given) => Some(checked_folders(given, &folders_of(&entry))?),
+        None => None,
     };
     let dir = entry_dir(data_root, &entry).ok_or((ERROR_UNKNOWN_WORKSPACE, format!("no workspace at {workspace_dir}")))?;
     if let Some(source) = entry.get("mirroredFrom").and_then(Value::as_str).filter(|s| !s.is_empty()) {
@@ -472,12 +488,6 @@ pub fn update(data_root: &Path, workspace_dir: &str, change: Change) -> Result<V
         }
     }
     if let Some(folders) = &folders {
-        let set = normalized_folder_set(folders);
-        let taken = !set.is_empty()
-            && entries.iter().enumerate().any(|(i, e)| i != at && e.as_object().is_some_and(|e| normalized_folder_set(&folders_of(e)) == set));
-        if taken {
-            return Err((ERROR_WORKSPACE_EXISTS, "another workspace already has these folders".into()));
-        }
         let has_root = entry.get("root").and_then(Value::as_str).is_some_and(|r| !r.is_empty());
         if folders.is_empty() && root.is_none() && !has_root {
             // The old first folder stays the home, so the board keeps its cwd.

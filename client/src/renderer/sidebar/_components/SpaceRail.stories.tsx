@@ -48,7 +48,6 @@ const meta = {
     onOpen: fn(),
     threads: { dir: undefined, current: false, waiting: 1, working: false, onOpen: fn() },
     onReorder: fn(),
-    onNew: fn(),
     onSettings: fn(),
     moving: null,
     refusal: null,
@@ -76,6 +75,14 @@ export const Default: Story = {
 /** Threads on screen, and no space yet. */
 export const ThreadsOnly: Story = {
   args: { spaces: [], current: undefined, threads: { dir: undefined, current: true, waiting: 0, working: false, onOpen: fn() } },
+};
+
+/** + opens a box for the new project's name, with the caret in it. */
+export const NewProject: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(canvasElement.querySelector<HTMLElement>("[data-action=new-space]")!);
+    await waitFor(() => expect(document.querySelector("[data-field=project-name]")).toHaveFocus());
+  },
 };
 
 /** Acme dragged under the last tile lands after it. */

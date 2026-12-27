@@ -57,9 +57,3 @@ const pathKey = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "")
 
 /** Whether two paths name one folder, as the engine compares them: either separator, any case. */
 export const samePath = (a: string, b: string): boolean => pathKey(a) === pathKey(b);
-
-/** Whether [path] is [folder] or lies anywhere inside it, compared as samePath does. */
-export const isWithin = (path: string, folder: string): boolean => {
-  const [p, f] = [pathKey(path), pathKey(folder)];
-  return p === f || p.startsWith(`${f}/`);
-};

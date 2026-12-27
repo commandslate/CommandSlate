@@ -7,7 +7,7 @@ import { BookMarked, Folder, FolderInput, FolderPlus, Link, Lock, MessageSquare,
 import type { HostRepoSource } from "../../../engine/wire.ts";
 import { leaf, within } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
-import { canMoveFoldersIn, cloneRepo, forWorkspace, hasThreadsHome, linkProject, makeProject, moveProjectIn, notify, startProjectlessThread, type State } from "../../store.ts";
+import { askFor, canLinkFolders, cloneRepo, forWorkspace, hasThreadsHome, linkProject, makeProject, notify, startProjectlessThread, type State } from "../../store.ts";
 import { isRepoLink, nameFromLink } from "../../workspaces/_components/CloneDialog.tsx";
 import { rank, type Item, type PageId } from "./rank.ts";
 
@@ -66,15 +66,15 @@ const projectSources = (s: State): Item[] => [
   { id: "newProject:repos", kind: "command", label: l10n.paletteSourceRepos, icon: <BookMarked size={ICON} />, detail: l10n.paletteSourceReposDetail, page: "repos" },
   { id: "newProject:link", kind: "command", label: l10n.paletteSourceLink, icon: <Link size={ICON} />, detail: l10n.paletteSourceLinkDetail, page: "link" },
   { id: "newProject:name", kind: "command", label: l10n.paletteSourceName, icon: <FolderPlus size={ICON} />, detail: l10n.paletteSourceNameDetail, page: "name" },
-  ...(canMoveFoldersIn(s)
+  ...(canLinkFolders(s)
     ? [
         {
           id: "newProject:folder",
           kind: "command",
           label: l10n.paletteSourceFolder,
           icon: <FolderInput size={ICON} />,
-          detail: l10n.paletteSourceFolderDetail(`${leaf(spaceOf(s)?.root ?? "")}/`),
-          make: { busy: l10n.moveIn.choosing, work: moveProjectIn },
+          detail: l10n.paletteSourceFolderDetail,
+          run: () => askFor("addFolders"),
         } satisfies Item,
       ]
     : []),

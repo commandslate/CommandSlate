@@ -93,6 +93,8 @@ export function ProjectRow(props: {
           <span className={styles.words}>
             <span className={styles.head}>
               <span className={styles.name}>{name}</span>
+              {/* One that lives outside the project's own folder says where. */}
+              {props.shown !== name && <span className={styles.path}>{props.shown}</span>}
             </span>
             <span className={styles.when}>
               {props.syncing && <span className={styles.syncing}>{l10n.projectRowSyncing}</span>}

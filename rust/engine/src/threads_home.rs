@@ -1169,11 +1169,12 @@ mod tests {
         fs::create_dir_all(target.transcript().parent().unwrap()).unwrap();
         fs::write(target.transcript(), "{\"v\":1,\"ts\":\"2026-01-01T00:00:00.000Z\",\"provider\":\"claude\",\"kind\":\"turn\",\"text\":\"hi\"}\n")
             .unwrap();
-        // Another space has the one folder the project would have once linked: the link after the files moved is refused.
-        let taken = root.join("notes").to_string_lossy().into_owned();
-        workspaces::mutate_entries(&data, |entries| {
-            entries.push(json!({"name": "Taken", "folders": [taken]}));
-            Ok(((), true))
+        // The store takes no workspace that lists the moved folder: the link after the files moved is refused.
+        crate::db::write(&data, |tx| {
+            tx.execute_batch(
+                "CREATE TRIGGER full BEFORE INSERT ON workspaces WHEN NEW.record LIKE '%project-root/notes%' BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+            )
+            .map_err(|e| e.to_string())
         })
         .unwrap();
 

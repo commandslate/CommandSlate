@@ -110,7 +110,7 @@ import { AUTO_SUSPEND_GRACE_DEFAULT, settingOf } from "./lib/settings.ts";
 import { gridIn } from "./terminal/_lib/grid.ts";
 import { NoticeCenter, noticeSettingsOf, routeNotice, TEAMMATE_PREFIX, type NoticeKind } from "./notices/agentNotices.ts";
 import { formatBytes } from "./lib/bytes.ts";
-import { folderName, isWithin, leaf, parent, samePath } from "./lib/paths.ts";
+import { folderName, leaf, parent, samePath } from "./lib/paths.ts";
 import { hostFoldersOf, isUnder, localFolderOf, remoteRepoStates, remoteRouteOf, type RemoteRepoState, type RemoteRouteContext } from "./lib/remoteRoute.ts";
 import { HostSpaces, hostSessionsHere } from "./lib/remoteSessions.ts";
 import { coalesce } from "./lib/coalesce.ts";
@@ -3599,15 +3599,14 @@ export function takePairLinkCode(): string | null {
   return code;
 }
 
-export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace" | "importConversations";
+export type Asking = "worktrees" | "search" | "palette" | "insights" | "newSpace" | "addFolders" | "importConversations";
 export const askFor = (asking: Asking) => set({ asking, palettePage: null });
 export const closeAsking = () => set({ asking: null, palettePage: null });
 
-/** Opens the palette on one of its pages: what a button that asks the page's question does. */
-/** New space: its name, then its repos, in a dialog of its own. */
+/** New project: its name, in a small dialog of its own. */
 export const openNewSpace = () => askFor("newSpace");
-/** The palette on [page]; "newSpace", as the sidebar's buttons ask for it, is New space's own dialog. */
-export const openPalette = (page: PalettePage | "newSpace") => (page === "newSpace" ? openNewSpace() : set({ asking: "palette", palettePage: page }));
+/** Opens the palette on one of its pages: what a button that asks the page's question does. */
+export const openPalette = (page: PalettePage) => set({ asking: "palette", palettePage: page });
 
 /**
  * The palette's chord and its View item: the chord that opened it closes it,
@@ -4005,153 +4004,60 @@ async function newSpaceFolder(name: string, moving?: string): Promise<string> {
   }
 }
 
-/** Whether this computer's engine can move a folder from anywhere into a space (mvf1). */
-export const canMoveFoldersIn = (s: State): boolean => s.status?.capabilities?.includes("mvf1") ?? false;
-
-/** Tells the palette, while it waits, what is happening now. */
-export type Say = (step: string) => void;
+/** Whether this computer's engine puts folders from anywhere on a project where they are (link1). */
+export const canLinkFolders = (s: State): boolean => s.status?.capabilities?.includes("link1") ?? false;
 
 /**
- * A folder the operator picks from anywhere on this computer; null when they
- * cancel. One that is, or is inside, a space's project or home is refused.
+ * A project named [name], in a folder of its own in the projects folder and
+ * with no code yet, opened on its hub with the caret in the idea box. A name
+ * another project has is refused before anything is made.
  */
-async function pickFolder(message: string): Promise<string | null> {
-  const [picked] = await bridge.pickFolders({ message, prompt: l10n.moveIn.prompt });
-  if (!picked) return null;
-  const owner = state.workspaces.find((w) => (w.root && samePath(picked, w.root)) || w.folders.some((f) => isWithin(picked, f)));
-  if (owner) throw new Error(l10n.moveIn.inSpace(leaf(picked), owner.label));
-  return picked;
-}
-
-/** Refuses to move [folder] when it holds a space's projects or home, which the move would pull from under that space. */
-function refuseHoldingSpaces(folder: string): void {
-  const owner = state.workspaces.find((w) => [...(w.root ? [w.root] : []), ...w.folders].some((f) => isWithin(f, folder)));
-  if (owner) throw new Error(l10n.moveIn.holdsSpace(leaf(folder), owner.label));
-}
-
-/** The engine moves [from] into [place] under its own name, and says where it is now. */
-const moveFolderIn = async (place: FolderPlace, from: string): Promise<string> => (await ask({ type: "moveFolderIn", ...place, from }, "folder")).path;
-
-/** git init in [path] when it is not a repo yet; whether it was made one. */
-async function gitInitIfNeeded(path: string, say: Say): Promise<boolean> {
-  say(l10n.moveIn.settingUpGit(leaf(path)));
-  const [init] = await initRepos([path]);
-  if (init?.error) throw new Error(init.error);
-  return init?.initialized ?? false;
-}
-
-/**
- * A project from anywhere on this computer, picked, moved into the open
- * space's folder, git initialised if it needs it and listed there; each step
- * said. Its path, or undefined when the pick was cancelled.
- */
-export async function moveProjectIn(say: Say): Promise<string | undefined> {
-  const workspace = state.workspaces.find((w) => w.workspaceDir === state.workspaceDir);
-  if (!workspace?.root) throw new Error(l10n.noWorkspaces);
-  say(l10n.moveIn.choosing);
-  const picked = await pickFolder(l10n.moveIn.projectMessage(workspace.label));
-  if (!picked) return undefined;
-  refuseHoldingSpaces(picked);
-  say(l10n.moveIn.moving(leaf(picked), workspace.label));
-  const path = await moveFolderIn({ workspaceDir: workspace.workspaceDir }, picked);
-  const initialised = await gitInitIfNeeded(path, say);
-  if (!workspace.folders.some((f) => samePath(f, path))) await saveWorkspace(workspace.workspaceDir, { folders: [...workspace.folders, path] });
-  notifyMoved(picked, path, workspace.label, workspace.root, initialised);
-  return path;
-}
-
-// ------------------------------------------------- setting up a new space
-// The welcome and New space name a space, then gather its repos, and only
-// then save it. Until a repo needs a home the space has no folder: one
-// already in the workspaces folder under its name is taken as it is.
-
-/** A repo a new space is gathering; [chosen] ones are in it when it opens. */
-export type SpaceRepo = RootFolder & { chosen: boolean };
-
-/** The new space's draft: its folder once it has one, and its repos so far. */
-export type SpaceDraft = { root: string | null; repos: SpaceRepo[] };
-
-const chosenRepo = (path: string): SpaceRepo => ({ path, name: leaf(path), linked: false, git: true, chosen: true });
-
-/** [repos] with [more] after them; one already there is chosen again, not listed twice. */
-export function withRepos(repos: SpaceRepo[], more: SpaceRepo[]): SpaceRepo[] {
-  const fresh = more.filter((m) => !repos.some((r) => samePath(r.path, m.path)));
-  return [...repos.map((r) => (more.some((m) => samePath(m.path, r.path)) ? { ...r, chosen: true } : r)), ...fresh];
-}
-
-/**
- * Where a new space named [name] starts: the folder of its name already in
- * the workspaces folder, and no other space's, with what is in it (its git
- * repos chosen); else no folder yet.
- */
-export async function startSpaceDraft(name: string): Promise<SpaceDraft> {
-  const { exists, folders } = await workspacesRoot(false);
-  const there = exists ? folders.find((f) => f.name.toLowerCase() === spaceFolderName(name)) : undefined;
-  if (!there || state.workspaces.some((w) => w.root && samePath(w.root, there.path))) return { root: null, repos: [] };
-  const inside = (await rootFolders({ root: there.path })).folders;
-  return { root: there.path, repos: inside.map((f) => ({ ...f, chosen: f.git })) };
-}
-
-/** The new space's folder, made now if it has none yet. */
-export const spaceDraftRoot = async (name: string, draft: SpaceDraft): Promise<string> => draft.root ?? newSpaceFolder(name);
-
-/**
- * A folder for a new space named [name], picked from anywhere ([from] null)
- * or dropped. A folder of repos, while the space has no folder yet, becomes
- * the space where it is, with the repos no other space has; anything else
- * is moved into the space's folder and git set up in it if it needs it.
- * The draft after it, or undefined when the pick was cancelled.
- */
-export async function addToSpaceDraft(name: string, draft: SpaceDraft, from: string | null, say: Say): Promise<SpaceDraft | undefined> {
-  let picked = from;
-  if (picked === null) {
-    say(l10n.moveIn.choosing);
-    picked = await pickFolder(l10n.newSpace.folderMessage(name.trim()));
-    if (!picked) return undefined;
-  }
-  // Already in the space's folder, it is only chosen.
-  if (draft.root && isWithin(picked, draft.root) && !samePath(picked, draft.root)) {
-    const top = draft.repos.find((r) => isWithin(picked!, r.path));
-    return { ...draft, repos: withRepos(draft.repos, [top ? { ...top, chosen: true } : chosenRepo(picked)]) };
-  }
-  if (draft.root === null) {
-    const repos = (await rootFolders({ root: picked })).folders.filter((f) => f.git);
-    // Whether it is a repo itself is its parent's listing's to say.
-    const above = parent(picked);
-    const isRepo = above !== null && (await rootFolders({ root: above })).folders.some((f) => f.git && samePath(f.path, picked));
-    if (repos.length > 0 && !isRepo) {
-      const used = state.workspaces.flatMap((w) => w.folders);
-      const free = repos.filter((r) => !used.some((u) => samePath(u, r.path)));
-      if (free.length === 0) throw new Error(l10n.newSpace.allTaken);
-      return { root: picked, repos: withRepos(draft.repos, free.map((r) => ({ ...r, chosen: true }))) };
-    }
-  }
-  refuseHoldingSpaces(picked);
-  const root = draft.root ?? (await newSpaceFolder(name, picked));
-  say(l10n.moveIn.moving(leaf(picked), name.trim()));
-  const path = await moveFolderIn({ root }, picked);
-  await gitInitIfNeeded(path, say);
-  return { root, repos: withRepos(draft.repos, [chosenRepo(path)]) };
-}
-
-/** A repo cloned into the new space's folder joins the draft, chosen. */
-export const clonedIntoSpaceDraft = (draft: SpaceDraft, root: string, path: string): SpaceDraft => ({ root, repos: withRepos(draft.repos, [chosenRepo(path)]) });
-
-/**
- * Saves the new space named [name] over its chosen repos (git set up in any
- * that has none), gives it [icon] when one was picked, and opens it on its
- * board with the caret in the idea box.
- */
-export async function openSpaceDraft(name: string, draft: SpaceDraft, icon: string | null): Promise<void> {
-  const root = await spaceDraftRoot(name, draft);
-  const repos = draft.repos.filter((r) => r.chosen);
-  if (repos.some((r) => !r.git)) await initRepos(repos.filter((r) => !r.git).map((r) => r.path));
-  const workspaceDir = await createWorkspace(repos.map((r) => r.path), name, root);
-  // The space is open by now, so an icon refused is said and the space stays.
-  if (icon) await setWorkspaceIcon(workspaceDir, icon).catch((e: unknown) => notify("error", [l10n.wsIconNotSet, failureReason(e)]));
-  // None picked: its repos' own logo, found in the background; with none found it keeps its letter tile.
-  else if (repos.length > 0) void findWorkspaceIcon(workspaceDir).catch((e: unknown) => recordQuiet("workspace", "Could not find a new project's logo", e));
+export async function createProject(name: string): Promise<void> {
+  const wanted = name.trim();
+  const same = (other: string) => other.toLowerCase() === wanted.toLowerCase();
+  if (state.workspaces.some((w) => same(w.label) || same(w.name))) throw new Error(l10n.newProjectBox.taken(wanted));
+  await createWorkspace([], wanted, await newSpaceFolder(wanted));
   newThread();
+}
+
+/**
+ * The folders the operator picks from anywhere on this computer, on project
+ * [workspaceDir] (the open one unless given) where they are (link1); a
+ * folder of repos adds the repos in it. One with no git goes on only if
+ * [initialise] says yes. With [replaces], one folder is picked and takes that
+ * one's place. What was added is said, and a refusal too. Answers the added.
+ */
+export async function addFolders(initialise: (folder: string) => Promise<boolean>, to: { workspaceDir?: string; replaces?: string } = {}): Promise<string[]> {
+  const workspaceDir = to.workspaceDir ?? state.workspaceDir;
+  const space = state.workspaces.find((w) => w.workspaceDir === workspaceDir);
+  if (!workspaceDir || !space) return [];
+  const t = l10n.addFolders;
+  const added: string[] = [];
+  // Once one has taken the replaced folder's place, the rest only join.
+  const link = async (folders: string[], yes = false) => {
+    const answer = await ask({ type: "linkFolders", workspaceDir, folders, initialise: yes || undefined, replaces: added.length === 0 ? to.replaces : undefined }, "foldersLinked");
+    added.push(...answer.added);
+    return answer.notRepos;
+  };
+  try {
+    const picked = await bridge.pickFolders({ message: to.replaces ? t.findMessage(leaf(to.replaces)) : t.message(space.label), prompt: t.prompt, many: !to.replaces });
+    if (picked.length === 0) return [];
+    const bare = await link(picked);
+    const wanted: string[] = [];
+    for (const folder of bare) if (await initialise(folder)) wanted.push(folder);
+    if (wanted.length > 0) await link(wanted, true);
+    if (added.length > 0) notify("success", [t.added(added.map(leaf), space.label)]);
+    else if (bare.length === 0) notify("success", [t.already(space.label)]);
+  } catch (e) {
+    notify("error", [failureReason(e)]);
+  }
+  if (added.length > 0) {
+    await loadWorkspaces();
+    if (workspaceDir === state.workspaceDir) void refreshWorkspace();
+    // The code's own logo, found in the background; with none found the project keeps its letter tile.
+    if (!space.icon) void findWorkspaceIcon(workspaceDir).catch((e: unknown) => recordQuiet("workspace", "Could not find a project's logo", e));
+  }
+  return added;
 }
 
 /** Words a request opens with that say to make something, left off its project's name. */
@@ -4162,31 +4068,6 @@ export function projectNameOf(request: string): string {
   const words = titleOf(request.replace(MAKING, "")).replace(/…$/, "").split(/\s+/).filter(Boolean).slice(0, 3);
   const name = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   return name || l10n.spaceSetup.untitled;
-}
-
-/** A project's name from a folder's: "acme-web" is "Acme Web". */
-export const projectNameFromFolder = (path: string): string =>
-  leaf(path)
-    .split(/[-_.\s]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ") || leaf(path);
-
-/** Repo names that say what part a repo is, not what product it is part of: such a repo's project is named after its owner. */
-const GENERIC_REPO_NAMES = new Set(["app", "web", "api", "frontend", "backend", "client", "server", "site", "mobile"]);
-
-/**
- * A project's name from a repo link: the repo's ("acme/rate-limiter" is
- * "Rate Limiter"), or its owner's when the repo's name is generic
- * ("acme/web" is "Acme"). An scp-style `git@host:owner/repo` reads the same.
- */
-export function projectNameFromLink(url: string): string {
-  const parts = url.trim().replace(/\/+$/, "").replace(/\.git$/, "").split(/[/:]/).filter(Boolean);
-  const repo = parts.at(-1) ?? "";
-  // The segment before the repo is its owner, unless it is the host itself (a dot or an @ in it).
-  const owner = parts.length > 2 ? parts.at(-2) : undefined;
-  const named = GENERIC_REPO_NAMES.has(repo.toLowerCase()) && owner && !/[.@]/.test(owner) ? owner : repo;
-  return named ? projectNameFromFolder(named) : l10n.spaceSetup.untitled;
 }
 
 /**
@@ -4209,36 +4090,34 @@ const REPO_LINK = /\bhttps?:\/\/(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.
 
 export const repoLinksIn = (text: string): string[] => [...new Set((text.match(REPO_LINK) ?? []).map((link) => link.replace(/[).,;:!?'"]+$/, "")))];
 
-/**
- * A new project from what the operator wants built, in New project's
- * composer: named by the quick model from the request (within a few seconds,
- * else from its first words), opened in a folder of its own with the repos
- * the request links cloned into it, and started on a coordinator thread
- * with the request as its first turn, whose briefing (newSpace) has it
- * decide the repos, design the logo, make the repos and start a sub-thread
- * on each. A link that will not clone is said and the rest go on.
- */
 /** How a new project's repos are laid out: all in one folder (a monorepo), or a repo per part. */
 export type RepoLayout = "monorepo" | "repos";
 
-export async function startNewProject(start: { tuning: Tuning | null; layout: RepoLayout; name: string }): Promise<void> {
-  const text = state.idea.text.trim();
-  if (!text) return;
-  const name = start.name.trim() || projectNameOf(text);
-  const root = await newSpaceFolder(name);
+/**
+ * The first request in a project with no code, from its idea box: a
+ * coordinator thread whose briefing (newSpace) has it decide the repos,
+ * design the logo, make the repos and start a sub-thread on each. The repos
+ * the request links are cloned into the project first; a link that will not
+ * clone is said and the rest go on.
+ */
+export async function startFirstThread(start: { checkout: CheckoutMode; tuning: Tuning | null; layout: RepoLayout }): Promise<void> {
+  const space = state.workspaces.find((w) => w.workspaceDir === state.workspaceDir);
+  if (!space?.root) throw new Error(l10n.noWorkspaces);
+  const { workspaceDir, root } = space;
   const cloned: string[] = [];
-  for (const link of repoLinksIn(text)) {
+  for (const link of repoLinksIn(state.idea.text)) {
     try {
-      cloned.push(await cloneRepo({ root }, link));
+      cloned.push(await cloneRepo({ workspaceDir }, link));
     } catch (e) {
       notify("error", [l10n.spaceSetup.linkNotCloned(link), failureReason(e)]);
     }
   }
-  await openSpaceDraft(name, { root, repos: cloned.map(chosenRepo) }, null);
-  const workspaceDir = state.workspaceDir;
-  if (workspaceDir) adoptDesignedLogo(workspaceDir, root);
-  if (cloned.length > 0) setIdea({ repos: cloned });
-  await startThread({ checkout: "worktree", tuning: start.tuning, coordinator: true, newSpace: true, newSpaceLayout: start.layout });
+  if (cloned.length > 0) {
+    await saveWorkspace(workspaceDir, { folders: [...space.folders, ...cloned] });
+    setIdea({ repos: [...state.idea.repos, ...cloned] });
+  }
+  if (!space.icon) adoptDesignedLogo(workspaceDir, root);
+  await startThread({ checkout: start.checkout, tuning: start.tuning, coordinator: true, newSpace: true, newSpaceLayout: start.layout });
 }
 
 /** How often, and for how long, a new project looks for the logo its coordinator designs. */
@@ -4264,20 +4143,6 @@ function adoptDesignedLogo(workspaceDir: string, root: string): void {
       () => undefined,
     );
   }, LOGO_LOOK_MS);
-}
-
-/** The space the first run makes when setup is closed: [name], in a folder of its own, no repos, opened on its board. */
-export const openDefaultSpace = (name: string): Promise<void> => openSpaceDraft(name, { root: null, repos: [] }, null);
-
-/**
- * Says where a moved project was and is now, and that a space keeps its
- * projects under its own folder, held long enough to read the paths; one
- * already in place is only added.
- */
-function notifyMoved(from: string, to: string, space: string, root: string, initialised: boolean): void {
-  const where = samePath(from, to) ? l10n.moveIn.added(leaf(to), space, tildePath(to)) : l10n.moveIn.moved(leaf(to), space, tildePath(from), tildePath(to));
-  const lines = [where, l10n.moveIn.organised(space, tildePath(root)), ...(initialised ? [l10n.moveIn.gitInitialised] : [])];
-  notify("success", lines, undefined, { label: l10n.moveIn.show, run: () => openFolder(to) }, true, 12_000);
 }
 
 export const showWorkspaceSettings = (workspaceDir: string | null) => set({ workspaceSettingsFor: workspaceDir });

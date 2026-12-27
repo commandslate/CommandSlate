@@ -240,6 +240,7 @@ export const CAPABILITIES = [
   "prr1",
   "shelf1",
   "fedit1",
+  "link1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -399,6 +400,11 @@ export type Workspace = {
    * Its projects; may be empty.
    */
   folders: string[];
+  /**
+   * Those of folders that are not on disk now: moved, deleted, or on a drive
+   * that is not plugged in (link1). Absent when all are there.
+   */
+  missing?: string[];
   /**
    * ISO 8601, as the app writes it.
    */
@@ -6273,6 +6279,37 @@ export type UpdateWorkspaceRequest = {
 };
 
 /**
+ * Add folders from anywhere on the engine's machine to a workspace's folders,
+ * each left where it is (link1). A folder that is no repo but holds git repos
+ * directly inside it adds those. All are checked before anything changes, so a
+ * refusal adds none: badRequest for a folder that is not there, the home
+ * folder, a disk's top, CommandSlate's own folders, a bare repo or .git folder,
+ * or one named as a folder the workspace already has. Replies foldersLinked.
+ */
+export type LinkFoldersRequest = {
+  type: "linkFolders";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  /**
+   * Absolute paths.
+   */
+  folders: string[];
+  /**
+   * The operator said yes to git: a folder that would be in notRepos is
+   * git-initialised and added.
+   */
+  initialise?: boolean;
+  /**
+   * One of the workspace's folders the first of these takes the place of, as
+   * when it was moved.
+   */
+  replaces?: string;
+};
+
+/**
  * Rename a workspace's root, or one of its folders, on disk in its own parent
  * folder (wsren1). Every workspace's root and folders, every thread record,
  * worktree marker, git worktree link, trust answer and Claude conversation
@@ -6865,8 +6902,8 @@ export type MoveFolderInRequest = {
 
 /**
  * Every folder directly under the workspace's root, hidden ones and the
- * worktrees collection left out, for the in-app folder picker (wsf2). A
- * workspace links only folders inside its root. Replies rootFolders.
+ * worktrees collection left out, for the in-app folder picker (wsf2). Folders
+ * from anywhere else join with linkFolders. Replies rootFolders.
  */
 export type RootFoldersRequest = {
   type: "rootFolders";
@@ -9691,6 +9728,7 @@ export type Request =
   | PreviewThreadRemovalRequest
   | CreateWorkspaceRequest
   | UpdateWorkspaceRequest
+  | LinkFoldersRequest
   | RenameWorkspaceFolderRequest
   | SetWorkspaceIconRequest
   | FindWorkspaceIconRequest
@@ -10059,6 +10097,30 @@ export type WorkspacesReply = {
    */
   id?: number;
   workspaces: Workspace[];
+};
+
+/**
+ * The answer to linkFolders (link1).
+ */
+export type FoldersLinkedReply = {
+  type: "foldersLinked";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  /**
+   * As it now stands.
+   */
+  workspace: Workspace;
+  /**
+   * The folders this put on it, as listed; one already there is left out.
+   */
+  added: string[];
+  /**
+   * Folders left off as they are in no git repo of their own and hold none;
+   * asked again with initialise, they are made repos.
+   */
+  notRepos: string[];
 };
 
 /**
@@ -13606,6 +13668,7 @@ export type Reply =
   | ErrorReply
   | GapReply
   | WorkspacesReply
+  | FoldersLinkedReply
   | WorkspaceReply
   | PermissionsReply
   | ProvidersReply

@@ -791,7 +791,6 @@ export function Sidebar() {
               : undefined
           }
           onReorder={moveSpace}
-          onNew={() => openPalette("newSpace")}
           onSettings={() => showSettings(true)}
           moving={moving}
           refusal={refusal}
