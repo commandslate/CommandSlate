@@ -472,6 +472,9 @@ over a protocol, never through FFI.
   `runsChanged` tells the threads watchers one started or ended, and
   `browser open`/`close` is `previewRequest` to them (unavailable when no
   client watches). The `thread` verbs go through the engine's own wire.
+  A sub-thread takes its repos from its coordinator's record
+  (`link_thread_plan::sub_thread_folders`), so a coordinator with no
+  project hands on the repos added to it.
 - Diagram mode (`server.rs`, `turn_queue.rs`): `chatTurn` and `queueTurn`
   take `diagram: true` beside `research: true`; the
   `prompts/diagram-mode/brief.md` brief goes in front of the agent's copy
