@@ -44,6 +44,13 @@ fn put_or_get(root: &Path, kind: &str, m: &Map<String, Value>) -> Result<Value, 
     }
     let work = thread_work_of(root, m)?;
     let (dir, _) = work.root(text("threadId"), text("repo")).ok_or_else(|| bad("no such checkout".into()))?;
+    if let Some(expect) = m.get("expect").and_then(Value::as_str) {
+        if offset != 0 {
+            return Err(bad("a checked save is one piece".into()));
+        }
+        let size = file_transfer::save_checkout(&dir, text("path"), expect, &bytes).map_err(bad)?;
+        return Ok(json!({"type": reply::FILE_PUT, "path": text("path"), "size": size}));
+    }
     let replace = m.get("replace").and_then(Value::as_bool) == Some(true);
     let size = file_transfer::put_checkout(&dir, text("path"), replace, offset, &bytes).map_err(bad)?;
     Ok(json!({"type": reply::FILE_PUT, "path": text("path"), "size": size}))

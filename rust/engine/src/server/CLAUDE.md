@@ -77,7 +77,8 @@ across an `await`.
 - `plugins.rs`: user plugins (plugin1).
 - `files.rs`: files between paired computers (files1), `putFile` into
   `dropped/` or a thread's checkout and `getFile` out of one, by the rules
-  of `crate::file_transfer`; and `thread_work_of`, the checkouts a
+  of `crate::file_transfer`, with `expect` (fedit1) only over the file that
+  was read, which is how the Explorer edits a paired computer's; and `thread_work_of`, the checkouts a
   `threadWork`-shaped request names.
 - `tunnels.rs`: tunnels (tun1), a connection's own link to a loopback port
   here as output and input frames under a `tun-` id, so a paired computer's

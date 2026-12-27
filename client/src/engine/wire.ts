@@ -237,6 +237,7 @@ export const CAPABILITIES = [
   "agst1",
   "prr1",
   "shelf1",
+  "fedit1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -9261,6 +9262,12 @@ export type PutFileRequest = {
    * first piece.
    */
   replace?: boolean;
+  /**
+   * The SHA-256, in hex, of the file as it was read (fedit1): the write is one
+   * piece, takes the file's place whole and keeps its mode, and is refused when
+   * the file is another by now or gone.
+   */
+  expect?: string;
   /**
    * Where this piece goes: 0 starts the file, any other is the size so far.
    */

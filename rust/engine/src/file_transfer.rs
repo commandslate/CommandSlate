@@ -11,6 +11,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
+use sha2::{Digest, Sha256};
+
 use crate::link_thread_work::{fit_relative_path, is_inside, real, resolve_inside_checkout, HIDDEN_NAMES};
 
 /// The most one piece carries: 4 MiB, about 5.6 MB as base64.
@@ -151,6 +153,64 @@ pub fn put_checkout(checkout: &str, relative: &str, replace: bool, offset: u64, 
     Ok(bytes.len() as u64)
 }
 
+/// What a write refused because the file is not the one that was read says.
+pub const CHANGED: &str = "the file has changed since it was read";
+
+/// Writes [bytes] over [relative], a file in [checkout], only while what is
+/// there has the SHA-256 [expect] (fedit1). Written beside it and renamed over
+/// it, so nobody meets half a file; a link stays a link, and the file keeps
+/// its mode. Answers its size.
+pub fn save_checkout(checkout: &str, relative: &str, expect: &str, bytes: &[u8]) -> Result<u64, String> {
+    let outside = || "path is not a file in the checkout".to_string();
+    let find = || -> Result<PathBuf, String> {
+        let named = resolve_inside_checkout(checkout, relative).ok_or(CHANGED)?;
+        let (root, target) = (real(Path::new(checkout)).ok_or_else(outside)?, real(&named).ok_or(CHANGED)?);
+        // Where a link leads is held to what a path may name.
+        let within = target.strip_prefix(&root).map_err(|_| outside())?;
+        let hidden = |part: &std::ffi::OsStr| HIDDEN_NAMES.iter().any(|h| part.to_string_lossy().eq_ignore_ascii_case(h));
+        if within.iter().any(hidden) || !target.is_file() {
+            return Err(outside());
+        }
+        Ok(target)
+    };
+    if fit_relative_path(relative).filter(|r| !r.is_empty()).is_none() {
+        return Err(outside());
+    }
+    let unchanged = |file: &Path| -> Result<(), String> {
+        let now = fs::read(file).map_err(|e| e.to_string())?;
+        let hash: String = Sha256::digest(&now).iter().map(|b| format!("{b:02x}")).collect();
+        if hash == expect.to_ascii_lowercase() {
+            Ok(())
+        } else {
+            Err(CHANGED.into())
+        }
+    };
+    let target = find()?;
+    unchanged(&target)?;
+    // Opened to write, not written: a file its owner made read-only stays as it is.
+    let mode = OpenOptions::new().write(true).open(&target).and_then(|f| f.metadata()).map_err(|e| e.to_string())?.permissions();
+    let name = target.file_name().ok_or_else(outside)?.to_string_lossy().into_owned();
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let part = target.with_file_name(format!(".{name}.{}-{stamp}.part", std::process::id()));
+    let written = (|| {
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&part).map_err(|e| e.to_string())?;
+        f.write_all(bytes).map_err(|e| e.to_string())?;
+        f.set_permissions(mode).map_err(|e| e.to_string())?;
+        f.sync_all().map_err(|e| e.to_string())?;
+        drop(f);
+        // An agent may have written it, or moved a folder, while the part was.
+        if find()? != target {
+            return Err(CHANGED.to_string());
+        }
+        unchanged(&target)?;
+        fs::rename(&part, &target).map_err(|e| e.to_string())
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    written.map(|()| bytes.len() as u64)
+}
+
 /// A piece of [relative], a file in [checkout], from [offset]: the file's
 /// size and at most [MAX_PIECE_BYTES] of it.
 pub fn get_checkout(checkout: &str, relative: &str, offset: u64) -> Result<(u64, Vec<u8>), String> {
@@ -234,6 +294,50 @@ mod tests {
         assert_eq!(get_checkout(co, "docs/new/a.md", 2).unwrap().1, b"s!");
         assert!(get_checkout(co, "docs/new/a.md", 9).unwrap().1.is_empty());
         assert!(get_checkout(co, "../repo/docs/new/a.md", 0).is_err());
+        fs::remove_dir_all(ws).unwrap();
+    }
+
+    #[test]
+    fn a_save_lands_only_on_the_file_that_was_read() {
+        let hash = |bytes: &[u8]| Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let ws = temp();
+        let checkout = ws.join("repo");
+        fs::create_dir_all(checkout.join(".git")).unwrap();
+        fs::write(checkout.join(".git/config"), b"kept").unwrap();
+        let co = checkout.to_str().unwrap();
+        let file = checkout.join("run.sh");
+        fs::write(&file, b"old").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(save_checkout(co, "run.sh", &hash(b"old"), b"newer").unwrap(), 5);
+        assert_eq!(fs::read(&file).unwrap(), b"newer");
+        assert_eq!(save_checkout(co, "run.sh", &hash(b"old"), b"lost").unwrap_err(), CHANGED);
+        assert_eq!(fs::read(&file).unwrap(), b"newer");
+        assert_eq!(save_checkout(co, "gone.sh", &hash(b"old"), b"x").unwrap_err(), CHANGED);
+        assert!(!checkout.join("gone.sh").exists());
+        for bad in ["../repo/run.sh", "", ".git/config"] {
+            assert!(save_checkout(co, bad, &hash(b"kept"), b"x").is_err(), "{bad} is refused");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{symlink, PermissionsExt};
+            assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o755);
+            symlink("run.sh", checkout.join("link.sh")).unwrap();
+            save_checkout(co, "link.sh", &hash(b"newer"), b"through").unwrap();
+            assert!(fs::symlink_metadata(checkout.join("link.sh")).unwrap().is_symlink());
+            assert_eq!(fs::read(&file).unwrap(), b"through");
+            fs::write(ws.join("out.txt"), b"out").unwrap();
+            symlink(ws.join("out.txt"), checkout.join("away.txt")).unwrap();
+            assert!(save_checkout(co, "away.txt", &hash(b"out"), b"x").is_err());
+            symlink(".git/config", checkout.join("inner")).unwrap();
+            assert!(save_checkout(co, "inner", &hash(b"kept"), b"x").is_err());
+            assert_eq!(fs::read(ws.join("out.txt")).unwrap(), b"out");
+        }
+        assert_eq!(fs::read(checkout.join(".git/config")).unwrap(), b"kept");
+        assert!(!fs::read_dir(&checkout).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".part")));
         fs::remove_dir_all(ws).unwrap();
     }
 }

@@ -955,8 +955,13 @@ pub const CAP_PULL_REQUEST_REVIEW: &str = "prr1";
 /// apps what the engine moved.
 pub const CAP_THREAD_SHELF: &str = "shelf1";
 
+/// putFile takes expect: a checkout file is written over only while it is still
+/// the one that was read, whole and with its mode kept, so another computer's
+/// app can edit it.
+pub const CAP_FILE_EDIT: &str = "fedit1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 153] = [
+pub const CAPABILITIES: [&str; 154] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1110,6 +1115,7 @@ pub const CAPABILITIES: [&str; 153] = [
     CAP_STOP_SUB_AGENT,
     CAP_PULL_REQUEST_REVIEW,
     CAP_THREAD_SHELF,
+    CAP_FILE_EDIT,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
