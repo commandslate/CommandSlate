@@ -57,6 +57,8 @@ pub mod local_models;
 pub mod mcp_discovery;
 pub mod mcp_servers;
 pub mod overlap;
+pub mod pr_review;
+pub mod pr_review_draft;
 pub mod pr_watch;
 pub mod pull_request_comments;
 pub mod pull_requests;

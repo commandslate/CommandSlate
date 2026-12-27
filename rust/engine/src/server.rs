@@ -55,6 +55,7 @@ mod outside_endpoint;
 mod outside_loop_tests;
 mod phone_threads;
 mod plugins;
+mod pr_review;
 mod pr_watch;
 #[cfg(test)]
 mod prompt_watch_tests;
@@ -947,6 +948,33 @@ fn error(id: &Option<Value>, message: &str) -> Value {
     with_id(msg(json!({"type": "error", "message": message})), id)
 }
 
+/// The checkouts whose PRs/MRs a thread, or else a folder, shows.
+fn request_places(root: &Path, ws: &Path, thread_id: &str, folder: &str) -> Result<Vec<crate::pull_requests::Place>, (&'static str, String)> {
+    let reads = git::Reads { native: crate::settings::native_git_probes(root), local_base: crate::workspace_settings::diff_base_local(ws) };
+    // A thread's places carry its branches; a folder's carry none, so its repo's open ones are listed.
+    if !thread_id.is_empty() {
+        let records = threads::read_threads(ws).map_err(|e| (ERROR_THREADS_UNREADABLE, e))?;
+        let record = records
+            .iter()
+            .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id))
+            .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
+        Ok(crate::thread_list::ci_targets_of(&git::thread_checkouts(record, reads))
+            .into_iter()
+            .map(|t| crate::pull_requests::Place { repo: t.repo, dir: t.dir, branch: Some(t.branch) })
+            .collect())
+    } else {
+        let record = threads::folder_record(root, ws, folder).map_err(|e| (ERROR_BAD_REQUEST, e))?;
+        Ok(git::thread_checkouts(&record, reads)
+            .iter()
+            .filter(|c| c.get("error").is_none())
+            .filter_map(|c| {
+                let (folder, path) = (c.get("folder").and_then(Value::as_str)?, c.get("path").and_then(Value::as_str)?);
+                Some(crate::pull_requests::Place { repo: crate::link_snapshot::folder_leaf(folder), dir: path.to_string(), branch: None })
+            })
+            .collect())
+    }
+}
+
 fn coded_error(id: &Option<Value>, code: &str, message: &str) -> Value {
     with_id(msg(json!({"type": "error", "code": code, "message": message})), id)
 }
@@ -1777,6 +1805,12 @@ impl Engine {
             | "pullRequests"
             | "pullRequestLog"
             | "pullRequestComments"
+            | "pullRequestReview"
+            | "pullRequestFile"
+            | "pullRequestDraft"
+            | "pullRequestViewed"
+            | "submitPullRequestReview"
+            | "replyPullRequest"
             | "runTargets"
             | "runList"
             | "runStart"
@@ -2210,6 +2244,9 @@ impl Engine {
             "threadList" => self.thread_list(cid, m, rid).await,
             "threadChecks" | "ciFailures" => self.thread_checks(cid, kind, m, rid).await,
             "pullRequests" | "pullRequestLog" | "pullRequestComments" => self.pull_requests(cid, kind, m, rid).await,
+            "pullRequestReview" | "pullRequestFile" | "pullRequestDraft" | "pullRequestViewed" | "submitPullRequestReview" | "replyPullRequest" => {
+                self.pull_request_review(cid, kind, m, rid).await
+            }
             "runTargets" | "runList" | "runStart" | "runStop" | "runRestart" | "runDismiss" => self.run_tools(cid, kind, m, rid).await,
             "sendToThread" => self.send_to_thread(cid, m, rid).await,
             "createThread"
@@ -3356,29 +3393,7 @@ impl Engine {
         let (comments, number) = (kind == "pullRequestComments", m.get("number").and_then(Value::as_i64).unwrap_or(0));
         let answer = tokio::task::spawn_blocking(move || -> Result<Value, (&'static str, String)> {
             let ws = threads::known_workspace(&root, &dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
-            let reads = git::Reads { native: crate::settings::native_git_probes(&root), local_base: crate::workspace_settings::diff_base_local(&ws) };
-            // A thread's places carry its branches; a folder's carry none, so its repo's open ones are listed.
-            let places: Vec<crate::pull_requests::Place> = if !thread_id.is_empty() {
-                let records = threads::read_threads(&ws).map_err(|e| (ERROR_THREADS_UNREADABLE, e))?;
-                let record = records
-                    .iter()
-                    .find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id.as_str()))
-                    .ok_or_else(|| (ERROR_UNKNOWN_THREAD, format!("no thread {thread_id}")))?;
-                crate::thread_list::ci_targets_of(&git::thread_checkouts(record, reads))
-                    .into_iter()
-                    .map(|t| crate::pull_requests::Place { repo: t.repo, dir: t.dir, branch: Some(t.branch) })
-                    .collect()
-            } else {
-                let record = threads::folder_record(&root, &ws, &folder).map_err(|e| (ERROR_BAD_REQUEST, e))?;
-                git::thread_checkouts(&record, reads)
-                    .iter()
-                    .filter(|c| c.get("error").is_none())
-                    .filter_map(|c| {
-                        let (folder, path) = (c.get("folder").and_then(Value::as_str)?, c.get("path").and_then(Value::as_str)?);
-                        Some(crate::pull_requests::Place { repo: crate::link_snapshot::folder_leaf(folder), dir: path.to_string(), branch: None })
-                    })
-                    .collect()
-            };
+            let places = request_places(&root, &ws, &thread_id, &folder)?;
             let configured = crate::ci::configured_host(&ws);
             if comments {
                 let place = places.iter().find(|p| p.repo == repo).ok_or_else(|| (ERROR_BAD_REQUEST, format!("no repo {repo} here")))?;

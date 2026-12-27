@@ -858,6 +858,11 @@
       "value": "agst1",
       "x-rust": "CAP_STOP_SUB_AGENT",
       "description": "stopSubAgent, and readThreadChat's subAgents carrying canStop: one sub-agent stopped alone."
+    },
+    {
+      "value": "prr1",
+      "x-rust": "CAP_PULL_REQUEST_REVIEW",
+      "description": "Reviewing a PR/MR in the app: pullRequestReview reads its files with their patches, its threads and the operator's kept draft; pullRequestDraft changes the draft (line comments, summary, replies), kept on disk until the host has it; pullRequestViewed ticks a file; submitPullRequestReview and replyPullRequest post as the operator, once, and only for a client on this computer."
     }
   ],
   "x-error-codes": [
@@ -1898,6 +1903,110 @@
         "resolved": { "type": "boolean", "description": "A GitLab thread that can be resolved: whether it is." }
       },
       "required": ["author", "body", "at", "kind"]
+    },
+    "PullRequestDraftComment": {
+      "type": "object",
+      "description": "A line comment of a review not sent yet (prr1). side is the diff's: new for added and unchanged lines, old for removed ones, numbered in that version.",
+      "properties": {
+        "id": { "type": "string" },
+        "path": { "type": "string" },
+        "side": { "type": "string", "enum": ["old", "new"] },
+        "startLine": { "type": "integer" },
+        "line": { "type": "integer", "description": "The last line it is on; startLine for one line." },
+        "code": { "type": "array", "items": { "type": "string" }, "description": "Those lines' text, by which it is found again after a push." },
+        "body": { "type": "string" },
+        "fits": { "type": "boolean", "description": "False when the PR/MR's changes no longer hold its lines: it is kept and shown, and not sent." }
+      },
+      "required": ["id", "path", "side", "startLine", "line", "code", "body"]
+    },
+    "PullRequestReplyDraft": {
+      "type": "object",
+      "description": "A reply to a review thread not sent yet (prr1).",
+      "properties": {
+        "discussion": { "type": "string", "description": "The review thread's id." },
+        "body": { "type": "string" }
+      },
+      "required": ["discussion", "body"]
+    },
+    "PullRequestDraft": {
+      "type": "object",
+      "description": "The operator's review of one PR/MR, kept on this computer until the host has it (prr1).",
+      "properties": {
+        "rev": { "type": "integer", "description": "Moves with every change; a submit names the one it was pressed on." },
+        "comments": { "type": "array", "items": { "$ref": "#/$defs/PullRequestDraftComment" } },
+        "summary": { "type": "string" },
+        "replies": { "type": "array", "items": { "$ref": "#/$defs/PullRequestReplyDraft" } },
+        "sending": { "type": "boolean", "description": "A submit is on its way, or the host never said whether it took one." }
+      },
+      "required": ["rev", "comments", "summary", "replies"]
+    },
+    "PullRequestFile": {
+      "type": "object",
+      "description": "One file a PR/MR changes (prr1).",
+      "properties": {
+        "path": { "type": "string" },
+        "oldPath": { "type": "string", "description": "The name a renamed file had." },
+        "change": { "type": "string", "enum": ["added", "deleted", "renamed", "modified"] },
+        "added": { "type": "integer" },
+        "removed": { "type": "integer" },
+        "patch": { "type": "string", "description": "Its hunks as a unified diff, from the first @@; absent when it has none or withheld." },
+        "withheld": { "type": "boolean", "description": "The host left its patch out as too large: pullRequestFile reads it with git." },
+        "viewed": { "type": "string", "enum": ["viewed", "unviewed", "changed"], "description": "changed: ticked before, and changed since." },
+        "sign": { "type": "string", "description": "A sign of what it holds now, given back when it is ticked." }
+      },
+      "required": ["path", "change", "added", "removed", "viewed", "sign"]
+    },
+    "PullRequestThreadComment": {
+      "type": "object",
+      "description": "One comment of a review thread (prr1), as its host wrote it: shown as text, never run or followed.",
+      "properties": {
+        "author": { "type": "string" },
+        "body": { "type": "string" },
+        "at": { "type": "string" }
+      },
+      "required": ["author", "body", "at"]
+    },
+    "PullRequestThread": {
+      "type": "object",
+      "description": "A review thread on a PR/MR's diff (prr1).",
+      "properties": {
+        "discussion": { "type": "string" },
+        "path": { "type": "string" },
+        "side": { "type": "string", "enum": ["old", "new"] },
+        "line": { "type": "integer" },
+        "resolved": { "type": "boolean" },
+        "outdated": { "type": "boolean", "description": "Its lines are no longer in the changes." },
+        "canReply": { "type": "boolean" },
+        "comments": { "type": "array", "items": { "$ref": "#/$defs/PullRequestThreadComment" } }
+      },
+      "required": ["discussion", "path", "side", "resolved", "outdated", "canReply", "comments"]
+    },
+    "PullRequestVerdict": {
+      "type": "object",
+      "description": "A way to submit a review the host has (prr1), and why it would refuse it now.",
+      "properties": {
+        "verdict": { "type": "string", "enum": ["comment", "approve", "requestChanges"] },
+        "blocked": { "type": "string", "enum": ["own", "notOpen", "already", "notAllowed", "unfinishedOnHost"], "description": "The operator's own request, one merged or closed, approved already, no right to, or a review begun on the host's website is in the way." }
+      },
+      "required": ["verdict"]
+    },
+    "PullRequestReview": {
+      "type": "object",
+      "description": "A PR/MR as it is reviewed (prr1): its changes at head, its review threads and the operator's draft.",
+      "properties": {
+        "host": { "type": "string", "enum": ["github", "gitlab"] },
+        "number": { "type": "integer" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "viewer": { "type": "string", "description": "Who the host's CLI is signed in as: the name a review goes under." },
+        "head": { "type": "string", "description": "The commit the files were read at." },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/PullRequestFile" } },
+        "threads": { "type": "array", "items": { "$ref": "#/$defs/PullRequestThread" } },
+        "verdicts": { "type": "array", "items": { "$ref": "#/$defs/PullRequestVerdict" } },
+        "canSubmit": { "type": "boolean", "description": "False for a client on another device: only this computer's operator posts." },
+        "draft": { "$ref": "#/$defs/PullRequestDraft" }
+      },
+      "required": ["host", "number", "title", "viewer", "head", "files", "threads", "verdicts", "canSubmit", "draft"]
     },
     "PullRequestsRepo": {
       "type": "object",
@@ -5121,6 +5230,91 @@
       "required": ["workspaceDir", "repo", "number"]
     },
     {
+      "type": "pullRequestReview",
+      "description": "Read a PR/MR for review (prr1): files, patches, viewed ticks, threads and the kept draft, its comments placed on the changes as they are now. Replies pullRequestReview.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." }
+      },
+      "required": ["workspaceDir", "repo", "number"]
+    },
+    {
+      "type": "pullRequestFile",
+      "description": "Read one file's patch with git, for one the host withheld as too large (prr1); fetches the request's commits when they are not here. Replies pullRequestFile.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "path": { "type": "string" }
+      },
+      "required": ["workspaceDir", "repo", "number", "path"]
+    },
+    {
+      "type": "pullRequestDraft",
+      "description": "Change the operator's kept review draft (prr1), any of: put adds a line comment or replaces the one with its id, remove takes one away, summary and reply set those texts. Nothing goes to the host. Replies pullRequestDraft.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "put": { "$ref": "#/$defs/PullRequestDraftComment" },
+        "remove": { "type": "string" },
+        "summary": { "type": "string" },
+        "reply": { "$ref": "#/$defs/PullRequestReplyDraft" }
+      },
+      "required": ["workspaceDir", "repo", "number"]
+    },
+    {
+      "type": "pullRequestViewed",
+      "description": "Tick or untick a file as viewed (prr1): GitHub's own tick, or kept here on GitLab, which has none. Replies pullRequestDraft.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "path": { "type": "string" },
+        "sign": { "type": "string", "description": "The file's sign as it was read." },
+        "viewed": { "type": "boolean" }
+      },
+      "required": ["workspaceDir", "repo", "number", "path", "sign", "viewed"]
+    },
+    {
+      "type": "submitPullRequestReview",
+      "description": "Post the kept draft as one review under the operator's name (prr1). The operator's click only: refused from another device, while one is going, when the draft is not at rev, and when the request is not at head. Replies pullRequestSent.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "verdict": { "type": "string", "enum": ["comment", "approve", "requestChanges"] },
+        "rev": { "type": "integer" },
+        "head": { "type": "string" }
+      },
+      "required": ["workspaceDir", "repo", "number", "verdict", "rev", "head"]
+    },
+    {
+      "type": "replyPullRequest",
+      "description": "Post the kept reply to one review thread under the operator's name (prr1), under submitPullRequestReview's rules. Replies pullRequestSent.",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "folder": { "type": "string" },
+        "repo": { "type": "string", "description": "The repo's folder name, as pullRequests answered it." },
+        "number": { "type": "integer", "description": "The PR/MR's number on its host." },
+        "discussion": { "type": "string" },
+        "rev": { "type": "integer" }
+      },
+      "required": ["workspaceDir", "repo", "number", "discussion", "rev"]
+    },
+    {
       "type": "runTargets",
       "description": "What each of the workspace's checkouts can run (runt1): its repos' main checkouts, then each open thread's worktrees. Replies runTargets.",
       "properties": {
@@ -7811,6 +8005,44 @@
         "unchanged": { "type": "boolean", "description": "True when the file's stamp is unlessStamp: the client's copy is current, and no bytes are sent." }
       },
       "required": ["path", "mime", "base64"]
+    },
+    {
+      "type": "pullRequestReview",
+      "description": "The answer to pullRequestReview (prr1): the request, or why it could not be read.",
+      "properties": {
+        "review": { "$ref": "#/$defs/PullRequestReview" },
+        "error": { "type": "string" }
+      },
+      "required": []
+    },
+    {
+      "type": "pullRequestFile",
+      "description": "The answer to pullRequestFile (prr1): the patch from its first @@, or why it could not be read.",
+      "properties": {
+        "patch": { "type": "string" },
+        "cut": { "type": "boolean", "description": "Its end is left out: it is larger than is read." },
+        "error": { "type": "string" }
+      },
+      "required": []
+    },
+    {
+      "type": "pullRequestDraft",
+      "description": "The answer to pullRequestDraft and pullRequestViewed (prr1): the draft as it is kept now, or why the change was not made.",
+      "properties": {
+        "draft": { "$ref": "#/$defs/PullRequestDraft" },
+        "error": { "type": "string" }
+      },
+      "required": []
+    },
+    {
+      "type": "pullRequestSent",
+      "description": "The answer to submitPullRequestReview and replyPullRequest (prr1), with the draft as it is kept after.",
+      "properties": {
+        "outcome": { "type": "string", "enum": ["sent", "sentNotApproved", "moved", "draftMoved", "busy", "unknown", "refused"], "description": "sentNotApproved: GitLab took the comments and refused the approval. moved: new commits came. draftMoved: the draft changed after what was on screen. unknown: the host never answered, so it may have it. Only sent and sentNotApproved clear what went." },
+        "error": { "type": "string" },
+        "draft": { "$ref": "#/$defs/PullRequestDraft" }
+      },
+      "required": ["outcome"]
     }
   ]
 }

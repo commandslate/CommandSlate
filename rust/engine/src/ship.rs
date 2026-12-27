@@ -152,6 +152,11 @@ pub(crate) enum Cli {
 
 /// `<cli> <args>` in [dir], killed after [limit].
 pub(crate) fn cli(dir: &str, name: &str, args: &[String], limit: Duration) -> Cli {
+    cli_given(dir, name, args, None, limit)
+}
+
+/// [cli] with [input] on its stdin.
+pub(crate) fn cli_given(dir: &str, name: &str, args: &[String], input: Option<&str>, limit: Duration) -> Cli {
     let Some(exe) = cli_path(name) else { return Cli::Missing };
     let child = Command::new(exe)
         .args(args)
@@ -159,11 +164,18 @@ pub(crate) fn cli(dir: &str, name: &str, args: &[String], limit: Duration) -> Cl
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GH_PROMPT_DISABLED", "1")
         .env("NO_COLOR", "1")
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn();
     let Ok(mut child) = child else { return Cli::Missing };
+    // Written beside the reads: a CLI that answers before it has read it all would block both.
+    if let (Some(text), Some(mut pipe)) = (input.map(String::from), child.stdin.take()) {
+        std::thread::spawn(move || {
+            use std::io::Write;
+            let _ = pipe.write_all(text.as_bytes());
+        });
+    }
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut bytes = Vec::new();

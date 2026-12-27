@@ -636,6 +636,22 @@ over a protocol, never through FFI.
   the CLI. The agents' `pull_requests`, `pull_request_log` and
   `pull_request_failures` (`src/mcp_server/pull_requests.rs`) read the same
   for the pane's thread, or any workspace repo by name.
+- `prr1` (`src/pr_review.rs`, `src/pr_review_draft.rs`, `src/server/pr_review.rs`):
+  the operator reviewing a PR/MR in the app. The draft (line comments,
+  summary, replies, GitLab's viewed ticks) is one file a request in the
+  workspace's `pr-reviews/`, written before a change is answered. Each read
+  places its comments on the changes as they are now, by their lines' text;
+  one that fits no more is kept, marked and never sent. A submit is for the
+  draft (`rev`) and commit (`head`) that were on screen, one at a time, and
+  notes itself in the draft before the host is asked: when the host never
+  answers, the next read asks it whether it has the review before anything
+  can be sent again. GitHub gets one `POST /pulls/N/reviews`; GitLab draft
+  notes published together, then the approval, and is refused while the
+  operator has other draft notes there. Request changes is not offered on
+  GitLab, whose REST API has none. **Posting is the operator's click alone**:
+  it is refused over the LAN listener, and no agent tool or `slatectl`
+  command may call `submitPullRequestReview` or `replyPullRequest`. What
+  people wrote reaches the CLI as JSON on stdin.
 - `prw1` (`src/pr_watch.rs`, `src/server/pr_watch.rs`): `watchThreadRequests`
   has a thread's PRs/MRs watched, off until the operator asks. The
   automations tick looks at each watched thread every two minutes (slower

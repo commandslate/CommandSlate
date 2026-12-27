@@ -235,6 +235,7 @@ export const CAPABILITIES = [
   "nbr1",
   "prw1",
   "agst1",
+  "prr1",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -1763,6 +1764,158 @@ export type PullRequestComment = {
    * A GitLab thread that can be resolved: whether it is.
    */
   resolved?: boolean;
+};
+
+/**
+ * A line comment of a review not sent yet (prr1). side is the diff's: new for
+ * added and unchanged lines, old for removed ones, numbered in that version.
+ */
+export type PullRequestDraftComment = {
+  id: string;
+  path: string;
+  side: "old" | "new";
+  startLine: number;
+  /**
+   * The last line it is on; startLine for one line.
+   */
+  line: number;
+  /**
+   * Those lines' text, by which it is found again after a push.
+   */
+  code: string[];
+  body: string;
+  /**
+   * False when the PR/MR's changes no longer hold its lines: it is kept and
+   * shown, and not sent.
+   */
+  fits?: boolean;
+};
+
+/**
+ * A reply to a review thread not sent yet (prr1).
+ */
+export type PullRequestReplyDraft = {
+  /**
+   * The review thread's id.
+   */
+  discussion: string;
+  body: string;
+};
+
+/**
+ * The operator's review of one PR/MR, kept on this computer until the host has
+ * it (prr1).
+ */
+export type PullRequestDraft = {
+  /**
+   * Moves with every change; a submit names the one it was pressed on.
+   */
+  rev: number;
+  comments: PullRequestDraftComment[];
+  summary: string;
+  replies: PullRequestReplyDraft[];
+  /**
+   * A submit is on its way, or the host never said whether it took one.
+   */
+  sending?: boolean;
+};
+
+/**
+ * One file a PR/MR changes (prr1).
+ */
+export type PullRequestFile = {
+  path: string;
+  /**
+   * The name a renamed file had.
+   */
+  oldPath?: string;
+  change: "added" | "deleted" | "renamed" | "modified";
+  added: number;
+  removed: number;
+  /**
+   * Its hunks as a unified diff, from the first @@; absent when it has none or
+   * withheld.
+   */
+  patch?: string;
+  /**
+   * The host left its patch out as too large: pullRequestFile reads it with
+   * git.
+   */
+  withheld?: boolean;
+  /**
+   * changed: ticked before, and changed since.
+   */
+  viewed: "viewed" | "unviewed" | "changed";
+  /**
+   * A sign of what it holds now, given back when it is ticked.
+   */
+  sign: string;
+};
+
+/**
+ * One comment of a review thread (prr1), as its host wrote it: shown as text,
+ * never run or followed.
+ */
+export type PullRequestThreadComment = {
+  author: string;
+  body: string;
+  at: string;
+};
+
+/**
+ * A review thread on a PR/MR's diff (prr1).
+ */
+export type PullRequestThread = {
+  discussion: string;
+  path: string;
+  side: "old" | "new";
+  line?: number;
+  resolved: boolean;
+  /**
+   * Its lines are no longer in the changes.
+   */
+  outdated: boolean;
+  canReply: boolean;
+  comments: PullRequestThreadComment[];
+};
+
+/**
+ * A way to submit a review the host has (prr1), and why it would refuse it now.
+ */
+export type PullRequestVerdict = {
+  verdict: "comment" | "approve" | "requestChanges";
+  /**
+   * The operator's own request, one merged or closed, approved already, no
+   * right to, or a review begun on the host's website is in the way.
+   */
+  blocked?: "own" | "notOpen" | "already" | "notAllowed" | "unfinishedOnHost";
+};
+
+/**
+ * A PR/MR as it is reviewed (prr1): its changes at head, its review threads and
+ * the operator's draft.
+ */
+export type PullRequestReview = {
+  host: "github" | "gitlab";
+  number: number;
+  title: string;
+  url?: string;
+  /**
+   * Who the host's CLI is signed in as: the name a review goes under.
+   */
+  viewer: string;
+  /**
+   * The commit the files were read at.
+   */
+  head: string;
+  files: PullRequestFile[];
+  threads: PullRequestThread[];
+  verdicts: PullRequestVerdict[];
+  /**
+   * False for a client on another device: only this computer's operator posts.
+   */
+  canSubmit: boolean;
+  draft: PullRequestDraft;
 };
 
 /**
@@ -7944,6 +8097,165 @@ export type PullRequestCommentsRequest = {
 };
 
 /**
+ * Read a PR/MR for review (prr1): files, patches, viewed ticks, threads and the
+ * kept draft, its comments placed on the changes as they are now. Replies
+ * pullRequestReview.
+ */
+export type PullRequestReviewRequest = {
+  type: "pullRequestReview";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId?: string;
+  folder?: string;
+  /**
+   * The repo's folder name, as pullRequests answered it.
+   */
+  repo: string;
+  /**
+   * The PR/MR's number on its host.
+   */
+  number: number;
+};
+
+/**
+ * Read one file's patch with git, for one the host withheld as too large
+ * (prr1); fetches the request's commits when they are not here. Replies
+ * pullRequestFile.
+ */
+export type PullRequestFileRequest = {
+  type: "pullRequestFile";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId?: string;
+  folder?: string;
+  /**
+   * The repo's folder name, as pullRequests answered it.
+   */
+  repo: string;
+  /**
+   * The PR/MR's number on its host.
+   */
+  number: number;
+  path: string;
+};
+
+/**
+ * Change the operator's kept review draft (prr1), any of: put adds a line
+ * comment or replaces the one with its id, remove takes one away, summary and
+ * reply set those texts. Nothing goes to the host. Replies pullRequestDraft.
+ */
+export type PullRequestDraftRequest = {
+  type: "pullRequestDraft";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId?: string;
+  folder?: string;
+  /**
+   * The repo's folder name, as pullRequests answered it.
+   */
+  repo: string;
+  /**
+   * The PR/MR's number on its host.
+   */
+  number: number;
+  put?: PullRequestDraftComment;
+  remove?: string;
+  summary?: string;
+  reply?: PullRequestReplyDraft;
+};
+
+/**
+ * Tick or untick a file as viewed (prr1): GitHub's own tick, or kept here on
+ * GitLab, which has none. Replies pullRequestDraft.
+ */
+export type PullRequestViewedRequest = {
+  type: "pullRequestViewed";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId?: string;
+  folder?: string;
+  /**
+   * The repo's folder name, as pullRequests answered it.
+   */
+  repo: string;
+  /**
+   * The PR/MR's number on its host.
+   */
+  number: number;
+  path: string;
+  /**
+   * The file's sign as it was read.
+   */
+  sign: string;
+  viewed: boolean;
+};
+
+/**
+ * Post the kept draft as one review under the operator's name (prr1). The
+ * operator's click only: refused from another device, while one is going, when
+ * the draft is not at rev, and when the request is not at head. Replies
+ * pullRequestSent.
+ */
+export type SubmitPullRequestReviewRequest = {
+  type: "submitPullRequestReview";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId?: string;
+  folder?: string;
+  /**
+   * The repo's folder name, as pullRequests answered it.
+   */
+  repo: string;
+  /**
+   * The PR/MR's number on its host.
+   */
+  number: number;
+  verdict: "comment" | "approve" | "requestChanges";
+  rev: number;
+  head: string;
+};
+
+/**
+ * Post the kept reply to one review thread under the operator's name (prr1),
+ * under submitPullRequestReview's rules. Replies pullRequestSent.
+ */
+export type ReplyPullRequestRequest = {
+  type: "replyPullRequest";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  workspaceDir: string;
+  threadId?: string;
+  folder?: string;
+  /**
+   * The repo's folder name, as pullRequests answered it.
+   */
+  repo: string;
+  /**
+   * The PR/MR's number on its host.
+   */
+  number: number;
+  discussion: string;
+  rev: number;
+};
+
+/**
  * What each of the workspace's checkouts can run (runt1): its repos' main
  * checkouts, then each open thread's worktrees. Replies runTargets.
  */
@@ -9319,6 +9631,12 @@ export type Request =
   | PullRequestsRequest
   | PullRequestLogRequest
   | PullRequestCommentsRequest
+  | PullRequestReviewRequest
+  | PullRequestFileRequest
+  | PullRequestDraftRequest
+  | PullRequestViewedRequest
+  | SubmitPullRequestReviewRequest
+  | ReplyPullRequestRequest
   | RunTargetsRequest
   | RunListRequest
   | RunStartRequest
@@ -13000,6 +13318,73 @@ export type ShownFileDataReply = {
   unchanged?: boolean;
 };
 
+/**
+ * The answer to pullRequestReview (prr1): the request, or why it could not be
+ * read.
+ */
+export type PullRequestReviewReply = {
+  type: "pullRequestReview";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  review?: PullRequestReview;
+  error?: string;
+};
+
+/**
+ * The answer to pullRequestFile (prr1): the patch from its first @@, or why it
+ * could not be read.
+ */
+export type PullRequestFileReply = {
+  type: "pullRequestFile";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  patch?: string;
+  /**
+   * Its end is left out: it is larger than is read.
+   */
+  cut?: boolean;
+  error?: string;
+};
+
+/**
+ * The answer to pullRequestDraft and pullRequestViewed (prr1): the draft as it
+ * is kept now, or why the change was not made.
+ */
+export type PullRequestDraftReply = {
+  type: "pullRequestDraft";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  draft?: PullRequestDraft;
+  error?: string;
+};
+
+/**
+ * The answer to submitPullRequestReview and replyPullRequest (prr1), with the
+ * draft as it is kept after.
+ */
+export type PullRequestSentReply = {
+  type: "pullRequestSent";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  /**
+   * sentNotApproved: GitLab took the comments and refused the approval. moved:
+   * new commits came. draftMoved: the draft changed after what was on screen.
+   * unknown: the host never answered, so it may have it. Only sent and
+   * sentNotApproved clear what went.
+   */
+  outcome: "sent" | "sentNotApproved" | "moved" | "draftMoved" | "busy" | "unknown" | "refused";
+  error?: string;
+  draft?: PullRequestDraft;
+};
+
 export type Reply =
   | WelcomeReply
   | OkReply
@@ -13170,4 +13555,8 @@ export type Reply =
   | MirroredReposPreparedReply
   | CloneProgressReply
   | RemoteThreadPreflightReply
-  | ShownFileDataReply;
+  | ShownFileDataReply
+  | PullRequestReviewReply
+  | PullRequestFileReply
+  | PullRequestDraftReply
+  | PullRequestSentReply;

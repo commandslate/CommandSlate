@@ -939,8 +939,16 @@ pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
 /// stopped alone.
 pub const CAP_STOP_SUB_AGENT: &str = "agst1";
 
+/// Reviewing a PR/MR in the app: pullRequestReview reads its files with their
+/// patches, its threads and the operator's kept draft; pullRequestDraft changes
+/// the draft (line comments, summary, replies), kept on disk until the host has
+/// it; pullRequestViewed ticks a file; submitPullRequestReview and
+/// replyPullRequest post as the operator, once, and only for a client on this
+/// computer.
+pub const CAP_PULL_REQUEST_REVIEW: &str = "prr1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 151] = [
+pub const CAPABILITIES: [&str; 152] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1092,6 +1100,7 @@ pub const CAPABILITIES: [&str; 151] = [
     CAP_NAME_THREAD_BRANCH,
     CAP_PULL_REQUEST_WATCH,
     CAP_STOP_SUB_AGENT,
+    CAP_PULL_REQUEST_REVIEW,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -2502,6 +2511,36 @@ pub mod request {
     /// of the thread or the folder. Replies pullRequestComments.
     pub const PULL_REQUEST_COMMENTS: &str = "pullRequestComments";
 
+    /// Read a PR/MR for review (prr1): files, patches, viewed ticks, threads
+    /// and the kept draft, its comments placed on the changes as they are now.
+    /// Replies pullRequestReview.
+    pub const PULL_REQUEST_REVIEW: &str = "pullRequestReview";
+
+    /// Read one file's patch with git, for one the host withheld as too large
+    /// (prr1); fetches the request's commits when they are not here. Replies
+    /// pullRequestFile.
+    pub const PULL_REQUEST_FILE: &str = "pullRequestFile";
+
+    /// Change the operator's kept review draft (prr1), any of: put adds a line
+    /// comment or replaces the one with its id, remove takes one away, summary
+    /// and reply set those texts. Nothing goes to the host. Replies
+    /// pullRequestDraft.
+    pub const PULL_REQUEST_DRAFT: &str = "pullRequestDraft";
+
+    /// Tick or untick a file as viewed (prr1): GitHub's own tick, or kept here
+    /// on GitLab, which has none. Replies pullRequestDraft.
+    pub const PULL_REQUEST_VIEWED: &str = "pullRequestViewed";
+
+    /// Post the kept draft as one review under the operator's name (prr1). The
+    /// operator's click only: refused from another device, while one is going,
+    /// when the draft is not at rev, and when the request is not at head.
+    /// Replies pullRequestSent.
+    pub const SUBMIT_PULL_REQUEST_REVIEW: &str = "submitPullRequestReview";
+
+    /// Post the kept reply to one review thread under the operator's name
+    /// (prr1), under submitPullRequestReview's rules. Replies pullRequestSent.
+    pub const REPLY_PULL_REQUEST: &str = "replyPullRequest";
+
     /// What each of the workspace's checkouts can run (runt1): its repos' main
     /// checkouts, then each open thread's worktrees. Replies runTargets.
     pub const RUN_TARGETS: &str = "runTargets";
@@ -3574,4 +3613,20 @@ pub mod reply {
 
     /// The answer to readShownFile (env1).
     pub const SHOWN_FILE_DATA: &str = "shownFileData";
+
+    /// The answer to pullRequestReview (prr1): the request, or why it could not
+    /// be read.
+    pub const PULL_REQUEST_REVIEW: &str = "pullRequestReview";
+
+    /// The answer to pullRequestFile (prr1): the patch from its first @@, or
+    /// why it could not be read.
+    pub const PULL_REQUEST_FILE: &str = "pullRequestFile";
+
+    /// The answer to pullRequestDraft and pullRequestViewed (prr1): the draft
+    /// as it is kept now, or why the change was not made.
+    pub const PULL_REQUEST_DRAFT: &str = "pullRequestDraft";
+
+    /// The answer to submitPullRequestReview and replyPullRequest (prr1), with
+    /// the draft as it is kept after.
+    pub const PULL_REQUEST_SENT: &str = "pullRequestSent";
 }
