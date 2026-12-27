@@ -13,7 +13,7 @@
   font-weight: 700;
   color: #0c0d0e;
 
-  /* The Mod Space's puzzle piece: a tile like the others, tinted with the theme's accent so it reads as the app's own. */
+  /* The Mod Space's plug: a tile like the others, tinted with the theme's accent so it reads as the app's own. */
   &[data-mod-space] {
     color: var(--cs-accent-text);
     background:
