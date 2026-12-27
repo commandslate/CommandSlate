@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb } from "../../shared/phone.ts";
+import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -245,6 +245,22 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   group: { fields: ["thread", "group"], act: ({ thread, group }) => (id(thread) && (group === undefined || id(group)) ? { verb: "group", thread, ...(group === undefined ? {} : { group }) } : null) },
   insights: { fields: [], act: () => ({ verb: "insights" }) },
   team: { fields: [], act: () => ({ verb: "team" }) },
+  mateForm: { fields: ["mate"], act: ({ mate }) => (mate === undefined ? { verb: "mateForm" } : id(mate) ? { verb: "mateForm", mate } : null) },
+  mateRemove: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateRemove", mate } : null) },
+  mateSave: {
+    fields: ["mate", "project", "name", "role", "job", "hue", "agent", "face"],
+    act: ({ mate, project, name, role, job, hue, agent, face }) => {
+      // One it names, or a new one in a project it names: never both.
+      if ((mate === undefined) === (project === undefined) || (mate !== undefined && !id(mate)) || (project !== undefined && !id(project))) return null;
+      if (typeof name !== "string" || name.trim() === "" || name.length > 80 || !id(agent)) return null;
+      if (role !== undefined && (typeof role !== "string" || !/^[a-zA-Z0-9_-]{1,40}$/.test(role))) return null;
+      if (job !== undefined && (typeof job !== "string" || job.length > 4000)) return null;
+      if (typeof hue !== "number" || !Number.isInteger(hue) || hue < 0 || hue > 7) return null;
+      const look = phoneFace(face);
+      if (!look) return null;
+      return { verb: "mateSave", ...(mate === undefined ? { project: project as string } : { mate }), name: name.trim(), ...(role === undefined ? {} : { role }), ...(job === undefined ? {} : { job }), hue, agent, face: look };
+    },
+  },
   mate: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mate", mate } : null) },
   mateStop: { fields: ["mate"], act: ({ mate }) => (id(mate) ? { verb: "mateStop", mate } : null) },
   // Words alone: a teammate's own rails (read-only, no push) are the engine's and stay as they are.
@@ -368,7 +384,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "snooze" | "tidy" | "groups" | "group" | "insights" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

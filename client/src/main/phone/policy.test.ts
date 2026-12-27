@@ -9,7 +9,7 @@ import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" || act.verb === "archived" || act.verb === "restore" || act.verb === "pin" || act.verb === "search" || act.verb === "usage" || act.verb === "team" || act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "snooze" || act.verb === "tidy" || act.verb === "groups" || act.verb === "group" || act.verb === "insights" ? null : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" || act.verb === "archived" || act.verb === "restore" || act.verb === "pin" || act.verb === "search" || act.verb === "usage" || act.verb === "team" || act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove" || act.verb === "snooze" || act.verb === "tidy" || act.verb === "groups" || act.verb === "group" || act.verb === "insights" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -81,6 +81,9 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     mate: { mate: "m" },
     mateSay: { mate: "m", text: "hi" },
     mateStop: { mate: "m" },
+    mateForm: {},
+    mateSave: { project: "p", name: "Ada", role: "reviewer", hue: 1, agent: "claude", face: { body: "ghost" } },
+    mateRemove: { mate: "m" },
     prefSet: { pref: "rowFill", value: "card" },
     termEnd: { thread: "t", term: "x" },
     termType: { thread: "t", term: "x", text: "ls" },

@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -67,6 +67,12 @@ export type PhoneAct =
   | { verb: "group"; thread: string; group?: string }
   /** What the threads a phone sees have cost: turns, tokens and money. */
   | { verb: "insights" }
+  /** The roles a teammate may be given, and [mate]'s own form when one is named. */
+  | { verb: "mateForm"; mate?: string }
+  /** Adds a teammate to [project], or changes [mate]: its name, its role or the job in the operator's words, its colour, its face and its agent. */
+  | { verb: "mateSave"; mate?: string; project?: string; name: string; role?: string; job?: string; hue: number; agent: string; face: Record<string, string | number> }
+  /** Takes [mate] off its team, with its chats and what it kept. */
+  | { verb: "mateRemove"; mate: string }
   /** The teammates of the spaces a phone sees. */
   | { verb: "team" }
   /** One teammate's chat with the operator. */
@@ -204,11 +210,24 @@ export type PhoneInsights = { total: PhoneSpend; models: (PhoneSpend & { model: 
 /** A teammate as a phone lists it, named by a digest: no folder is told. */
 /** A face's own fields: short words and dials, and the outline of a drawn body. */
 export const PHONE_FACE_KEYS = ["body", "path", "tone", "eyes", "top", "cheeks", "prop", "eyeSize", "eyeSpacing", "eyeHeight", "fidget", "reaction"] as const;
+/** [raw] as a face, or null when it holds anything but a face's own fields. */
+export function phoneFace(raw: unknown): Record<string, string | number> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const face: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!(PHONE_FACE_KEYS as readonly string[]).includes(key)) return null;
+    if (typeof value === "number" && Number.isFinite(value)) face[key] = value;
+    else if (typeof value === "string" && value.length <= (key === "path" ? 4000 : 24) && (key !== "path" || /^[MLHVCSQTAZmlhvcsqtaz0-9eE+\-., ]*$/.test(value))) face[key] = value;
+    else return null;
+  }
+  return face;
+}
+export type PhoneMateForm = { roles: string[]; mate?: { name: string; role?: string; job: string; hue: number; agent: string; face: Record<string, string | number> } };
 export type PhoneMate = { face?: Record<string, string | number>; activity?: string; model?: string;  id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
 export type PhoneArchived = { id: string; title: string; space: string; at: string };
 export type PhoneHit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type PhoneUsage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type PhoneDone = { groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type PhoneDone = { form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: { working: boolean; messages: ChatMessage[] }; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;

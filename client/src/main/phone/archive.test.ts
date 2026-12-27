@@ -85,3 +85,15 @@ test("a phone snoozes only for a listed time and moves a thread only into a grou
   assert.equal(phoneAct({ verb: "groups", thread: "t", create: "x" }), null);
   assert.deepEqual(phoneAct({ verb: "tidy", thread: "t", tidied: true }), { verb: "tidy", thread: "t", tidied: true });
 });
+
+test("a phone saves a teammate with a face of a face's own fields alone, for one teammate or one project", () => {
+  const ok = { name: "Ada", hue: 1, agent: "claude", face: { body: "ghost", eyeSize: 0.4 } };
+  assert.ok(phoneAct({ verb: "mateSave", project: "p", ...ok }));
+  assert.equal(phoneAct({ verb: "mateSave", project: "p", mate: "m", ...ok }), null);
+  assert.equal(phoneAct({ verb: "mateSave", ...ok }), null);
+  assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, face: { body: "ghost", folders: "x" } }), null);
+  assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, face: { path: "<script>" } }), null);
+  assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, hue: 9 }), null);
+  assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, access: "full" }), null);
+  assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, folders: ["/"] }), null);
+});

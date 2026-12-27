@@ -15,7 +15,7 @@ import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneD
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import { PHONE_PREFS, PHONE_FACE_KEYS, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { PHONE_PREFS, PHONE_FACE_KEYS, phoneFace, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "snooze" | "tidy" | "groups" | "group" | "insights" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -248,13 +248,8 @@ const short = (words: string): string => words.slice(0, 80);
 /** What a row's parts say of [thread], each rebuilt from the field named. */
 /** A teammate's face for a phone: its known fields alone, each a short word, a dial or a drawn outline. */
 function faceOf(raw: Record<string, unknown> | undefined): Record<string, string | number> {
-  const face: Record<string, string | number> = {};
-  for (const key of PHONE_FACE_KEYS) {
-    const value = raw?.[key];
-    if (typeof value === "number" && Number.isFinite(value)) face[key] = value;
-    else if (typeof value === "string" && value.length <= (key === "path" ? 4000 : 24) && (key !== "path" || /^[MLHVCSQTAZmlhvcsqtaz0-9eE+\-., ]*$/.test(value))) face[key] = value;
-  }
-  return face;
+  const known = Object.fromEntries(PHONE_FACE_KEYS.filter((key) => raw?.[key] !== undefined).map((key) => [key, raw![key]]));
+  return phoneFace(known) ?? {};
 }
 
 function rowFacts(thread: ThreadRecord, row: ThreadListRow | undefined): PhoneRowFacts {
@@ -482,6 +477,47 @@ export class PhoneFeed {
     if (act.verb === "start") return { thread: await this.start(engine, act, files) };
     if (act.verb === "insights") return { insights: await this.insights(engine) };
     if (act.verb === "team") return { team: await this.team(engine) };
+    if (act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove") {
+      const listed = await engine.ask({ type: "teamRoles" });
+      const roles = listed.type === "teamRoles" ? listed.roles : [];
+      // Only a teammate the team list named, or a new one in a project this phone sees.
+      if (act.verb !== "mateForm" || act.mate) if (act.mate && !this.mates.has(act.mate)) await this.team(engine);
+      const mate = act.mate ? this.mates.get(act.mate) : undefined;
+      if (act.mate && !mate) throw new Refused("no such teammate");
+      if (act.verb === "mateForm") {
+        if (!mate) return { form: { roles: roles.map((role) => role.key) } };
+        const read = await engine.ask({ type: "teammate", workspaceDir: mate.workspaceDir, teammateId: mate.id });
+        if (read.type !== "teammateRecord") throw new Refused("the teammate could not be read");
+        const one = read.teammate;
+        return { form: { roles: roles.map((role) => role.key), mate: { name: one.name.slice(0, 80), ...(one.role ? { role: one.role } : {}), job: one.intent.slice(0, 4000), hue: one.hue ?? 0, agent: one.providerId ?? "claude", face: faceOf(one.face) } } };
+      }
+      if (act.verb === "mateRemove") {
+        const gone = await engine.ask({ type: "removeTeammate", workspaceDir: mate!.workspaceDir, teammateId: mate!.id });
+        if (gone.type === "error") throw new Refused(gone.message || "the teammate could not be removed");
+        return { team: await this.team(engine) };
+      }
+      if (!this.installed.some((agent) => agent.id === act.agent)) throw new Refused("no such agent on this computer");
+      const role = act.role === undefined ? undefined : roles.find((one) => one.key === act.role);
+      if (act.role !== undefined && !role) throw new Refused("no such role");
+      if (this.known.size === 0) await this.readAll();
+      const workspaceDir = mate?.workspaceDir ?? [...this.known.values()].find((space) => projectId(space.workspaceDir) === act.project)?.workspaceDir;
+      if (!workspaceDir) throw new Refused("no such project");
+      const was = mate ? await engine.ask({ type: "teammate", workspaceDir, teammateId: mate.id }) : null;
+      if (mate && was?.type !== "teammateRecord") throw new Refused("the teammate could not be read");
+      const before = was?.type === "teammateRecord" ? was.teammate : undefined;
+      // A job is rewritten only when the role changes or the phone sent words for it: what was written on the computer stays.
+      const job: Record<string, unknown> =
+        role && before?.role !== role.key
+          ? { role: role.key, intent: role.intent, style: role.style, mayDo: role.mayDo, threadStart: role.threadStart }
+          : !role && (before?.role || !before || (act.job !== undefined && act.job.trim() !== before.intent.trim()))
+            ? { role: "", intent: (act.job ?? "").trim(), ...(before && !before.role ? {} : { style: "", mayDo: "", threadStart: "propose" }) }
+            : {};
+      if (!role && typeof job.intent === "string" && job.intent === "") throw new Refused("say what its job is");
+      const agent = before && (before.providerId ?? "claude") === act.agent ? {} : { providerId: act.agent, model: "", effort: "" };
+      const saved = await engine.ask({ type: "saveTeammate", workspaceDir, ...(mate ? { teammateId: mate.id } : {}), values: { name: act.name, hue: act.hue, face: { ...(before?.face ?? {}), ...act.face }, ...job, ...agent } });
+      if (saved.type === "error") throw new Refused(saved.message || "the teammate could not be saved");
+      return { team: await this.team(engine) };
+    }
     if (act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop") {
       // Only a teammate the team list named.
       if (!this.mates.has(act.mate)) await this.team(engine);
