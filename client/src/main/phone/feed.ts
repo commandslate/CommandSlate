@@ -14,7 +14,9 @@ import type { OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
-import type { Checkout, RunRow } from "../../engine/wire.ts";
+import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
+import type { PhoneRequests } from "../../shared/phone.ts";
+import { KEYS, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
@@ -26,7 +28,8 @@ const POLL_MS = 15_000;
 /** The most of a step's result or diff a phone is sent. */
 const MAX_STEP = 20_000;
 
-export type FeedEngine = { ask: (body: RequestBody) => Promise<Reply> };
+/** [input] types into a session; an engine link that cannot has none, and a phone's terminals are then read-only. */
+export type FeedEngine = { ask: (body: RequestBody) => Promise<Reply>; input?: (sessionId: string, data: string) => void };
 export type Listener = { thread?: string; tell: (news: PhoneNews) => void };
 
 /** An ask the feed turns down, with why in the engine's words when it is the engine's no. */
@@ -34,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -71,6 +74,31 @@ function hueOf(name: string): number {
   let hash = 0;
   for (const char of basename(name.replace(/\\/g, "/")).toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return hash % 360;
+}
+
+const MAX_SIDE_TEXT = 20_000;
+/** How long a terminal stays attached after a phone last read it. */
+const SCREEN_KEPT_MS = 3 * 60_000;
+
+/** A repo's requests as a phone sees them: no folder, and a link only to the host's own https page. */
+export function requestsForPhone(repo: PullRequestsRepo): PhoneRequests {
+  return {
+    name: repo.repo.slice(0, 120),
+    ...(repo.branch ? { branch: repo.branch.slice(0, 200) } : {}),
+    note: repo.note,
+    requests: repo.requests.slice(0, 30).map((r) => ({
+      ...(typeof r.number === "number" ? { number: r.number } : {}),
+      title: r.title.slice(0, 300),
+      ...(r.url && /^https:\/\/[^\s]+$/.test(r.url) && r.url.length <= 500 ? { url: r.url } : {}),
+      state: r.state,
+      draft: r.draft,
+      mergeRequest: r.saysMergeRequest,
+      ...(r.author ? { author: r.author.slice(0, 100) } : {}),
+      ...(r.into ? { into: r.into.slice(0, 200) } : {}),
+      ...(r.review ? { review: r.review } : {}),
+      ...(r.checksState ? { checks: r.checksState } : {}),
+    })),
+  };
 }
 
 /** A checkout as a phone sees it: counts and the branch's name, and no path. */
@@ -299,6 +327,7 @@ const MAX_SHOWN_KEPT = 2000;
 
 export class PhoneFeed {
   private rows: PhoneRows = rowsForPhone({});
+  private readonly screens = new Map<string, { screen: Screen; readAt: number }>();
   /** The card that waits on a yes, with the engine's own id for it. */
   private confirming: { card: PhoneConfirm; requestId: string } | null = null;
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
@@ -332,6 +361,8 @@ export class PhoneFeed {
 
   /** The engine is there ([engine]) or gone (null). */
   connected(engine: FeedEngine | null): void {
+    // A new connection is attached to nothing.
+    this.screens.clear();
     this.engine = engine;
     this.reading = null;
     this.confirming = null;
@@ -432,6 +463,34 @@ export class PhoneFeed {
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
+    if (act.verb === "prs") {
+      const reply = await engine.ask({ type: "pullRequests", workspaceDir: thread.workspaceDir, threadId: thread.id });
+      if (reply.type !== "pullRequests") throw new Refused("the pull requests could not be read");
+      return { prs: reply.repos.slice(0, 40).map(requestsForPhone) };
+    }
+    if (act.verb === "sides" || act.verb === "sideAsk") {
+      if (act.verb === "sideAsk") {
+        const asked = await engine.ask({ type: "askSideChat", workspaceDir: thread.workspaceDir, threadId: thread.id, question: act.text, ...(act.side ? { sideChatId: act.side } : {}) });
+        if (asked.type === "error") throw new Refused(asked.message || "that could not be asked");
+      }
+      const reply = await engine.ask({ type: "sideChats", workspaceDir: thread.workspaceDir, threadId: thread.id });
+      if (reply.type !== "sideChats") throw new Refused("the side chats could not be read");
+      return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: one.error.slice(0, 400) } : {}) })) })) };
+    }
+    if (act.verb === "terms") return { terms: (await this.terminals(engine, thread)).map(({ session, run, title }) => ({ id: runId(session.sessionId), title: title.slice(0, 120), running: session.running, run })) };
+    if (act.verb === "term" || act.verb === "termType") {
+      const found = (await this.terminals(engine, thread)).find(({ session }) => runId(session.sessionId) === act.term);
+      if (!found) throw new Refused("no such terminal on that thread");
+      const { session } = found;
+      if (act.verb === "termType") {
+        if (!engine.input) throw new Refused("this computer's terminals cannot be typed into from a phone");
+        if (!session.running) throw new Refused("that terminal has ended");
+        engine.input(session.sessionId, (act.text ?? "") + (act.key ? KEYS[act.key]! : ""));
+        // What it prints back is read a moment later.
+        await new Promise((done) => setTimeout(done, 150));
+      }
+      return { term: { text: await this.screenOf(engine, session), running: session.running } };
+    }
     if (act.verb === "checks") {
       const reply = await engine.ask({ type: "threadChecks", workspaceDir: thread.workspaceDir, threadId: thread.id });
       if (reply.type !== "threadChecks") throw new Refused("the pipelines could not be read");
@@ -528,6 +587,55 @@ export class PhoneFeed {
       if (!found || found.workspaceDir !== thread.workspaceDir || found.id === thread.id) throw new Refused("no such thread to refer to");
       return { threadId: found.id, title: found.title };
     });
+  }
+
+  /**
+   * [thread]'s own open terminals, as the engine lists them now: the deck
+   * shells opened for it (`deck-term-<thread>-<n>`) and its runs. No other
+   * session of this computer is ever one of them.
+   */
+  private async terminals(engine: FeedEngine, thread: Listed): Promise<{ session: SessionInfo; run: boolean; title: string }[]> {
+    const [list, runs] = await Promise.all([engine.ask({ type: "list" }), engine.ask({ type: "runList", workspaceDir: thread.workspaceDir })]);
+    if (list.type !== "sessions") throw new Refused("the terminals could not be read");
+    const mine = new Map((runs.type === "runList" ? runs.groups : []).filter((group) => group.threadId === thread.id).flatMap((group) => group.sessions).filter((row) => row.threadId === thread.id).map((row) => [row.sessionId, row.title]));
+    const shell = `deck-term-${thread.id}-`;
+    return list.sessions
+      .filter((session) => session.kind === "pty")
+      .flatMap((session): { session: SessionInfo; run: boolean; title: string }[] => {
+        const run = mine.get(session.sessionId);
+        if (run !== undefined) return [{ session, run: true, title: run }];
+        const n = session.key.paneId.startsWith(shell) ? session.key.paneId.slice(shell.length) : "";
+        return /^\d+$/.test(n) ? [{ session, run: false, title: session.label || "Terminal" }] : [];
+      });
+  }
+
+  /** What [session] shows, attaching to it the first time it is read; a terminal nobody read for a while is let go. */
+  private async screenOf(engine: FeedEngine, session: SessionInfo): Promise<string> {
+    const now = Date.now();
+    for (const [sessionId, kept] of this.screens) {
+      if (sessionId === session.sessionId || now - kept.readAt < SCREEN_KEPT_MS) continue;
+      this.screens.delete(sessionId);
+      void engine.ask({ type: "detach", sessionId }).catch(() => undefined);
+    }
+    let kept = this.screens.get(session.sessionId);
+    if (!kept) {
+      kept = { screen: new Screen(), readAt: now };
+      this.screens.set(session.sessionId, kept);
+      const attached = await engine.ask({ type: "attach", key: session.key, sessionId: session.sessionId, background: true });
+      if (attached.type !== "attached") {
+        this.screens.delete(session.sessionId);
+        throw new Refused("that terminal could not be read");
+      }
+      // Its earlier output follows the answer.
+      await new Promise((done) => setTimeout(done, 250));
+    }
+    kept.readAt = now;
+    return kept.screen.text();
+  }
+
+  /** A terminal's output from the engine; kept only for one a phone is reading. */
+  output(sessionId: string, bytes: Buffer): void {
+    this.screens.get(sessionId)?.screen.write(bytes);
   }
 
   /** Where [thread]'s agent works in each of its repos, as the engine reads it now. */

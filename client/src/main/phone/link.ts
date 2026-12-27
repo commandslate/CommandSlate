@@ -11,11 +11,12 @@ export function linkFeed(dataDir: string, feed: PhoneFeed): () => void {
     Engine.supervise({
       dataDir,
       onEvent: (event) => {
+        if (event.type === "output") return feed.output(event.sessionId, event.bytes);
         if (event.type !== "notice") return;
         if (event.reply.type === "threadChatUpdate") feed.chat(event.reply);
         else feed.heard(event.reply);
       },
-      onState: (_state, engine) => feed.connected(engine && { ask: (body) => Effect.runPromise(engine.ask(body as Engine.RequestBody, 30_000).pipe(Effect.mapError((e) => new Error(e.reason)))) }),
+      onState: (_state, engine) => feed.connected(engine && { ask: (body) => Effect.runPromise(engine.ask(body as Engine.RequestBody, 30_000).pipe(Effect.mapError((e) => new Error(e.reason)))), input: (sessionId, data) => void Effect.runFork(engine.input(sessionId, data)) }),
     }),
   );
   return () => {

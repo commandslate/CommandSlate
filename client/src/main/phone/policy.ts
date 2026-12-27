@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { PHONE_GIT_OPS, type PhoneAct, type PhoneGitOp, type PhoneVerb } from "../../shared/phone.ts";
+import { PHONE_GIT_OPS, PHONE_TERM_KEYS, type PhoneAct, type PhoneGitOp, type PhoneTermKey, type PhoneVerb } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -29,6 +29,8 @@ const MAX_NAME = 200;
 export const PAGE_TURNS = 8;
 
 const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
+/** The most a phone types into a terminal in one go. */
+export const MAX_TERM_TEXT = 4000;
 /** The most text a phone saves into one file. */
 export const MAX_FILE_TEXT = 512 * 1024;
 /** A path that stays inside a checkout: relative, `/` between its parts, no `.`, `..` or `.git`. */
@@ -200,6 +202,42 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "gitDo", thread, repo, op: op as PhoneGitOp, ...(words ? { message: words } : {}) };
     },
   },
+  prs: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "prs", thread } : null),
+  },
+  sides: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "sides", thread } : null),
+  },
+  // A side question is words alone: no attachment, command or reference rides on it.
+  sideAsk: {
+    fields: ["thread", "text", "side"],
+    act: ({ thread, text, side }) => {
+      const asked = words(text) ? text.trim() : "";
+      return id(thread) && asked && (side === undefined || id(side)) ? { verb: "sideAsk", thread, text: asked, ...(side ? { side } : {}) } : null;
+    },
+  },
+  // A terminal is one the thread already has, named by a digest: a phone opens none, and names
+  // no command, folder or shell to start. What it types there is the operator's own typing.
+  terms: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "terms", thread } : null),
+  },
+  term: {
+    fields: ["thread", "term"],
+    act: ({ thread, term }) => (id(thread) && id(term) ? { verb: "term", thread, term } : null),
+  },
+  termType: {
+    fields: ["thread", "term", "text", "key"],
+    act: ({ thread, term, text, key }) => {
+      if (!id(thread) || !id(term)) return null;
+      if (text !== undefined && (typeof text !== "string" || text.length === 0 || text.length > MAX_TERM_TEXT)) return null;
+      if (key !== undefined && (typeof key !== "string" || !(PHONE_TERM_KEYS as readonly string[]).includes(key))) return null;
+      if (text === undefined && key === undefined) return null;
+      return { verb: "termType", thread, term, ...(text !== undefined ? { text } : {}), ...(key !== undefined ? { key: key as PhoneTermKey } : {}) };
+    },
+  },
   checks: {
     fields: ["thread"],
     act: ({ thread }) => (id(thread) ? { verb: "checks", thread } : null),
@@ -275,7 +313,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

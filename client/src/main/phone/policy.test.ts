@@ -9,7 +9,7 @@ import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" ? null : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -59,6 +59,12 @@ test("an allowed ask cannot carry anything its verb does not list", () => {
     git: { thread: "t" },
     gitDo: { thread: "t", repo: "r", op: "push" },
     checks: { thread: "t" },
+    prs: { thread: "t" },
+    sides: { thread: "t" },
+    sideAsk: { thread: "t", text: "why?" },
+    terms: { thread: "t" },
+    term: { thread: "t", term: "x" },
+    termType: { thread: "t", term: "x", text: "ls" },
     files: { thread: "t", repo: "r" },
     file: { thread: "t", repo: "r", path: "src/a.ts" },
     fileSave: { thread: "t", repo: "r", path: "src/a.ts", text: "x", version: "v" },

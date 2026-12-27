@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the twenty-five asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the thirty-one asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -131,7 +131,13 @@ See `docs/phone.md`.
   and streams events from a POST. It answers nobody while the address is unknown.
 - `policy.ts`: the allow-list. It rebuilds each ask from the fields it knows,
   and refuses one with any other field. Add nothing here that reaches a
-  terminal, a setting, an agent's access or "always allow". A phone reads a
+  setting, an agent's access or "always allow". A phone reads and types into
+  a terminal only when it is one the engine lists for that thread now: a
+  deck shell opened for it or one of its runs (`terms`, `term`,
+  `termType`), named by a digest. It opens no terminal and names no
+  command, folder or shell to start; what it types is the operator's own
+  typing, and can do anything that shell can. A side question (`sideAsk`)
+  is words alone. Pull requests are read, never reviewed or answered. A phone reads a
   folder and reads or saves a text file only inside a checkout the engine
   lists for that thread (`files`, `file`, `fileSave`): the repo by its
   digest, the path relative and held to the checkout after links resolve
