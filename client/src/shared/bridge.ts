@@ -275,10 +275,13 @@ export type MenuCommand =
   | { kind: "repoSurface"; folder: string; surface: RepoSurface };
 
 /** What the workspace window runs: a menu item, or a palette pick made in a popped thread's window. */
+/** A message of a chat, and what to find in it. */
+export type FindAt = { messageId: string; query: string };
+
 export type WorkspaceCommand =
   | MenuCommand
-  /** [workspaceDir]: a thread or bot of another space, which opens first. */
-  | { kind: "thread"; id: string; workspaceDir?: string }
+  /** [workspaceDir]: a thread or bot of another space, which opens first. [find]: the message to land on, and the words lit in it. */
+  | { kind: "thread"; id: string; workspaceDir?: string; find?: FindAt }
   | { kind: "teammate"; id: string; workspaceDir?: string }
   | { kind: "view"; view: "team" | "insights" }
   | { kind: "newThread"; repos?: string[] };

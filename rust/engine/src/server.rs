@@ -1845,6 +1845,7 @@ impl Engine {
             | "resources"
             | "harnessUsage"
             | "insights"
+            | "searchMessages"
             | "harnessAuth"
             | "harnessAccounts"
             | "harnessAccountAction"
@@ -2291,6 +2292,7 @@ impl Engine {
             "resources" => self.resources(cid, m, rid).await,
             "harnessUsage" => self.harness_usage(cid, m, rid).await,
             "insights" => self.insights(cid, m, rid).await,
+            "searchMessages" => self.search_messages(cid, m, rid).await,
             "harnessAuth" | "cliUpdates" | "updateCli" | "localModels" | "localModelAction" | "acpAgents" | "acpAgentAction" => {
                 self.settings_tools(cid, kind, m, rid).await
             }
@@ -3047,6 +3049,32 @@ impl Engine {
         let reply = match read {
             Ok(v) => with_id(msg(v), &rid),
             Err((code, e)) => coded_error(&rid, code, &e),
+        };
+        self.reply(&st, cid, reply);
+    }
+
+    /// `searchMessages` (msrch1): the words are brought up to date first. A
+    /// pass that takes longer goes on, and the reply says what it has left.
+    async fn search_messages(self: &Arc<Self>, cid: u64, m: &Map<String, Value>, rid: Option<Value>) {
+        const WAIT: Duration = Duration::from_millis(400);
+        let root = PathBuf::from(&self.config.data_root);
+        let given = |key: &str| m.get(key).and_then(Value::as_str).map(String::from);
+        let (query, workspace) = (given("query").unwrap_or_default(), given("workspaceDir"));
+        let pass = {
+            let root = root.clone();
+            tokio::task::spawn_blocking(move || crate::message_search::sync(&root))
+        };
+        let synced = tokio::time::timeout(WAIT, pass).await;
+        let found = match synced {
+            Ok(Ok(Err(e))) => Err(e),
+            _ => tokio::task::spawn_blocking(move || crate::message_search::search(&root, &query, workspace.as_deref()))
+                .await
+                .unwrap_or_else(|e| Err(e.to_string())),
+        };
+        let st = self.state.locked();
+        let reply = match found {
+            Ok(v) => with_id(msg(v), &rid),
+            Err(e) => coded_error(&rid, ERROR_THREADS_UNREADABLE, &e),
         };
         self.reply(&st, cid, reply);
     }

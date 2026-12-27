@@ -752,6 +752,10 @@ pub const CAP_LOCAL_MODELS: &str = "lmod1";
 /// that begins acp-.
 pub const CAP_ACP_AGENTS: &str = "acpa1";
 
+/// searchMessages: the messages of every thread on this engine that hold what
+/// was typed.
+pub const CAP_MESSAGE_SEARCH: &str = "msrch1";
+
 /// The agent CLI updater: each harness CLI checked once a day while
 /// agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a
 /// network failure), updated only when none of its chats is on a turn, and its
@@ -926,7 +930,7 @@ pub const CAP_NAME_THREAD_BRANCH: &str = "nbr1";
 pub const CAP_PULL_REQUEST_WATCH: &str = "prw1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 148] = [
+pub const CAPABILITIES: [&str; 149] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1050,6 +1054,7 @@ pub const CAPABILITIES: [&str; 148] = [
     CAP_HARNESS_ACCOUNTS,
     CAP_LOCAL_MODELS,
     CAP_ACP_AGENTS,
+    CAP_MESSAGE_SEARCH,
     CAP_CLI_UPDATES,
     CAP_OUTSIDE_AGENTS,
     CAP_OUTSIDE_ENDPOINT,
@@ -2197,6 +2202,15 @@ pub mod request {
     /// removes it, start starts Ollama. Replies localModels.
     pub const LOCAL_MODEL_ACTION: &str = "localModelAction";
 
+    /// The newest messages, the operator's and the agents' replies, that hold
+    /// query in any thread of the engine's spaces, archived ones too (msrch1):
+    /// its words together, or each somewhere in the message, case ignored, from
+    /// three characters, forty at most and three of one thread. Read from a
+    /// copy of the text in <data>/message-search.sqlite that follows the
+    /// transcripts, so the first search of a long history can answer before it
+    /// has read them all. Replies messagesFound.
+    pub const SEARCH_MESSAGES: &str = "searchMessages";
+
     /// The ACP agents the operator added (acpa1). Replies acpAgents.
     pub const ACP_AGENTS: &str = "acpAgents";
 
@@ -2889,6 +2903,9 @@ pub mod reply {
     /// kind with its arguments, worded by the client. No credential and no
     /// pasted code is ever in it.
     pub const HARNESS_ACCOUNTS: &str = "harnessAccounts";
+
+    /// The answer to searchMessages, newest first.
+    pub const MESSAGES_FOUND: &str = "messagesFound";
 
     /// The answer to acpAgents and acpAgentAction.
     pub const ACP_AGENTS: &str = "acpAgents";

@@ -38,6 +38,7 @@ import {
   answerApproval,
   answerQuestion,
   answerRepoRequest,
+  closeChatFind,
   findInChat,
   finishedTurns,
   forkThread,
@@ -113,6 +114,8 @@ export function ThreadView() {
   const live = useStore((s) => s.chat?.live ?? false);
   const more = useStore((s) => s.chat?.more ?? false);
   const hasMessages = useStore((s) => Boolean(s.chat?.messages.length));
+  // Once the chat is here: a find opened before it has nothing to look in.
+  const findAt = useStore((s) => (s.chatFind && s.chat?.threadId === s.chatFind.threadId && s.chat.messages.length ? s.chatFind : undefined));
   const hasSync = useStore((s) => Boolean(s.chat?.sync));
   const usageLimit = useStore((s) => s.chat?.usageLimit);
   const approvals = useStore((s) => s.chat?.approvals);
@@ -447,6 +450,8 @@ export function ThreadView() {
           onOlder={hasSync ? loadOlder : undefined}
           onLoadTo={hasSync ? loadChatTo : undefined}
           onFind={hasSync ? findInChat : undefined}
+          findAt={findAt}
+          onFindClosed={closeChatFind}
           pending={pending}
           onRetry={(clientId) => retrySend(sendKey("thread", thread.id), clientId)}
           onEdit={(clientId) => editSend(sendKey("thread", thread.id), clientId)}

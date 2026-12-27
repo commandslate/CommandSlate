@@ -11,6 +11,7 @@ const KIND: Record<Kind, string> = {
   project: l10n.paletteKindProject,
   surface: l10n.paletteKindView,
   command: l10n.paletteKindCommand,
+  message: l10n.paletteKindMessage,
 };
 
 /**
@@ -26,7 +27,7 @@ export function ItemRow(props: { item: Item; plain?: boolean; selected: boolean;
   const { item } = props;
   return (
     <div
-      className={cx(styles.row, item.destructive && styles.destructive)}
+      className={cx(styles.row, item.destructive && styles.destructive, item.lit && styles.said)}
       role="option"
       aria-selected={props.selected}
       data-item={item.id}
@@ -34,7 +35,17 @@ export function ItemRow(props: { item: Item; plain?: boolean; selected: boolean;
       onMouseMove={props.onHover}
     >
       <span className={styles.icon}>{item.icon}</span>
-      <span className={styles.label}>{item.label}</span>
+      <span className={styles.label}>
+        {item.lit ? (
+          <>
+            {item.label.slice(0, item.lit[0])}
+            <mark className={styles.lit}>{item.label.slice(...item.lit)}</mark>
+            {item.label.slice(item.lit[1])}
+          </>
+        ) : (
+          item.label
+        )}
+      </span>
       {/* Takes the slack, so the columns that follow sit at the far right. */}
       <span className={styles.detail}>{item.detail}</span>
       {item.state && (

@@ -720,6 +720,11 @@
       "description": "ACP agents the operator adds by their command: acpAgents lists them, and acpAgentAction adds or changes one, once it has been started and asked what it offers, or removes it. Each is then a provider like any other, with an id that begins acp-."
     },
     {
+      "value": "msrch1",
+      "x-rust": "CAP_MESSAGE_SEARCH",
+      "description": "searchMessages: the messages of every thread on this engine that hold what was typed."
+    },
+    {
       "value": "cliup1",
       "x-rust": "CAP_CLI_UPDATES",
       "description": "The agent CLI updater: each harness CLI checked once a day while agentCliAutoUpdate is on (on a schedule kept across restarts, sooner after a network failure), updated only when none of its chats is on a turn, and its idle chats restarted on the new version (cliUpdates); updateCli is Update now."
@@ -1163,6 +1168,22 @@
         "models": { "type": "integer", "description": "How many models it offered when it was added; 0 when it gives no choice." }
       },
       "required": ["id", "name", "command", "variables", "installed", "models"]
+    },
+    "MessageHit": {
+      "type": "object",
+      "description": "A message that holds what was searched for (msrch1).",
+      "properties": {
+        "workspaceDir": { "type": "string" },
+        "threadId": { "type": "string" },
+        "messageId": { "type": "string", "description": "Its id in the thread's chat, as readThreadChat gives it." },
+        "mine": { "type": "boolean", "description": "The operator said it; false is an agent's reply." },
+        "at": { "type": "integer", "description": "Epoch ms." },
+        "text": { "type": "string", "description": "The words around the match, on one line." },
+        "start": { "type": "integer", "description": "Where the match starts in text, in UTF-16 units." },
+        "end": { "type": "integer" },
+        "find": { "type": "string", "description": "What to look for in the thread to land on it: the query, or its longest word where its words are apart." }
+      },
+      "required": ["workspaceDir", "threadId", "messageId", "mine", "at", "text", "start", "end", "find"]
     },
     "Provider": {
       "type": "object",
@@ -4614,6 +4635,15 @@
       "required": ["action"]
     },
     {
+      "type": "searchMessages",
+      "description": "The newest messages, the operator's and the agents' replies, that hold query in any thread of the engine's spaces, archived ones too (msrch1): its words together, or each somewhere in the message, case ignored, from three characters, forty at most and three of one thread. Read from a copy of the text in <data>/message-search.sqlite that follows the transcripts, so the first search of a long history can answer before it has read them all. Replies messagesFound.",
+      "properties": {
+        "query": { "type": "string" },
+        "workspaceDir": { "type": "string", "description": "Search this space alone." }
+      },
+      "required": ["query"]
+    },
+    {
       "type": "acpAgents",
       "description": "The ACP agents the operator added (acpa1). Replies acpAgents.",
       "properties": {}
@@ -5809,6 +5839,16 @@
         "moved": { "type": "object", "description": "moveThread's outcome: threadId, providerId, slotId, midTurn (the chat was mid-turn, so it moves on its next start, and the note went into its chat) and restarted (its idle chat was started again on the new account)." }
       },
       "required": ["revision", "providers"]
+    },
+    {
+      "type": "messagesFound",
+      "description": "The answer to searchMessages, newest first.",
+      "properties": {
+        "query": { "type": "string" },
+        "hits": { "type": "array", "items": { "$ref": "#/$defs/MessageHit" } },
+        "left": { "type": "integer", "description": "How many transcripts are still to be read; ask again while any are." }
+      },
+      "required": ["query", "hits", "left"]
     },
     {
       "type": "acpAgents",

@@ -88,6 +88,7 @@ pub mod looks;
 pub mod main_mode;
 pub mod mcp_host;
 pub mod mcp_server;
+pub mod message_search;
 pub mod mod_events;
 pub mod mod_space;
 pub mod operator_tools;

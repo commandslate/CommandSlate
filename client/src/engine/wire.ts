@@ -207,6 +207,7 @@ export const CAPABILITIES = [
   "hacct1",
   "lmod1",
   "acpa1",
+  "msrch1",
   "cliup1",
   "out1",
   "out2",
@@ -516,6 +517,40 @@ export type AcpAgent = {
    * How many models it offered when it was added; 0 when it gives no choice.
    */
   models: number;
+};
+
+/**
+ * A message that holds what was searched for (msrch1).
+ */
+export type MessageHit = {
+  workspaceDir: string;
+  threadId: string;
+  /**
+   * Its id in the thread's chat, as readThreadChat gives it.
+   */
+  messageId: string;
+  /**
+   * The operator said it; false is an agent's reply.
+   */
+  mine: boolean;
+  /**
+   * Epoch ms.
+   */
+  at: number;
+  /**
+   * The words around the match, on one line.
+   */
+  text: string;
+  /**
+   * Where the match starts in text, in UTF-16 units.
+   */
+  start: number;
+  end: number;
+  /**
+   * What to look for in the thread to land on it: the query, or its longest
+   * word where its words are apart.
+   */
+  find: string;
 };
 
 /**
@@ -6868,6 +6903,28 @@ export type LocalModelActionRequest = {
 };
 
 /**
+ * The newest messages, the operator's and the agents' replies, that hold query
+ * in any thread of the engine's spaces, archived ones too (msrch1): its words
+ * together, or each somewhere in the message, case ignored, from three
+ * characters, forty at most and three of one thread. Read from a copy of the
+ * text in <data>/message-search.sqlite that follows the transcripts, so the
+ * first search of a long history can answer before it has read them all.
+ * Replies messagesFound.
+ */
+export type SearchMessagesRequest = {
+  type: "searchMessages";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  query: string;
+  /**
+   * Search this space alone.
+   */
+  workspaceDir?: string;
+};
+
+/**
  * The ACP agents the operator added (acpa1). Replies acpAgents.
  */
 export type AcpAgentsRequest = {
@@ -9102,6 +9159,7 @@ export type Request =
   | HarnessAccountActionRequest
   | LocalModelsRequest
   | LocalModelActionRequest
+  | SearchMessagesRequest
   | AcpAgentsRequest
   | AcpAgentActionRequest
   | CliUpdatesRequest
@@ -9535,6 +9593,23 @@ export type HarnessAccountsReply = {
    * and restarted (its idle chat was started again on the new account).
    */
   moved?: Record<string, unknown>;
+};
+
+/**
+ * The answer to searchMessages, newest first.
+ */
+export type MessagesFoundReply = {
+  type: "messagesFound";
+  /**
+   * Echoes the request it answers; absent on a notice.
+   */
+  id?: number;
+  query: string;
+  hits: MessageHit[];
+  /**
+   * How many transcripts are still to be read; ask again while any are.
+   */
+  left: number;
 };
 
 /**
@@ -12808,6 +12883,7 @@ export type Reply =
   | HarnessUsageReply
   | HarnessAuthReply
   | HarnessAccountsReply
+  | MessagesFoundReply
   | AcpAgentsReply
   | LocalModelsReply
   | CliUpdatesReply

@@ -69,7 +69,7 @@ import type {
 } from "../engine/wire.ts";
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
-import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
@@ -525,6 +525,8 @@ export type State = {
   asking: Asking | null;
   /** The page the palette opens on in place of its search; the search is one Backspace up from it. */
   palettePage: PalettePage | null;
+  /** The message a search landed on: its chat opens with find on it. */
+  chatFind: (FindAt & { threadId: string }) | null;
   /** The harnesses the engine knows, with what each offers. */
   providers: Provider[];
   /** The operator's Codex custom prompts, which a Codex chat offers as commands. */
@@ -791,6 +793,7 @@ let state: State = {
   keyCapturing: false,
   asking: null,
   palettePage: null,
+  chatFind: null,
   providers: [],
   codexPrompts: [],
   threadSkills: {},
@@ -3179,6 +3182,9 @@ export async function findInChat(query: string): Promise<{ id: string; count: nu
   return hits;
 }
 
+/** Closes the find a search opened. */
+export const closeChatFind = () => state.chatFind && set({ chatFind: null });
+
 /** Loads older pages until the open chat holds message [id]; false when it never comes. */
 export const loadChatTo = (id: string): Promise<boolean> => loadUntil(id, () => state.chat, () => loadOlderChat(20));
 
@@ -3627,7 +3633,10 @@ export function forWorkspace(command: WorkspaceCommand): void {
 function runMenu(command: WorkspaceCommand): void {
   switch (command.kind) {
     case "thread":
-      return command.workspaceDir && command.workspaceDir !== state.workspaceDir ? openSpaceThread(command.workspaceDir, command.id) : selectThread(command.id);
+      if (command.workspaceDir && command.workspaceDir !== state.workspaceDir) openSpaceThread(command.workspaceDir, command.id);
+      else selectThread(command.id);
+      // After the thread, which opens with no find of its own.
+      return command.find && state.threadId === command.id ? set({ chatFind: { ...command.find, threadId: command.id } }) : undefined;
     case "teammate":
       return command.workspaceDir && command.workspaceDir !== state.workspaceDir ? openSpaceTeammate(command.workspaceDir, command.id) : selectTeammate(command.id);
     case "view":
@@ -4467,7 +4476,7 @@ function showThread(threadId: string, comparing: string | null = null): void {
     movedTo.clear();
   }
   prewarmed.clear();
-  set({ view: "thread", threadId, chat: state.chat?.threadId === threadId ? state.chat : null, checkouts: [], sendError: null, comparing });
+  set({ view: "thread", threadId, chat: state.chat?.threadId === threadId ? state.chat : null, checkouts: [], sendError: null, comparing, chatFind: null });
   void refreshThread();
 }
 

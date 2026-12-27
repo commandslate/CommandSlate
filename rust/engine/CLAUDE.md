@@ -998,6 +998,12 @@ over a protocol, never through FFI.
   `pane-tuning.json` as `PaneTuningStore` does, refused as `threadsBusy`
   while an app window has the workspace open. A pick takes effect when the
   chat is next started, by the app or by `run1`.
+- `msrch1` (`src/message_search.rs`): `searchMessages` finds the operator's
+  words and the agents' replies across every space's threads. The text is
+  copied off the transcripts into `<data root>/message-search.sqlite`, which
+  holds nothing of its own and can be deleted: each search first brings it up
+  to date by size and time, and drops what a removed thread said. A pass past
+  400 ms goes on alone, and `left` tells the client to ask again.
 - `acpa1` (`src/providers/added.rs`): agents the operator adds by their
   command, any that speaks the Agent Client Protocol and can load or resume
   a session. Kept in `<data root>/acp-agents.json` (0600; `acpAgents` names
