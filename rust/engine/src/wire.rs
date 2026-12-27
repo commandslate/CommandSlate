@@ -975,8 +975,13 @@ pub const CAP_THREAD_SHELF: &str = "shelf1";
 /// app can edit it.
 pub const CAP_FILE_EDIT: &str = "fedit1";
 
+/// linkFolders: folders from anywhere on the engine's machine join a workspace
+/// where they are, nothing moved; and a Workspace's missing, the ones no longer
+/// there.
+pub const CAP_LINK_FOLDERS: &str = "link1";
+
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 156] = [
+pub const CAPABILITIES: [&str; 157] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1133,6 +1138,7 @@ pub const CAPABILITIES: [&str; 156] = [
     CAP_PULL_REQUEST_REVIEW,
     CAP_THREAD_SHELF,
     CAP_FILE_EDIT,
+    CAP_LINK_FOLDERS,
 ];
 
 /// macOS privacy protection (TCC) kept the daemon out of the working directory.
@@ -1946,6 +1952,15 @@ pub mod request {
     /// it open. Replies workspace.
     pub const UPDATE_WORKSPACE: &str = "updateWorkspace";
 
+    /// Add folders from anywhere on the engine's machine to a workspace's
+    /// folders, each left where it is (link1). A folder that is no repo but
+    /// holds git repos directly inside it adds those. All are checked before
+    /// anything changes, so a refusal adds none: badRequest for a folder that
+    /// is not there, the home folder, a disk's top, CommandSlate's own folders,
+    /// a bare repo or .git folder, or one named as a folder the workspace
+    /// already has. Replies foldersLinked.
+    pub const LINK_FOLDERS: &str = "linkFolders";
+
     /// Rename a workspace's root, or one of its folders, on disk in its own
     /// parent folder (wsren1). Every workspace's root and folders, every thread
     /// record, worktree marker, git worktree link, trust answer and Claude
@@ -2138,8 +2153,8 @@ pub mod request {
     pub const MOVE_FOLDER_IN: &str = "moveFolderIn";
 
     /// Every folder directly under the workspace's root, hidden ones and the
-    /// worktrees collection left out, for the in-app folder picker (wsf2). A
-    /// workspace links only folders inside its root. Replies rootFolders.
+    /// worktrees collection left out, for the in-app folder picker (wsf2).
+    /// Folders from anywhere else join with linkFolders. Replies rootFolders.
     pub const ROOT_FOLDERS: &str = "rootFolders";
 
     /// The folder new workspaces are chosen from, and its workspaces (wsf2):
@@ -2987,6 +3002,9 @@ pub mod reply {
     /// The answer to workspaces. workspaceDir is the dir threads and
     /// watchThread take.
     pub const WORKSPACES: &str = "workspaces";
+
+    /// The answer to linkFolders (link1).
+    pub const FOLDERS_LINKED: &str = "foldersLinked";
 
     /// The answer to createWorkspace, updateWorkspace, setWorkspaceIcon,
     /// findWorkspaceIcon and renameWorkspaceFolder: the workspace as it now

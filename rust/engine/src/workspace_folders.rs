@@ -339,6 +339,77 @@ pub fn move_in(data_root: &Path, place: &Place, from: &str) -> Result<Value, WsE
     Ok(told(&target))
 }
 
+/// The git repos directly inside [folder], by name.
+fn repos_in(data_root: &Path, folder: &Path) -> Vec<String> {
+    listed(data_root, folder, &[])
+        .unwrap_or_default()
+        .iter()
+        .filter(|f| f["git"] == true)
+        .filter_map(|f| f["path"].as_str().map(str::to_string))
+        .collect()
+}
+
+/// `linkFolders`: [folders], from anywhere on this machine, on workspace
+/// [workspace_dir]'s list, each left where it is. Every pick goes through
+/// the thread picker's guards ([crate::worktrees::picked_folder]). One that
+/// is no repo adds the repos directly inside it, or with none is told back
+/// in `notRepos`, unless [initialise] makes it one. All are checked before
+/// any is initialised or added. [replaces] leaves the list, and the first
+/// folder added takes its place.
+pub fn link(data_root: &Path, workspace_dir: &str, folders: &[String], initialise: bool, replaces: Option<&str>) -> Result<Value, WsError> {
+    use crate::worktrees::picked_folder;
+    let dir = crate::threads::known_workspace(data_root, workspace_dir).map_err(|e| (crate::wire::ERROR_UNKNOWN_WORKSPACE, e))?;
+    let current = crate::workspaces::folders(data_root, &dir);
+    let place = replaces.and_then(|old| current.iter().position(|f| folder_key(f) == folder_key(old)));
+    if replaces.is_some() && place.is_none() {
+        return Err(refused("that folder is not one of the project's"));
+    }
+    let mut list: Vec<String> = current.iter().enumerate().filter(|(i, _)| Some(*i) != place).map(|(_, f)| f.clone()).collect();
+    let (mut added, mut not_repos): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    for folder in folders {
+        let folder = folder.trim();
+        let (found, bare) = match picked_folder(data_root, workspace_dir, folder, false) {
+            Ok(path) => (vec![path], false),
+            Err((code, _)) if code == crate::wire::ERROR_NOT_A_REPO => {
+                let real = fs::canonicalize(folder).map_err(|e| refused(format!("{folder}: {e}")))?;
+                let real = PathBuf::from(crate::worktrees::without_verbatim_prefix(&real.to_string_lossy()));
+                let inside = repos_in(data_root, &real);
+                if inside.is_empty() {
+                    (vec![real.to_string_lossy().into_owned()], true)
+                } else {
+                    (inside, false)
+                }
+            }
+            Err(e) => return Err(e),
+        };
+        for path in found {
+            if list.iter().chain(&added).chain(&not_repos).any(|f| folder_key(f) == folder_key(&path)) {
+                continue;
+            }
+            // Threads, agents and mentions name a repo by its folder's name.
+            let name = crate::worktrees::leaf_of(&path);
+            if let Some(same) = list.iter().chain(&added).chain(&not_repos).find(|f| crate::worktrees::leaf_of(f).eq_ignore_ascii_case(&name)) {
+                return Err(refused(format!("the project already has a folder named {name}, at {same}; rename one of them to have both")));
+            }
+            if bare { &mut not_repos } else { &mut added }.push(path);
+        }
+    }
+    if initialise {
+        for folder in std::mem::take(&mut not_repos) {
+            added.push(picked_folder(data_root, workspace_dir, &folder, true)?);
+        }
+    }
+    let at = place.unwrap_or(list.len());
+    if added.is_empty() {
+        list = current;
+    } else {
+        list.splice(at..at, added.iter().cloned());
+    }
+    let change = crate::workspaces::Change { folders: Some(list.into_iter().map(Value::from).collect()), ..Default::default() };
+    let workspace = crate::workspaces::update(data_root, workspace_dir, change)?;
+    Ok(json!({"type": "foldersLinked", "workspace": workspace, "added": added, "notRepos": not_repos}))
+}
+
 /// What is in [from] copied into the empty folder [to]: symlinks stay links,
 /// and files and folders keep their permissions.
 fn copy_into(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -392,8 +463,7 @@ fn folder_key(path: &str) -> String {
 
 /// `rootFolders`: every folder directly under the workspace's root, each
 /// saying whether the workspace already lists it and whether it is a git
-/// repo. A workspace links only folders inside its root, so this is the
-/// whole choice.
+/// repo. Folders from anywhere else join with [link].
 pub fn root_folders(data_root: &Path, place: &Place) -> Result<Value, WsError> {
     let root = place.dir(data_root)?;
     let linked: Vec<String> = match place {
@@ -734,6 +804,67 @@ mod tests {
         std::fs::create_dir_all(&developer).unwrap();
         assert_eq!(default_workspaces_root(&home, true), developer);
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn folders_from_anywhere_join_where_they_are_and_a_refusal_adds_none() {
+        let scratch = std::env::temp_dir().join(format!("cs-engine-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&scratch);
+        let (data, root) = (scratch.join("data"), scratch.join("space"));
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        let scratch = fs::canonicalize(&scratch).unwrap();
+        let folder = |path: &str, git: bool| {
+            let dir = scratch.join(path);
+            fs::create_dir_all(&dir).unwrap();
+            if git {
+                assert!(Command::new("git").args(["init", "-q"]).current_dir(&dir).status().unwrap().success());
+            }
+            dir.to_string_lossy().into_owned()
+        };
+        let (api, web, plain) = (folder("code/api", true), folder("work/web", true), folder("work/notes", false));
+        let (many_a, many_b) = (folder("many/a", true), folder("many/b", true));
+        let other_api = folder("old/api", true);
+        let space = |name: &str| {
+            let made = crate::workspaces::create(&data, Some(name), &[], Some(&root.to_string_lossy())).unwrap();
+            made["workspaceDir"].as_str().unwrap().to_string()
+        };
+        let (one, two) = (space("One"), space("Two"));
+        let add = |dir: &str, folders: &[&str], initialise: bool, replaces: Option<&str>| {
+            link(&data, dir, &folders.iter().map(|f| f.to_string()).collect::<Vec<_>>(), initialise, replaces)
+        };
+        let listed = |dir: &str| crate::workspaces::folders(&data, Path::new(dir));
+
+        let told = add(&one, &[&api, &plain], false, None).unwrap();
+        assert_eq!((&told["added"], &told["notRepos"]), (&json!([api]), &json!([plain])));
+        assert!(Path::new(&api).join(".git").is_dir() && !root.join("api").exists(), "left where it was");
+        assert!(!Path::new(&plain).join(".git").exists(), "no git without a yes");
+        // The yes, and a folder of repos, which adds the repos in it.
+        add(&one, &[&plain], true, None).unwrap();
+        add(&one, &[&scratch.join("many").to_string_lossy()], false, None).unwrap();
+        assert_eq!(listed(&one), [&api, &plain, &many_a, &many_b].map(String::clone));
+
+        // A name already taken, and the app's own folders, refuse the whole pick; one there already changes nothing.
+        for bad in [other_api.as_str(), &data.to_string_lossy(), "/", "nowhere"] {
+            assert!(add(&one, &[&web, bad], false, None).is_err(), "{bad}");
+        }
+        assert_eq!(add(&one, &[&api], false, None).unwrap()["added"], json!([]));
+        assert_eq!(listed(&one).len(), 4);
+
+        // The same folder may be in two projects.
+        add(&two, &[&api], false, None).unwrap();
+        assert_eq!(listed(&two), [api.clone()]);
+
+        // Gone from disk, a folder is said to be missing, blocks no other change, and gives its place to where it went.
+        let moved = scratch.join("moved").join("api");
+        fs::create_dir_all(moved.parent().unwrap()).unwrap();
+        fs::rename(&api, &moved).unwrap();
+        assert_eq!(add(&one, &[&web], false, None).unwrap()["workspace"]["missing"], json!([api]));
+        let moved = moved.to_string_lossy().into_owned();
+        let told = add(&one, &[&moved], false, Some(&api)).unwrap();
+        assert!(told["workspace"].get("missing").is_none());
+        assert_eq!(listed(&one)[0], moved);
+        let _ = fs::remove_dir_all(&scratch);
     }
 
     #[test]

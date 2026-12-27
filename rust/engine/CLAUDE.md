@@ -564,10 +564,10 @@ over a protocol, never through FFI.
   (`prompts/chat-only/no_repos.md`) has the agent ask the operator what to
   call the project, or which to attach, before it calls `create_project` or
   `add_repo_to_thread`.
-- New project's composer (the client's wizard): the operator names the
-  space on the step after the composer, from `nameProject`'s suggestions
-  (`src/project_namer.rs`, `pname1`: one quick call, up to four names,
-  nothing kept) or typed, and the client makes its folder by that name. Its
+- A new project is made by its name alone, and its hub takes the first
+  request. `nameProject` (`src/project_namer.rs`, `pname1`) suggests names
+  from a request: one quick call, up to four names, nothing kept. The first
+  request's
   coordinator is created with `newSpace` (and `newSpaceLayout`: `monorepo`
   or `repos`), stamped on the record, and only that record's briefing
   carries `prompts/new-space-coordinator/`: it decides the repos, draws a
@@ -1034,10 +1034,21 @@ over a protocol, never through FFI.
   leaves the dir and its threads on disk. `ws2`: a workspace may have no
   folders. `createWorkspace` then needs a `root` (its home, never a
   project), and `updateWorkspace` with `folders: []` keeps the root, or the
-  old first folder when it had none. The folder-set check only compares
+  old first folder when it had none. The folder-set check is `createWorkspace`'s
+  only (two workspaces may come to list the same folders) and compares
   non-empty sets, and an empty workspace's dir hash is over `root:` and its
   normalized root, so it never names a one-folder workspace's dir; a dir
   another entry already holds gets a `-2` (`-3`…) suffix.
+- `link1` (`workspace_folders::link`): `linkFolders` lists folders from
+  anywhere on this computer on a workspace, each left where it is: nothing
+  is moved or copied. A folder that is no repo but holds repos adds those;
+  one with neither comes back in `notRepos` and is added only with
+  `initialise`, which runs `git init` in it. `replaces` puts the one folder
+  given in the place of a listed one, for a folder that moved. The home
+  folder and CommandSlate's own data are refused, as is a second folder of
+  the same name, and one refusal adds none. A workspace's `missing` names
+  its folders not on disk now (moved, or on a drive not connected), which
+  `updateWorkspace` keeps.
 - `onb1`: `permissions` and `settlePermissions` read and add to the first
   run's `permissions.json`. The engine never asks the OS; the client with a
   window does and reports the outcome.
