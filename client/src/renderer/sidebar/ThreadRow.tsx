@@ -97,7 +97,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
   );
   // A move to another computer (tmove1): this window's under way, else one left marked on the record.
   const move = useStore((s) => s.threadMoves[thread.id]);
-  const movingTo = move ? (move.to === "local" ? l10n.environments.thisComputer : (environments.find((e) => e.id === move.to)?.name ?? l10n.environments.remoteHost)) : (thread.moving?.to ?? null);
+  const movingTo = move?.project ? move.project : move ? (move.to === "local" ? l10n.environments.thisComputer : (environments.find((e) => e.id === move.to)?.name ?? l10n.environments.remoteHost)) : (thread.moving?.to ?? null);
   const puttingToSleep = useStore((s) => isPuttingToSleep(s, thread.id));
   // Only a send's wake shows here: opening a chat wakes it ahead quietly.
   const wake = useStore((s): RowWake | undefined => {

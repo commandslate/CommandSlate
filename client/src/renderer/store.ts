@@ -317,6 +317,8 @@ export type ThreadMove = {
   to: string;
   /** It waits for the agent's turn to end before it begins. */
   waiting?: boolean;
+  /** The project it moves to on this computer (home1), by the name the operator knows. */
+  project?: string;
 };
 
 /** What the teammate form edits: nothing yet for a new teammate. */
@@ -1919,7 +1921,10 @@ const busyTurn = (e: unknown) => e instanceof Refused && e.code === "chatUnavail
 
 /** Stops waiting for a turn to end before a move: the move never begins. */
 export function cancelMoveWait(threadId: string): void {
-  if (state.threadMoves[threadId]?.waiting) markMove(moveGroup(threadId), null);
+  const move = state.threadMoves[threadId];
+  if (!move?.waiting) return;
+  // Everything marked with this move: a move to a project marks sub-threads of another space's list too.
+  markMove(Object.keys(state.threadMoves).filter((id) => state.threadMoves[id] === move), null);
 }
 
 /**
@@ -6213,8 +6218,8 @@ export function whyNotMovable(thread: ThreadRecord, threads: ThreadRecord[]): st
       ? (thread.folders?.length ?? 0) > 0 || (thread.worktrees?.length ?? 0) > 0
       : (thread.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder)));
   if (repos) return l10n.projectless.notMovableRepos;
-  // An archived sub-thread holds nothing back: it stays in the archive it is in.
-  if (threads.some((t) => t.parentId === thread.id && !t.archivedAt)) return l10n.projectless.notMovableSubs;
+  // Its sub-threads go with it; one with a checkout holds it, as a checkout holds a thread.
+  if (threads.some((t) => t.parentId === thread.id && (t.worktrees ?? []).some((w) => !custom.has(folderKey(w.folder))))) return l10n.projectless.notMovableSubs;
   if (thread.dir === ".") return l10n.projectless.notMovableOwn;
   if (thread.fromTeammate) return l10n.projectless.notMovableTeammate;
   return null;
@@ -6335,6 +6340,14 @@ export async function answerMovingFiles(files: FilesChoice | null): Promise<void
 /** How a move ended: the thread moved, the files question is open, or it did not move. */
 export type MoveOutcome = "moved" | "asked" | "refused";
 
+/** [threadId] of [from] and its sub-threads at every depth, which move to a project together. */
+function projectMoveGroup(threadId: string, from: string): string[] {
+  const all = state.spaceThreads[from] ?? state.threads;
+  const group = [threadId];
+  for (let i = 0; i < group.length; i++) for (const t of all) if (t.parentId === group[i] && !group.includes(t.id)) group.push(t.id);
+  return group;
+}
+
 /** Takes [threadId] out of its project [from], into the Threads section (home1). */
 export async function moveThreadToThreads(threadId: string, from: string): Promise<void> {
   let home: string;
@@ -6369,11 +6382,31 @@ export async function moveThreadToProject(threadId: string, from: string, to: st
   }
   let filesAt: string | undefined;
   let linked: string[] = [];
+  const group = projectMoveGroup(threadId, from);
+  let waited = false;
   try {
-    const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
-    filesAt = moved.filesAt;
-    linked = moved.linked ?? [];
+    // A turn under way, the thread's or a sub-thread's, is never cut short: the move waits for it, marked on the rows, and goes by itself.
+    for (;;) {
+      try {
+        const moved = await ask({ type: "moveThreadToSpace", workspaceDir: from, threadId, toWorkspaceDir: to, ...(files ? { files } : {}) }, "threadMovedToSpace");
+        filesAt = moved.filesAt;
+        linked = moved.linked ?? [];
+        break;
+      } catch (e) {
+        if (!busyTurn(e)) throw e;
+        if (!waited) {
+          waited = true;
+          markMove(group, { to: "local", waiting: true, project });
+          notify("success", [l10n.projectless.movesWhenDone(title, project)]);
+        }
+        await new Promise((r) => setTimeout(r, MOVE_WAIT_MS));
+        // Cancelled from the row's menu (cancelMoveWait): nothing moves.
+        if (!state.threadMoves[threadId]) return "refused";
+      }
+    }
+    if (waited) markMove(group, null);
   } catch (e) {
+    if (waited) markMove(group, null);
     // The thread made files since the list was read: asked now.
     if (e instanceof Refused && e.code === "filesChoice") {
       set({ movingFiles: asking });

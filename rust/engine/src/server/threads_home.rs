@@ -49,7 +49,16 @@ impl Engine {
         let from = threads::known_workspace(&root, &dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
         let to = threads::known_workspace(&root, &to_dir).map_err(|e| (ERROR_UNKNOWN_WORKSPACE, e))?;
         let project = crate::workspaces::facts(&root, &to).map(|f| f.label).filter(|l| !l.is_empty()).unwrap_or_else(|| "another project".into());
-        let running = threads::resolve_chat(&from, &id).is_ok_and(|target| self.on_a_turn(&from, &target));
+        // The thread and the sub-threads that go with it: none may be on a turn, and each one's chat ends here.
+        let family: Vec<String> = {
+            let records = threads::read_threads(&from).unwrap_or_default();
+            let subs = threads::descendants(&records, &id).into_iter().filter_map(|(r, _)| r.get("id").and_then(Value::as_str).map(String::from));
+            std::iter::once(id.clone()).chain(subs).collect()
+        };
+        let on_turn = |eng: &Arc<Self>| family.iter().any(|one| threads::resolve_chat(&from, one).is_ok_and(|target| eng.on_a_turn(&from, &target)));
+        let waiting =
+            |eng: &Arc<Self>| family.iter().find_map(|one| threads::resolve_chat(&from, one).ok().and_then(|target| eng.send_waiting(&target)));
+        let running = on_turn(self);
         // Refused before anything stops, when it cannot move at all.
         {
             let (from, to, id) = (from.clone(), to.clone(), id.clone());
@@ -80,34 +89,33 @@ impl Engine {
             }
         }
         if running {
-            return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
+            return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent, or a sub-thread's, is on a turn; it moves once the turn ends".into()));
         }
-        if let Some(why) = threads::resolve_chat(&from, &id).ok().and_then(|target| self.send_waiting(&target)) {
+        if let Some(why) = waiting(self) {
             return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
         }
         // Its quiet chat, and anything else still open in its folders (a home thread's scratch too), end here: they start again from the new one.
-        let dirs: Vec<String> = crate::threads_home::work_dirs(&from, &id).iter().map(|d| d.to_string_lossy().into_owned()).collect();
+        let dirs: Vec<String> =
+            family.iter().flat_map(|one| crate::threads_home::work_dirs(&from, one)).map(|d| d.to_string_lossy().into_owned()).collect();
         let sids: Vec<String> = {
             let st = self.state.locked();
-            let chat = format!("chat:{id}:");
+            let chats: Vec<String> = family.iter().map(|one| format!("chat:{one}:")).collect();
             let open_in = |cwd: &str| !cwd.is_empty() && dirs.iter().any(|d| worktrees::within(cwd, d));
             st.by_key
                 .iter()
-                .filter(|(key, _)| key.pane_id.starts_with(&chat))
+                .filter(|(key, _)| chats.iter().any(|chat| key.pane_id.starts_with(chat)))
                 .map(|(_, sid)| sid.clone())
                 .chain(st.sessions.values().filter(|s| s.running() && open_in(&s.cwd)).map(|s| s.id.clone()))
                 .collect()
         };
         // A turn begun while the move was checked is never cut short: it moves once that turn ends.
-        if let Ok(target) = threads::resolve_chat(&from, &id) {
-            if self.on_a_turn(&from, &target) {
-                return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent is on a turn; it moves once the turn ends".into()));
-            }
-            if let Some(why) = self.send_waiting(&target) {
-                return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
-            }
+        if on_turn(self) {
+            return Err((ERROR_CHAT_UNAVAILABLE, "the thread's agent, or a sub-thread's, is on a turn; it moves once the turn ends".into()));
         }
-        self.end_thread_runs(&from, std::slice::from_ref(&id)).await;
+        if let Some(why) = waiting(self) {
+            return Err((ERROR_CHAT_UNAVAILABLE, why.into()));
+        }
+        self.end_thread_runs(&from, &family).await;
         for sid in &sids {
             self.terminate(sid).await;
         }
@@ -118,8 +126,10 @@ impl Engine {
                 .map_err(|e| (ERROR_THREADS_UNREADABLE, e.to_string()))??
         };
         let st = self.state.locked();
-        self.announce_thread(&st, &dir, &id);
-        self.announce_thread(&st, &to_dir, &id);
+        for one in std::iter::once(&id).chain(&moved.followers) {
+            self.announce_thread(&st, &dir, one);
+            self.announce_thread(&st, &to_dir, one);
+        }
         drop(st);
         let mut body = json!({"type": reply::THREAD_MOVED_TO_SPACE, "workspaceDir": dir, "toWorkspaceDir": to_dir, "thread": moved.record});
         if moved.files_at.is_some() || !moved.linked.is_empty() {

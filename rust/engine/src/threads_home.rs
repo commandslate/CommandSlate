@@ -13,9 +13,10 @@
 //! [move_thread] moves a thread from one workspace to another on this
 //! engine (`moveThreadToSpace`): its record, its folder (conversation, panes,
 //! shown files), its side chats and its model pick. Only a top-level thread
-//! with no repos, worktrees or sub-threads moves: a checkout is another
-//! repo's worktree on disk, and moving it would mean moving work the other
-//! workspace does not know. A thread with no project is the exception: the
+//! with no repos or worktrees moves: a checkout is another repo's worktree
+//! on disk, and moving it would mean moving work the other workspace does
+//! not know. Its sub-threads go with it at every depth, open or archived
+//! ([follow]), held to the same rule. A thread with no project is the exception: the
 //! repos it made in its own folder, in place, are its files. It leaves the
 //! home only once it has made something, and its files then go into the
 //! project ([Files::Move]: a folder of the project's root, made a git repo,
@@ -414,27 +415,6 @@ pub fn custom_folders(record: &Value, own: &Path) -> Vec<String> {
     folders_of(record).into_iter().filter(|f| !crate::worktrees::within(f, &own)).collect()
 }
 
-fn archived(record: &Value) -> bool {
-    record.get("archivedAt").and_then(Value::as_str).is_some_and(|at| !at.is_empty())
-}
-
-/// The archived sub-threads [thread_id] left behind in [from] become threads
-/// of their own there: their parent is in another workspace now, and a
-/// sub-thread with no parent could never be moved or nested again.
-fn release_archived(from: &Path, records: &[Value], thread_id: &str) {
-    for child in records.iter().filter(|r| r.get("parentId").and_then(Value::as_str) == Some(thread_id)) {
-        let Some(id) = child.get("id").and_then(Value::as_str) else { continue };
-        let freed = threads::update_thread(from, id, |r| {
-            threads::edited(r, |m| {
-                m.shift_remove("parentId");
-            })
-        });
-        if let Err((_, why)) = freed {
-            eprintln!("cs-engine: archived sub-thread {id} still names moved thread {thread_id} as its parent: {why}");
-        }
-    }
-}
-
 /// Why [record] cannot move to another workspace, or None when it can:
 /// the rule the app says before it offers the move. [own] is the thread's
 /// own folder when it has no project: repos it made there, in place, move,
@@ -445,7 +425,7 @@ pub fn why_not_movable(records: &[Value], record: &Value, own: Option<&Path>) ->
     if record.get("parentId").and_then(Value::as_str).is_some_and(|p| !p.is_empty()) {
         return Some("a sub-thread moves with its orchestrator, not on its own");
     }
-    let held = match own {
+    let held = |record: &Value| match own {
         // Only a worktree of a repo it made in its own folder holds it: that repo may move, and git's links with it.
         Some(own) => {
             let own = own.to_string_lossy();
@@ -454,12 +434,12 @@ pub fn why_not_movable(records: &[Value], record: &Value, own: Option<&Path>) ->
         }
         None => ["worktrees", "runWorktrees"].iter().any(|key| has_any(record, key)) || !folders_of(record).is_empty(),
     };
-    if held {
+    if held(record) {
         return Some("a thread with repos keeps them where they are checked out; only a thread with no repos moves");
     }
-    // An archived sub-thread holds nothing back: it stays in the archive it is in ([release_archived]).
-    if threads::descendants(records, id).iter().any(|(r, _)| !archived(r)) {
-        return Some("a thread with open sub-threads moves only once they are closed or archived");
+    // Its sub-threads go with it, so each is held to the rule it is.
+    if threads::descendants(records, id).iter().any(|(r, _)| held(r)) {
+        return Some("one of its sub-threads has a repo checked out, which stays where it is; the thread moves once that sub-thread is closed");
     }
     if record.get("dir").and_then(Value::as_str) == Some(".") {
         return Some("this thread is the workspace's own and stays with it");
@@ -477,6 +457,130 @@ pub struct Moved {
     pub files_at: Option<String>,
     /// Its folders from elsewhere, linked into the project where they are.
     pub linked: Vec<String>,
+    /// The sub-threads that went with it, parents before their children.
+    pub followers: Vec<String>,
+}
+
+/// Moves [child], a sub-thread of a thread [move_thread] just moved, after
+/// it: its record with its parent kept, its folder, side chats and model
+/// pick. [repos] are the moved thread's folders when its files went into the
+/// project from [own], which a sub-thread working in them takes in place of
+/// the paths it had. Its own scratch in the home stays where it is, and its
+/// next turn is told. Nothing of it is left half moved: a failure puts its
+/// folder back and says why.
+fn follow(from: &Path, to: &Path, child: &Value, project: &str, own: Option<&Path>, repos: Option<&[String]>) -> Result<(), String> {
+    let id = child.get("id").and_then(Value::as_str).ok_or("a sub-thread with no id")?.to_string();
+    let (old_dir, new_dir) = (threads::dir_of(from, child), threads::dir_of(to, child));
+    if new_dir.exists() {
+        return Err(format!("{id} is taken in that workspace"));
+    }
+    let had_dir = old_dir.is_dir();
+    if had_dir {
+        fs::create_dir_all(to.join("threads")).and_then(|_| fs::rename(&old_dir, &new_dir)).map_err(|e| format!("its folder did not move: {e}"))?;
+    }
+    let (scratch_from, scratch_to) = (scratch_of(from, &id), scratch_of(to, &id));
+    let side = crate::side_chats::list(from, &id, &|_| false).unwrap_or_default();
+    let moving = threads::edited(child.clone(), |r| {
+        r.shift_remove("pinned");
+        if let (Some(own), Some(repos)) = (own, repos) {
+            let own = own.to_string_lossy();
+            let had: Vec<String> =
+                r.get("folders").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+            if had.iter().any(|f| crate::worktrees::within(f, &own)) {
+                let kept = had.into_iter().filter(|f| !crate::worktrees::within(f, &own));
+                r.insert("folders".into(), kept.chain(repos.iter().cloned()).map(Value::String).collect());
+            }
+        }
+    });
+    let inserted = threads::insert_record_moved(to, moving).and_then(|record| {
+        threads::forget_threads(from, std::slice::from_ref(&id))?;
+        Ok(record)
+    });
+    let record = match inserted {
+        Ok(record) => record,
+        Err((_, why)) => {
+            if had_dir {
+                let _ = fs::rename(&new_dir, &old_dir);
+            }
+            let _ = threads::forget_threads(to, std::slice::from_ref(&id));
+            return Err(why);
+        }
+    };
+    let mut note = None;
+    match (&scratch_from, &scratch_to) {
+        (Some(stays), None) if has_files(stays) => {
+            note = Some(format!(
+                "Its files stayed in {}, outside the project: read them there, and copy into the project what it needs.",
+                stays.display()
+            ));
+        }
+        (Some(_), None) => {}
+        _ => {
+            let files_from = scratch_from.unwrap_or_else(|| new_dir.join(SCRATCH));
+            let files_to = scratch_to.unwrap_or_else(|| new_dir.join(SCRATCH));
+            if files_from != files_to {
+                carry_files(&files_from, &files_to);
+            }
+        }
+    }
+    if !side.is_empty() && crate::side_chats::put_carried(to, &id, &side).is_ok() {
+        let _ = crate::side_chats::remove(from, &id, None);
+    }
+    crate::providers::carry_tuning(from, to, &id);
+    crate::thread_chat::forget_sessions(from, &id);
+    if let Err((_, why)) = crate::thread_groups::leave(from, std::slice::from_ref(&id)) {
+        eprintln!("cs-engine: moved sub-thread {id} stayed in its group: {why}");
+    }
+    if let Some(provider) = record.get("provider").and_then(Value::as_str) {
+        let target = threads::ChatTarget { thread_id: id.clone(), thread_dir: new_dir, provider: provider.to_string() };
+        if fs::metadata(target.transcript()).is_ok_and(|m| m.len() > 0) {
+            let line = crate::handoff::project_mark(provider, project, note.as_deref());
+            if let Err(e) = threads::append_record(&target, &line) {
+                eprintln!("cs-engine: moved sub-thread {id} has no move mark: {e}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The sub-threads of [thread_id] moved after it, parents first. One that
+/// does not move stays where it was with everything under it, as a thread of
+/// its own: its parent is in another workspace now.
+fn follow_all(
+    from: &Path,
+    to: &Path,
+    records: &[Value],
+    thread_id: &str,
+    project: &str,
+    own: Option<&Path>,
+    repos: Option<&[String]>,
+) -> Vec<String> {
+    let mut went: Vec<String> = Vec::new();
+    let mut stayed: Vec<String> = Vec::new();
+    for (child, _) in threads::descendants(records, thread_id) {
+        let Some(id) = child.get("id").and_then(Value::as_str) else { continue };
+        let parent = child.get("parentId").and_then(Value::as_str).unwrap_or_default();
+        if stayed.iter().any(|s| s == parent) {
+            stayed.push(id.to_string());
+            continue;
+        }
+        match follow(from, to, child, project, own, repos) {
+            Ok(()) => went.push(id.to_string()),
+            Err(why) => {
+                eprintln!("cs-engine: sub-thread {id} did not move with {thread_id}: {why}");
+                stayed.push(id.to_string());
+                let freed = threads::update_thread(from, id, |r| {
+                    threads::edited(r, |m| {
+                        m.shift_remove("parentId");
+                    })
+                });
+                if let Err((_, why)) = freed {
+                    eprintln!("cs-engine: sub-thread {id} still names moved thread {thread_id} as its parent: {why}");
+                }
+            }
+        }
+    }
+    went
 }
 
 /// [base], or `base-2`, `base-3`… the first not taken.
@@ -775,7 +879,7 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
             return Err(e);
         }
     };
-    release_archived(from, &records, thread_id);
+    let own_before = leaving.clone();
     // Out of the home, its files go into the project or stay where they are, as asked; the brief says which.
     let mut files_at = None;
     let mut note = None;
@@ -855,7 +959,10 @@ pub fn move_thread(from: &Path, to: &Path, thread_id: &str, project: &str, runni
             }
         }
     }
-    Ok(Moved { record, files_at, linked })
+    // Its sub-threads after it. Where its files went into the project, they work in the repos it has now.
+    let carried = matches!(choice, Some(Files::Move)).then(|| folders_of(&record));
+    let followers = follow_all(from, to, &records, thread_id, project, own_before.as_deref(), carried.as_deref());
+    Ok(Moved { record, files_at, linked, followers })
 }
 
 #[cfg(test)]
@@ -1355,7 +1462,7 @@ mod tests {
     }
 
     #[test]
-    fn a_thread_moves_once_its_sub_threads_are_archived_and_they_stay_as_their_own() {
+    fn a_thread_s_sub_threads_move_with_it_open_or_archived_and_one_with_a_checkout_holds_it() {
         let data = scratch("archived-subs");
         let home = home_in(&data);
         let root = data.join("p");
@@ -1367,19 +1474,37 @@ mod tests {
             r#"[
               {"id":"t-coord","title":"C","dir":"t-coord"},
               {"id":"t-sub","title":"S","dir":"t-sub","parentId":"t-coord","archivedAt":"2026-12-01T10:00:00.000Z"},
-              {"id":"t-deep","title":"D","dir":"t-deep","parentId":"t-sub","archivedAt":"2026-12-01T10:00:00.000Z"}
+              {"id":"t-deep","title":"D","dir":"t-deep","parentId":"t-sub","archivedAt":"2026-12-01T10:00:00.000Z"},
+              {"id":"t-open","title":"O","dir":"t-open","parentId":"t-coord"}
             ]"#,
         );
         fs::create_dir_all(scratch_of(&home, "t-coord").unwrap()).unwrap();
         fs::write(scratch_of(&home, "t-coord").unwrap().join("plan.md"), "the plan").unwrap();
-        move_thread(&home, &project, "t-coord", "P", false, Some(Files::Reference)).unwrap();
-        let there: Vec<Value> = threads::read_threads(&project).unwrap();
-        assert_eq!(there.iter().map(|r| r["id"].as_str().unwrap()).collect::<Vec<_>>(), ["t-coord"]);
-        let left = threads::read_threads(&home).unwrap();
-        let of = |id: &str| left.iter().find(|r| r["id"] == id).unwrap();
-        assert!(of("t-sub").get("parentId").is_none(), "its parent went, so it is a thread of its own");
+        fs::create_dir_all(home.join("threads/t-sub/chat")).unwrap();
+        fs::write(home.join("threads/t-sub/chat/said.txt"), "its conversation").unwrap();
+        let moved = move_thread(&home, &project, "t-coord", "P", false, Some(Files::Reference)).unwrap();
+        assert_eq!(moved.followers, ["t-sub", "t-deep", "t-open"], "parents before their children");
+        assert!(threads::read_threads(&home).unwrap().is_empty(), "none is left behind");
+        let there = threads::read_threads(&project).unwrap();
+        let of = |id: &str| there.iter().find(|r| r["id"] == id).unwrap();
+        assert_eq!(of("t-sub")["parentId"], "t-coord");
         assert_eq!(of("t-sub")["archivedAt"], "2026-12-01T10:00:00.000Z", "still archived");
-        assert_eq!(of("t-deep")["parentId"], "t-sub", "the rest of the family is as it was");
+        assert_eq!(of("t-deep")["parentId"], "t-sub");
+        assert_eq!(of("t-open")["parentId"], "t-coord");
+        assert_eq!(fs::read_to_string(project.join("threads/t-sub/chat/said.txt")).unwrap(), "its conversation");
+        assert!(!home.join("threads/t-sub").exists());
+        // Back in the home with a sub-thread on another repo's worktree: nothing moves.
+        threads::seed_threads(
+            &home,
+            r#"[
+              {"id":"t-held","title":"H","dir":"t-held"},
+              {"id":"t-wt","title":"W","dir":"t-wt","parentId":"t-held","worktrees":[{"path":"/x","folder":""}]}
+            ]"#,
+        );
+        fs::create_dir_all(scratch_of(&home, "t-held").unwrap()).unwrap();
+        fs::write(scratch_of(&home, "t-held").unwrap().join("plan.md"), "the plan").unwrap();
+        assert!(move_thread(&home, &project, "t-held", "P", false, Some(Files::Reference)).is_err());
+        assert_eq!(threads::read_threads(&home).unwrap().len(), 2, "nothing moved");
         let _ = fs::remove_dir_all(&data);
     }
 

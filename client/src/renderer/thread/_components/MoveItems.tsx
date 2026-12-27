@@ -43,7 +43,7 @@ export function MoveItems(props: { thread: ThreadRecord; close?: () => void }) {
     return (
       <>
         <MenuSeparator />
-        <MenuItem icon={<CircleX size={ICON} />} hint={t.waitingToMove(targets.find((x) => x.id === move.to)?.name ?? t.remoteHost)} data-action="stop-waiting-to-move" onClick={() => (close(), cancelMoveWait(thread.id))}>
+        <MenuItem icon={<CircleX size={ICON} />} hint={t.waitingToMove(move.project ?? targets.find((x) => x.id === move.to)?.name ?? t.remoteHost)} data-action="stop-waiting-to-move" onClick={() => (close(), cancelMoveWait(thread.id))}>
           {t.stopWaitingToMove}
         </MenuItem>
       </>
