@@ -139,6 +139,8 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.browserPickEnd, undefined],
   [CHANNEL.browserClearData, undefined],
   [CHANNEL.answerPluginTool, undefined],
+  // Pairing a phone hands out a key to this computer, so it is an app window's alone.
+  [CHANNEL.phone, null],
 ]);
 
 /**
@@ -178,8 +180,9 @@ export function tabRule(channel: string, args: readonly unknown[]): TabRule {
  * Whether [event], which `send()` gives every app window, goes to tabs too.
  * Everything does except what only a window of the app's own acts on: an
  * agent's browser driving and the menu bar's commands, which the main
- * process sends to one window and never through `send()` anyway.
+ * process sends to one window and never through `send()` anyway, and phone
+ * access, whose status holds the pairing link.
  */
 export function tabsHear(event: BridgeEvent): boolean {
-  return event.type !== "browserActivity" && event.type !== "menu" && event.type !== "pluginToolCall";
+  return event.type !== "browserActivity" && event.type !== "menu" && event.type !== "pluginToolCall" && event.type !== "phone";
 }

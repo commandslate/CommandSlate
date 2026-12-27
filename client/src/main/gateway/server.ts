@@ -25,7 +25,8 @@ import { GATEWAY_PROTOCOL, LOCAL_FILE_PATH, MAX_MESSAGE_BYTES, SOCKET_PATH } fro
 import { assertLoopback, hostAllowed, LOOPBACK, offers, originAllowed, sameSecret, tokenFromProtocols } from "./security.ts";
 import { acceptWebSocket, type WsSocket } from "./ws.ts";
 
-const TYPES: Record<string, string> = {
+/** A served file's type by its ending. */
+export const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
@@ -47,7 +48,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** Said on every answer: no sniffing, no referrer, no caching of anything that may hold data. */
-const ALWAYS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } as const;
+export const ALWAYS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } as const;
 
 export type GatewayServerOptions = {
   /** Must be 127.0.0.1; anything else is refused before a socket opens. */
@@ -84,7 +85,7 @@ export function tabIndex(html: string, port: number, fileKey: string): string {
 }
 
 /** The file in [root] that [pathname] names, or null: nothing outside it, no dotfile, no folder. */
-async function rendererFile(root: string, pathname: string): Promise<string | null> {
+export async function rendererFile(root: string, pathname: string): Promise<string | null> {
   let decoded: string;
   try {
     decoded = decodeURIComponent(pathname);
@@ -109,7 +110,7 @@ async function rendererFile(root: string, pathname: string): Promise<string | nu
   }
 }
 
-function refuse(response: ServerResponse, status: number): void {
+export function refuse(response: ServerResponse, status: number): void {
   response.writeHead(status, { ...ALWAYS, "Content-Length": "0", "Cache-Control": "no-store" }).end();
 }
 

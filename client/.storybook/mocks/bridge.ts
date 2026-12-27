@@ -166,6 +166,7 @@ export const fakeBridge: Bridge = {
   sshHosts: method("sshHosts", async () => []),
   addSshTarget: method("addSshTarget", async () => ({ ok: false as const, reason: "no network in a story" })),
   loginItem: method("loginItem", async () => ({ supported: false, on: false })),
+  phone: method("phone", async () => ({ on: false, state: "off" as const, phones: [] })),
   setLoginItem: method("setLoginItem", async () => ({ supported: false, on: false })),
   spaceEnvironmentDefaults: method("spaceEnvironmentDefaults", async () => ({})),
   setSpaceEnvironmentDefault: method("setSpaceEnvironmentDefault", async () => {}),

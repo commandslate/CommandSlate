@@ -3,6 +3,7 @@
 import type { Reply, Request, ThreadListRow, ThreadRecord } from "../engine/wire.ts";
 import type { BrowserActivity, BrowserControlJob, BrowserControlResult, BrowserPick } from "./browserControl.ts";
 import type { InstalledPlugin, PluginHostCall, PluginToolCall, PluginToolResult, WorkspaceRepo } from "./plugins.ts";
+import type { PhoneAction, PhoneStatus } from "./phone.ts";
 
 /** A point on the screen, in the OS's points. */
 export type ScreenPoint = { x: number; y: number };
@@ -128,6 +129,8 @@ export type BridgeEvent =
   | { type: "pairLink"; code: string }
   /** Adding a target over SSH moved on to [step]. */
   | { type: "sshTargetStep"; step: SshTargetStep }
+  /** Phone access moved: a phone asks to pair, connected, or was removed. App windows only. */
+  | { type: "phone"; status: PhoneStatus }
   /** A voice download's progress; [total] is null when the size is unknown. */
   | { type: "voiceDownload"; key: string; received: number; total: number | null }
   /** How many warm whisper servers are loading their model, across the app. */
@@ -386,13 +389,15 @@ export type BridgeCapabilities = {
   readonly dropPaths: boolean;
   /** Right-click menus are the OS's own (`showContextMenu`), not the page's; see `nativeMenusOn`. */
   readonly nativeMenus: boolean;
+  /** Phone access and pairing a phone (Settings > Environments). */
+  readonly phones: boolean;
 };
 
 /** An app window's: everything but native menus, which the preload turns on per platform (`nativeMenusOn`). */
-export const APP_WINDOW_CAPABILITIES: BridgeCapabilities = { tab: false, browserPanel: true, voice: true, windows: true, updates: true, dropPaths: true, nativeMenus: false };
+export const APP_WINDOW_CAPABILITIES: BridgeCapabilities = { tab: false, browserPanel: true, voice: true, windows: true, updates: true, dropPaths: true, nativeMenus: false, phones: true };
 
 /** A browser tab's. */
-export const BROWSER_TAB_CAPABILITIES: BridgeCapabilities = { tab: true, browserPanel: false, voice: false, windows: false, updates: false, dropPaths: false, nativeMenus: false };
+export const BROWSER_TAB_CAPABILITIES: BridgeCapabilities = { tab: true, browserPanel: false, voice: false, windows: false, updates: false, dropPaths: false, nativeMenus: false, phones: false };
 
 /**
  * Whether an app window's right-click menus are native: the one platform
@@ -495,6 +500,8 @@ export interface Bridge {
   /** Remembered default Run-on environment id per space key (env1). */
   spaceEnvironmentDefaults(): Promise<Record<string, string>>;
   setSpaceEnvironmentDefault(spaceKey: string, environmentId: string): Promise<void>;
+  /** Phone access: does [action] and answers with where it stands; null in a browser tab. */
+  phone(action: PhoneAction): Promise<PhoneStatus | null>;
   /** Whether the app opens when the operator signs in to this computer, which keeps a shared computer reachable after a restart. */
   loginItem(): Promise<{ supported: boolean; on: boolean }>;
   setLoginItem(on: boolean): Promise<{ supported: boolean; on: boolean }>;
@@ -781,6 +788,7 @@ export const CHANNEL = {
   cancelNearbyPairing: "cs:environment-nearby-cancel",
   sshHosts: "cs:environment-ssh-hosts",
   addSshTarget: "cs:environment-ssh-add",
+  phone: "cs:phone",
   localNetworkAccess: "cs:local-network-access",
   loginItem: "cs:login-item",
   setLoginItem: "cs:login-item-set",

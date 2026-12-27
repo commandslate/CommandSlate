@@ -47,6 +47,7 @@ import { sshConfigHosts } from "./sshTargets.ts";
 import { loginItem, setLoginItem } from "./loginItem.ts";
 import { serveBrowserDriver } from "./browserDriver/serve.ts";
 import { isBrowserControlNotice } from "../shared/browserControl.ts";
+import type { PhoneAction } from "../shared/phone.ts";
 import { APP_LINK_SCHEME, isAppLink, pairingCodeOf } from "../shared/pairingLink.ts";
 import { captureWindow } from "./capture.ts";
 import { createGateway } from "./gateway/gateway.ts";
@@ -65,6 +66,8 @@ import { dropPluginFile, safeDropName } from "./pluginDrops.ts";
 import { keepPluginMediaAnonymous } from "./pluginMedia.ts";
 import { countWindowDrags, serveDiagnostics } from "./diagnostics.ts";
 import { serveNotices } from "./notices.ts";
+import { linkFeed } from "./phone/link.ts";
+import { createPhone } from "./phone/phone.ts";
 import { serveStarRepo } from "./starRepo.ts";
 import { servePlugins } from "./plugins/serve.ts";
 import { serveScratchPages } from "./scratchPages.ts";
@@ -92,6 +95,15 @@ const gateway = createGateway({
   rendererDir: join(here, "renderer"),
   answerLocal: (request) => answerLocal(dataDir, request),
   portFile: join(dataDir, "gateway.json"),
+  log: (line) => console.log(line),
+});
+
+/** The operator's threads on their own phone, over their own Tailscale network (`phone/`); off until Settings turns it on. */
+const phone = createPhone({
+  dataDir,
+  pageDir: join(here, "phone"),
+  link: (feed) => linkFeed(dataDir, feed),
+  changed: (status) => send({ type: "phone", status }),
   log: (line) => console.log(line),
 });
 
@@ -411,6 +423,7 @@ const supervisor = Effect.runFork(
           sendTo({ type: "notice", reply: event.reply }, threadSubs.get(tid));
         } else {
           send({ type: "notice", reply: event.reply });
+          phone.heard(event.reply);
         }
       }
     },
@@ -603,6 +616,7 @@ const SLOW_ASKS: ReadonlySet<string> = new Set([
 const NETWORK_WRITES: ReadonlySet<string> = new Set(["ship", "gitWrite", "prepareThreadMove", "finishThreadMove", "abortThreadMove", "dropMovedThreads", "acpAgentAction", "submitPullRequestReview", "replyPullRequest"]);
 /** A thread move's push waits on the operator's confirm card (up to ten minutes) and its import fetches every branch. */
 const LONG_ASKS: ReadonlySet<string> = new Set(["cloneRepo", "prepareMirroredRepos", "pushThreadMove", "importThread"]);
+handle(CHANNEL.phone, (_, action: PhoneAction) => phone.do(action));
 handle(CHANNEL.environments, () => envManager.listStatuses());
 handle(CHANNEL.pairEnvironment, (_, code: string, name?: string) => envManager.pairWithCode(code, name));
 handle(CHANNEL.renameEnvironment, (_, id: string, name: string) => envManager.rename(id, name));
@@ -1154,6 +1168,7 @@ app.whenReady().then(() => {
     return { bytes: Buffer.from(base64, "base64"), stamp, unchanged: unchanged === true };
   });
   envManager.startAll();
+  phone.start();
   // Asleep, the hosts' sockets died quietly and their backoff grew long: woken, each is tried at once.
   powerMonitor.on("resume", () => void envManager.wake());
   powerMonitor.on("unlock-screen", () => void envManager.wake());
@@ -1267,5 +1282,6 @@ app.on("will-quit", () => {
   envManager.stopAll();
   hostTunnels.closeAll();
   void gateway.stop();
+  phone.quit();
   Effect.runFork(Fiber.interrupt(supervisor));
 });

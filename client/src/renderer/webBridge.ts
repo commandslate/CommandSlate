@@ -190,6 +190,7 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     cancelNearbyPairing: (pairingId) => call(CHANNEL.cancelNearbyPairing, pairingId),
     sshHosts: () => call(CHANNEL.sshHosts),
     addSshTarget: (request, name) => call(CHANNEL.addSshTarget, request, name),
+    phone: () => call(CHANNEL.phone),
     loginItem: () => call(CHANNEL.loginItem),
     setLoginItem: (on) => call(CHANNEL.setLoginItem, on),
     spaceEnvironmentDefaults: () => call(CHANNEL.spaceEnvironmentDefaults),

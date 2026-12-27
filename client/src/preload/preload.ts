@@ -38,6 +38,7 @@ const bridge: Bridge = {
   cancelNearbyPairing: (pairingId) => ipcRenderer.invoke(CHANNEL.cancelNearbyPairing, pairingId),
   sshHosts: () => ipcRenderer.invoke(CHANNEL.sshHosts),
   addSshTarget: (request, name) => ipcRenderer.invoke(CHANNEL.addSshTarget, request, name),
+  phone: (action) => ipcRenderer.invoke(CHANNEL.phone, action),
   loginItem: () => ipcRenderer.invoke(CHANNEL.loginItem),
   setLoginItem: (on) => ipcRenderer.invoke(CHANNEL.setLoginItem, on),
   spaceEnvironmentDefaults: () => ipcRenderer.invoke(CHANNEL.spaceEnvironmentDefaults),
