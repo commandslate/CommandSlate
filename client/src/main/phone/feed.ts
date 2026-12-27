@@ -1131,7 +1131,7 @@ export class PhoneFeed {
     const providers = await engine.ask({ type: "providers" }).catch(() => null);
     if (providers?.type === "providers") this.installed = providers.providers
         .filter((p) => p.installed)
-        .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
+        .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name, ...(m.description ? { description: m.description.slice(0, 160) } : {}), ...(m.primary ? {} : { more: true as const }) })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
     await this.readRows(engine);
     this.known.clear();
     for (const space of shown) this.known.set(space.workspaceDir, space);

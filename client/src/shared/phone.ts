@@ -150,7 +150,7 @@ export type PhoneDiffFile = {
 
 /** An agent a new thread can run on: one installed on the computer. */
 /** An agent with what it can be set to: its models in picker order, its reasoning levels lowest first, and what it uses when none is picked. */
-export type PhoneAgent = { id: string; name: string; models: { id: string; name: string }[]; efforts: string[]; model?: string; effort?: string; /** The one extra it offers (ultracode, fast), by the engine's name for it. */ boost?: string };
+export type PhoneAgent = { id: string; name: string; /** Each model, with its line of description; `more` marks one the picker folds away at first. */ models: { id: string; name: string; description?: string; more?: true }[]; efforts: string[]; model?: string; effort?: string; /** The one extra it offers (ultracode, fast), by the engine's name for it. */ boost?: string };
 
 /** What a thread runs on. */
 export type PhoneTuning = { agent: string; model?: string; effort?: string; /** Whether its agent's extra is on. */ boost?: boolean };
