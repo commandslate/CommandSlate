@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { within } from "../lib/paths.ts";
 import { l10n } from "../l10n.ts";
-import { askFor, canLinkFolders, openPalette, showWorkspaceSettings, useStore } from "../store.ts";
+import { askFor, openPalette, showWorkspaceSettings, useStore } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { FoldersDialog } from "./_components/FoldersDialog.tsx";
@@ -19,7 +19,6 @@ import styles from "./Projects.module.scss";
 export function Projects() {
   const workspace = useStore((s) => s.workspaces.find((w) => w.workspaceDir === s.workspaceDir));
   const home = useStore((s) => s.machine?.home);
-  const canAdd = useStore(canLinkFolders);
   const hasThreads = useStore((s) => s.threads.length > 0);
   const reports = useRemoteSync((s) => s.reports);
   // Open for the idea box's focus it was opened at: a row's New thread moves the focus there, which closes the folders.
@@ -35,7 +34,7 @@ export function Projects() {
   const { folders, root } = workspace;
   // A project with nothing in it yet: the box sets it up, or it is given folders already on this computer.
   const fresh = !modSpace && !projectless && Boolean(root) && folders.length === 0;
-  const adds = canAdd && !modSpace && !projectless && !workspace.mirroredFrom;
+  const adds = !modSpace && !projectless && !workspace.mirroredFrom;
   const missing = workspace.missing?.length ?? 0;
   const warned = folders.filter((f) => (reports[f]?.problems.length ?? 0) > 0).length;
   const warning = missing > 0 ? l10n.addFolders.missingCount(missing) : warned > 0 ? l10n.hubFoldersWarned(warned) : null;

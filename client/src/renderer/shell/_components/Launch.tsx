@@ -6,7 +6,7 @@ import { useState } from "react";
 import { l10n } from "../../l10n.ts";
 import { CloneDialog } from "../../workspaces/_components/CloneDialog.tsx";
 import { leaf } from "../../lib/paths.ts";
-import { askFor, canLinkFolders, newTerminal, newThread, saveWorkspace, setTerminalRoot, terminalRoot, useStore } from "../../store.ts";
+import { askFor, newTerminal, newThread, saveWorkspace, setTerminalRoot, terminalRoot, useStore } from "../../store.ts";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import styles from "./Launch.module.scss";
@@ -16,7 +16,6 @@ export function Launch(props: { className?: string }) {
   const root = useStore(terminalRoot);
   // The clone dialog, opened from the list and outliving it.
   const [cloning, setCloning] = useState(false);
-  const canAdd = useStore(canLinkFolders);
   if (!workspace) return null;
   const { folders, workspaceDir } = workspace;
 
@@ -81,11 +80,9 @@ export function Launch(props: { className?: string }) {
           </div>
           <MenuSeparator />
           <div className={styles.foot} onClick={close}>
-            {canAdd && (
-              <MenuItem icon={<FolderPlus size={14} />} data-action="launch-add-folder" onClick={() => askFor("addFolders")}>
-                {l10n.addFolder}
-              </MenuItem>
-            )}
+            <MenuItem icon={<FolderPlus size={14} />} data-action="launch-add-folder" onClick={() => askFor("addFolders")}>
+              {l10n.addFolder}
+            </MenuItem>
             {workspace.root && (
               <MenuItem icon={<Link size={14} />} data-action="launch-clone" onClick={() => setCloning(true)}>
                 {l10n.launchCloneRepo}

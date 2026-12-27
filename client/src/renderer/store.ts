@@ -2276,6 +2276,12 @@ async function withElsewhereRefs(body: RequestBody, to: string): Promise<Request
   return { ...body, threadRefs: described } as RequestBody;
 }
 
+/** Why the engine at [environmentId] (this computer's unless given) can't do what this window asks: it is older, and may be updating now. */
+function engineBehind(environmentId = "local"): string {
+  if (environmentId !== "local") return l10n.update.engineBehindThere(state.environments.find((e) => e.id === environmentId)?.name ?? l10n.environments.remoteHost);
+  return l10n.update.engineBehind(state.status?.update);
+}
+
 export async function ask<T extends Reply["type"]>(body: RequestBody, expect: T | readonly T[], environmentId?: string): Promise<Extract<Reply, { type: T }>> {
   let targetEnv = environmentId;
   let routedBody = body;
@@ -2293,7 +2299,11 @@ export async function ask<T extends Reply["type"]>(body: RequestBody, expect: T 
   if ((routedBody as { threadRefs?: unknown[] }).threadRefs?.length) routedBody = await withElsewhereRefs(routedBody, targetEnv ?? "local");
   if (targetEnv && targetEnv !== "local") routedBody = await attachedThere(routedBody, targetEnv);
   const answer = await bridge.ask(routedBody, targetEnv);
-  if (!answer.ok) throw new Refused(answer.reason, answer.code, answer.refusal);
+  if (!answer.ok) {
+    // An engine older than this window does not know the request: said as what to do about it.
+    const unknown = answer.reason === `unknown request "${routedBody.type}"`;
+    throw new Refused(unknown ? engineBehind(targetEnv) : answer.reason, answer.code, answer.refusal);
+  }
   if (typeof expect === "string" ? answer.reply.type !== expect : !(expect as readonly string[]).includes(answer.reply.type)) throw new Refused(`${body.type} answered ${answer.reply.type}`);
   if (targetEnv && targetEnv !== "local" && (answer.reply.type === "spawned" || answer.reply.type === "attached")) {
     const sid = (answer.reply as { sessionId?: unknown }).sessionId;
@@ -4009,8 +4019,10 @@ async function newSpaceFolder(name: string, moving?: string): Promise<string> {
   }
 }
 
-/** Whether this computer's engine puts folders from anywhere on a project where they are (link1). */
-export const canLinkFolders = (s: State): boolean => s.status?.capabilities?.includes("link1") ?? false;
+/** Throws while this computer's engine can't put folders from anywhere on a project (link1), so nothing is picked or made for it first. The ways in stay on screen. */
+function needsLinks(): void {
+  if (state.status?.state === "ready" && !state.status.capabilities?.includes("link1")) throw new Refused(engineBehind());
+}
 
 /**
  * A project named [name], in a folder of its own in the projects folder and
@@ -4028,7 +4040,8 @@ export async function createProject(name: string): Promise<void> {
 /**
  * Puts [picked] on project [workspaceDir] where they are (link1); one with
  * no git goes on only if [initialise] says yes. With [replaces], the first
- * takes that one's place. A refusal comes back with what was added before it.
+ * takes that one's place. The folders are this computer's, so its engine is
+ * asked whatever is on screen. A refusal comes back with what was added before it.
  */
 async function linkPicked(
   workspaceDir: string,
@@ -4040,7 +4053,7 @@ async function linkPicked(
   let bare: string[] = [];
   // Once one has taken the replaced folder's place, the rest only join.
   const link = async (folders: string[], yes = false) => {
-    const answer = await ask({ type: "linkFolders", workspaceDir, folders, initialise: yes || undefined, replaces: added.length === 0 ? replaces : undefined }, "foldersLinked");
+    const answer = await ask({ type: "linkFolders", workspaceDir, folders, initialise: yes || undefined, replaces: added.length === 0 ? replaces : undefined }, "foldersLinked", "local");
     added.push(...answer.added);
     return answer.notRepos;
   };
@@ -4065,6 +4078,7 @@ export async function openFolderAsProject(initialise: (folder: string) => Promis
   const t = l10n.newProjectBox;
   const taken = (wanted: string) => state.workspaces.some((w) => [w.label, w.name].some((other) => other.toLowerCase() === wanted.toLowerCase()));
   try {
+    needsLinks();
     let label = name.trim();
     if (label && taken(label)) throw new Error(t.taken(label));
     const picked = await bridge.pickFolders({ message: t.openMessage, prompt: t.openPrompt, many: true });
@@ -4102,6 +4116,7 @@ export async function addFolders(initialise: (folder: string) => Promise<boolean
   const t = l10n.addFolders;
   let added: string[] = [];
   try {
+    needsLinks();
     const picked = await bridge.pickFolders({ message: to.replaces ? t.findMessage(leaf(to.replaces)) : t.message(space.label), prompt: t.prompt, many: !to.replaces });
     if (picked.length === 0) return [];
     const linked = await linkPicked(workspaceDir, picked, initialise, to.replaces);

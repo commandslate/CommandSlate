@@ -2,7 +2,7 @@ import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, fn, userEvent, waitFor } from "storybook/test";
 
 import { mocked } from "../../../../.storybook/mocks/index.ts";
-import { MANY_WORKSPACES, SAMPLE_ICON, SIDEBAR_STATUS, sidebarStore } from "../../../../.storybook/samples/sidebar.tsx";
+import { MANY_WORKSPACES, SAMPLE_ICON, sidebarStore } from "../../../../.storybook/samples/sidebar.tsx";
 import type { SpaceActions } from "./SpaceHead.tsx";
 import { SpaceRail, type RailSpace } from "./SpaceRail.tsx";
 
@@ -77,9 +77,8 @@ export const ThreadsOnly: Story = {
   args: { spaces: [], current: undefined, threads: { dir: undefined, current: true, waiting: 0, working: false, onOpen: fn() } },
 };
 
-/** + opens a box for the new project's name, with the caret in it, and Open a folder under it (link1). */
+/** + opens a box for the new project's name, with the caret in it, and Open a folder under it. */
 export const NewProject: Story = {
-  parameters: mocked({ store: sidebarStore({ status: { ...SIDEBAR_STATUS, capabilities: [...(SIDEBAR_STATUS.capabilities ?? []), "link1"] } }) }),
   play: async ({ canvasElement }) => {
     await userEvent.click(canvasElement.querySelector<HTMLElement>("[data-action=new-space]")!);
     await waitFor(() => expect(document.querySelector("[data-field=project-name]")).toHaveFocus());
