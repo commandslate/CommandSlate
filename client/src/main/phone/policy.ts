@@ -200,6 +200,10 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "gitDo", thread, repo, op: op as PhoneGitOp, ...(words ? { message: words } : {}) };
     },
   },
+  checks: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "checks", thread } : null),
+  },
   // A thread's own files, by a path inside one of its checkouts: relative, with no `..`, and never
   // git's own store. The disk is checked again where the file is opened (`checkoutText.ts`).
   files: {
@@ -271,7 +275,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

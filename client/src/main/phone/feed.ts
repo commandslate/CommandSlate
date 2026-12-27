@@ -34,7 +34,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -432,6 +432,12 @@ export class PhoneFeed {
     if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
+    if (act.verb === "checks") {
+      const reply = await engine.ask({ type: "threadChecks", workspaceDir: thread.workspaceDir, threadId: thread.id });
+      if (reply.type !== "threadChecks") throw new Refused("the pipelines could not be read");
+      // Names and states only: no folder, and no link to follow.
+      return { checks: reply.repos.slice(0, 40).map((repo) => ({ name: repo.repo.slice(0, 120), branch: repo.branch.slice(0, 200), note: repo.note, ...(repo.state ? { state: repo.state } : {}), checks: repo.checks.slice(0, 200).map((check) => ({ name: check.name.slice(0, 200), state: check.state, ...(check.allowedToFail ? { optional: true as const } : {}) })) })) };
+    }
     if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map(gitForPhone) };
     if (act.verb === "gitDo") return { gitDone: await this.gitDo(engine, act, thread) };
     if (act.verb === "files" || act.verb === "file" || act.verb === "fileSave") return this.files(engine, act, thread);

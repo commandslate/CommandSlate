@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -47,6 +47,8 @@ export type PhoneAct =
   | { verb: "changes"; thread: string }
   /** The file an agent showed at [message], which this phone was sent. */
   | { verb: "shown"; thread: string; message: string }
+  /** The pipelines on [thread]'s branches, as the host has them now. */
+  | { verb: "checks"; thread: string }
   /** Where each of [thread]'s repos stands in git. */
   | { verb: "git"; thread: string }
   /** One git step in one of them, as `git` named it: a commit of everything changed, or a fetch, pull or push. */
@@ -112,12 +114,15 @@ export type PhoneGitOp = (typeof PHONE_GIT_OPS)[number];
 /** One repo of a thread, where its agent works in it. */
 export type PhoneGitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
 
+export type PhoneCheckState = "failed" | "running" | "pending" | "passed" | "skipped";
+/** One repo's pipeline: its checks, or [note] for why it has none to show. */
+export type PhoneChecks = { name: string; branch: string; note: string; state?: PhoneCheckState; checks: { name: string; state: PhoneCheckState; optional?: true }[] };
 export type PhoneEntry = { name: string; dir: boolean; size?: number };
 /** A file as a phone edits it: its text with `\n` line ends and the version it was read at, or why not. */
 export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
 export type PhoneSaved = { ok: true; version: string } | { ok: false; why: string };
 
-export type PhoneDone = { folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type PhoneDone = { checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
