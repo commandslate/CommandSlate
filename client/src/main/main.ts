@@ -1196,8 +1196,10 @@ app.on("web-contents-created", (_, contents) => {
 const appIcon = join(app.getAppPath(), "assets", process.platform === "darwin" ? "icon-macos.png" : "icon.png");
 
 // Windows groups the taskbar and names notifications by this id; the packaged
-// one is electron-builder's appId, which its installer's shortcut carries.
-if (process.platform === "win32") app.setAppUserModelId(app.isPackaged && channelInfo ? channelInfo.appId : process.execPath);
+// one is electron-builder's appId, which its installer's shortcut carries. A
+// dev run takes an id of its own: under electron.exe's path the taskbar
+// draws Electron's icon, not the window's.
+if (process.platform === "win32") app.setAppUserModelId(app.isPackaged && channelInfo ? channelInfo.appId : "ai.commandslate.desktop.dev");
 
 // Stop compositing and release GPU frame buffers when a window is hidden or
 // occluded on macOS so covered windows do not keep submitting Metal passes.
