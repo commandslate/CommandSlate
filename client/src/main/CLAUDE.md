@@ -158,7 +158,7 @@ See `docs/phone.md`.
   lists for that thread, named by the repo's digest: a phone never names a
   path, a branch, a remote or a file, and nothing it asks forces, discards or
   skips a hook. A phone picks a model or reasoning level only from those the
-  agent lists. It brings back only a thread the archive just listed, never
+  agent lists, and moves a thread only to an agent installed here. It brings back only a thread the archive just listed, never
   deletes one, and a search answers only what was said in a thread it lists. A teammate
   is named by a digest the team list gave; a phone reads its chat, sends it
   words and stops its turn. It adds one to a project it names by digest,

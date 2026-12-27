@@ -401,7 +401,10 @@ test("a phone's model and repos are only ones the computer lists, and its access
   assert.equal(await refusedAt({ verb: "tune", thread: "t-1", model: "gpt" }), 409);
   assert.equal(await refusedAt({ verb: "tune", thread: "t-1", boost: true }), 409, "an extra the agent does not have");
   assert.equal(await refusedAt({ verb: "tune", thread: "t-1", boost: "yes" }), 403);
-  for (const extra of ["provider", "agent", "access"]) assert.equal(await refusedAt({ verb: "tune", thread: "t-1", model: "opus", [extra]: "codex" }), 403, extra);
+  for (const extra of ["provider", "access"]) assert.equal(await refusedAt({ verb: "tune", thread: "t-1", model: "opus", [extra]: "codex" }), 403, extra);
+  // Another agent is named by its id, and only one installed here that lists the model.
+  assert.equal(await refusedAt({ verb: "tune", thread: "t-1", model: "opus", agent: "codex" }), 409, "an agent without that model");
+  assert.equal(await refusedAt({ verb: "tune", thread: "t-1", agent: "nobody" }), 409, "an agent not installed");
   const tuned = await post(PHONE_PATHS.act, { verb: "tune", thread: "t-1", model: "opus" }, cookie);
   assert.deepEqual(JSON.parse(tuned.text), { tuning: { agent: "claude", model: "opus" } });
 });

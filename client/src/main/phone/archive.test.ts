@@ -97,3 +97,9 @@ test("a phone saves a teammate with a face of a face's own fields alone, for one
   assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, access: "full" }), null);
   assert.equal(phoneAct({ verb: "mateSave", mate: "m", ...ok, folders: ["/"] }), null);
 });
+
+test("a phone moves a thread to another agent by its id alone", () => {
+  assert.deepEqual(phoneAct({ verb: "tune", thread: "t", agent: "codex" }), { verb: "tune", thread: "t", agent: "codex" });
+  assert.equal(phoneAct({ verb: "tune", thread: "t", agent: "codex", provider: "x" }), null);
+  assert.equal(phoneAct({ verb: "tune", thread: "t", agent: 5 }), null);
+});

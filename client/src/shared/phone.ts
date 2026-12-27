@@ -24,7 +24,7 @@ export type PhoneAct =
   /** Reads what a thread runs on. */
   | { verb: "tuning"; thread: string }
   /** Sets its model or reasoning level, from those its agent lists. Never its access. */
-  | { verb: "tune"; thread: string; model?: string; effort?: string; boost?: boolean }
+  | { verb: "tune"; thread: string; agent?: string; model?: string; effort?: string; boost?: boolean }
   /** Takes a message still waiting its turn back out of the queue. */
   | { verb: "unqueue"; thread: string; queued: string }
   /** Sends one now, into the reply in flight where the agent takes that. */

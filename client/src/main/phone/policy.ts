@@ -157,12 +157,13 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
     act: ({ thread }) => (id(thread) ? { verb: "tuning", thread } : null),
   },
   tune: {
-    fields: ["thread", "model", "effort", "boost"],
-    act: ({ thread, model, effort, boost }) => {
-      if (!id(thread) || (model === undefined && effort === undefined && boost === undefined)) return null;
+    fields: ["thread", "agent", "model", "effort", "boost"],
+    act: ({ thread, agent, model, effort, boost }) => {
+      if (!id(thread) || (agent === undefined && model === undefined && effort === undefined && boost === undefined)) return null;
+      if (agent !== undefined && !id(agent)) return null;
       if (boost !== undefined && typeof boost !== "boolean") return null;
       if ((model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
-      return { verb: "tune", thread, ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }), ...(boost === undefined ? {} : { boost }) };
+      return { verb: "tune", thread, ...(agent === undefined ? {} : { agent }), ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }), ...(boost === undefined ? {} : { boost }) };
     },
   },
   rename: {

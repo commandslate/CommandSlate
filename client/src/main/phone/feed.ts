@@ -708,12 +708,19 @@ export class PhoneFeed {
     if (pick.boost && !listed.boost) throw new Refused("that agent has no such extra");
   }
 
-  /** Sets a thread's model or level on the agent it already runs on; what it runs on after. */
+  /** Sets what a thread runs on: its model or level, or another installed agent; what it runs on after. */
   private async tune(engine: FeedEngine, act: Extract<PhoneAct, { verb: "tune" }>, workspaceDir: string): Promise<PhoneTuning> {
     const now = await engine.ask({ type: "threadTuning", workspaceDir, threadId: act.thread });
     if (now.type !== "tuning") throw new Refused("what it runs on could not be read");
-    this.offered(now.provider, act);
-    const set = await engine.ask(tuneRequest(act, workspaceDir, act.thread, now.provider));
+    // To another agent only when it is one installed here; the thread's chat with each agent is kept.
+    const provider = act.agent ?? now.provider;
+    this.offered(provider, act);
+    if (provider !== now.provider) {
+      const moved = await engine.ask({ type: "setThreadProvider", workspaceDir, threadId: act.thread, provider });
+      if (moved.type === "error") throw new Refused(moved.message || "the thread could not be moved to that agent");
+    }
+    const only = act.model === undefined && act.effort === undefined && act.boost === undefined;
+    const set = await engine.ask(only ? { type: "threadTuning", workspaceDir, threadId: act.thread } : tuneRequest(act, workspaceDir, act.thread, provider));
     if (set.type !== "tuning") throw new Refused(set.type === "error" && set.message ? set.message : "that could not be set");
     return { agent: set.provider, ...(set.model ? { model: set.model } : {}), ...(set.effort ? { effort: set.effort } : {}), ...(set.boost ? { boost: true } : {}) };
   }
