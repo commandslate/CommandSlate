@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" }>;
 
 /** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
 export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
@@ -544,6 +544,51 @@ export class PhoneFeed {
       }
       return { stash: (await this.stash.list()).filter((one) => one.text.trim() !== "").slice(0, 100).map((one) => ({ id: stashKey(one.id), text: one.text.slice(0, 20_000), at: one.at })) };
     }
+    if (act.verb === "mateHome" || act.verb === "mateAuto" || act.verb === "mateMemory" || act.verb === "mateMemorySave" || act.verb === "mateRefused") {
+      if (!this.mates.has(act.mate)) await this.team(engine);
+      const mate = this.mates.get(act.mate);
+      if (!mate) throw new Refused("no such teammate");
+      const at = { workspaceDir: mate.workspaceDir, teammateId: mate.id };
+      if (act.verb === "mateMemory" || act.verb === "mateMemorySave") {
+        const read = await engine.ask(act.verb === "mateMemory" ? { type: "teammateMemory", ...at } : { type: "saveTeammateMemory", ...at, ...(act.undo ? { undo: true } : { text: act.text ?? "" }) });
+        if (read.type !== "teammateMemory") throw new Refused(read.type === "error" && read.message ? read.message : "the memory could not be read");
+        return { memory: { text: read.memory.slice(0, 100_000), canUndo: read.canUndoMemory } };
+      }
+      const home = async () => {
+        const read = await engine.ask({ type: "teammateHome", ...at });
+        if (read.type !== "teammateHome") throw new Refused("its Home could not be read");
+        return read;
+      };
+      if (act.verb === "mateAuto" || act.verb === "mateRefused") {
+        // Only an automation or a refused trigger its Home lists now.
+        const now = await home();
+        if (act.verb === "mateRefused") {
+          if (!now.refused.some((one) => one.id === act.refused)) throw new Refused("its Home lists no such trigger");
+          const gone = await engine.ask({ type: "answerRefusedTrigger", ...at, refusedId: act.refused, allow: false });
+          if (gone.type === "error") throw new Refused(gone.message || "that could not be dismissed");
+        } else {
+          if (!now.automations.some((one) => one.id === act.automation)) throw new Refused("its Home lists no such automation");
+          const done = await engine.ask(act.run ? { type: "runTeammateAutomation", ...at, automationId: act.automation } : { type: "setTeammateAutomation", ...at, automationId: act.automation, paused: act.paused === true });
+          if (done.type === "error") throw new Refused(done.message || "that could not be done");
+        }
+      }
+      const read = await home();
+      const word = (v: unknown, most = 80): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, most) : undefined);
+      return {
+        home: {
+          automations: read.automations.slice(0, 50).map((a) => {
+            const when = a.when as Record<string, unknown>;
+            const path = word(when.path, 400);
+            // A watched file by its name alone: a phone is told no path.
+            const shaped = { on: word(when.on), path: path ? basename(path.replace(/\\/g, "/")) : undefined, source: word(when.source), cron: word(when.cron), every: word(when.every), at: word(when.at), day: word(when.day) };
+            return { id: a.id, name: a.name.slice(0, 120), prompt: a.prompt.slice(0, 2_000), when: Object.fromEntries(Object.entries(shaped).filter(([, v]) => v !== undefined)), paused: a.paused === true, ...(a.nextMs === undefined ? {} : { nextMs: a.nextMs }) };
+          }),
+          runs: read.runs.slice(-40).map((r) => ({ id: r.id, name: r.name.slice(0, 120), trigger: r.trigger.slice(0, 80), startedMs: r.startedMs, ...(r.endedMs === undefined ? {} : { endedMs: r.endedMs }), status: r.status, ...(r.result ? { result: cut(r.result) ?? "" } : {}), ...(r.late ? { late: true as const } : {}) })),
+          refused: read.refused.slice(0, 20).map((r) => ({ id: r.id, source: r.source.slice(0, 120), ...(r.text ? { text: r.text.slice(0, 400) } : {}), atMs: r.atMs })),
+          threads: read.threads.slice(0, 60).map((t) => ({ thread: t.threadId, title: t.title.slice(0, 200), status: t.status, ...(t.note ? { note: t.note.slice(0, 400) } : {}) })),
+        },
+      };
+    }
     if (act.verb === "mateTune" || act.verb === "mateClear") {
       if (!this.mates.has(act.mate)) await this.team(engine);
       const mate = this.mates.get(act.mate);
@@ -965,7 +1010,7 @@ export class PhoneFeed {
       for (const mate of reply.teammates.slice(0, 40)) {
         const id = createHash("sha256").update(`mate:${space.workspaceDir}:${mate.id}`).digest("hex").slice(0, 32);
         this.mates.set(id, { workspaceDir: space.workspaceDir, id: mate.id });
-        found.push({ id, project: projectId(space.workspaceDir), name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), ...(mate.effort ? { effort: mate.effort.slice(0, 40) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
+        found.push({ id, project: projectId(space.workspaceDir), name: mate.name.slice(0, 80), ...(mate.role ? { role: mate.role.slice(0, 80) } : {}), hue: mate.hue, face: faceOf(mate.face), ...(mate.activity ? { activity: mate.activity } : {}), ...(mate.model ? { model: mate.model.slice(0, 80) } : {}), ...(mate.homeWaiting ? { waiting: mate.homeWaiting } : {}), ...(mate.effort ? { effort: mate.effort.slice(0, 40) } : {}), agent: mate.provider, space: space.threadsHome ? "" : space.label, state: mate.state, ...(mate.caption ? { caption: mate.caption.slice(0, 200) } : {}) });
       }
     }
     return found;

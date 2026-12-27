@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the sixty-two asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the sixty-seven asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -171,7 +171,12 @@ See `docs/phone.md`.
   tool approval that chat showed with a yes or a no (`mateApprove`), and
   starts the thread a teammate proposed, on the repo and branch the proposal
   names with only the title and brief changed, or closes the card
-  (`mateProposal`). It reads each
+  (`mateProposal`). It reads a teammate's Home (`mateHome`), pauses, resumes
+  or runs now an automation that Home lists (`mateAuto`), dismisses a refused
+  trigger (`mateRefused`), and reads, replaces or undoes its memory
+  (`mateMemory`, `mateMemorySave`): it never writes an automation's name,
+  prompt or schedule, never allows a trigger's source, and never reads a
+  webhook's address or secret. It reads each
   agent's accounts and moves a thread, or everything on the default, to one
   the engine lists as signed in (`accounts`, `account`), named by a digest:
   it never adds an account, signs one in or out, renames or removes one. Of

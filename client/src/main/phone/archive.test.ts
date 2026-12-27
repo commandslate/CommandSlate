@@ -130,3 +130,15 @@ test("a teammate's approval is a yes or a no, and its proposal keeps its own rep
   for (const extra of ["repo", "branch", "folder", "repos", "agent", "workspaceDir"]) assert.equal(phoneAct({ verb: "mateProposal", mate: "m", proposal: "p", start: true, [extra]: "main" }), null, extra);
   assert.equal(phoneAct({ verb: "mateProposal", mate: "m", proposal: "p", start: false, brief: "x" }), null);
 });
+
+test("a phone pauses, resumes or runs an automation and never writes one", () => {
+  assert.deepEqual(phoneAct({ verb: "mateAuto", mate: "m", automation: "a", paused: true }), { verb: "mateAuto", mate: "m", automation: "a", paused: true });
+  assert.deepEqual(phoneAct({ verb: "mateAuto", mate: "m", automation: "a", run: true }), { verb: "mateAuto", mate: "m", automation: "a", run: true });
+  assert.equal(phoneAct({ verb: "mateAuto", mate: "m", automation: "a" }), null);
+  assert.equal(phoneAct({ verb: "mateAuto", mate: "m", automation: "a", paused: false, run: true }), null);
+  for (const extra of ["prompt", "when", "name", "automations", "cron", "secret"]) assert.equal(phoneAct({ verb: "mateAuto", mate: "m", automation: "a", run: true, [extra]: "x" }), null, extra);
+  for (const extra of ["allow", "source", "triggerSources"]) assert.equal(phoneAct({ verb: "mateRefused", mate: "m", refused: "r", [extra]: true }), null, extra);
+  assert.equal(phoneAct({ verb: "mateMemorySave", mate: "m" }), null);
+  assert.equal(phoneAct({ verb: "mateMemorySave", mate: "m", text: "a", undo: true }), null);
+  assert.equal(phoneAct({ verb: "mateMemorySave", mate: "m", text: "a", path: "C:/x" }), null);
+});

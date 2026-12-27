@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -83,6 +83,16 @@ export type PhoneAct =
   | { verb: "mateTune"; mate: string; agent?: string; model?: string; effort?: string }
   /** Empties [mate]'s chat with the operator. */
   | { verb: "mateClear"; mate: string }
+  /** What [mate]'s Home shows: its automations, their runs, the threads it started and the triggers it refused. */
+  | { verb: "mateHome"; mate: string }
+  /** Pauses or resumes an automation the Home listed, or runs it now. Never writes one. */
+  | { verb: "mateAuto"; mate: string; automation: string; paused?: boolean; run?: true }
+  /** [mate]'s memory, a plain text the operator edits too. */
+  | { verb: "mateMemory"; mate: string }
+  /** Replaces [mate]'s memory, or undoes the last change to it. */
+  | { verb: "mateMemorySave"; mate: string; text?: string; undo?: true }
+  /** Dismisses a refused trigger the Home listed. Allowing its source stays the computer's. */
+  | { verb: "mateRefused"; mate: string; refused: string }
   /** A yes or no to the tool [mate]'s chat waits on, named as its chat showed it. Never "always". */
   | { verb: "mateApprove"; mate: string; requestId: string; allow: boolean }
   /** Starts the thread [mate] proposed, under a title and brief the operator may have changed, or closes the card. */
@@ -258,11 +268,19 @@ export type PhoneMateChat = {
   /** The thread a yes just started. */
   started?: string;
 };
-export type PhoneMate = { /** The reasoning level its record picks. */ effort?: string; /** The project it is on, as `PhoneProject.id`. */ project?: string; face?: Record<string, string | number>; activity?: string; model?: string;  id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
+/** When an automation runs, as its record says it: a schedule's fields or the event it waits on. */
+export type PhoneWhen = { on?: string; path?: string; source?: string; cron?: string; every?: string; at?: string; day?: string };
+export type PhoneMateHome = {
+  automations: { id: string; name: string; prompt: string; when: PhoneWhen; paused: boolean; nextMs?: number }[];
+  runs: { id: string; name: string; trigger: string; startedMs: number; endedMs?: number; status: "running" | "done" | "failed"; result?: string; late?: true }[];
+  refused: { id: string; source: string; text?: string; atMs: number }[];
+  threads: { thread: string; title: string; status: "finished" | "blocked" | "other"; note?: string }[];
+};
+export type PhoneMate = { /** How many things on its Home wait on the operator. */ waiting?: number; /** The reasoning level its record picks. */ effort?: string; /** The project it is on, as `PhoneProject.id`. */ project?: string; face?: Record<string, string | number>; activity?: string; model?: string;  id: string; name: string; role?: string; hue: number; agent: string; space: string; state: "needsYou" | "error" | "newReply" | "working" | "idle" | "asleep"; caption?: string };
 export type PhoneArchived = { id: string; title: string; space: string; at: string };
 export type PhoneHit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type PhoneUsage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type PhoneDone = { accounts?: PhoneAccounts[]; stash?: PhoneStashed[]; form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: PhoneMateChat; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type PhoneDone = { home?: PhoneMateHome; memory?: { text: string; canUndo: boolean }; accounts?: PhoneAccounts[]; stash?: PhoneStashed[]; form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: PhoneMateChat; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
