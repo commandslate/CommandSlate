@@ -1054,13 +1054,15 @@ fn thread_folders(workspace_dir: &Path, thread_id: &str) -> Vec<String> {
             .and_then(|w| field(w, "path"))
             .filter(|path| Path::new(path).is_dir())
     };
+    // A repo worked in place: on Linux its lowercased name is another folder, or none.
+    let spelt = |folder: &str| crate::worktrees::spelt_of(record, folder).unwrap_or_else(|| crate::worktrees::spelt_on_disk(folder));
     record
         .get("folders")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .filter_map(|folder| fs::canonicalize(worktree_of(folder).unwrap_or_else(|| folder.to_string())).ok())
+        .filter_map(|folder| fs::canonicalize(worktree_of(folder).unwrap_or_else(|| spelt(folder))).ok())
         .filter(|path| path.is_dir())
         .map(|path| path.to_string_lossy().into_owned())
         .collect()
