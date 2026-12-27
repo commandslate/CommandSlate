@@ -15,7 +15,7 @@ import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneD
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import { PHONE_PREFS, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { PHONE_PREFS, type PhoneArchived, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
@@ -37,7 +37,7 @@ export class Refused extends Error {}
 
 type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" }>;
+type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" }>;
 
 /** A run as a phone names it: a digest, so no session id or folder is told. */
 export const runId = (sessionId: string): string => createHash("sha256").update(`run:${sessionId}`).digest("hex").slice(0, 32);
@@ -232,6 +232,7 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     ...(waiting ? { waiting } : {}),
     ...(waiting === "you" && needs ? { note: needs } : {}),
     working: row?.working === true,
+    ...(thread.pinned === true ? { pinned: true as const } : {}),
     at: thread.lastActiveAt ?? thread.lastWorkedAt ?? thread.createdAt ?? "",
     row: rowFacts(thread, row),
     workspaceDir: space.workspaceDir,
@@ -329,6 +330,8 @@ const MAX_SHOWN_KEPT = 2000;
 
 export class PhoneFeed {
   private rows: PhoneRows = rowsForPhone({});
+  /** Archived threads last shown to a phone, each with its space. */
+  private readonly shelved = new Map<string, string>();
   private readonly screens = new Map<string, { screen: Screen; readAt: number }>();
   /** The shells a phone opened, which no window may be drawing. */
   private readonly opened = new Set<string>();
@@ -461,6 +464,43 @@ export class PhoneFeed {
       return {};
     }
     if (act.verb === "start") return { thread: await this.start(engine, act, files) };
+    if (act.verb === "archived") return { archived: await this.archivedThreads(engine) };
+    if (act.verb === "restore") {
+      // Only one this phone was just shown in the archive.
+      if (!this.shelved.has(act.thread)) await this.archivedThreads(engine);
+      const workspaceDir = this.shelved.get(act.thread);
+      if (!workspaceDir) throw new Refused("no such archived thread");
+      const done = await engine.ask({ type: "archiveThread", workspaceDir, threadId: act.thread, archived: false });
+      if (done.type === "error") throw new Refused(done.message || "the thread could not be brought back");
+      return { archived: await this.archivedThreads(engine) };
+    }
+    if (act.verb === "search") {
+      if (this.spaces.size === 0) await this.readAll();
+      const found = await engine.ask({ type: "searchMessages", query: act.text });
+      if (found.type !== "messagesFound") throw new Refused("the search could not be run");
+      // Only what was said in a thread this phone lists.
+      const hits = found.hits.flatMap((hit): PhoneHit[] => {
+        const thread = this.find(hit.threadId);
+        if (!thread || thread.workspaceDir !== hit.workspaceDir) return [];
+        return [{ thread: thread.id, title: thread.title, space: thread.space, mine: hit.mine, at: hit.at, text: hit.text.slice(0, 400), start: Math.min(hit.start, 400), end: Math.min(hit.end, 400) }];
+      });
+      return { hits: hits.slice(0, 60), more: found.left > 0 };
+    }
+    if (act.verb === "usage") {
+      const read = await engine.ask({ type: "harnessUsage" });
+      if (read.type !== "harnessUsage") throw new Refused("the usage could not be read");
+      return {
+        usage: read.harnesses.slice(0, 12).map((one) => ({
+          agent: one.provider,
+          name: one.name.slice(0, 60),
+          known: one.known,
+          ...(one.percent === undefined ? {} : { percent: one.percent }),
+          ...(one.windowLabel ? { window: one.windowLabel.slice(0, 60) } : {}),
+          ...(one.resetText ? { reset: one.resetText.slice(0, 80) } : {}),
+          windows: one.windows.slice(0, 6).map((w) => ({ label: w.label.slice(0, 60), percent: w.percent, ...(w.resetText ? { reset: w.resetText.slice(0, 80) } : {}) })),
+        })),
+      };
+    }
     if (act.verb === "prefs" || act.verb === "prefSet") return { prefs: await this.prefs(engine, act) };
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);
@@ -483,6 +523,11 @@ export class PhoneFeed {
       return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: one.error.slice(0, 400) } : {}) })) })) };
     }
     if (act.verb === "terms") return { terms: await this.termsOf(engine, thread) };
+    if (act.verb === "pin") {
+      const done = await engine.ask({ type: "pinThread", workspaceDir: thread.workspaceDir, threadId: thread.id, pinned: act.pinned });
+      if (done.type === "error") throw new Refused(done.message || "the thread could not be pinned");
+      return {};
+    }
     if (act.verb === "retitle") {
       // Its brief is its first words, as the window reads it.
       const read = await engine.ask({ type: "readThreadChat", workspaceDir: thread.workspaceDir, threadId: thread.id, limit: 200 });
@@ -649,6 +694,22 @@ export class PhoneFeed {
         const n = session.key.paneId.startsWith(shell) ? session.key.paneId.slice(shell.length) : "";
         return /^\d+$/.test(n) ? [{ session, run: false, title: session.label || "Terminal" }] : [];
       });
+  }
+
+  /** The archived threads of the spaces a phone sees, newest first; their spaces are kept for a restore. */
+  private async archivedThreads(engine: FeedEngine): Promise<PhoneArchived[]> {
+    if (this.known.size === 0) await this.readAll();
+    const found: (PhoneArchived & { workspaceDir: string })[] = [];
+    for (const space of this.known.values()) {
+      const records = await engine.ask({ type: "threads", workspaceDir: space.workspaceDir }).catch(() => null);
+      if (records?.type !== "threads") continue;
+      // A sub-thread comes back with the thread it was archived with.
+      for (const t of records.threads) if (t.archivedAt && !t.parentId && (!t.environmentId || t.environmentId === "local")) found.push({ id: t.id, title: (t.title ?? "").slice(0, 200), space: space.threadsHome ? "" : space.label, at: t.archivedAt, workspaceDir: space.workspaceDir });
+    }
+    found.sort((a, b) => b.at.localeCompare(a.at));
+    this.shelved.clear();
+    for (const one of found) this.shelved.set(one.id, one.workspaceDir);
+    return found.slice(0, 200).map(({ workspaceDir: _dir, ...rest }) => rest);
   }
 
   /**

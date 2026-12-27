@@ -239,6 +239,17 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "prefSet", pref: pref as PhonePref, value: value as string | boolean | null, ...(thread ? { thread: thread as string } : {}) };
     },
   },
+  archived: { fields: [], act: () => ({ verb: "archived" }) },
+  restore: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "restore", thread } : null) },
+  pin: { fields: ["thread", "pinned"], act: ({ thread, pinned }) => (id(thread) && typeof pinned === "boolean" ? { verb: "pin", thread, pinned } : null) },
+  search: {
+    fields: ["text"],
+    act: ({ text }) => {
+      const asked = typeof text === "string" && text.length <= MAX_NAME ? text.trim() : "";
+      return asked.length < 2 ? null : { verb: "search", text: asked };
+    },
+  },
+  usage: { fields: [], act: () => ({ verb: "usage" }) },
   retitle: {
     fields: ["thread"],
     act: ({ thread }) => (id(thread) ? { verb: "retitle", thread } : null),
@@ -341,7 +352,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the thirty-six asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the forty-one asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -158,7 +158,8 @@ See `docs/phone.md`.
   lists for that thread, named by the repo's digest: a phone never names a
   path, a branch, a remote or a file, and nothing it asks forces, discards or
   skips a hook. A phone picks a model or reasoning level only from those the
-  agent lists.
+  agent lists. It brings back only a thread the archive just listed, never
+  deletes one, and a search answers only what was said in a thread it lists.
 - `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
   which never starts an engine). A phone names a project by a digest of its
   folder (`projectId`), never by a path, and a thread it starts is a plain

@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet"] as const;
+export const PHONE_VERBS = ["earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -57,6 +57,16 @@ export type PhoneAct =
   | { verb: "terms"; thread: string }
   /** What one of them shows now, as plain lines. */
   | { verb: "term"; thread: string; term: string }
+  /** The archived threads of the spaces a phone sees, newest first. */
+  | { verb: "archived" }
+  /** Brings an archived [thread] back to the list. */
+  | { verb: "restore"; thread: string }
+  /** Pins [thread] to the top of the list, or lets it go. */
+  | { verb: "pin"; thread: string; pinned: boolean }
+  /** Finds [text] in what was said in the threads a phone sees. */
+  | { verb: "search"; text: string }
+  /** How much of each agent's plan is used. */
+  | { verb: "usage" }
   /** The settings a phone may change: the app's, and with [thread] those of that thread's space. */
   | { verb: "prefs"; thread?: string }
   /** Sets one of `PHONE_PREFS` to one of its own values; a space's needs [thread], and null puts it back to its default. */
@@ -169,7 +179,10 @@ export type PhoneEntry = { name: string; dir: boolean; size?: number };
 export type PhoneFile = { kind: "text"; text: string; version: string } | { kind: "refused"; why: string };
 export type PhoneSaved = { ok: true; version: string } | { ok: false; why: string };
 
-export type PhoneDone = { prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type PhoneArchived = { id: string; title: string; space: string; at: string };
+export type PhoneHit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
+export type PhoneUsage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
+export type PhoneDone = { archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
@@ -190,6 +203,7 @@ export type PhoneThread = {
   /** `you`: what its agent said it needs. */
   note?: string;
   working: boolean;
+  pinned?: true;
   /** When it last did anything, ISO 8601. */
   at: string;
   /** What the desktop's row says of it, for the parts the operator put on a row. */
