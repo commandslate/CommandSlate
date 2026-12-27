@@ -7,7 +7,7 @@
 import { basename } from "node:path";
 import { createHash } from "node:crypto";
 
-import type { ChatMessage, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, Workspace } from "../../engine/wire.ts";
+import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import type { PhoneAct, PhoneAgent, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
@@ -70,11 +70,45 @@ const messageOf = (m: ChatMessage): ChatMessage => ({
   resolvedAt: m.resolvedAt,
   cancelled: m.cancelled,
   operatorAnswers: m.operatorAnswers,
+  // What the chat draws beside the words. Each is rebuilt from the fields named, so no path rides along.
+  fatal: m.fatal,
+  limit: m.limit,
+  auth: m.auth,
+  compacting: m.compacting,
+  turnId: m.turnId,
+  diffStat: m.diffStat && { added: m.diffStat.added, removed: m.diffStat.removed },
+  plan: m.plan?.map((todo) => ({ text: todo.text, status: todo.status, activeForm: todo.activeForm })),
+  planUpdate: m.planUpdate,
+  threadRefs: m.threadRefs?.map((ref) => ({ threadId: ref.threadId, title: ref.title })),
+  switched: m.switched && { provider: m.switched.provider, model: m.switched.model, effort: m.switched.effort },
+  handoff: m.handoff && { from: m.handoff.from, to: m.handoff.to },
+  forkedFrom: m.forkedFrom && { threadId: m.forkedFrom.threadId, title: m.forkedFrom.title },
+  brought: m.brought && { kind: m.brought.kind, title: m.brought.title },
+});
+
+/** A sub-agent as a phone's card shows it: what it was asked, how it stands and what it answered. Its own chat and the files it edited stay here. */
+const agentOf = (a: ChatSubAgent) => ({
+  id: a.id,
+  messageId: a.messageId,
+  name: a.name,
+  description: a.description,
+  prompt: cut(a.prompt),
+  answer: cut(a.answer),
+  model: a.model,
+  status: a.status,
+  startedAt: a.startedAt,
+  endedAt: a.endedAt,
+  lastActivity: a.lastActivity,
+  toolCalls: a.toolCalls,
+  tokens: a.tokens,
+  todos: a.todos?.map((todo) => ({ text: todo.text, status: todo.status, activeForm: todo.activeForm })),
+  outputAvailable: false,
+  feed: [],
 });
 
 /** [reply] with only what the page draws: no paths, commands list, usage or images. An approval is never cut: it is what a yes allows. */
 export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): PhoneChat {
-  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands">;
+  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands" | "turns" | "turnOutputTokens" | "usageLimit" | "goal" | "subAgents">;
   const kept: Record<string, unknown> = {};
   for (const key of ["type", "threadId", "provider", "full", "delta", "epoch", "version", "cursor", "more", "removed", "live", "working", "waking"]) {
     const value = (reply as unknown as Record<string, unknown>)[key];
@@ -84,6 +118,11 @@ export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): Ph
   if (r.question !== undefined) kept.question = r.question;
   if (r.approvals !== undefined) kept.approvals = r.approvals?.map((a) => ({ requestId: approvalToken(a), tool: a.tool, input: a.input, reason: a.reason, canRemember: false })) ?? null;
   if (r.repoRequest !== undefined) kept.repoRequest = r.repoRequest && { requestId: "", repo: r.repoRequest.repo, linked: r.repoRequest.linked, reason: r.repoRequest.reason, candidates: [] };
+  if (r.turns !== undefined) kept.turns = r.turns?.map((turn) => ({ endedAt: turn.endedAt, outputTokens: turn.outputTokens })) ?? null;
+  if (r.turnOutputTokens !== undefined) kept.turnOutputTokens = r.turnOutputTokens;
+  if (r.usageLimit !== undefined) kept.usageLimit = r.usageLimit && { status: r.usageLimit.status, resetsAt: r.usageLimit.resetsAt, resetLabel: r.usageLimit.resetLabel, window: r.usageLimit.window, phase: r.usageLimit.phase };
+  if (r.goal !== undefined) kept.goal = r.goal && { objective: r.goal.objective, status: r.goal.status, note: r.goal.note, elapsedMs: r.goal.elapsedMs };
+  if (r.subAgents !== undefined) kept.subAgents = r.subAgents?.map(agentOf) ?? null;
   // Only the commands a phone may send are offered to it.
   if (r.slashCommands !== undefined) kept.slashCommands = r.slashCommands?.filter((name) => sendable(name.toLowerCase())) ?? null;
   if (r.queued !== undefined) kept.queued = r.queued?.map((q) => ({ id: q.id, text: q.text, files: [] })) ?? null;
