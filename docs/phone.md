@@ -52,6 +52,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
 | Say yes or no to a push, merge, pull request, land or release an agent asked for, on the card as shown (the phone app) | Start a merge, a pull request, a land or a release |
 | See where each of a thread's repos stands, and commit everything changed, fetch, pull (fast-forward only) or push in one (the phone app) | Name a branch, remote, file or folder, switch or make a branch, discard changes, force anything or skip a hook |
+| Merge each repo's base into a thread's branch, and put a repo of its project on a thread or take one off, on this computer (the phone app) | Name a branch to merge, put on a folder the project does not hold, or delete a worktree |
 | Open a web app one of the thread's own runs serves on this computer, over Tailscale (the phone app) | Name an address or a port, reach anything else on this computer, or open one over the local network way in |
 | See a picture, page or document the agent showed in the chat, by its message (the phone app) | Ask for a file by its path, or one the agent did not show |
 | Answer a question, or leave it to the agent | Answer an agent's request for another repo |

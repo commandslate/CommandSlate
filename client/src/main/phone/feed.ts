@@ -25,7 +25,7 @@ import { carryAccess, foldersOn, ownSpaceOn, sendPhotos, shareable, takesPhotos 
 import { readShown, shownFrom, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import { PHONE_LOCAL, PHONE_PREFS, PHONE_FACE_KEYS, type PhoneEnvironment, phoneFace, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { PHONE_LOCAL, PHONE_PREFS, PHONE_FACE_KEYS, type PhoneEnvironment, phoneFace, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm, type PhoneThreadRepo } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readHostText, readText, saveHostText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
@@ -58,7 +58,7 @@ const screenKey = (env: string | undefined, sessionId: string): string => `${env
 /** How long a move's mark with nothing known of who runs it is taken for one under way: its push may wait ten minutes on the operator. */
 const MARK_LIVE_MS = 15 * 60_000;
 /** What would change a thread, or its worktrees, behind a move that has packed them. */
-const NOT_WHILE_MOVING: ReadonlySet<PhoneAct["verb"]> = new Set(["reply", "sendNow", "fileSave", "gitDo", "archive", "termOpen", "termType"]);
+const NOT_WHILE_MOVING: ReadonlySet<PhoneAct["verb"]> = new Set(["reply", "sendNow", "fileSave", "gitDo", "mergeBase", "repoSet", "archive", "termOpen", "termType"]);
 /** The most moved threads whose new ids are remembered for a phone that was asleep. */
 const MAX_MOVED_KEPT = 500;
 /** Engine words for a phone: another computer's folders are cut from them. */
@@ -67,7 +67,7 @@ const wordsOf = (thread: Listed, words: string): string => (thread.env ? pathles
 const inTime = <T>(asked: Promise<T>): Promise<T | null> => Promise.race([asked.catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), FAR_LIST_MS).unref())]);
 
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "projectNew" | "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
+type OnThread = Exclude<PhoneAct, { verb: "projectNew" | "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "mergeBase" | "repos" | "repoSet" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
 
 /** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
 export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
@@ -158,6 +158,8 @@ export function gitForPhone(c: Checkout): PhoneGitRepo {
     added: c.added ?? 0,
     removed: c.deleted ?? 0,
     conflicts: c.conflictFiles?.length ?? 0,
+    ...(c.base ? { base: c.base.slice(0, 200) } : {}),
+    ...(c.behindBase ? { behindBase: c.behindBase } : {}),
     ...(c.error ? { error: c.error.slice(0, 300) } : {}),
   };
 }
@@ -1251,6 +1253,9 @@ export class PhoneFeed {
     }
     if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map((one) => gitForPhone(one.error ? { ...one, error: wordsOf(thread, one.error) } : one)) };
     if (act.verb === "gitDo") return { gitDone: await this.gitDo(engine, act, thread) };
+    if (act.verb === "mergeBase") return { gitDone: await this.mergeBase(engine, thread) };
+    if (act.verb === "repos") return { repos: (await this.reposOf(engine, thread)).map(({ id, name, on }) => ({ id, name, on })) };
+    if (act.verb === "repoSet") return { repos: await this.repoSet(engine, act, thread) };
     if (act.verb === "files" || act.verb === "file" || act.verb === "fileSave") return this.files(engine, act, thread);
     if (act.verb === "shown") {
       const at = this.shownAt.get(`${act.thread}:${act.message}`);
@@ -1401,10 +1406,25 @@ export class PhoneFeed {
     return projectId(space.workspaceDir);
   }
 
+  /** The repos the installed plugins pick for a thread that names none, as the window's `reposFromPlugins`; with none its agent adds what it needs. */
+  private async reposFromPlugins(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, space: Workspace): Promise<string[]> {
+    const here = space.folders.filter((folder) => !space.missing?.includes(folder));
+    if (here.length === 0 || !engine.capabilities?.includes("hook1")) return [];
+    const payload = { title: act.text.split("\n", 1)[0]!.trim(), brief: act.text, provider: act.agent ?? null };
+    const reply = await engine.ask({ type: "askHook", workspaceDir: space.workspaceDir, hook: "thread.creating", payload }).catch(() => null);
+    if (reply?.type !== "hookAnswers") return [];
+    for (const { answer } of reply.answers) {
+      const picked = Array.isArray(answer.repos) ? here.filter((folder) => (answer.repos as unknown[]).includes(folder)) : [];
+      if (picked.length > 0) return picked;
+    }
+    return [];
+  }
+
   /** [setsUp]: it is the first thread of a project just made, which makes its repos itself. */
   private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[], setsUp?: PhoneProjects): Promise<string> {
-    const { space, folders } = await this.placeOf(act);
+    const { space, folders: named } = await this.placeOf(act);
     if (act.agent !== undefined) this.offered(act.agent, act);
+    const folders = named.length > 0 || setsUp || space.threadsHome ? named : await this.reposFromPlugins(engine, act, space);
     const made = await engine.ask(createRequest(act, space.workspaceDir, folders, setsUp !== undefined));
     if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
     if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) {
@@ -1677,6 +1697,53 @@ export class PhoneFeed {
     if (act.op !== "commit") return write(act.op);
     const staged = await write("stageAll");
     return staged.ok ? write("commit", act.message) : staged;
+  }
+
+  /** Each repo's base merged into [thread]'s branch by the engine, which refuses while its agent is on a turn, and what came of it in the app's own words. */
+  private async mergeBase(engine: FeedEngine, thread: Listed): Promise<{ ok: boolean; message: string }> {
+    const merge = await engine.ask({ type: "mergeIntoThread", workspaceDir: thread.workspaceDir, threadId: thread.id });
+    if (merge.type !== "threadMerge") throw new Refused(merge.type === "error" && merge.message ? wordsOf(thread, merge.message) : "the merge could not be run");
+    if (merge.busy) return { ok: false, message: l10n.threadMergeBusy };
+    const lines = merge.results.map((r) => {
+      if (r.outcome === "done") return (r.fastForward ? l10n.threadMergeFastForwarded : l10n.threadMergeDone)(r.commitCount, r.base, r.branch, r.repo);
+      if (r.outcome === "upToDate") return l10n.threadMergeNothing(r.branch, r.base);
+      if (r.outcome === "conflicted" && merge.handedOff) return l10n.threadMergeHandedOff(r.conflictFiles.length, r.base, r.branch, r.repo);
+      if (r.outcome === "conflicted") return l10n.phoneMergeConflict(r.base, r.branch, r.repo, r.conflictFiles.join(", "));
+      return l10n.threadMergeSkipped(r.base, r.branch, r.repo, wordsOf(thread, r.message));
+    });
+    return { ok: merge.results.every((r) => r.outcome === "done" || r.outcome === "upToDate"), message: lines.join("\n").slice(0, 2000) };
+  }
+
+  /**
+   * The repos of [thread]'s project and which it works in, then any it has from
+   * outside the project, which can only come off. The engine may spell a
+   * thread's folder in another case than the project does.
+   */
+  private async reposOf(engine: FeedEngine, thread: Listed): Promise<(PhoneThreadRepo & { folder: string })[]> {
+    // Its folders are its host's, which this computer knows only by the clones it sent there.
+    if (thread.env) throw new Refused("its repos can only be changed on the computer");
+    const space = this.known.get(thread.workspaceDir);
+    const checkouts = await this.checkouts(engine, thread);
+    const has = new Set(checkouts.map((one) => one.folder.toLowerCase()));
+    const listed = (space?.folders ?? []).filter((folder) => !space?.missing?.includes(folder));
+    const named = new Set(listed.map((folder) => folder.toLowerCase()));
+    return [
+      ...listed.map((folder) => ({ folder, id: repoId(folder), name: basename(folder.replace(/\\/g, "/")), on: has.has(folder.toLowerCase()) })),
+      ...checkouts.filter((one) => !named.has(one.folder.toLowerCase())).map((one) => ({ folder: one.folder, id: repoId(one.folder), name: (one.name || basename(one.folder.replace(/\\/g, "/"))).slice(0, 120), on: true })),
+    ];
+  }
+
+  /** One of those put on [thread] or taken off, its worktree then left on disk, as the desktop's thread folders dialog does. */
+  private async repoSet(engine: FeedEngine, act: Extract<PhoneAct, { verb: "repoSet" }>, thread: Listed): Promise<PhoneThreadRepo[]> {
+    const repos = await this.reposOf(engine, thread);
+    const repo = repos.find((one) => one.id === act.repo);
+    if (!repo) throw new Refused("no such repo in that project");
+    if (repo.on !== act.on) {
+      const reply = await engine.ask({ type: act.on ? "addRepoToThread" : "removeRepoFromThread", workspaceDir: thread.workspaceDir, threadId: thread.id, folder: repo.folder });
+      if (reply.type !== "repoAdded" && reply.type !== "repoRemoved") throw new Refused(reply.type === "error" && reply.message ? reply.message : "that repo could not be changed");
+      this.settle(thread.workspaceDir);
+    }
+    return repos.map(({ id, name, on }) => ({ id, name, on: id === act.repo ? act.on : on }));
   }
 
   /**

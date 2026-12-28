@@ -10,7 +10,7 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["projectNew", "movePlan", "moveThread", "moveCancel", "earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount", "mateAccess", "mateAutoSave", "mateAutoRemove"] as const;
+export const PHONE_VERBS = ["projectNew", "movePlan", "moveThread", "moveCancel", "earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "mergeBase", "repos", "repoSet", "files","file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount", "mateAccess", "mateAutoSave", "mateAutoRemove"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
@@ -164,6 +164,12 @@ export type PhoneAct =
   | { verb: "git"; thread: string }
   /** One git step in one of them, as `git` named it: a commit of everything changed, or a fetch, pull or push. */
   | { verb: "gitDo"; thread: string; repo: string; op: PhoneGitOp; message?: string }
+  /** Merges each repo's base into [thread]'s branch, as the repos menu under the desktop's composer does. */
+  | { verb: "mergeBase"; thread: string }
+  /** The repos of [thread]'s project, and which of them it works in. */
+  | { verb: "repos"; thread: string }
+  /** Puts one of them on [thread] in a worktree, or takes it off with its worktree left on disk. */
+  | { verb: "repoSet"; thread: string; repo: string; on: boolean }
   /** What one folder of one of [thread]'s repos holds; the top with no path. Paths are relative to the checkout, with `/`. */
   | { verb: "files"; thread: string; repo: string; path?: string }
   /** A text file of it, to read or edit. */
@@ -223,7 +229,9 @@ export type PhoneRun = { id: string; title: string; at: string; byAgent: boolean
 export const PHONE_GIT_OPS = ["commit", "fetch", "pull", "push"] as const;
 export type PhoneGitOp = (typeof PHONE_GIT_OPS)[number];
 /** One repo of a thread, where its agent works in it. */
-export type PhoneGitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; error?: string };
+export type PhoneGitRepo = { id: string; name: string; branch?: string; upstream: boolean; ahead: number; behind: number; changed: number; added: number; removed: number; conflicts: number; /** The branch its work merges into, and how many commits that has which it does not. */ base?: string; behindBase?: number; error?: string };
+/** A repo a thread can work in, and whether it does. */
+export type PhoneThreadRepo = { id: string; name: string; on: boolean };
 
 /**
  * Every setting a phone may change, with the values it may take. `app` ones
@@ -315,7 +323,7 @@ export type PhoneArchived = { id: string; title: string; space: string; at: stri
 export type PhoneHit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type PhoneUsage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
 /** [project], [thread]: what a `projectNew` with words made. [making]: the clone one with a link began. */
-export type PhoneDone = { project?: string; making?: string; move?: PhoneMovePlan; home?: PhoneMateHome; memory?: { text: string; canUndo: boolean }; accounts?: PhoneAccounts[]; stash?: PhoneStashed[]; form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: PhoneMateChat; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+export type PhoneDone = { project?: string; making?: string; move?: PhoneMovePlan; home?: PhoneMateHome; memory?: { text: string; canUndo: boolean }; accounts?: PhoneAccounts[]; stash?: PhoneStashed[]; form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: PhoneMateChat; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; repos?: PhoneThreadRepo[]; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
