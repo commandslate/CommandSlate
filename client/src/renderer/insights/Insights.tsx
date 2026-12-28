@@ -278,7 +278,16 @@ function Tasks({ tasks, onOpen }: { tasks: Task[]; onOpen: (threadId: string) =>
   const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: "when", down: true });
   const rows = useMemo(() => {
     const of = (x: Task): number => (sort.key === "when" ? (x.lastAt ?? 0) : sort.key === "cost" ? (x.cost ?? -1) : x[sort.key]);
-    return [...tasks].sort((a, b) => (sort.down ? of(b) - of(a) : of(a) - of(b)));
+    // Across projects two tasks can share an id (a thread that moved keeps its turns in both), so each row's key
+    // counts the ones before it in the tasks' own order: a key that repeats leaves stale rows behind on a re-sort.
+    const seen = new Map<string, number>();
+    const keyed = tasks.map((task) => {
+      const base = `${task.space ?? ""}/${task.id}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      return { task, key: `${base}#${n}` };
+    });
+    return keyed.sort((a, b) => (sort.down ? of(b.task) - of(a.task) : of(a.task) - of(b.task)));
   }, [tasks, sort]);
   const top = Math.max(...tasks.map((x) => x.cost ?? 0), 0);
   // Named by project only when the tasks come from more than one.
@@ -303,12 +312,12 @@ function Tasks({ tasks, onOpen }: { tasks: Task[]; onOpen: (threadId: string) =>
         </tr>
       </thead>
       <tbody>
-        {rows.map((x) => {
+        {rows.map(({ task: x, key }) => {
           const live = open.some((o) => o.id === x.id);
           const name = providers.find((p) => p.id === x.provider)?.name ?? x.provider;
           const ago = x.lastAt === undefined ? null : since(x.lastAt);
           return (
-            <tr key={x.id} className={cx(live && styles.openable)} onClick={live ? () => onOpen(x.id) : undefined}>
+            <tr key={key} className={cx(live && styles.openable)} onClick={live ? () => onOpen(x.id) : undefined}>
               <td className={styles.colTask}>
                 <span className={styles.task}>
                   <span title={name}>
