@@ -330,6 +330,48 @@ test("a paired phone starts a thread only in a project the list names, and the e
   assert.deepEqual(engine.asked.filter((a) => a.type === "queueTurn"), [{ type: "queueTurn", workspaceDir: DIR, threadId: "t-new", text: "fix it" }]);
 });
 
+test("a start asked again before the phone heard back is the same thread, and a later one is another", async (t) => {
+  const { post, pair, engine, server } = await started(t);
+  const { cookie } = pair();
+  const ask = engine.ask;
+  let made = 0;
+  let go = () => {};
+  engine.ask = async (body) => {
+    if (body.type !== "createThread") return ask(body);
+    const n = ++made;
+    await new Promise<void>((done) => (go = done));
+    return { type: "thread", thread: { id: `t-${n}`, title: "x" } } as unknown as Reply;
+  };
+  const until = async (is: () => boolean) => {
+    for (let n = 0; n < 200 && !is(); n++) await new Promise((done) => setTimeout(done, 10));
+    assert.ok(is());
+  };
+  const body = { verb: "start", project: projectId(DIR), text: "fix it" };
+  const giveUp = () => {
+    const sent = request({ host: "127.0.0.1", port: server.port, method: "POST", path: PHONE_PATHS.act, headers: { Host: NAME, Origin: `https://${NAME}`, "Content-Type": "application/json", Cookie: cookie }, setHost: false });
+    sent.on("error", () => {});
+    sent.end(JSON.stringify(body));
+    return sent;
+  };
+  // Asked again while the first is still being made.
+  const first = giveUp();
+  await until(() => made === 1);
+  first.destroy();
+  const again = post(PHONE_PATHS.act, body, cookie);
+  await new Promise((done) => setTimeout(done, 50));
+  go();
+  assert.deepEqual(JSON.parse((await again).text), { thread: "t-1" });
+  // Heard, so the same words are a new thread; this one is made after its phone gave up, and still told of.
+  const second = giveUp();
+  await until(() => made === 2);
+  second.destroy();
+  await new Promise((done) => setTimeout(done, 50));
+  go();
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual(JSON.parse((await post(PHONE_PATHS.act, body, cookie)).text), { thread: "t-2" });
+  assert.equal(made, 2);
+});
+
 test("a command goes only when the chat offers it, and a reply refers only to threads the phone is listed", async (t) => {
   const { post, pair, engine } = await started(t);
   const { cookie } = pair();

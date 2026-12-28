@@ -124,6 +124,8 @@ export type BridgeEvent =
   /** The keys of the threads and teammates in windows of their own, whenever one pops out or goes back. */
   /** The prompt stash changed, here or in another window. */
   | { type: "promptStash" }
+  /** A project came to start its threads on another computer, picked on a phone. */
+  | { type: "spaceEnvironmentDefaults"; defaults: Record<string, string> }
   | { type: "popped"; threads: string[] }
   /** A system notification was clicked; `target` is what it was posted for. */
   | { type: "noticeClicked"; target: string }

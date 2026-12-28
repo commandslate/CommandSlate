@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the seventy-three asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the seventy-seven asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -194,14 +194,44 @@ See `docs/phone.md`.
   (`stash`, `stashKeep`, `stashDrop`): never a file. It
   snoozes a thread only for one of `PHONE_SNOOZE_HOURS`, moves it only into a
   group its space has now, and never makes, renames or deletes a group.
-- `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
-  which never starts an engine). A phone names a project by a digest of its
+- `computers.ts`, `onHost.ts`: the paired computers. A `Computer` holds one's
+  connection and the threads it last listed; a phone names it by a digest
+  (`environmentId`), never by the store's id. Every ask of a thread goes
+  through that thread's own computer (`feed.ts`'s `found` and `far`): a remote
+  thread's id, folder or path never reaches this computer's engine or disk,
+  but for its id in the space's groups, which are kept here (`elsewhere`). A
+  new verb asks the `engine` it is handed and reads no disk itself: a file
+  there goes through `readHostText` and `saveHostText`, a shown one through
+  `readShownFile`, a web app through `HostTunnels`, a picture through
+  `sendToHost`. A terminal is known by its computer and id together
+  (`screenKey`). Its words lose their paths (`pathless`) before a phone reads
+  them. A confirm card its engine puts up names it, and a yes goes to it alone. One that is slow or
+  away never holds up the list. `onHost.ts` readies a project there for a new
+  thread: the space, its approval mode, then the clones.
+- `feed.ts`: what phones see, on engine connections of its own (`link.ts`,
+  which never starts an engine): one to this computer's, and a second one to
+  each paired computer (`EnvironmentManager.linkHosts`), since an engine keeps
+  one watch for each connection and thread. A phone names a project by a digest of its
   folder (`projectId`), never by a path, and a thread it starts is a plain
   chat on this computer's defaults. An approval's id carries a digest of the tool
   use, so a yes is only for what was on the phone's screen.
 - `photos.ts`: pictures a phone sends with a reply. It takes bytes only, a
   JPEG or PNG by its first bytes, names the file itself under
   `<data>/phone/photos`, and a reply names a picture by the id it was given.
+- `moves.ts`: a thread moved to another computer from a phone (`movePlan`,
+  `moveThread`, `moveCancel`), run to its end on the app's own connections
+  whether or not a phone is there. The steps are `shared/threadMove.ts`, which
+  the window runs too: change them there, never here. The engine's `moving`
+  mark keeps two moves off one thread, and it alone shows the push's card:
+  nothing here answers one. A copy on the target is taken back only when the
+  source is known not to have let go.
+- `projects.ts`: a new project made from a phone (`projectNew`), on the app's
+  own connection. The link is the one address a phone gives: `repoLink`
+  (`policy.ts`) is stricter than the engine's check, so widen neither for the
+  other's sake. The folder is picked here (`shared/newProject.ts`, as the
+  window picks it). A clone is saved as a project only once its repo is there;
+  a failed one takes away only an empty folder it made. Every word of git's or
+  the engine's goes through `wordsForPhone`. Clones are told in `making`.
 - `shown.ts`: a file an agent showed in its chat, for a phone's card. A phone
   names the message it was sent, never a path; only a file in a chat's own
   `shown/` folder is read, of a listed kind, up to 4 MB.

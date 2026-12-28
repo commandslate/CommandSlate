@@ -234,18 +234,18 @@ fn task_end(task: &str, status: &str, summary: &str) -> Value {
 fn a_running_monitor_is_watching_after_its_turn_and_not_once_it_ends() {
     let mut lines = monitor("t1", "m1", "deploy log");
     lines.push(done());
-    let watching = chat("claude", &[("watch it", lines.clone())]).work.watching().unwrap();
+    let watching = chat("claude", &[("watch it", lines.clone())]).work.watching(&[]).unwrap();
     assert_eq!((watching.count, watching.label.as_str()), (1, "deploy log"));
     lines.push(task_end("m1", "completed", "exit code 0"));
     let over = chat("claude", &[("watch it", lines.clone())]);
-    assert_eq!(over.work.watching(), None);
+    assert_eq!(over.work.watching(&[]), None);
     let run = over.work.background().next().unwrap();
     assert_eq!((run.status, run.exit_code), (WorkStatus::Completed, Some(0)));
     // Stopped by the operator: not watching either.
     let mut stopped = monitor("t1", "m1", "deploy log");
     stopped.extend([done(), task_end("m1", "stopped", "")]);
     let stopped = chat("claude", &[("watch it", stopped)]);
-    assert_eq!(stopped.work.watching(), None);
+    assert_eq!(stopped.work.watching(&[]), None);
     assert_eq!(stopped.work.background().next().unwrap().status, WorkStatus::Stopped);
 }
 
@@ -254,12 +254,12 @@ fn several_watches_count_and_the_longest_running_names_them() {
     let mut lines = monitor("t1", "m1", "deploy log");
     lines.extend(monitor("t2", "m2", "test watcher"));
     lines.push(done());
-    let watching = chat("claude", &[("watch both", lines.clone())]).work.watching().unwrap();
+    let watching = chat("claude", &[("watch both", lines.clone())]).work.watching(&[]).unwrap();
     assert_eq!((watching.count, watching.label.as_str()), (2, "deploy log"));
     // One ends: one left, the other's name.
     lines.push(task_end("m1", "failed", "exit code 1"));
     let one = chat("claude", &[("watch both", lines)]);
-    let watching = one.work.watching().unwrap();
+    let watching = one.work.watching(&[]).unwrap();
     assert_eq!((watching.count, watching.label.as_str()), (1, "test watcher"));
     // A failure stays shown past the next turn, until the operator dismisses it.
     let failed = one.work.background().find(|r| r.status == WorkStatus::Failed).unwrap();
@@ -283,10 +283,76 @@ fn a_watch_the_operator_stopped_ends_though_its_task_never_reports() {
     let work = watched.work.stopped_by(&stopped);
     let run = work.background_run("t1").unwrap();
     assert_eq!((run.status, run.ended_at), (WorkStatus::Stopped, Some(5_000)));
-    let watching = work.watching().unwrap();
+    let watching = work.watching(&[]).unwrap();
     assert_eq!((watching.count, watching.label.as_str()), (1, "deploy log"));
 
     super::note_operator_stopped(&transcript, "t2", 6_000).unwrap();
-    assert_eq!(watched.work.stopped_by(&super::operator_stopped(&transcript)).watching(), None);
+    assert_eq!(watched.work.stopped_by(&super::operator_stopped(&transcript)).watching(&[]), None);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A background sub-agent's call and its CLI's word that it works.
+fn background_agent(id: &str, task: &str, asked: &str) -> Vec<Value> {
+    let started = json!({"type": "system", "subtype": "task_started", "task_id": task, "run_id": "r1", "tool_use_id": id,
+        "description": asked, "is_backgrounded": true, "task_type": "local_agent"});
+    let call = tool_use(id, "Agent", json!({"description": asked, "prompt": "go", "run_in_background": true}));
+    vec![call, started, tool_result(id, "Async agent launched successfully.", false)]
+}
+
+/// The fold of [turns], as the engine keeps a live chat's.
+fn fold(turns: &[(&str, Vec<Value>)]) -> crate::team::DeskFold {
+    let mut fold = crate::team::DeskFold::new("claude", Vec::new(), true, true).unwrap();
+    fold.records(&crate::transcript::parse_all(&transcript("claude", turns)));
+    fold
+}
+
+/// Long after every line of a test's transcript: any settling clock has run out.
+const LATER: i64 = i64::MAX / 2;
+
+fn at_work(fold: &crate::team::DeskFold, now: i64) -> Option<(usize, usize, String)> {
+    fold.work().watching(&fold.agents_at_work(&Default::default(), now)).map(|w| (w.count, w.agents, w.label))
+}
+
+#[test]
+fn a_background_sub_agent_is_at_work_after_its_turn_until_its_cli_says_it_ended() {
+    let mut lines = background_agent("a1", "k1", "Review the diff");
+    lines.push(done());
+    // However long it says nothing: its CLI last said it works.
+    assert_eq!(at_work(&fold(&[("review", lines.clone())]), LATER), Some((1, 1, "Review the diff".into())));
+    for status in ["completed", "failed", "stopped"] {
+        let mut ended = lines.clone();
+        ended.push(task_end("k1", status, ""));
+        assert_eq!(at_work(&fold(&[("review", ended)]), LATER), None, "{status}");
+    }
+    // Beside a monitor: both count, and the longest running names them.
+    let mut both = monitor("t1", "m1", "deploy log");
+    both.extend(lines);
+    assert_eq!(at_work(&fold(&[("both", both)]), LATER), Some((2, 1, "deploy log".into())));
+}
+
+#[test]
+fn a_sub_agent_no_cli_vouches_for_stops_counting_once_it_is_quiet() {
+    let lines = vec![tool_use("a1", "Agent", json!({"description": "Look around", "prompt": "go"})), done()];
+    let fold = fold(&[("look", lines)]);
+    let turn_over = fold.turns().last().unwrap()["endedAt"].as_i64().unwrap();
+    assert_eq!(at_work(&fold, turn_over + 1_000).map(|w| w.1), Some(1), "its card reads working for the moment");
+    assert_eq!(at_work(&fold, LATER), None);
+}
+
+#[test]
+fn what_a_process_left_running_goes_with_it() {
+    let mut lines = background_agent("a1", "k1", "Review the diff");
+    lines.extend(monitor("t1", "m1", "deploy log"));
+    lines.push(done());
+    let mut fold = fold(&[("review", lines)]);
+    assert!(fold.runs_in("s") && !fold.runs_in("s2"));
+    assert_eq!(at_work(&fold, LATER).unwrap().0, 2);
+    // The chat resumed in another process: nothing tells of the first one's work again.
+    let next =
+        json!({"v": 1, "ts": "2026-11-19T04:00:00.000Z", "provider": "claude", "kind": "raw", "sid": "s2", "seq": 1, "line": done().to_string()});
+    fold.records(&crate::transcript::parse_all(&format!("{next}\n")));
+    assert!(fold.runs_in("s2"));
+    assert_eq!(at_work(&fold, LATER), None);
+    assert_eq!(fold.peek(true, LATER).sub_agents[0]["status"], "aborted");
+    assert_eq!(fold.work().background().next().unwrap().status, WorkStatus::Stopped);
 }

@@ -4,12 +4,12 @@ import { test } from "node:test";
 
 import { CHANNEL } from "../../shared/bridge.ts";
 import { PHONE_VERBS } from "../../shared/phone.ts";
-import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
+import { createRequest, engineRequest, MAX_REPLY, phoneAct, repoLink, whyNot } from "./policy.ts";
 
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" || act.verb === "archived" || act.verb === "restore" || act.verb === "pin" || act.verb === "search" || act.verb === "usage" || act.verb === "team" || act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove" || act.verb === "snooze" || act.verb === "tidy" || act.verb === "groups" || act.verb === "group" || act.verb === "insights" || act.verb === "mateTune" || act.verb === "mateClear" || act.verb === "accounts" || act.verb === "account" || act.verb === "stash" || act.verb === "stashKeep" || act.verb === "stashDrop" || act.verb === "mateApprove" || act.verb === "mateProposal" || act.verb === "mateHome" || act.verb === "mateAuto" || act.verb === "mateMemory" || act.verb === "mateMemorySave" || act.verb === "mateRefused" || act.verb === "mateShown" || act.verb === "mateAccounts" || act.verb === "mateAccount" || act.verb === "mateAccess" || act.verb === "mateAutoSave" || act.verb === "mateAutoRemove" ? null : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "projectNew" || act.verb === "movePlan" || act.verb === "moveThread" || act.verb === "moveCancel" || act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" || act.verb === "archived" || act.verb === "restore" || act.verb === "pin" || act.verb === "search" || act.verb === "usage" || act.verb === "team" || act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove" || act.verb === "snooze" || act.verb === "tidy" || act.verb === "groups" || act.verb === "group" || act.verb === "insights" || act.verb === "mateTune" || act.verb === "mateClear" || act.verb === "accounts" || act.verb === "account" || act.verb === "stash" || act.verb === "stashKeep" || act.verb === "stashDrop" || act.verb === "mateApprove" || act.verb === "mateProposal" || act.verb === "mateHome" || act.verb === "mateAuto" || act.verb === "mateMemory" || act.verb === "mateMemorySave" || act.verb === "mateRefused" || act.verb === "mateShown" || act.verb === "mateAccounts" || act.verb === "mateAccount" || act.verb === "mateAccess" || act.verb === "mateAutoSave" || act.verb === "mateAutoRemove" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -35,8 +35,61 @@ test("a new thread is a plain chat on the computer's defaults: a phone names its
     assert.equal(phoneAct(body), null, JSON.stringify(body));
 });
 
+test("a move names a thread, a computer the list gave and what to do with its turn; never how the work travels", () => {
+  const digest = "0123456789abcdef0123456789abcdef";
+  const move = { verb: "moveThread", thread: "t-1", environment: digest };
+  for (const act of [move, { ...move, environment: "local" }, { ...move, when: "stop" }, { ...move, when: "wait" }, { verb: "movePlan", thread: "t-1" }, { verb: "moveCancel", thread: "t-1" }]) assert.deepEqual(phoneAct(act), act);
+  assert.equal(phoneAct({ verb: "moveThread", thread: "t-1" }), null);
+  for (const environment of ["", null, "env-1a2b3c", "Big Box", [digest]]) assert.equal(phoneAct({ ...move, environment }), null, JSON.stringify(environment));
+  for (const when of ["now", true, null, ""]) assert.equal(phoneAct({ ...move, when }), null, JSON.stringify(when));
+  for (const extra of ["approve", "force", "moveId", "folders", "branch", "workspaceDir", "computer"]) for (const act of [move, { verb: "movePlan", thread: "t-1" }, { verb: "moveCancel", thread: "t-1" }]) assert.equal(phoneAct({ ...act, [extra]: "x" }), null, extra);
+});
+
+test("a new project is a name with words or a link, on a computer the list gave; never a folder or a layout", () => {
+  const digest = "0123456789abcdef0123456789abcdef";
+  const fresh = { verb: "projectNew", name: "Acme", text: "a recipe site" };
+  const clone = { verb: "projectNew", name: "Acme", clone: "https://github.com/acme/app" };
+  for (const act of [fresh, { ...fresh, agent: "codex", model: "gpt-5", effort: "high", boost: true }, { ...fresh, environment: digest }, clone, { ...clone, environment: digest }]) assert.deepEqual(phoneAct(act), act);
+  assert.deepEqual(phoneAct({ ...fresh, name: "  Acme ", text: " hi\n", environment: "local" }), { ...fresh, text: "hi" });
+  for (const body of [{ verb: "projectNew", name: "Acme" }, { ...fresh, clone: clone.clone }, { ...clone, agent: "codex" }, { ...clone, boost: true }, { ...fresh, model: "gpt-5" }, { ...fresh, text: "/permissions" }, { ...fresh, text: " " }, { ...fresh, environment: "env-1" }, { ...fresh, boost: false }]) assert.equal(phoneAct(body), null, JSON.stringify(body));
+  for (const name of ["", "  ", 7, null, "a\nb", "a\u0000b", "a\u202eb", "x".repeat(81)]) assert.equal(phoneAct({ ...fresh, name }), null, JSON.stringify(name));
+  for (const extra of ["folder", "root", "path", "workspaceDir", "coordinator", "newSpaceLayout", "branch", "repos", "photos"]) for (const act of [fresh, clone]) assert.equal(phoneAct({ ...act, [extra]: "x" }), null, extra);
+});
+
+test("a link a phone has cloned is https, ssh or git@host, with nothing secret or local in it", () => {
+  for (const link of ["https://github.com/acme/app", "https://gitlab.example.com:8443/group/sub/app.git", "ssh://git@host.example/acme/app.git", "ssh://host:2222/~me/app", "git@github.com:acme/app.git", "git@github.com:app"]) assert.equal(repoLink(link), link);
+  assert.equal(repoLink(" HTTPS://github.com/acme/app/ "), "https://github.com/acme/app");
+  const bad = [
+    "file:///home/me/app", "FILE:///c/app", "/home/me/app", "~/app", "../app", "./app", "C:\\code\\app", "C:/code/app", "\\\\server\\share\\app", "//server/share/app",
+    "ext::sh -c touch% /tmp/x", "ext::sh", "fd::17", "http::https://github.com/a/b", "http://github.com/acme/app", "git://github.com/acme/app", "ftp://host/a/b", "javascript:alert(1)",
+    "-uhttps://github.com/a/b", "--upload-pack=x", "https://-oProxyCommand=x/a/b", "ssh://-oProxyCommand=x/a/b", "git@-oProxyCommand=x:a/b", "-git@host:a/b", "git@host:-x/b", "https://github.com/acme/-app",
+    "https://me:secret@github.com/a/b", "https://token@github.com/a/b", "ssh://git:secret@host/a/b", "git:secret@host:a/b", "https://github.com/a/b?access_token=x", "https://github.com/a/b#x",
+    "https://github.com/a/b\nhttps://x", "https://github.com/a/\u0000b", "https://github.com/a b/c", "https://github.com/a/\u202eb", "https://github.com", "https://github.com/", "https:///a/b", "https://github.com/a/..", "https://github.com/../b", "https://github.com/a/.git", "git@host:/etc/x", "git@host:", "acme/app", "", 7, null, ["https://github.com/a/b"], `https://github.com/a/${"x".repeat(500)}`,
+  ];
+  for (const link of bad) {
+    assert.equal(repoLink(link), null, JSON.stringify(link));
+    assert.equal(phoneAct({ verb: "projectNew", name: "Acme", clone: link }), null, JSON.stringify(link));
+  }
+  assert.match(whyNot({ verb: "projectNew", name: "Acme", clone: "https://me:hunter2@h/a/b" })!, /no password or token/);
+  assert.doesNotMatch(whyNot({ verb: "projectNew", name: "Acme", clone: "https://me:hunter2@h/a/b" })!, /hunter2/);
+  assert.equal(whyNot({ verb: "reply", clone: "x" }), undefined);
+});
+
+test("a start names its computer only as the list does: this one, or a digest", () => {
+  const start = { verb: "start", project: "p-1", text: "hi" };
+  const digest = "0123456789abcdef0123456789abcdef";
+  assert.deepEqual(phoneAct({ ...start, environment: digest }), { ...start, environment: digest });
+  assert.deepEqual(phoneAct({ ...start, environment: "local" }), start);
+  for (const environment of ["", null, 7, "env-1a2b3c", "Big Box", "192.168.1.20", `${digest}0`, digest.toUpperCase(), [digest], { id: digest }]) assert.equal(phoneAct({ ...start, environment }), null, JSON.stringify(environment));
+  assert.equal(phoneAct({ verb: "reply", thread: "t", text: "hi", environment: digest }), null, "a thread's computer is the server's to know");
+});
+
 test("an allowed ask cannot carry anything its verb does not list", () => {
   const allowed = {
+    projectNew: { name: "Acme", text: "hi" },
+    movePlan: { verb: "movePlan", thread: "t" },
+    moveThread: { verb: "moveThread", thread: "t", environment: "local", when: "wait" },
+    moveCancel: { verb: "moveCancel", thread: "t" },
     reply: { thread: "t", text: "hi" },
     stopTurn: { thread: "t" },
     approve: { thread: "t", requestId: "r", allow: true },

@@ -63,9 +63,9 @@ export const ReadyInTwoRepos: Story = { args: { thread: THREAD_MULTI } };
 export const Conflicts: Story = { args: { thread: THREAD_CONFLICTS } };
 
 /** [count] watches running on [THREAD_IDLE] off its turn, the longest the deploy log's: working, as the engine lists it. */
-const watchingStore = (count: number) => {
+const watchingStore = (count: number, agents?: number) => {
   const since = Date.now() - 4 * 60_000;
-  const rows = THREAD_ROWS.map((r) => (r.id === THREAD_IDLE.id ? { ...r, group: "working" as const, working: true, watching: { count, label: "deploy log", since } } : r));
+  const rows = THREAD_ROWS.map((r) => (r.id === THREAD_IDLE.id ? { ...r, group: "working" as const, working: true, watching: { count, ...(agents ? { agents } : {}), label: "deploy log", since } } : r));
   return mocked({ store: sidebarStore(listed(rows)) });
 };
 
@@ -74,6 +74,9 @@ export const Watching: Story = { args: { thread: THREAD_IDLE, live: true }, para
 
 /** Several watches: the count, named by the longest running. */
 export const WatchingSeveral: Story = { args: { thread: THREAD_IDLE, live: true }, parameters: watchingStore(2) };
+
+/** Off its turn with sub-agents still at work: how many, and for how long. */
+export const AgentsWorking: Story = { args: { thread: THREAD_IDLE, live: true }, parameters: watchingStore(2, 2) };
 
 /** An older engine's watch: a watching status, not working; the row reads it as working all the same. */
 export const WatchingOlderEngine: Story = {

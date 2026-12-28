@@ -323,3 +323,55 @@ test("a host that stops answering without closing its socket goes offline and is
     cleanup();
   }
 });
+
+test("a second connection to a host carries its own watches, goes with the first, and tells no secret", async () => {
+  const { store, cleanup } = makeTempStore();
+  try {
+    let opened = 0;
+    const streams: Duplex[] = [];
+    const asked: Record<string, unknown>[][] = [];
+    const transport: Transport = {
+      kind: "relay",
+      open: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const mine: Record<string, unknown>[] = [];
+            asked.push(mine);
+            opened += 1;
+            const [clientSide, serverSide] = duplexPair();
+            streams.push(serverSide);
+            attachMockEngine(serverSide, { name: "laptop", expectedToken: "tok-laptop", onRequest: (m) => (mine.push(m), null) });
+            return clientSide;
+          }),
+          (stream) => Effect.sync(() => stream.destroy()),
+        ),
+    };
+    const mgr = new EnvironmentManager({ store, transports: createTransportRegistry([transport]), initialBackoffMs: 20, maxBackoffMs: 40, onEvent: () => {}, onChange: () => {} });
+    const env = mgr.addPaired({ id: "env-laptop", name: "Laptop", deviceId: "dev-laptop", pinnedCert: "a".repeat(64), routes: [{ kind: "relay" }], addedAt: new Date().toISOString() }, "tok-laptop");
+    await waitUntil(() => mgr.listStatuses()[0]?.state === "ready");
+    assert.equal(opened, 1);
+
+    let engine: Engine.Engine | null = null;
+    const hosts: unknown[] = [];
+    const unlink = mgr.linkHosts({ onHosts: (list, defaults) => hosts.push([list, defaults]), onEngine: (_id, it) => void (engine = it), onEvent: () => {} });
+    await waitUntil(() => engine !== null);
+    assert.equal(opened, 2);
+    await Effect.runPromise(engine!.ask({ type: "watchThread", workspaceDir: "/w", threadId: "t" }));
+    assert.ok(asked[1]!.some((m) => m.type === "watchThread") && !asked[0]!.some((m) => m.type === "watchThread"));
+    mgr.setSpaceDefault("/w", env.id);
+    assert.deepEqual(hosts.at(-1), [[{ id: "env-laptop", name: "Laptop" }], { "/w": "env-laptop" }]);
+
+    // The first connection lost, both go, and both come back.
+    streams[0]!.destroy();
+    await waitUntil(() => engine === null);
+    await waitUntil(() => engine !== null);
+    unlink();
+    const after = opened;
+    await waitUntil(() => streams.at(-1)!.destroyed);
+    assert.equal(mgr.listStatuses()[0]?.state, "ready", "the windows' connection stays");
+    assert.equal(opened, after);
+    mgr.remove(env.id);
+  } finally {
+    cleanup();
+  }
+});

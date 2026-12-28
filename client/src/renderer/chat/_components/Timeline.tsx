@@ -718,7 +718,8 @@ export function Timeline(props: {
               {end < rows.length && <div style={{ height: Math.max(0, tops[rows.length]! - tops[end]!) }} aria-hidden />}
             </div>
           )}
-          <SubAgentsAtWork last={lastItem?.type === "subAgents" ? lastItem.steps : undefined} />
+          {/* Once the turn is over the strip over the composer names them instead. */}
+          {working && <SubAgentsAtWork last={lastItem?.type === "subAgents" ? lastItem.steps : undefined} />}
           <TurnStatus
             working={working}
             since={since}

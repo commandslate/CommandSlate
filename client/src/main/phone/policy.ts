@@ -6,7 +6,8 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb, type PhoneWhenSet } from "../../shared/phone.ts";
+import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_LOCAL, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb, type PhoneWhenSet } from "../../shared/phone.ts";
+import { nameFromLink } from "../../shared/newProject.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -21,10 +22,14 @@ export const MAX_PHOTO_TEXT = Math.ceil(MAX_PHOTO / 3) * 4;
 const setting = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:\[\]@-]{0,99}$/.test(v);
 const MAX_REPOS = 20;
 const photoId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{32}$/.test(v);
+/** A computer as the list names one: this one, or a paired one's digest. */
+const computerId = (v: unknown): v is string => v === PHONE_LOCAL || photoId(v);
 /** A new thread is titled from its first line, this much of it, until its agent names it. */
 const MAX_TITLE = 80;
 /** A title the operator types. */
 const MAX_NAME = 200;
+/** A project's name, which its folder is named from. */
+const MAX_PROJECT_NAME = 80;
 /** How many turns one page of a chat holds. */
 export const PAGE_TURNS = 8;
 
@@ -72,10 +77,64 @@ function saidOrCommand(text: string): string | null {
   return name !== null && sendable(name) ? trimmed : null;
 }
 
+const MAX_LINK = 500;
+/** A host's own name, with a port when it has one: never a flag. */
+const HOST = "[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?";
+const REPO_PATH = "[A-Za-z0-9._~%+-]+(?:/[A-Za-z0-9._~%+-]+)*";
+const LINKS = [new RegExp(`^https://${HOST}(?::\\d{1,5})?/${REPO_PATH}$`), new RegExp(`^ssh://(?:[A-Za-z0-9_][A-Za-z0-9._-]*@)?${HOST}(?::\\d{1,5})?/${REPO_PATH}$`), new RegExp(`^[A-Za-z0-9_][A-Za-z0-9._-]*@${HOST}:${REPO_PATH}$`)];
+
+/**
+ * A link a phone may have cloned, tidied, or null: `https://`, `ssh://` or
+ * `git@host:owner/repo`. Never a path or file on this computer, a helper that
+ * runs a command (`ext::`), a flag, or a password or token in the link. The
+ * engine's own check is looser: it takes http, git and a password.
+ */
+export function repoLink(v: unknown): string | null {
+  if (typeof v !== "string" || v.length > MAX_LINK) return null;
+  const link = v.trim().replace(/\/+$/, "").replace(/^(https|ssh):/i, (scheme) => scheme.toLowerCase());
+  if (!LINKS.some((shape) => shape.test(link))) return null;
+  const parts = link.slice(link.indexOf(":") + 1).split("/");
+  if (parts.some((part) => part.startsWith("-") || part === "." || part === "..")) return null;
+  // Its folder's name, as git takes it from the link.
+  return /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(nameFromLink(link)) && !nameFromLink(link).endsWith(".") ? link : null;
+}
+
+/** What to tell a phone of an ask [phoneAct] turned down, where the operator typed what was wrong. */
+export function whyNot(body: unknown): string | undefined {
+  const { verb, clone } = (typeof body === "object" && body !== null ? body : {}) as Fields;
+  return verb === "projectNew" && clone !== undefined && repoLink(clone) === null ? "that link cannot be cloned from a phone: use https://, ssh:// or git@host:owner/repo, with no password or token in it" : undefined;
+}
+
 type Fields = Record<string, unknown>;
 
 /** Each verb's fields beside `verb`, and the act they make: null when a value is not one it takes. */
 const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => PhoneAct | null }> = {
+  // The link is the one address a phone may give (`repoLink`). Where the project goes on disk is the server's to pick.
+  projectNew: {
+    fields: ["name", "text", "clone", "environment", "agent", "model", "effort", "boost"],
+    act: ({ name, text, clone, environment, agent, model, effort, boost }) => {
+      const called = typeof name === "string" && name.length <= MAX_NAME && !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(name) ? name.trim() : "";
+      if (called === "" || called.length > MAX_PROJECT_NAME || (text === undefined) === (clone === undefined)) return null;
+      if (environment !== undefined && !computerId(environment)) return null;
+      const place = environment === undefined || environment === PHONE_LOCAL ? {} : { environment };
+      if (clone !== undefined) {
+        const link = repoLink(clone);
+        return link === null || [agent, model, effort, boost].some((one) => one !== undefined) ? null : { verb: "projectNew", name: called, clone: link, ...place };
+      }
+      const saying = words(text) ? said(text) : null;
+      if (saying === null || (agent !== undefined && !id(agent)) || (boost !== undefined && boost !== true)) return null;
+      if ((model !== undefined || effort !== undefined || boost !== undefined) && agent === undefined) return null;
+      if ((model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
+      return { verb: "projectNew", name: called, text: saying, ...(agent === undefined ? {} : { agent }), ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }), ...(boost ? { boost: true as const } : {}), ...place };
+    },
+  },
+  movePlan: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "movePlan", thread } : null) },
+  // Where to, by the id a phone was given: no address, folder, branch or remote, and the push still waits on its card.
+  moveThread: {
+    fields: ["thread", "environment", "when"],
+    act: ({ thread, environment, when }) => (id(thread) && computerId(environment) && (when === undefined || when === "stop" || when === "wait") ? { verb: "moveThread", thread, environment, ...(when ? { when } : {}) } : null),
+  },
+  moveCancel: { fields: ["thread"], act: ({ thread }) => (id(thread) ? { verb: "moveCancel", thread } : null) },
   earlier: {
     fields: ["thread", "before"],
     act: ({ thread, before }) => (id(thread) && id(before) ? { verb: "earlier", thread, before } : null),
@@ -126,10 +185,11 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   },
   // Where, what and which agent: the model, access, repos and folders stay the computer's defaults.
   start: {
-    fields: ["project", "text", "agent", "model", "effort", "boost", "repos", "local", "research", "diagram", "photos"],
-    act: ({ project, text, agent, model, effort, boost, repos, local, research, diagram, photos }) => {
+    fields: ["project", "text", "agent", "model", "effort", "boost", "repos", "local", "research", "diagram", "photos", "environment"],
+    act: ({ project, text, agent, model, effort, boost, repos, local, research, diagram, photos, environment }) => {
       const saying = id(project) && words(text) ? said(text) : null;
       if (saying === null || (agent !== undefined && !id(agent))) return null;
+      if (environment !== undefined && !computerId(environment)) return null;
       // A model is one of a named agent's own.
       if ((model !== undefined || effort !== undefined || boost !== undefined) && agent === undefined) return null;
       if ((model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
@@ -149,6 +209,8 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
         ...(research ? { research: true as const } : {}),
         ...(diagram ? { diagram: true as const } : {}),
         ...(photos ? { photos: [...(photos as string[])] } : {}),
+        // Named this computer, or none: the same start.
+        ...(environment === undefined || environment === PHONE_LOCAL ? {} : { environment }),
       };
     },
   },
@@ -440,11 +502,12 @@ export function phoneAct(body: unknown): PhoneAct | null {
  * The engine request that makes the thread a `start` asks for, in
  * [workspaceDir]. [folders]: the repos it works in, as the server found each
  * among the project's own; with none it is a plain chat on no repo.
+ * [setsUp]: the first thread of a new project, which makes its repos itself.
  */
-export function createRequest(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, folders: string[] = []): RequestBody {
+export function createRequest(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, folders: string[] = [], setsUp = false): RequestBody {
   const line = act.text.split("\n", 1)[0]!.trim();
   const where = folders.length === 0 ? {} : act.local ? { folders } : { repos: folders };
-  return { type: "createThread", workspaceDir, title: line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line, provisionalTitle: true, ...(act.agent ? { provider: act.agent } : {}), ...where };
+  return { type: "createThread", workspaceDir, title: line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line, provisionalTitle: true, ...(act.agent ? { provider: act.agent } : {}), ...where, ...(setsUp ? { coordinator: true, newSpace: true } : {}) };
 }
 
 /** When an automation runs, rebuilt from the fields a phone may set, or null. */
@@ -463,7 +526,7 @@ export function phoneWhen(v: unknown): PhoneWhenSet | null {
 }
 
 /** A new thread's first message. */
-export function firstTurn(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, threadId: string, files: string[] = []): RequestBody {
+export function firstTurn(act: Extract<PhoneAct, { verb: "start" }>, workspaceDir: string, threadId: string, files: string[] = []): Extract<RequestBody, { type: "queueTurn" }> {
   return { type: "queueTurn", workspaceDir, threadId, text: act.text, ...(act.research ? { research: true } : {}), ...(act.diagram ? { diagram: true } : {}), ...(files.length > 0 ? { attachments: files } : {}) };
 }
 
@@ -478,7 +541,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "projectNew" | "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

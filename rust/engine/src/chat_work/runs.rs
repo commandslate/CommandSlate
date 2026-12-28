@@ -468,26 +468,40 @@ impl Work {
     }
 }
 
+/// A sub-agent or a workflow's run still at work, as a watch names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentAtWork {
+    pub label: String,
+    pub since: i64,
+}
+
 /// What a thread's running background work adds up to (watch1): a thread
 /// whose turn is over is Watching while any of it runs. The label and
 /// start are the longest-running one's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Watching {
     pub count: usize,
+    /// How many of [count] are sub-agents and workflow runs.
+    pub agents: usize,
     pub label: String,
     pub since: i64,
 }
 
 impl Watching {
-    /// Of [runs]; None when none of them runs.
-    pub fn of<'a>(runs: impl Iterator<Item = &'a Work>) -> Option<Watching> {
-        let running: Vec<&Work> = runs.filter(|r| r.status == WorkStatus::Running).collect();
-        let first = running.iter().min_by_key(|r| r.started_at)?;
-        Some(Watching { count: running.len(), label: first.label.clone(), since: first.started_at })
+    /// Of [runs] and [agents]; None when none of them runs.
+    pub fn of<'a>(runs: impl Iterator<Item = &'a Work>, agents: &[AgentAtWork]) -> Option<Watching> {
+        let running = runs.filter(|r| r.status == WorkStatus::Running).map(|r| (r.started_at, &r.label));
+        let all: Vec<(i64, &String)> = running.chain(agents.iter().map(|a| (a.since, &a.label))).collect();
+        let (since, label) = all.iter().min_by_key(|(at, _)| *at)?;
+        Some(Watching { count: all.len(), agents: agents.len(), label: label.to_string(), since: *since })
     }
 
     pub fn to_json(&self) -> serde_json::Value {
-        serde_json::json!({"count": self.count, "label": self.label, "since": self.since})
+        let mut out = serde_json::json!({"count": self.count, "label": self.label, "since": self.since});
+        if self.agents > 0 {
+            out["agents"] = self.agents.into();
+        }
+        out
     }
 }
 

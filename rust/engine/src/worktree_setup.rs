@@ -15,7 +15,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -311,14 +311,26 @@ impl SetupConfig {
     }
 }
 
+/// Binds [addr] and lets it go. On Windows it never listens: listening on the
+/// wildcard address makes the firewall ask about every newly built exe.
+fn try_bind(addr: SocketAddr) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        let socket = if addr.is_ipv4() { tokio::net::TcpSocket::new_v4() } else { tokio::net::TcpSocket::new_v6() }?;
+        socket.bind(addr)
+    }
+    #[cfg(not(windows))]
+    std::net::TcpListener::bind(addr).map(drop)
+}
+
 /// Bindable on IPv4 loopback and wildcard, and on IPv6
 /// loopback where the machine has IPv6.
 pub fn port_is_free(port: u16) -> bool {
-    let v4 = [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED].into_iter().all(|ip| TcpListener::bind(SocketAddr::from((ip, port))).is_ok());
+    let v4 = [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED].into_iter().all(|ip| try_bind(SocketAddr::from((ip, port))).is_ok());
     if !v4 {
         return false;
     }
-    match TcpListener::bind(SocketAddr::from((Ipv6Addr::LOCALHOST, port))) {
+    match try_bind(SocketAddr::from((Ipv6Addr::LOCALHOST, port))) {
         Ok(_) => true,
         // No IPv6 on this machine says nothing about the port.
         Err(e) => !matches!(e.kind(), std::io::ErrorKind::AddrInUse | std::io::ErrorKind::PermissionDenied),

@@ -5932,11 +5932,11 @@ impl Engine {
         busy.pending = self.wakes.waking(&key) || self.has_queued(chat);
         // A chat watching its background work (watch1) is working, never quiet.
         if why == "quiet" && !busy.working {
-            let (eng, target) = (self.clone(), chat.clone());
+            let (eng, target, sid) = (self.clone(), chat.clone(), sid.to_string());
             busy.watching = tokio::task::spawn_blocking(move || {
                 let cache = eng.chat_cache_of(&target).ok()?;
                 let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
-                Some(cache.fold().work().stopped_by(&crate::chat_work::operator_stopped(&target.transcript())).watching().is_some())
+                Some(chat_work::still_running(cache.fold(), &target.transcript(), &sid).is_some())
             })
             .await
             .ok()

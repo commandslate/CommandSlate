@@ -11,7 +11,10 @@ export function mateWaits(mate: Pick<Teammate, "state" | "homeWaiting">): boolea
 }
 
 /** The one thing a row's last line says, as the engine picked it. */
-export type RowStatus = ThreadListStatus;
+export type RowStatus = ThreadListStatus & {
+  /** watching: how many of the count are sub-agents and workflow runs. */
+  agents?: number;
+};
 
 /** What waits on the operator: it wins a row's line over a watch and a turn. */
 const waitsOnYou = (status: RowStatus | undefined) => status?.kind === "questions" || status?.kind === "waiting" || status?.kind === "needsYou";
@@ -47,7 +50,7 @@ export function rowWord(status: RowStatus | undefined, workedMs: number | undefi
  */
 export function withWatch(status: RowStatus | undefined, watching?: Watching): RowStatus | undefined {
   if (!watching || waitsOnYou(status)) return status;
-  return { kind: "watching", count: watching.count, text: watching.label, since: watching.since };
+  return { kind: "watching", count: watching.count, ...(watching.agents ? { agents: watching.agents } : {}), text: watching.label, since: watching.since };
 }
 
 /** A thread's checkouts still on the engine's setup queue: waiting their turn, or installing. */
@@ -74,8 +77,10 @@ export function rowTone(status: RowStatus, wake?: RowWake): RowTone | undefined 
   return status.kind === "ready" || status.kind === "merged" ? status.kind : undefined;
 }
 
-/** What a thread watches, in the row's words as of [now]: "Watching · deploy log · 4m". */
-export function watchingWords(watching: { count: number; label: string; since: number }, now: number): string {
+/** What a thread watches, in the row's words as of [now]: "Watching · deploy log · 4m", or "2 agents working · 4m" once sub-agents are among it. */
+export function watchingWords(watching: { count: number; agents?: number; label: string; since: number }, now: number): string {
+  const { agents = 0, count } = watching;
+  if (agents > 0) return l10n.rowStatusAgents(agents, count - agents, worked(Math.max(0, now - watching.since)));
   return l10n.rowStatusWatching(watching.label, watching.count, worked(Math.max(0, now - watching.since)));
 }
 
@@ -93,7 +98,7 @@ export function rowSays(status: RowStatus, { ownWords = true, now = Date.now() }
     case "needsYou":
       return ownWords ? status.text : l10n.rowStatusWaiting;
     case "watching":
-      return watchingWords({ count: status.count ?? 1, label: status.text ?? "", since: status.since ?? now }, now);
+      return watchingWords({ count: status.count ?? 1, agents: status.agents, label: status.text ?? "", since: status.since ?? now }, now);
     case "ready":
       return l10n.rowStatusReady;
     case "merged":

@@ -54,6 +54,13 @@ test("a watching row says what it watches and for how long, with a count for sev
   assert.equal(rowSays({ ...one, since: now - minutes(65) }, { now }), "Watching · deploy log · 1h 5m");
 });
 
+test("a row whose sub-agents still work says how many, with what else it watches", () => {
+  const says = (watch: { count: number; agents?: number }) => rowSays(rowWord({ kind: "worked", millis: 0 }, 0, { ...watch, label: "Review the diff", since: now - minutes(12) }), { now });
+  assert.equal(says({ count: 1, agents: 1 }), "1 agent working · 12m");
+  assert.equal(says({ count: 2, agents: 2 }), "2 agents working · 12m");
+  assert.equal(says({ count: 3, agents: 2 }), "2 agents working, watching 1 · 12m");
+});
+
 test("a watch takes the working tone and says what it watches, unless something waits on the operator", () => {
   const watch = { count: 2, label: "tail", since: now - minutes(4) };
   const said = { kind: "watching" as const, count: 2, text: "tail", since: now - minutes(4) };

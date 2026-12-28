@@ -30,6 +30,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde_json::{json, Map, Value};
@@ -38,6 +39,14 @@ use crate::mcp_server::chat_files::SHOWN_DIR;
 use crate::threads::{self, WriteError};
 use crate::wire::{ERROR_BAD_REQUEST, ERROR_CHAT_UNAVAILABLE, ERROR_THREADS_UNREADABLE, ERROR_UNKNOWN_THREAD, ERROR_WORKTREE_REFUSED};
 use crate::worktrees::{self, git};
+
+/// Held while a move begins, ends or is cancelled here: two that begin at once
+/// would both find the thread unmarked, and a cancel must not cross a finish.
+static TURN: Mutex<()> = Mutex::new(());
+
+fn turn() -> MutexGuard<'static, ()> {
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// The package format; an import refuses any other.
 const VERSION: u64 = 2;
@@ -527,6 +536,7 @@ fn journal_repo(repo: &Repo, head: &str, wip: Option<(&str, &str)>, backup: Opti
 /// marks each record as moving. A repo that cannot be committed undoes the
 /// commits made before it and refuses the whole move.
 pub fn prepare(data_root: &Path, ws: &Path, thread_id: &str, computer: &str, running: &dyn Fn(&str) -> bool) -> Result<Prepared, WriteError> {
+    let _turn = turn();
     let plan = plan(ws, thread_id, running)?;
     let dir = moves_dir(data_root);
     fs::create_dir_all(&dir).map_err(|e| unreadable(format!("moves: {e}")))?;
@@ -607,7 +617,7 @@ pub fn prepare(data_root: &Path, ws: &Path, thread_id: &str, computer: &str, run
             })
         });
         if let Err(e) = marked {
-            let _ = abort(data_root, ws, &move_id);
+            let _ = cancel(data_root, ws, &move_id);
             return Err(e);
         }
     }
@@ -741,6 +751,23 @@ fn landed(data_root: &Path, move_id: &str) -> Result<(), WriteError> {
     Ok(())
 }
 
+/// Whether every worktree still holds what the move carries and nothing newer:
+/// the push waits on the operator, work done here meanwhile is not on the other
+/// computer, and letting go deletes the worktree.
+fn untouched(journal: &Value) -> Result<(), WriteError> {
+    for r in journal_repos(journal) {
+        let (name, path) = (field(&r, "name"), field(&r, "path"));
+        if !Path::new(path).is_dir() {
+            continue;
+        }
+        let at = git_ok(path, &["rev-parse", "HEAD"]).map_err(|why| (ERROR_WORKTREE_REFUSED, format!("{name}: {why}")))?;
+        if at != field(&r, "head") || worktrees::has_changes(path) {
+            return Err((ERROR_WORKTREE_REFUSED, format!("{name}: its worktree was changed since the move began, so nothing here is let go")));
+        }
+    }
+    Ok(())
+}
+
 /// What [finish] leaves for the server: the records as they are now, and the
 /// worktrees (repo folder, path) to delete once the threads' sessions are stopped.
 pub struct Finished {
@@ -754,6 +781,7 @@ pub struct Finished {
 /// files `movedTo` on each record and archives the thread with its
 /// sub-threads. Never before the push has landed.
 pub fn finish(data_root: &Path, ws: &Path, move_id: &str, computer: &str, ids: &[(String, String)]) -> Result<Finished, WriteError> {
+    let _turn = turn();
     let journal = read_journal(data_root, move_id)?;
     if !threads::same_path(field(&journal, "workspace"), &ws.to_string_lossy()) {
         return Err(refuse("that move is of another space"));
@@ -762,6 +790,7 @@ pub fn finish(data_root: &Path, ws: &Path, move_id: &str, computer: &str, ids: &
         return Err(refuse("the move's branches are not pushed yet"));
     }
     landed(data_root, move_id)?;
+    untouched(&journal)?;
     let moved: Vec<String> =
         journal.get("threads").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
     for id in &moved {
@@ -793,6 +822,12 @@ pub fn finish(data_root: &Path, ws: &Path, move_id: &str, computer: &str, ids: &
 /// the thread goes on here either way. A move with no journal (cleared
 /// away) only has its records' marks taken off.
 pub fn abort(data_root: &Path, ws: &Path, move_id: &str) -> Result<Value, WriteError> {
+    let _turn = turn();
+    cancel(data_root, ws, move_id)
+}
+
+/// [abort], for one that has the [turn].
+fn cancel(data_root: &Path, ws: &Path, move_id: &str) -> Result<Value, WriteError> {
     if !valid_id(move_id) {
         return Err(refuse("not a move this computer knows"));
     }
