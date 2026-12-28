@@ -198,8 +198,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - run: |
-          # The Rust the Linux image pins, not the newest: a newer cargo lays out
-          # target/ differently, and ort-sys then fails to place its DLLs.
+          # The Rust the Linux image pins, so every platform builds on one version.
           rust="$(sed -n 's/^ARG RUST_VERSION=//p' ci/images/linux.Dockerfile)"
           rustup toolchain install "$rust" --profile minimal --no-self-update
           rustup default "$rust"
