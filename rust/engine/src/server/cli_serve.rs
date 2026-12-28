@@ -588,10 +588,11 @@ impl Engine {
     ) -> Result<Run, String> {
         let key = SessionKey { workspace_dir: origin.given.clone(), pane_id: crate::run_tools::pane_id(stack, name, action, dir) };
         let root = PathBuf::from(&self.config.data_root);
-        let extra: HashMap<String, String> = match &origin.pane {
-            Some(pane) => cli_host::chat_env(&root, &origin.workspace, pane, &origin.thread_id).into_iter().collect(),
-            None => HashMap::new(),
-        };
+        // The base environment is the app's, whose PATH is bare when it was started from the Dock.
+        let mut extra: HashMap<String, String> = std::env::var("PATH").map(|path| ("PATH".into(), path)).into_iter().collect();
+        if let Some(pane) = &origin.pane {
+            extra.extend(cli_host::chat_env(&root, &origin.workspace, pane, &origin.thread_id));
+        }
         let label = if action == "exec" { name.to_string() } else { format!("{name}:{action}") };
         let mut st = self.state.locked();
         if st.draining {
