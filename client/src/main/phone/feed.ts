@@ -19,7 +19,7 @@ import type { OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneBackgroundWork, PhoneWatching, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { l10n } from "../../renderer/l10n.ts";
 import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
-import { carryAccess, foldersOn, shareable } from "./onHost.ts";
+import { carryAccess, foldersOn, sendPhotos, shareable, takesPhotos } from "./onHost.ts";
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
@@ -384,8 +384,6 @@ const agentsOf = (reply: Extract<Reply, { type: "providers" }>): PhoneAgent[] =>
 
 const here = (t: ThreadRecord) => (!t.environmentId || t.environmentId === "local") && !t.archivedAt && !t.outcome && !t.movedTo;
 
-const noPhotos = (name: string): string => `pictures cannot be sent to ${name} from a phone`;
-
 /** The most shown files whose places the feed remembers; the oldest go first. */
 const MAX_SHOWN_KEPT = 2000;
 
@@ -595,7 +593,7 @@ export class PhoneFeed {
       if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
       return {};
     }
-    if (act.verb === "start") return { thread: act.environment ? await this.startOn(engine, act) : await this.start(engine, act, files) };
+    if (act.verb === "start") return { thread: act.environment ? await this.startOn(engine, act, files) : await this.start(engine, act, files) };
     if (act.verb === "insights") return { insights: await this.insights(engine) };
     if (act.verb === "team") return { team: await this.team(engine) };
     if (act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove") {
@@ -891,15 +889,14 @@ export class PhoneFeed {
   private async onComputer(computer: Computer, act: Extract<PhoneAct, { thread: string }>, thread: Listed, files: string[]): Promise<PhoneDone> {
     if (!FAR_VERBS.has(act.verb)) throw new Refused(`${computer.name} runs this thread: do that on a computer`);
     computer.check();
-    if (files.length > 0) throw new Refused(noPhotos(computer.name));
     if (act.verb === "tune") return { tuning: await this.tune(computer, computer.agents, act, thread.workspaceDir) };
-    return this.onThread(computer, act as OnThread, thread, files);
+    return this.onThread(computer, act as OnThread, thread, await sendPhotos(computer, thread.workspaceDir, files));
   }
 
   /** Turns [act] down before its pictures are spent, when they could not go where it does. */
   async takesPhotos(act: PhoneAct): Promise<void> {
     const computer = act.verb === "start" ? (act.environment ? this.named(act.environment) : undefined) : act.verb === "reply" ? await this.found(act.thread).then((thread) => this.computerOf(thread)) : undefined;
-    if (computer) throw new Refused(noPhotos(computer.name));
+    if (computer) takesPhotos(computer);
   }
 
   /** The thread a phone named, looked for afresh when no list has it. */
@@ -1111,17 +1108,19 @@ export class PhoneFeed {
 
   /**
    * Makes a thread on the paired computer [act] names, as the window does it:
-   * the project sent there as it is now, every repo cloned there or nothing
-   * made, then the thread, its agent and its first message.
+   * the project sent there as it is now, every repo cloned and every picture
+   * copied there or nothing made, then the thread, its agent and its first
+   * message.
    */
-  private async startOn(local: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>): Promise<string> {
+  private async startOn(local: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[]): Promise<string> {
     const computer = this.named(act.environment!);
     computer.check();
-    if (act.photos) throw new Refused(noPhotos(computer.name));
+    if (files.length > 0) takesPhotos(computer);
     const { space, folders } = await this.placeOf(act);
     if (!shareable(space)) throw new Refused(`${space.threadsHome ? "a thread with no project" : space.label} runs on this computer alone`);
     if (act.agent !== undefined) this.offered(act.agent, act, computer.agents);
     const { workspaceDir, paths } = await foldersOn(local, computer, space, this.homes[space.workspaceDir] === computer.env, folders);
+    const photos = await sendPhotos(computer, workspaceDir, files);
     const whole = act.local === true || paths.length === 0 || computer.capabilities.includes("tsetup1");
     const made = await computer.ask(createRequest(act, workspaceDir, whole ? paths : []));
     if (made.type !== "thread") throw new Refused("the thread could not be started");
@@ -1141,7 +1140,7 @@ export class PhoneFeed {
     computer.spaces.set(space.workspaceDir, workspaceDir);
     computer.threads.set(space.workspaceDir, [...(computer.threads.get(space.workspaceDir) ?? []).filter((one) => one.id !== at.threadId), this.far(computer, space, workspaceDir, made.thread, undefined)]);
     this.announce();
-    const turn = computer.ask(firstTurn(act, workspaceDir, at.threadId)).then(
+    const turn = computer.ask(firstTurn(act, workspaceDir, at.threadId, photos)).then(
       () => null,
       (error: unknown) => error,
     );
@@ -1202,7 +1201,7 @@ export class PhoneFeed {
 
   /** The computers a thread can run on, this one first. */
   environments(): PhoneEnvironment[] {
-    return [{ id: PHONE_LOCAL, name: hostname().slice(0, 120) || l10n.environments.thisComputer, ready: this.engine !== null }, ...[...this.computers.values()].map((computer) => computer.view())];
+    return [{ id: PHONE_LOCAL, name: hostname().slice(0, 120) || l10n.environments.thisComputer, ready: this.engine !== null, photos: true }, ...[...this.computers.values()].map((computer) => computer.view())];
   }
 
   /** The threads [act] refers to, each one this feed lists in [thread]'s own space, under the title the computer has for it. */

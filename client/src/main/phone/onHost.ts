@@ -6,6 +6,7 @@ import { hostname } from "node:os";
 
 import type { MirroredRepoState, Reply, Workspace } from "../../engine/wire.ts";
 import { l10n } from "../../renderer/l10n.ts";
+import { sendToHost } from "../hostFiles.ts";
 import { type Computer, type FeedEngine, pathless, Refused } from "./computers.ts";
 
 const t = l10n.environments;
@@ -84,4 +85,22 @@ export async function foldersOn(local: FeedEngine, computer: Computer, space: Wo
     return path;
   });
   return { workspaceDir, paths };
+}
+
+/** Turns pictures down when [computer] cannot be sent any now. */
+export function takesPhotos(computer: Computer): void {
+  computer.check();
+  if (!computer.takesFiles) throw new Refused(`${computer.name} runs a CommandSlate that cannot take pictures from a phone: update it first`);
+}
+
+/** Copies the pictures at [files] into the space at [workspaceDir] on [computer], one after another; where each is there. One that does not get there refuses them all. */
+export async function sendPhotos(computer: Computer, workspaceDir: string, files: string[]): Promise<string[]> {
+  if (files.length > 0) takesPhotos(computer);
+  const there: string[] = [];
+  for (const file of files) {
+    const sent = await sendToHost(computer.asHost, computer.env, file, { workspaceDir });
+    if (!sent.ok) throw new Refused(`a picture could not be sent to ${computer.name}: ${pathless(sent.reason)}`);
+    there.push(sent.path);
+  }
+  return there;
 }

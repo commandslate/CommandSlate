@@ -397,6 +397,8 @@ export type PhoneEnvironment = {
   ready: boolean;
   /** What a paired computer that is ready can run; this one's are the `agents` event's. */
   agents?: PhoneAgent[];
+  /** Whether a message to a thread there can carry pictures. */
+  photos?: true;
 };
 /** This computer's own `PhoneEnvironment.id`. */
 export const PHONE_LOCAL = "local";

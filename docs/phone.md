@@ -65,6 +65,7 @@ A reply sent while an agent works goes when that turn ends. Archived and finishe
 A computer paired in **Settings > Environments** can run the threads a phone starts, and its threads are listed with its name. The phone still talks to this computer alone: this computer passes each ask on to the thread's own computer, over a connection beside the one its windows use, so a phone and a window never end each other's view of a chat.
 
 - **Starting one** does what the desktop does: it sends the project there, clones each repo from its git remote, and only then makes the thread. A repo with no remote, or with commits that are not pushed, is refused before anything is made. The first start can take minutes while repos are cloned.
+- **Pictures** in a first message or a reply are copied to that computer first, into the folder the desktop's own attachments go to. If one does not arrive, nothing is sent and no thread is made. An older CommandSlate there cannot take them, and says so.
 - **What works there:** reading, replying, stopping, answering, allowing or denying a tool, the queue, the model, renaming, archiving, and a turn's changes. Anything else is refused in plain words.
 - **A computer that is away** holds nothing else up. Its threads stay listed as they last were, not working, until this app closes; an ask of one is refused with the computer's name. After a restart they are listed again once that computer is connected.
 - A phone names a computer by a digest from the list. It is never told an address, certificate, token or folder.

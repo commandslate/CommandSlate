@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 
 import type { Reply } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
+import type { AskHost } from "../hostFiles.ts";
 import { canServePhones, type PhoneAgent, type PhoneEnvironment, type PhoneThread } from "../../shared/phone.ts";
 import { l10n } from "../../renderer/l10n.ts";
 
@@ -109,12 +110,24 @@ export class Computer implements FeedEngine {
     return reply;
   }
 
+  /** [ask] as the window's helpers for a paired computer's files make theirs. */
+  readonly asHost: AskHost = (_env, body, timeoutMs) =>
+    this.ask(body, timeoutMs).then(
+      (reply) => ({ ok: true as const, reply }),
+      (error: unknown) => ({ ok: false as const, reason: error instanceof Error ? error.message : String(error), ...(error instanceof Refused && error.code ? { code: error.code } : {}) }),
+    );
+
+  /** Whether a file can be sent there. */
+  get takesFiles(): boolean {
+    return this.capabilities.includes("files1");
+  }
+
   input(sessionId: string, data: string): void {
     this.engine?.input?.(sessionId, data);
   }
 
   /** What a phone is told of it. */
   view(): PhoneEnvironment {
-    return { id: this.id, name: this.name.slice(0, 120), ready: this.ready, ...(this.ready ? { agents: this.agents } : {}) };
+    return { id: this.id, name: this.name.slice(0, 120), ready: this.ready, ...(this.ready ? { agents: this.agents, ...(this.takesFiles ? { photos: true as const } : {}) } : {}) };
   }
 }

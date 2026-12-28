@@ -2,6 +2,9 @@
 // ask goes to the thread's own computer and to no other, one that is away
 // holds nothing up, and a phone is told nothing of where a computer is.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import type { Reply } from "../../engine/wire.ts";
@@ -57,7 +60,7 @@ const home = (over: Handlers = {}) =>
     preflightRemoteThread: () => ({ type: "remoteThreadPreflight", ok: true, repos: [{ name: "app", folder: APP, remoteUrl: `git@${URL}.git`, normalizedUrl: URL, status: "ok" }] }),
     ...over,
   });
-const away = (over: Handlers = {}) =>
+const away = (over: Handlers = {}, capabilities?: readonly string[]) =>
   engine({
     workspaces: () => ({ type: "workspaces", workspaces: [{ name: "a", label: "Alpha", workspaceDir: DIR, folders: [], sharedId: "s-1", mirroredFrom: "Desk" }] }),
     providers: () => ({ type: "providers", providers: [agent("codex")] }),
@@ -68,7 +71,7 @@ const away = (over: Handlers = {}) =>
     prepareMirroredRepos: () => ({ type: "mirroredReposPrepared", repos: [{ name: "app", normalizedUrl: URL, path: "/srv/clones/app", cloned: true, orphaned: false, remoteUrl: "" }] }),
     createThread: () => ({ type: "thread", thread: { id: "t-made", title: "fix it" } }),
     ...over,
-  });
+  }, capabilities);
 
 const until = async (when: () => boolean, what: string) => {
   for (let i = 0; i < 400; i++) {
@@ -127,15 +130,41 @@ test("a remote thread's asks reach its own computer and never this one's engine"
   never(there, "t-here");
 });
 
-test("a reference across computers and a picture for a remote thread are refused, before anything is sent", async (t) => {
+test("a reference across computers, and a picture for a computer that cannot take one, are refused before anything is sent", async (t) => {
   const { feed, here, there } = await feeding(t);
   await assert.rejects(feed.act({ verb: "reply", thread: "t-far", text: "see", refs: ["t-here"] }), Refused);
   await assert.rejects(feed.act({ verb: "reply", thread: "t-here", text: "see", refs: ["t-far"] }), Refused);
-  await assert.rejects(feed.takesPhotos({ verb: "reply", thread: "t-far", text: "see", photos: ["p"] }), /pictures cannot be sent to Big Box/);
+  await assert.rejects(feed.takesPhotos({ verb: "reply", thread: "t-far", text: "see", photos: ["p"] }), /Big Box .*cannot take pictures/);
   await assert.rejects(feed.takesPhotos({ ...START, photos: ["p"] }), /pictures/);
-  await assert.rejects(feed.act({ ...START, photos: ["p"] }), /pictures/);
+  await assert.rejects(feed.act({ ...START, photos: ["p"] }, ["/data/phone/photos/p.png"]), /pictures/);
   await feed.takesPhotos({ verb: "reply", thread: "t-here", text: "see", photos: ["p"] });
   assert.deepEqual([...here.of("queueTurn"), ...there.of("queueTurn"), ...there.of("createThread"), ...there.of("mirrorWorkspace")], []);
+});
+
+test("a picture goes to the thread's own computer before its turn; one that does not arrive sends and makes nothing", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "phone-photos-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const photos = ["phone-1.png", "phone-2.png"].map((name) => join(dir, name));
+  for (const photo of photos) writeFileSync(photo, "png");
+  const takes = [...PHONE_NEEDS, "tsetup1", "wset1", "files1"];
+  const put = (b: Asked) => ({ type: "filePut", path: `/srv/dropped/${b.name}`, name: b.name });
+  const { feed, here, there, last } = await feeding(t, { there: away({ putFile: put }, takes) });
+  assert.deepEqual(last("environments")!.map((one) => one.photos), [true, true]);
+  const spent = photos.map(() => "p");
+  await feed.takesPhotos({ ...START, photos: spent });
+  await feed.act({ ...START, photos: spent }, photos);
+  await feed.act({ verb: "reply", thread: "t-far", text: "see", photos: spent }, photos);
+  for (const turn of there.of("queueTurn")) assert.deepEqual(turn.attachments, ["/srv/dropped/phone-1.png", "/srv/dropped/phone-2.png"]);
+  const order = there.asked.map((a) => a.type);
+  assert.deepEqual(order.filter((type) => type === "putFile" || type === "createThread").slice(0, 3), ["putFile", "putFile", "createThread"]);
+  for (const body of [...there.asked, ...here.asked]) assert.ok(!JSON.stringify(body).includes(JSON.stringify(dir).slice(1, -1)), "this computer's folder was told");
+  never(here, "/srv/dropped", "t-far");
+
+  const made = [there.of("createThread").length, there.of("queueTurn").length];
+  there.handlers.putFile = (b) => (b.name === "phone-2.png" ? no("no space left on '/srv/dropped/phone-2.png'") : put(b));
+  await assert.rejects(feed.act({ ...START, photos: spent }, photos), (e: Error) => e instanceof Refused && /could not be sent to Big Box/.test(e.message) && !/srv/.test(e.message));
+  await assert.rejects(feed.act({ verb: "reply", thread: "t-far", text: "see", photos: spent }, photos), /could not be sent/);
+  assert.deepEqual([there.of("createThread").length, there.of("queueTurn").length], made);
 });
 
 test("a start on another computer sends the project, clones every repo, then makes the thread there and only there", async (t) => {
