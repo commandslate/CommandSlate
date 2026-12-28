@@ -1,7 +1,7 @@
 import { Play, Plus, Server, Square } from "lucide-react";
 
 import { l10n } from "../../l10n.ts";
-import { allRuns, liveRunOf, loadRunTargets, showRunOutput, startTarget, stopRun, targetKey, useRunTools } from "../../run/_lib/runTools.ts";
+import { allRuns, liveRunOf, loadRunTargets, openRunUrl, showRunOutput, startTarget, stopRun, targetKey, useRunTools } from "../../run/_lib/runTools.ts";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import styles from "./ServersMenu.module.scss";
@@ -14,8 +14,9 @@ const SERVES = /^(dev|start|serve|server|preview|storybook|watch|run)\b/i;
  * stop; a click opens the address it printed in this page, or its output
  * while it has printed none. Under them, the servers the engine found in the
  * thread's checkouts (the workspace's, with no thread) that are not going,
- * started by a click. Add server is the caller's, for what the engine did not
- * find: a thread asks its agent to work it out and start it.
+ * started by a click, which opens the page once it prints its address. Add
+ * server is the caller's, for what the engine did not find: a thread asks its
+ * agent to work it out and start it.
  */
 export function ServersMenu(props: { threadId?: string; onOpen: (url: string) => void; onAdd: () => void }) {
   const groups = useRunTools((s) => s.groups);
@@ -74,7 +75,8 @@ export function ServersMenu(props: { threadId?: string; onOpen: (url: string) =>
                   hint={target.command}
                   disabled={busy.includes(targetKey(checkout, target))}
                   data-action="start-server"
-                  onClick={() => (void startTarget(checkout, target), close())}
+                  // By its thread, so the page still opens there if the operator has gone to another meanwhile.
+                  onClick={() => (void startTarget(checkout, target, (url) => (props.threadId ? openRunUrl(url, props.threadId) : props.onOpen(url))), close())}
                 >
                   {target.id}
                 </MenuItem>
