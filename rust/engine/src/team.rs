@@ -10,7 +10,7 @@
 // or asked a question needs you, and one that replied since the
 // operator last had its chat open has a new reply.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
@@ -914,6 +914,8 @@ pub struct DeskFold {
     /// Every step's tool id to its message, for a sub-agent's card.
     spawned: HashMap<String, String>,
     tokens: TokenCount,
+    /// The session whose lines were folded last.
+    session: Option<String>,
     full: bool,
     desk: bool,
     /// Messages already folded that changed since the last take, by id.
@@ -965,6 +967,7 @@ impl DeskFold {
             steps: HashMap::new(),
             spawned: HashMap::new(),
             tokens: TokenCount::default(),
+            session: None,
             full,
             desk,
             touched: Vec::new(),
@@ -1106,6 +1109,19 @@ impl DeskFold {
                 agents.turn_started(at);
             }
         }
+        // A line of another process: what the last one left running went with it.
+        if let (Item::Line { .. }, Some(sid)) = (item, crate::link_chat::line_session(item_id)) {
+            if self.session.as_deref() != Some(sid) {
+                if self.session.is_some() {
+                    self.chat.work.process_gone(at);
+                    self.chat.workflows.process_gone(at);
+                    if let Some(agents) = &mut self.agents {
+                        agents.process_gone(at);
+                    }
+                }
+                self.session = Some(sid.to_string());
+            }
+        }
         let (full, desk) = (self.full, self.desk);
         let chat = &mut self.chat;
         let before = chat.messages.len();
@@ -1190,6 +1206,18 @@ impl DeskFold {
     /// The plan, background work and builds as folded (`chat_work`).
     pub fn work(&self) -> &crate::chat_work::Work {
         &self.chat.work
+    }
+
+    /// Whether what the chat left running is session [sid]'s: a process
+    /// that has yet to write a line has nothing running.
+    pub fn runs_in(&self, sid: &str) -> bool {
+        self.session.as_deref().is_none_or(|s| s == sid)
+    }
+
+    /// The sub-agents and workflow runs at work as of [now], less the runs
+    /// asked to stop ([stopped]).
+    pub fn agents_at_work(&self, stopped: &HashSet<String>, now: i64) -> Vec<crate::chat_work::AgentAtWork> {
+        self.agents.iter().flat_map(|a| a.at_work(now)).chain(self.chat.workflows.at_work(stopped)).collect()
     }
 
     /// The messages already folded that changed since the last call, by id;

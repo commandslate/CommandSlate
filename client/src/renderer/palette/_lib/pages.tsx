@@ -5,10 +5,11 @@
 import { BookMarked, Folder, FolderInput, FolderPlus, Link, Lock, MessageSquare, SquarePen } from "lucide-react";
 
 import type { HostRepoSource } from "../../../engine/wire.ts";
+import { nameFromLink } from "../../../shared/newProject.ts";
 import { leaf, within } from "../../lib/paths.ts";
 import { l10n } from "../../l10n.ts";
 import { askFor, cloneRepo, forWorkspace, hasThreadsHome, linkProject, makeProject, notify, startProjectlessThread, type State } from "../../store.ts";
-import { isRepoLink, nameFromLink } from "../../workspaces/_components/CloneDialog.tsx";
+import { isRepoLink } from "../../workspaces/_components/CloneDialog.tsx";
 import { rank, type Item, type PageId } from "./rank.ts";
 
 const ICON = 15;

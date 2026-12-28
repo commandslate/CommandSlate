@@ -194,6 +194,11 @@ pub fn line_id(sid: &str, seq: i64) -> String {
     fit_id(&format!("l:{sid}:{seq}"))
 }
 
+/// The session a [line_id] is of: the process that wrote the line.
+pub fn line_session(id: &str) -> Option<&str> {
+    id.strip_prefix("l:")?.rsplit_once(':').map(|(sid, _)| sid)
+}
+
 /// The id of a transcript record with no cursor, from its time and content.
 pub fn record_id(prefix: &str, at: i64, content: &str) -> String {
     fit_id(&format!("{prefix}:{at}:{}", fnv(content)))

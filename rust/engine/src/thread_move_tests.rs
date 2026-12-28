@@ -272,6 +272,48 @@ fn an_import_before_the_push_landed_makes_nothing_and_the_source_goes_on() {
 }
 
 #[test]
+fn two_moves_begun_at_once_are_one_move() {
+    let root = scratch("race");
+    let (_, here, _) = repos(&root, "app");
+    let a = side(&root, "a");
+    let (id, tree) = thread_with_worktree(&root, &a, &here, "feature/r", "R", json!({}));
+    fs::write(tree.join("loose.txt"), "l\n").unwrap();
+    let begun: Vec<_> = std::thread::scope(|s| {
+        let both: Vec<_> = (0..2).map(|_| s.spawn(|| prepare(&a.data, &a.ws, &id, "B", &idle))).collect();
+        both.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let (won, lost): (Vec<_>, Vec<_>) = begun.into_iter().partition(Result::is_ok);
+    assert_eq!((won.len(), lost.len()), (1, 1));
+    assert!(lost[0].as_ref().err().unwrap().1.contains("already being moved"));
+    let move_id = &won[0].as_ref().ok().unwrap().move_id;
+    assert_eq!(record(&a, &id)[MOVING]["moveId"], move_id.as_str());
+    abort(&a.data, &a.ws, move_id).unwrap();
+    assert_eq!(sh(&tree, &["status", "--porcelain"]), "?? loose.txt");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_worktree_worked_on_since_the_move_began_is_not_let_go() {
+    let root = scratch("newer");
+    let (_, here, _) = repos(&root, "app");
+    let a = side(&root, "a");
+    let (id, tree) = thread_with_worktree(&root, &a, &here, "feature/w", "W", json!({}));
+    let prepared = prepare(&a.data, &a.ws, &id, "B", &idle).unwrap();
+    push(&a.data, &prepared.move_id).unwrap();
+    let ids = [(id.clone(), "t-x".to_string())];
+    let refused = || finish(&a.data, &a.ws, &prepared.move_id, "B", &ids).err().unwrap().1;
+    // Not committed, then committed: neither is on the other computer.
+    fs::write(tree.join("later.txt"), "later\n").unwrap();
+    assert!(refused().contains("changed since the move began"));
+    sh(&tree, &["add", "."]);
+    sh(&tree, &["commit", "--quiet", "-m", "later"]);
+    assert!(refused().contains("changed since the move began"));
+    assert!(open(&record(&a, &id)));
+    assert_eq!(fs::read_to_string(tree.join("later.txt")).unwrap(), "later\n");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn an_import_with_a_repo_it_has_no_clone_of_takes_back_what_it_made() {
     let root = scratch("partial");
     let (origin, here, there) = repos(&root, "app");

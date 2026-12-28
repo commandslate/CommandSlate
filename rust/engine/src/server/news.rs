@@ -136,6 +136,7 @@ impl Engine {
             // is looked for when one ends, then on every poll while any runs.
             let mut watched: HashSet<String> = HashSet::new();
             let mut watch_looked_at: Option<u64> = None;
+            let mut agents_at_work = false;
             loop {
                 let read = {
                     let mut st = eng.state.locked();
@@ -243,12 +244,13 @@ impl Engine {
                         }
                     }
                 }
-                if teammate.is_none() && running && (!watched.is_empty() || (!now.open && watch_looked_at != Some(now.ended))) {
+                if teammate.is_none() && running && (!watched.is_empty() || agents_at_work || (!now.open && watch_looked_at != Some(now.ended))) {
                     watch_looked_at = Some(now.ended);
                     let (e, t, seen) = (eng.clone(), target.clone(), watched.clone());
                     let check = tokio::task::spawn_blocking(move || e.check_watches(&t, &seen)).await.ok().flatten();
                     if let Some(check) = check {
                         watched = check.running;
+                        agents_at_work = check.agents;
                         if !check.ended.is_empty() {
                             eng.watches_ended(&workspace_path, &workspace_dir, &target, check.ended).await;
                         }

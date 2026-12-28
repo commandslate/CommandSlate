@@ -281,8 +281,14 @@ pub fn clone_with_progress(
         return Ok(told(&target));
     }
     let _ = fs::remove_dir_all(&target);
-    let last = last_lines.into_iter().rev().find(|l| !l.is_empty()).unwrap_or_else(|| "git clone failed".into());
-    Err(refused(last))
+    Err(refused(why_not_cloned(&last_lines)))
+}
+
+/// What git gave as its reason: its last `fatal:` line, as the advice it may
+/// print after one ("... and the repository exists.") says nothing alone.
+fn why_not_cloned(lines: &[String]) -> String {
+    let said = |l: &&String| l.starts_with("fatal:");
+    lines.iter().rev().find(said).or(lines.last()).cloned().unwrap_or_else(|| "git clone failed".into())
 }
 
 /// `moveFolderIn`: the folder at [from] moved into the root under its own

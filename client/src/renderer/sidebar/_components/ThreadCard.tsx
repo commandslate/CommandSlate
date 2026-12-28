@@ -4,7 +4,7 @@
 import { CircleCheck, GitBranch, GitMerge, GitPullRequest, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { CiMergeRequest, ThreadListStatus, ThreadRecord } from "../../../engine/wire.ts";
+import type { CiMergeRequest, ThreadRecord } from "../../../engine/wire.ts";
 import { opensInBrowser, openPage, requestRef } from "../../ci/ci.ts";
 import { CheckList } from "../../ci/CheckList.tsx";
 import { folderName, leaf } from "../../lib/paths.ts";
@@ -12,7 +12,7 @@ import { l10n } from "../../l10n.ts";
 import { modelName, providerName } from "../../providers/providers.ts";
 import { ask, openSpaceThread, selectThread, useStore, type ThreadWork } from "../../store.ts";
 import { cx } from "../../ui/cx.ts";
-import { gitFacts, overlapChecked, rowSays, rowTone, setupState, withWatch, worked } from "../rowStatus.ts";
+import { type RowStatus, gitFacts, overlapChecked, rowSays, rowTone, setupState, withWatch, worked } from "../rowStatus.ts";
 import styles from "./ThreadCard.module.scss";
 
 type Repo = { name: string; branch?: string };
@@ -134,7 +134,7 @@ function Requests(props: { requests: CiMergeRequest[] }) {
  * a turn runs or a watch does (in the watch's words). The agent's own words
  * are the Needs you fact below.
  */
-function State(props: { status: ThreadListStatus | undefined; live: boolean }) {
+function State(props: { status: RowStatus | undefined; live: boolean }) {
   const { status, live } = props;
   const tone = status && rowTone(status);
   const words = status && rowSays(status, { ownWords: false });

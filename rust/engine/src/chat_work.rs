@@ -23,7 +23,7 @@ use crate::chat::ChatEvent;
 use crate::link_chat::{Kind, Message, Projected};
 
 pub use plan::{is_plan_tool, Plan};
-pub use runs::{shell_command, unwrap_shell_command, Build, Watching, Work as BackgroundRun, WorkStatus};
+pub use runs::{shell_command, unwrap_shell_command, AgentAtWork, Build, Watching, Work as BackgroundRun, WorkStatus};
 
 /// The most builds and background runs a chat keeps; the oldest go first.
 const MAX_TRACKED: usize = 64;
@@ -114,9 +114,18 @@ impl Work {
         self.background.get(id)
     }
 
-    /// The background work still running, summed (watch1); None when none runs.
-    pub fn watching(&self) -> Option<Watching> {
-        Watching::of(self.background())
+    /// The background work still running, summed with the [agents] at work
+    /// (watch1); None when none runs.
+    pub fn watching(&self, agents: &[AgentAtWork]) -> Option<Watching> {
+        Watching::of(self.background(), agents)
+    }
+
+    /// The process that ran the chat is gone, and what it ran with it.
+    pub fn process_gone(&mut self, at: i64) {
+        for run in self.background.values_mut().filter(|r| r.status == WorkStatus::Running) {
+            run.status = WorkStatus::Stopped;
+            run.ended_at = Some(at);
+        }
     }
 
     /// This work with the runs the operator stopped ([operator_stopped]) ended

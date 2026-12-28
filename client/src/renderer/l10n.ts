@@ -361,6 +361,8 @@ export const l10n = {
   rowStatusMerged: "Merged",
   /** A watching row's line: "Watching · deploy log · 4m", "Watching 2 · deploy log · 4m". */
   rowStatusWatching: (label: string, count: number, elapsed: string) => `Watching${count > 1 ? ` ${count}` : ""} · ${label} · ${elapsed}`,
+  /** A row whose turn is over and whose sub-agents still work: "2 agents working · 12m", with its [others] watched beside them. */
+  rowStatusAgents: (agents: number, others: number, elapsed: string) => `${agents === 1 ? "1 agent" : `${agents} agents`} working${others > 0 ? `, watching ${others}` : ""} · ${elapsed}`,
   // "PR #7 open into main", "MR !12 merged into staging"; the target is left out when the host did not say.
   requestState: (ref: string, merged: boolean, into?: string) => `${ref} ${merged ? "merged" : "open"}${into ? ` into ${into}` : ""}`,
   rowMerged: "Merged into the base branch",
@@ -5432,6 +5434,8 @@ export const l10n = {
   },
   /** LAN environments: running threads on another computer on the local network (env1). */
   environments: {
+    /** Who asks on a phone's card, when it is on another computer. */
+    askedOn: (by: string, computer: string) => `${by} on ${computer}`,
     title: "Environments",
     intro:
       "Delegate threads to a target: another computer that runs their agents, worktrees and terminals while you drive them from here. Projects mirror to it and repos clone there from their git remotes, over an encrypted, certificate-pinned connection.",
@@ -5601,6 +5605,9 @@ export const l10n = {
     moveWorktreesKept: (why: string) => `Some worktrees were left on the computer it came from: ${why}`,
     moveDropFailed: (host: string, why: string) => `The copy made on ${host} could not be taken back, so remove it there: ${why}`,
     moveAbortFailed: (why: string) => `The move could not be cancelled: ${why}`,
+    moveMaybeCopied: (host: string) => `${host} stopped answering while it made its copy: if one turns up there, archive it`,
+    moveUnsettled: (from: string, to: string) => `${from} did not say whether it let the thread go, so the copy on ${to} was kept: look at both before you go on`,
+    moveLeftUndone: "The move was left part way: cancel it to go on where the thread is",
     moveCancelled: "Move cancelled; the thread goes on where it is",
     moveNoSpace: "Open the thread's project to move it",
     cancelMove: "Cancel the Move",

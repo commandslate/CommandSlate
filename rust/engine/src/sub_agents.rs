@@ -12,6 +12,7 @@ use serde_json::{json, Map, Value};
 use crate::chat::event::{SubAgentPhase, TodoItem, TodoStatus};
 use crate::chat::todo::{parse_claude_todos, parse_codex_todos};
 use crate::chat::{line_parser, ChatEvent};
+use crate::chat_work::AgentAtWork;
 use crate::link_chat::{Message, Projector, Root};
 use crate::team::fold_projected;
 
@@ -538,6 +539,25 @@ impl SubAgents {
         close_feed(agent, at, full);
     }
 
+    /// The process that ran the agents is gone, and they with it.
+    pub fn process_gone(&mut self, at: i64) {
+        self.cancel_settle();
+        self.settle_running(Status::Aborted, true, at);
+    }
+
+    /// The agents still at work as of [now], as their cards say it
+    /// ([SubAgents::finish_read]): one gone quiet past its settling is not.
+    pub fn at_work(&self, now: i64) -> impl Iterator<Item = AgentAtWork> + '_ {
+        let settled = move |a: &Agent| {
+            let due = self.armed && !a.wire_working && a.settle_after.is_some_and(|due| due <= now);
+            due && (a.status == Status::Paused || !self.turn_active)
+        };
+        self.agents.values().filter(move |a| a.status.is_running() && !settled(a)).map(move |a| AgentAtWork {
+            label: Some(a.description.clone()).filter(|d| !d.is_empty()).or_else(|| a.name.clone()).unwrap_or_else(|| "sub-agent".into()),
+            since: a.started_at.unwrap_or(now),
+        })
+    }
+
     /// Ends the agents the CLI last reported working: their process is gone.
     fn end_wire_working(&mut self, at: i64) {
         let full = self.full;
@@ -672,8 +692,7 @@ impl SubAgents {
         if live {
             self.settle_due(now);
         } else {
-            self.cancel_settle();
-            self.settle_running(Status::Aborted, true, now);
+            self.process_gone(now);
         }
         let full = self.full;
         let stops = live && self.provider == "claude";

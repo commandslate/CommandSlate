@@ -1,21 +1,25 @@
-// The background commands and monitors an agent started, pinned over the
+// The background commands and monitors an agent started, and between turns
+// the sub-agents and workflow runs it left at work, pinned over the
 // composer (bgw1, watch1): each with its time, Stop and its output while it
 // runs, then how it ended. Several fold into one line until opened. A good
 // end goes after a few seconds (the engine's); a failure goes after
 // FAILED_STAYS_MS here, held while the pointer is on it or its output is
 // open, or sooner when the operator dismisses it.
-import { ChevronDown, ChevronUp, Eye, FileText, SquareTerminal, Square, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, Eye, FileText, SquareTerminal, Square, Workflow, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { ChatBackgroundWork } from "../../../engine/wire.ts";
+import type { ChatBackgroundWork, ChatSubAgent, WorkflowRun } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
 import { useNow } from "../../lib/time.ts";
 import { backgroundWorkOutput, stopBackgroundWork } from "../../store.ts";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { cx } from "../../ui/cx.ts";
+import { runElapsed, stateLabel } from "../../workflows/_lib/runs.ts";
 import { dismissWork, shownWork, useDismissedWork, workLine } from "../_lib/backgroundWork.ts";
 import { useChatExtras } from "../_lib/chatExtras.ts";
+import { isRunning } from "../_lib/subAgents.ts";
 import styles from "./BackgroundWorkStrip.module.scss";
+import { SubAgentLine } from "./SubAgentLine.tsx";
 
 /** How long a failure stays once nothing holds it: the pointer off it and its output shut. */
 const FAILED_STAYS_MS = 5000;
@@ -103,20 +107,48 @@ function Row(props: { threadId?: string; work: ChatBackgroundWork; now: number }
   );
 }
 
-export function BackgroundWorkStrip() {
+/** A workflow's run still at work: its phase and time; a click opens it. */
+function RunRow(props: { run: WorkflowRun; now: number; onOpen?: (id: string) => void }) {
+  const { run, now, onOpen } = props;
+  const words = [run.name ?? run.summary ?? l10n.workflowRunKind, stateLabel(run), runElapsed(run, now)].filter(Boolean).join(" · ");
+  return (
+    <button type="button" className={styles.head} disabled={!onOpen} data-part="background-workflow" data-action="background-workflow-open" onClick={() => onOpen?.(run.id)}>
+      <Workflow size={13} className={styles.icon} />
+      <span className={styles.words}>{words}</span>
+      {onOpen && <ChevronRight size={13} />}
+    </button>
+  );
+}
+
+/** [agents] and [runs]: the chat's sub-agents and workflow runs once its turn is over, those still at work a line each; absent while a turn runs. */
+export function BackgroundWorkStrip(props: { agents?: ChatSubAgent[]; runs?: WorkflowRun[]; onOpenRun?: (id: string) => void }) {
   const { threadId, backgroundWork } = useChatExtras();
   const dismissed = useDismissedWork();
   const shown = shownWork(backgroundWork, threadId, dismissed);
   const running = shown.filter((w) => w.status === "running");
-  const now = useNow(running.length > 0);
+  const agents = (props.agents ?? []).filter((a) => isRunning(a.status));
+  const runs = (props.runs ?? []).filter((r) => r.status === "running");
+  const atWork = agents.length + runs.length;
+  const now = useNow(running.length + runs.length > 0);
   const [expanded, setExpanded] = useState(false);
-  if (shown.length === 0) return null;
+  const [agentsOpen, setAgentsOpen] = useState(true);
+  if (shown.length === 0 && atWork === 0) return null;
   // Several running fold into one line; what ended stays a row of its own, to read and dismiss.
   const folded = running.length > 1 && !expanded;
   const rows = folded ? shown.filter((w) => w.status !== "running") : shown;
   return (
     <div className={styles.pinned} data-part="background-work-strip">
       <div className={cx(styles.column, styles.group)}>
+        {atWork > 1 && (
+          <button type="button" className={styles.head} aria-expanded={agentsOpen} data-action="background-agents-expand" onClick={() => setAgentsOpen(!agentsOpen)}>
+            <i className={styles.light} />
+            <span className={styles.words}>{l10n.subAgentsAtWork(atWork)}</span>
+            <span className={styles.hint}>{agentsOpen ? l10n.watching.collapse : l10n.watching.expand}</span>
+            {agentsOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        )}
+        {(atWork === 1 || agentsOpen) && agents.map((a) => <SubAgentLine key={`agent:${a.id}`} agent={a} />)}
+        {(atWork === 1 || agentsOpen) && runs.map((r) => <RunRow key={`run:${r.id}`} run={r} now={now} onOpen={props.onOpenRun} />)}
         {running.length > 1 && (
           <button type="button" className={styles.head} aria-expanded={!folded} data-action="background-work-expand" onClick={() => setExpanded(!expanded)}>
             <i className={styles.light} />

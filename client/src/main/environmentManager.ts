@@ -50,6 +50,20 @@ export interface EnvironmentManagerOptions {
   readonly onChange: (environments: EnvironmentStatus[]) => void;
 }
 
+/**
+ * A second connection to each paired host, for a listener whose watches must
+ * not be the windows': an engine keeps one watch per thread and connection.
+ * It is told the hosts by id and name alone; tokens, addresses and
+ * certificates stay in the manager.
+ */
+export interface HostLinks {
+  /** The hosts paired now and each space's own pick of where its threads start, by its folder here. */
+  readonly onHosts: (hosts: { id: string; name: string }[], spaceDefaults: Record<string, string>) => void;
+  /** [environmentId]'s engine on this second connection, or null when it is not there. */
+  readonly onEngine: (environmentId: string, engine: Engine.Engine | null) => void;
+  readonly onEvent: (environmentId: string, event: EngineEvent) => void;
+}
+
 type RemoteRuntime = {
   env: StoredEnvironment;
   state: RemoteState;
@@ -59,6 +73,8 @@ type RemoteRuntime = {
   capabilities?: string[];
   lastConnectedAt?: number;
   fiber: Fiber.Fiber<void, never> | null;
+  /** The second connection (`HostLinks`), up only while the first is. */
+  link: Fiber.Fiber<void, never> | null;
 };
 
 export class EnvironmentManager {
@@ -80,6 +96,7 @@ export class EnvironmentManager {
   private readonly discover: () => Promise<NearbyHost[]>;
   private readonly rediscoverMs: number;
   private readonly slowRetryMs: number | undefined;
+  private links: HostLinks | null = null;
   private rediscovering = false;
   private rediscoverTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -121,8 +138,51 @@ export class EnvironmentManager {
         Effect.runFork(Fiber.interrupt(rt.fiber));
         rt.fiber = null;
       }
+      this.unlinkHost(rt);
       rt.engine = null;
     }
+  }
+
+  /** Holds a second connection to every paired host for [links] until the answer is called. One listener at a time. */
+  linkHosts(links: HostLinks): () => void {
+    this.links = links;
+    this.tellHosts();
+    for (const rt of this.remotes.values()) if (rt.engine) this.linkHost(rt);
+    return () => {
+      if (this.links !== links) return;
+      for (const rt of this.remotes.values()) this.unlinkHost(rt);
+      this.links = null;
+    };
+  }
+
+  private linkHost(rt: RemoteRuntime): void {
+    const links = this.links;
+    const token = links && !rt.link ? this.store.getToken(rt.env.id) : null;
+    if (!links || !token) return;
+    const { id } = rt.env;
+    rt.link = Effect.runFork(
+      this.supervise(rt.env, token, {
+        onEvent: (event) => links.onEvent(id, event),
+        // A state the first connection already told is not told twice; one from a link since dropped is nobody's.
+        onState: (_state, engine) => {
+          if (this.links === links && this.remotes.get(id) === rt) links.onEngine(id, engine);
+        },
+      }),
+    );
+  }
+
+  private unlinkHost(rt: RemoteRuntime): void {
+    if (!rt.link) return;
+    Effect.runFork(Fiber.interrupt(rt.link));
+    rt.link = null;
+    this.links?.onEngine(rt.env.id, null);
+  }
+
+  private tellHosts(): void {
+    this.links?.onHosts(
+      this.store.list().map(({ id, name }) => ({ id, name })),
+      this.store.spaceDefaults(),
+    );
   }
 
   /** Updates the local engine handle managed by the existing local supervisor. */
@@ -157,6 +217,7 @@ export class EnvironmentManager {
 
   setSpaceDefault(spaceKey: string, environmentId: string): void {
     this.store.setSpaceDefault(spaceKey, environmentId);
+    this.tellHosts();
   }
 
   /** Routes a wire request to either the local engine or a paired remote environment. */
@@ -436,6 +497,7 @@ export class EnvironmentManager {
     const rt = this.remotes.get(id);
     if (rt) {
       if (rt.fiber) Effect.runFork(Fiber.interrupt(rt.fiber));
+      this.unlinkHost(rt);
       this.remotes.delete(id);
     }
     const removed = this.store.remove(id);
@@ -456,6 +518,7 @@ export class EnvironmentManager {
     if (prev?.fiber) {
       Effect.runFork(Fiber.interrupt(prev.fiber));
     }
+    if (prev) this.unlinkHost(prev);
     const token = this.store.getToken(env.id);
     const rt: RemoteRuntime = {
       env,
@@ -463,21 +526,13 @@ export class EnvironmentManager {
       engine: null,
       why: token ? undefined : "device token missing from keychain; pair again",
       fiber: null,
+      link: null,
     };
     this.remotes.set(env.id, rt);
     if (!token) return;
 
     rt.fiber = Effect.runFork(
-      Engine.superviseRemote({
-        routes: env.routes,
-        pinnedCert: env.pinnedCert,
-        deviceToken: token,
-        transports: this.transports,
-        initialBackoffMs: this.initialBackoffMs,
-        maxBackoffMs: this.maxBackoffMs,
-        heartbeatMs: this.heartbeatMs,
-        heartbeatTimeoutMs: this.heartbeatTimeoutMs,
-        slowRetryMs: this.slowRetryMs,
+      this.supervise(env, token, {
         onEvent: (event) => this.onEvent(env.id, event),
         onState: (state, connected, why) => {
           rt.state = state;
@@ -487,14 +542,32 @@ export class EnvironmentManager {
             rt.engineVersion = connected.welcome.daemonVersion;
             rt.capabilities = connected.welcome.capabilities;
             rt.lastConnectedAt = Date.now();
-          }
+            this.linkHost(rt);
+          } else this.unlinkHost(rt);
           this.notify();
         },
       }),
     );
   }
 
+  /** One connection to [env]'s engine, kept up until its fiber is interrupted. */
+  private supervise(env: StoredEnvironment, deviceToken: string, told: Pick<Engine.SuperviseRemoteOptions, "onEvent" | "onState">): Effect.Effect<void> {
+    return Engine.superviseRemote({
+      routes: env.routes,
+      pinnedCert: env.pinnedCert,
+      deviceToken,
+      transports: this.transports,
+      initialBackoffMs: this.initialBackoffMs,
+      maxBackoffMs: this.maxBackoffMs,
+      heartbeatMs: this.heartbeatMs,
+      heartbeatTimeoutMs: this.heartbeatTimeoutMs,
+      slowRetryMs: this.slowRetryMs,
+      ...told,
+    });
+  }
+
   private notify(): void {
     this.onChange(this.listStatuses());
+    this.tellHosts();
   }
 }

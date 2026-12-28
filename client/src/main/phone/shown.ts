@@ -32,6 +32,12 @@ const KINDS: Record<string, { kind: PhoneShownKind; mime: string }> = {
 /** What kind of card [path] gets on a phone, or undefined for a file a phone is not sent. */
 export const shownKind = (path: string): PhoneShownKind | undefined => KINDS[extname(path).toLowerCase()]?.kind;
 
+/** A shown file read on a paired computer, whose engine holds [path] to its own chats' folders: as `readShown`, from its [base64]. */
+export function shownFrom(base64: string, path: string, title: string): PhoneShown | null {
+  const known = KINDS[extname(path).toLowerCase()];
+  return known && base64.length <= Math.ceil(MAX_SHOWN / 3) * 4 ? { title, kind: known.kind, mime: known.mime, data: base64 } : null;
+}
+
 /** The file at [path] for a phone, or null when it is not one a chat showed, not a kind a phone draws, or too large. */
 export async function readShown(workspacesDir: string, path: string, title: string): Promise<PhoneShown | null> {
   const known = KINDS[extname(path).toLowerCase()];

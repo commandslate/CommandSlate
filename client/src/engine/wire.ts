@@ -1319,10 +1319,11 @@ export type ThreadListRow = {
   asleep?: boolean;
   /**
    * watch1. Its chat is on no turn and has background work running (a monitor,
-   * a backgrounded command). The watch counts as working: the row is working
-   * and in the working group for it, its status kept as it would be, and this
-   * says what it watches. Older engines sent it without working, with a
-   * watching status; a client reads that as working too.
+   * a backgrounded command, a sub-agent, a workflow's run). The watch counts as
+   * working: the row is working and in the working group for it, its status
+   * kept as it would be, and this says what it watches. Older engines sent it
+   * without working, with a watching status; a client reads that as working
+   * too.
    */
   watching?: Watching;
   /**
@@ -1559,14 +1560,19 @@ export type ThreadListStatus = {
 
 /**
  * watch1. A thread's background work still running while no turn is open: a
- * monitor or a backgrounded command. Claude Code's alone today; Codex and Grok
- * send no event for it.
+ * monitor, a backgrounded command, a sub-agent or a workflow's run. Only Claude
+ * Code reports monitors and commands.
  */
 export type Watching = {
   /**
-   * How many run.
+   * How many run, sub-agents and workflow runs included.
    */
   count: number;
+  /**
+   * How many of count are sub-agents and workflow runs; absent when none is. An
+   * engine that does not count them never sends it.
+   */
+  agents?: number;
   /**
    * The longest-running one's label.
    */

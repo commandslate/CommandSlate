@@ -17,6 +17,7 @@ use crate::chat::claude;
 use crate::chat::event::{run_status_name, WorkflowAgentReport, WorkflowAgentState, WorkflowRunStatus, WorkflowRunUpdate};
 use crate::chat::workflow::{parse_progress, result_text};
 use crate::chat::{line_parser, ChatEvent};
+use crate::chat_work::AgentAtWork;
 use crate::link_chat::{Item, Message, Projector};
 use crate::team::fold_projected;
 
@@ -406,6 +407,21 @@ impl WorkflowRuns {
             run.read_files();
         }
         self.runs.iter().map(|(id, run)| run.to_json(id, live)).collect()
+    }
+
+    /// The process that ran them is gone, and they with it.
+    pub fn process_gone(&mut self, at: i64) {
+        for run in self.runs.values_mut().filter(|r| r.running()) {
+            run.settle(WorkflowRunStatus::Stopped, None, at);
+        }
+    }
+
+    /// The runs still at work, less those asked to stop ([stopped]).
+    pub fn at_work<'a>(&'a self, stopped: &'a HashSet<String>) -> impl Iterator<Item = AgentAtWork> + 'a {
+        self.runs.iter().filter(|(id, r)| r.running() && !stopped.contains(*id)).map(|(_, r)| AgentAtWork {
+            label: r.name.clone().or_else(|| r.summary.clone()).unwrap_or_else(|| "workflow".into()),
+            since: r.started_at,
+        })
     }
 
     /// The transcript dir of run [id], for an agent's drill-in.

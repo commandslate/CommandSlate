@@ -626,11 +626,14 @@ over a protocol, never through FFI.
   `threadActivityOf` with `ThreadWorkingHold`, `threadRowStatus`, and the
   entry's facts, over the chats the engine
   runs. A chat watching background work between turns (watch1: a monitor,
-  a backgrounded command) counts as working: its row is working and in the
-  Working group, the watch carried beside it as `watching` for the row's
+  a backgrounded command, a sub-agent, a workflow's run) counts as working:
+  its row is working and in the Working group, the watch carried beside it as `watching` for the row's
   words, its status as it would be; what waits on the operator still wins
   the status. The `threads` reply's `working` lists it too, and a quiet
-  suspend leaves it alone (`wake::Busy::watching`).
+  suspend leaves it alone (`wake::Busy::watching`). What a process left
+  running ends with it: a line of another session settles it
+  (`DeskFold::item`), and `runs_in` tells a new session that has yet to
+  write one.
   The hold and when each thread came under Working live in memory,
   one per workspace for every client. Git counts are kept per thread and
   read after the reply when missing or stale (20 seconds, 5 while

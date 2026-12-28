@@ -289,7 +289,9 @@ export function Chat(props: {
           leak a copy of one on every redraw. */}
       {props.subThreads?.pinned && <Fragment key={`sub-threads:${props.chatKey}`}>{props.subThreads.node}</Fragment>}
       <ChatExtrasContext.Provider value={extras}>
-        <BackgroundWorkStrip key={`background-work:${props.chatKey}`} />
+        <SubAgentsContext.Provider value={inChat}>
+          <BackgroundWorkStrip key={`background-work:${props.chatKey}`} agents={props.working ? undefined : props.subAgents} runs={props.working ? undefined : props.workflowRuns} onOpenRun={props.onOpenWorkflowRun} />
+        </SubAgentsContext.Provider>
       </ChatExtrasContext.Provider>
       <UsageFooter turns={props.turns} turnCount={props.turnCount} />
       {props.onUndoRewind && props.onDismissRewind && <RewindBar notice={props.rewound} onUndo={props.onUndoRewind} onDismiss={props.onDismissRewind} />}
