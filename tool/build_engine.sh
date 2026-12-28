@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds cs-engine (rust/engine), the session host on macOS and Linux, and
+# Builds cs-engine (rust/engine), the session host on macOS, Linux and Windows, and
 # optionally copies it to where the app looks for it.
 #
 #   bash tool/build_engine.sh [output-path]
@@ -10,7 +10,8 @@
 # to build and check only.
 #
 # ARM64 ONLY on macOS, like the rest of the macOS build; the host arch on
-# Linux. Not used on Windows yet.
+# Linux and on Windows (Git Bash; the file is cs-engine.exe, and Windows names
+# a missing DLL itself when the gate below runs it).
 #
 # Gates, each fatal: the arch, no library a clean machine lacks, and a real
 # run - `serve` against a scratch data dir until it publishes its endpoint,
@@ -60,8 +61,16 @@ case "$(uname -s)" in
     exe="$crate/target/release/cs-engine"
     bad_deps="$(ldd "$exe" | grep 'not found' || true)"
     ;;
+  MINGW*|MSYS*|CYGWIN*)
+    CS_ENGINE_BUILD_ID="$(engine_build_id "$(cd "$crate" && rustc -vV | sed -n 's/^host: //p')")"
+    export CS_ENGINE_BUILD_ID
+    echo "Building cs-engine (host, release)..."
+    (cd "$crate" && cargo build --release --locked)
+    exe="$crate/target/release/cs-engine.exe"
+    bad_deps=""
+    ;;
   *)
-    echo "build_engine.sh: macOS and Linux only" >&2
+    echo "build_engine.sh: macOS, Linux and Windows (Git Bash) only" >&2
     exit 1
     ;;
 esac

@@ -26,15 +26,24 @@ case "$(uname -s)" in
     (cd "$crate" && cargo build --release --locked)
     built="$crate/target/release"
     ;;
+  MINGW*|MSYS*|CYGWIN*)
+    (cd "$crate" && cargo build --release --locked)
+    built="$crate/target/release"
+    ext=".exe"
+    ;;
   *)
-    echo "build_slate.sh: macOS and Linux only" >&2
+    echo "build_slate.sh: macOS, Linux and Windows (Git Bash) only" >&2
     exit 1
     ;;
 esac
+ext="${ext:-}"
 
 for name in slate slate-agent; do
-  exe="$built/$name"
-  if [[ "$(uname -s)" == "Darwin" ]]; then
+  exe="$built/$name$ext"
+  if [[ -n "$ext" ]]; then
+    # Windows names a missing DLL itself when the run below starts it.
+    bad_deps=""
+  elif [[ "$(uname -s)" == "Darwin" ]]; then
     [[ "$(lipo -archs "$exe")" == "arm64" ]] || { echo "  ! $exe is not arm64" >&2; exit 1; }
     bad_deps="$(otool -L "$exe" | tail -n +2 | sed -E 's/^[[:space:]]+//; s/ \(compatibility version.*$//' \
       | grep -v -e '^/usr/lib/' -e '^/System/Library/' || true)"
@@ -43,12 +52,12 @@ for name in slate slate-agent; do
   fi
   [[ -z "$bad_deps" ]] || { echo "  ! $exe links libraries a clean machine does not have: $bad_deps" >&2; exit 1; }
 done
-"$built/slate" --version >/dev/null
+"$built/slate$ext" --version >/dev/null
 echo "  ok  slate and slate-agent"
 
 if [[ -n "$out" ]]; then
   mkdir -p "$out"
-  install -m 755 "$built/slate" "$built/slate-agent" "$out/"
+  install -m 755 "$built/slate$ext" "$built/slate-agent$ext" "$out/"
   # Packaging signs them again; Apple Silicon kills an unsigned executable.
   [[ "$(uname -s)" != "Darwin" ]] || codesign --force --sign - "$out/slate" "$out/slate-agent"
   echo "  Bundled into $out"

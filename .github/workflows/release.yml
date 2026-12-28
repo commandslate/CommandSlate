@@ -182,3 +182,56 @@ jobs:
           bash tool/ci_apt_install.sh curl unzip xz-utils ca-certificates dpkg
           source tool/fetch_node.sh
           bash tool/publish_react.sh linux
+
+  # Windows x64, UNSIGNED for now: an NSIS installer built on GitHub's own
+  # Windows runner (the repo is public, and this job reads no secret). A
+  # failure here never holds back macOS or Linux.
+  react-windows-package:
+    if: github.actor == 'krnblds'
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 120
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          cargo --version && node --version && npm --version
+          bash tool/package_react_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: react-windows
+          path: |
+            client/release/*.exe
+            client/release/*.blockmap
+            client/release/latest.yml
+          retention-days: 28
+
+  react-windows-publish:
+    needs: [ci-image, react-windows-package]
+    runs-on: [self-hosted, linux-x64]
+    container:
+      image: ${{ needs.ci-image.outputs.image }}
+      # github.workspace is the host path; mount it so the env paths resolve.
+      options: -v /opt/actions-runner/_work:/opt/actions-runner/_work
+    environment: release
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      UPDATES_BASE_URL: ${{ secrets.UPDATES_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: react-windows, path: client/release }
+      - run: |
+          bash tool/ci_apt_install.sh curl unzip xz-utils ca-certificates
+          source tool/fetch_node.sh
+          bash tool/publish_react.sh windows

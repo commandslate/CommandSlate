@@ -8,7 +8,10 @@
 // Linux: an x64 AppImage and .deb, with latest-linux.yml. A .deb's sidecars add their own libraries to Depends through
 // CS_DEB_DEPENDS (tool/deb_depends.sh).
 //
-// Neither the Windows build nor an unbranded package is made here.
+// Windows: an x64 NSIS installer, with latest.yml (tool/package_react_windows.sh).
+// It is NOT code signed yet, so SmartScreen warns on first run.
+//
+// No unbranded package is made here.
 import { RELEASE_CHANNELS, feedUrl } from "./src/shared/release_channels.ts";
 
 const name = process.env.CS_RELEASE_CHANNEL ?? "";
@@ -16,6 +19,9 @@ const channel = RELEASE_CHANNELS[name];
 if (!channel) {
   throw new Error(`CS_RELEASE_CHANNEL is '${name}'; package for one of: ${Object.keys(RELEASE_CHANNELS).join(", ")}`);
 }
+
+// The engine and our agents are single files, .exe on Windows.
+const exe = process.platform === "win32" ? ".exe" : "";
 
 const artifactName = `${channel.artifactStem}-\${version}-\${arch}.\${ext}`;
 
@@ -51,10 +57,10 @@ export default {
   // (Contents/Resources on macOS, resources/ beside the executable on Linux).
   extraResources: [
     // main.ts's engineExecutable, which also serves the agents' tools.
-    { from: "resources/cs-engine", to: "cs-engine" },
+    { from: `resources/cs-engine${exe}`, to: `cs-engine${exe}` },
     // Our own agents, beside the engine that starts them (rust/slate).
-    { from: "resources/slate", to: "slate" },
-    { from: "resources/slate-agent", to: "slate-agent" },
+    { from: `resources/slate${exe}`, to: `slate${exe}` },
+    { from: `resources/slate-agent${exe}`, to: `slate-agent${exe}` },
     // Read-aloud's sidecar and dictation's runtime (main/voice/paths.ts).
     { from: "resources/kokoro", to: "kokoro" },
     { from: "resources/whisper", to: "whisper" },
@@ -95,6 +101,13 @@ export default {
     artifactName,
   },
   dmg: { title: channel.productName, artifactName },
+  win: {
+    icon: "build/icon.ico",
+    target: [{ target: "nsis", arch: ["x64"] }],
+    artifactName,
+  },
+  // Per user, so installing and updating need no administrator.
+  nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false },
   linux: {
     icon: "build/icons",
     target: [

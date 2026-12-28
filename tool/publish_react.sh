@@ -7,7 +7,9 @@
 #   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-x86_64.AppImage[.blockmap]
 #   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-amd64.deb
 #   <PROJECT_SLUG>/<feedPath>/latest-linux.yml        <- Linux's pointer
-#   <PROJECT_SLUG>/<feedPath>/engine-build-id-{mac,linux}.txt
+#   <PROJECT_SLUG>/<feedPath>/<stem>-<v>-x64.exe[.blockmap]   (unsigned)
+#   <PROJECT_SLUG>/<feedPath>/latest.yml              <- Windows's pointer
+#   <PROJECT_SLUG>/<feedPath>/engine-build-id-{mac,linux,windows}.txt
 #                       "<version> <engine build id>" of the release the
 #                       pointer names, for the next publish's "engine
 #                       unchanged since ..." line
@@ -19,11 +21,11 @@
 # (src/shared/release_channels.ts). The files carry their version in the name, so a release never replaces an
 # older one's bytes; only the pointer moves, and it is uploaded last.
 #
-# Usage: tool/publish_react.sh macos|linux
+# Usage: tool/publish_react.sh macos|linux|windows
 set -euo pipefail
 
 platform="${1:-}"
-[[ "$platform" == macos || "$platform" == linux ]] || { echo "usage: tool/publish_react.sh macos|linux" >&2; exit 2; }
+[[ "$platform" == macos || "$platform" == linux || "$platform" == windows ]] || { echo "usage: tool/publish_react.sh macos|linux|windows" >&2; exit 2; }
 repo_root="${CI_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 # shellcheck source=react_release_common.sh
 source "$repo_root/tool/react_release_common.sh"
@@ -77,6 +79,26 @@ if [[ "$platform" == macos ]]; then
   echo "react: published $react_channel $react_version for macOS"
   echo "  dmg   -> $UPDATES_BASE_URL/$prefix/$base.dmg"
   echo "  feed  -> $UPDATES_BASE_URL/$prefix/latest-mac.yml"
+  exit 0
+fi
+
+if [[ "$platform" == windows ]]; then
+  # Checked where it was built (package_react_windows.sh); here only that the
+  # pointer is this release and names the installer it offers.
+  installer="$react_stem-$react_version-x64.exe"
+  yml="$release/latest.yml"
+  need "$release/$installer" "$yml"
+  check_pointer "$yml" "$installer"
+
+  react_engine_since_last windows "$yml" "$prefix"
+  for f in "$installer" "$installer.blockmap"; do
+    [[ -f "$release/$f" ]] && nightly_upload "$release/$f" "$prefix/$f"
+  done
+  nightly_upload "$yml" "$prefix/latest.yml"
+  react_engine_record windows "$yml" "$prefix"
+  echo "react: published $react_channel $react_version for Windows (unsigned)"
+  echo "  installer -> $UPDATES_BASE_URL/$prefix/$installer"
+  echo "  feed      -> $UPDATES_BASE_URL/$prefix/latest.yml"
   exit 0
 fi
 
