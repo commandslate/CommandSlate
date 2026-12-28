@@ -265,6 +265,18 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
       return { verb: "gitDo", thread, repo, op: op as PhoneGitOp, ...(words ? { message: words } : {}) };
     },
   },
+  mergeBase: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "mergeBase", thread } : null),
+  },
+  repos: {
+    fields: ["thread"],
+    act: ({ thread }) => (id(thread) ? { verb: "repos", thread } : null),
+  },
+  repoSet: {
+    fields: ["thread", "repo", "on"],
+    act: ({ thread, repo, on }) => (id(thread) && id(repo) && typeof on === "boolean" ? { verb: "repoSet", thread, repo, on } : null),
+  },
   prs: {
     fields: ["thread"],
     act: ({ thread }) => (id(thread) ? { verb: "prs", thread } : null),
@@ -541,7 +553,7 @@ export function tuneRequest(pick: { model?: string; effort?: string; boost?: boo
  * phone's own ids never reach the engine unchecked. [files]: its pictures, as
  * the paths this app gave them.
  */
-export function engineRequest(act: Exclude<PhoneAct, { verb: "projectNew" | "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
+export function engineRequest(act: Exclude<PhoneAct, { verb: "projectNew" | "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "mergeBase" | "repos" | "repoSet" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>, workspaceDir: string, refs: { threadId: string; title: string }[] = [], files: string[] = []): RequestBody {
   const at = { workspaceDir, threadId: act.thread };
   switch (act.verb) {
     case "earlier":

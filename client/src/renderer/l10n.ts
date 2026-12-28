@@ -163,6 +163,8 @@ export const l10n = {
       : `Merging ${source} into ${branch} in ${repo} conflicts in ${count} files. Nothing was changed; the thread's agent is resolving it.`,
   threadMergeConflictNoAgent: (source: string, branch: string, repo: string, files: string) =>
     `Merging ${source} into ${branch} in ${repo} conflicts in: ${files}. Nothing was changed. Start the thread and paste the copied instructions to its agent.`,
+  phoneMergeConflict: (source: string, branch: string, repo: string, files: string) =>
+    `Merging ${source} into ${branch} in ${repo} conflicts in: ${files}. Nothing was changed. Ask the thread's agent to merge ${source}.`,
   threadMergeCopyInstructions: "Copy instructions",
   threadMergeBranchInto: "Merge threads into this…",
   threadMergePickTitle: (branch: string) => `Merge into ${branch}`,

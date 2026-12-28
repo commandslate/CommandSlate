@@ -45,6 +45,53 @@ test("a phone's git step runs only in a checkout of the thread it names, and is 
   ]);
 });
 
+test("a phone puts only its project's repos on a thread, and is told what merging the base came to", async () => {
+  const asked: RequestBody[] = [];
+  const feed = new PhoneFeed();
+  let merge = {};
+  feed.connected({
+    ask: async (body) => {
+      asked.push(body);
+      if (body.type === "workspaces") return { type: "workspaces", workspaces: [{ name: "space", label: "Space", workspaceDir: DIR, folders: ["/code/API", "/code/web"] }] } as unknown as Reply;
+      if (body.type === "threads") return { type: "threads", threads: [{ id: "t1", title: "Fix login" }], working: [] } as unknown as Reply;
+      if (body.type === "threadList") return { type: "threadList", workspaceDir: DIR, rows: [] } as unknown as Reply;
+      if (body.type === "threadGit") return { type: "threadGit", threadId: "t1", checkouts: [{ ...CHECKOUT, base: "main", behindBase: 2 }] } as unknown as Reply;
+      if (body.type === "addRepoToThread") return { type: "repoAdded" } as unknown as Reply;
+      if (body.type === "removeRepoFromThread") return { type: "repoRemoved" } as unknown as Reply;
+      if (body.type === "mergeIntoThread") return { type: "threadMerge", busy: false, handedOff: false, results: [], ...merge } as unknown as Reply;
+      return { type: "ok" } as unknown as Reply;
+    },
+  });
+  const changes = () => asked.filter((a) => a.type === "addRepoToThread" || a.type === "removeRepoFromThread");
+  const on = { thread: "t1" };
+
+  const { git } = await feed.act({ verb: "git", ...on });
+  assert.deepEqual([git![0]!.base, git![0]!.behindBase], ["main", 2]);
+
+  // The thread's own spelling of a folder is the project's repo, not one more.
+  const { repos } = await feed.act({ verb: "repos", ...on });
+  assert.deepEqual(repos, [{ id: repoId("/code/API"), name: "API", on: true }, { id: repoId("/code/web"), name: "web", on: false }]);
+
+  await assert.rejects(feed.act({ verb: "repoSet", ...on, repo: repoId("/etc"), on: true }), /no such repo/);
+  await feed.act({ verb: "repoSet", ...on, repo: repoId("/code/API"), on: true });
+  assert.equal(changes().length, 0);
+  await feed.act({ verb: "repoSet", ...on, repo: repoId("/code/web"), on: true });
+  await feed.act({ verb: "repoSet", ...on, repo: repoId("/code/API"), on: false });
+  // Taken off, its worktree is never deleted from a phone.
+  assert.deepEqual(changes(), [
+    { type: "addRepoToThread", workspaceDir: DIR, threadId: "t1", folder: "/code/web" },
+    { type: "removeRepoFromThread", workspaceDir: DIR, threadId: "t1", folder: "/code/API" },
+  ]);
+
+  const result = { repo: "api", branch: "fix/login", base: "main", message: "", commitCount: 2, fastForward: false, conflictFiles: [] };
+  merge = { results: [{ ...result, outcome: "done" }] };
+  assert.equal((await feed.act({ verb: "mergeBase", ...on })).gitDone!.ok, true);
+  merge = { results: [{ ...result, outcome: "conflicted", conflictFiles: ["a.ts"] }] };
+  assert.equal((await feed.act({ verb: "mergeBase", ...on })).gitDone!.ok, false);
+  merge = { busy: true };
+  assert.equal((await feed.act({ verb: "mergeBase", ...on })).gitDone!.ok, false);
+});
+
 test("a git ask names a thread, a repo and one of four steps, and nothing git could be steered by", () => {
   const ask = { verb: "gitDo", thread: "t1", repo: "r1" };
   assert.deepEqual(phoneAct({ ...ask, op: "pull" }), { ...ask, op: "pull" });
