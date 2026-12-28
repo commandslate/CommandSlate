@@ -831,7 +831,7 @@ mod tests {
     }
 
     fn watch(count: usize, label: &str, since: i64) -> Watching {
-        Watching { count, label: label.into(), since }
+        Watching { count, agents: 0, label: label.into(), since }
     }
 
     #[test]

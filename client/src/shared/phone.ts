@@ -338,7 +338,15 @@ export type PhoneThread = {
   row?: PhoneRowFacts;
   /** The paired computer it runs on, by name; absent for this one. */
   computer?: string;
+  /** Its turn is over and what it left running still works; it counts as working. */
+  watching?: PhoneWatching;
 };
+
+/** What a thread has at work between turns: how many, how many of those are sub-agents, and the longest running one's name and start. */
+export type PhoneWatching = { count: number; agents?: number; label: string; since: number };
+
+/** A background command or monitor as a phone sees it: never its command text or output. */
+export type PhoneBackgroundWork = { id: string; kind: "command" | "monitor"; label: string; status: string; startedAt: number; endedAt?: number };
 
 /** A thread's facts for a row's parts. Names only: no folder or address. */
 export type PhoneRowFacts = {
@@ -394,7 +402,12 @@ export type PhoneEnvironment = {
 export const PHONE_LOCAL = "local";
 
 /** A chat read or update as a phone gets it: the engine's own, cut to what the page draws. */
-export type PhoneChat = (ThreadChatUpdateReply | ThreadChatReply) & { messages: ChatMessage[] };
+export type PhoneChat = Omit<ThreadChatUpdateReply | ThreadChatReply, "watching" | "backgroundWork"> & {
+  messages: ChatMessage[];
+  /** Null in an update once nothing is left running. */
+  watching?: PhoneWatching | null;
+  backgroundWork?: PhoneBackgroundWork[] | null;
+};
 
 /** A card that waits on the operator's yes before an agent's work leaves the thread. */
 export type PhoneConfirm = { id: string; kind: "land" | "request" | "push" | "merge" | "release"; by: string; title: string; detail: string[] };

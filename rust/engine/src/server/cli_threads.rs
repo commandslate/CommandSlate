@@ -470,8 +470,8 @@ pub(super) struct Facts {
     pub(super) pending: Vec<Value>,
     /// Its turn has not ended.
     pub(super) working: bool,
-    /// What its chat watches between turns (watch1): the longest-running
-    /// background work's label. A watch counts as working.
+    /// What its chat watches between turns (watch1), in words: the
+    /// longest-running work's label. A watch counts as working.
     watching: Option<String>,
     /// A chat session for it runs in the engine.
     live: bool,
@@ -509,7 +509,7 @@ pub(super) fn thread_status(r: &Value, on_turn: bool, f: &Facts) -> (&'static st
     }
     // Background work it left running between turns (watch1) is the thread still working.
     if let Some(label) = &f.watching {
-        return ("working", Some(if label.is_empty() { "Watching background work".into() } else { format!("Watching {label}") }));
+        return ("working", Some(label.clone()));
     }
     if goal_status == "blocked" {
         return ("blocked", goal_note);
@@ -610,6 +610,17 @@ pub(super) fn status_line(row: &Value) -> String {
     out
 }
 
+/// A chat's `watching` (watch1) as a status note.
+fn watch_note(watching: &Value) -> String {
+    let label = text(watching, "label");
+    match watching.get("agents").and_then(Value::as_u64).unwrap_or(0) {
+        0 if label.is_empty() => "Watching background work".into(),
+        0 => format!("Watching {label}"),
+        1 => format!("1 sub-agent working: {label}"),
+        n => format!("{n} sub-agents working, the longest on {label}"),
+    }
+}
+
 /// How many of a chat's newest messages a row's state is read from.
 const FACT_LINES: usize = 20;
 
@@ -620,7 +631,7 @@ impl Facts {
             talked: !lines.is_empty(),
             pending: pending_of(chat),
             working: chat.get("working") == Some(&Value::Bool(true)),
-            watching: chat.get("watching").filter(|w| w.is_object()).map(|w| text(w, "label")),
+            watching: chat.get("watching").filter(|w| w.is_object()).map(watch_note),
             live: chat.get("live") == Some(&Value::Bool(true)),
             provider: chat.get("provider").and_then(Value::as_str).unwrap_or_default().to_string(),
             failed: lines.last().is_some_and(|l| l.role == "error"),
@@ -3974,6 +3985,9 @@ mod tests {
         assert_eq!(thread_status(&asked, false, &watching), ("needs_operator", Some("a key".to_string())));
         let asking = Facts::of(&chat(json!({"live": true, "watching": watch, "question": {"question": "Which?"}})));
         assert_eq!(thread_status(&json!({"id": "t-1"}), false, &asking).0, "needs_operator");
+        // Sub-agents left at work are the thread working too.
+        let agents = json!({"live": true, "watching": {"count": 1, "agents": 1, "label": "Review the diff", "since": 1}});
+        assert_eq!(thread_status(&finished, false, &Facts::of(&chat(agents))), ("working", Some("1 sub-agent working: Review the diff".to_string())));
         // No watch: as before.
         let quiet = Facts::of(&chat(json!({"provider": "claude", "live": true})));
         assert_eq!(thread_status(&finished, false, &quiet), ("finished", Some("shipped".to_string())));

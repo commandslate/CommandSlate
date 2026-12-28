@@ -4,6 +4,7 @@ import { userEvent } from "storybook/test";
 import type { ChatBackgroundWork } from "../../../engine/wire.ts";
 import { THREAD, WORKSPACE } from "../../../../.storybook/samples/liveWork.tsx";
 import { mocked } from "../../../../.storybook/mocks/index.ts";
+import { EXPLORER, REVIEWER, subAgent, withSubAgents } from "../../../../.storybook/samples/subAgents.tsx";
 import { ChatExtrasContext, NO_EXTRAS } from "../_lib/chatExtras.ts";
 import { BackgroundWorkStrip } from "./BackgroundWorkStrip.tsx";
 
@@ -74,3 +75,11 @@ export const Finished: Story = { decorators: [withWork([TESTS_PASSED])] };
 
 /** A failure stays, with its exit code, until dismissed. */
 export const Failed: Story = { decorators: [withWork([BUILD_FAILED, DEPLOY_LOG])] };
+
+/** The turn over and a sub-agent still at work: what it was asked and is doing, opening the Agents tab. */
+export const AgentAtWork: Story = { args: { agents: [EXPLORER, REVIEWER] }, decorators: [withWork([]), withSubAgents([EXPLORER, REVIEWER])] };
+
+const TESTER = subAgent({ id: "agent-tester", messageId: "m-task-tester", name: "general-purpose", description: "Run the limiter's tests", status: "running", startedAt: ago(200), lastActivity: "Bash cargo test" });
+
+/** Several at work, beside a monitor. */
+export const AgentsAndMonitor: Story = { args: { agents: [EXPLORER, TESTER] }, decorators: [withWork([DEPLOY_LOG]), withSubAgents([EXPLORER, TESTER])] };

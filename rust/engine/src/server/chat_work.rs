@@ -35,6 +35,9 @@ pub(super) struct WatchCheck {
     pub running: HashSet<String>,
     /// What was seen running and has ended, with its output's last lines.
     pub ended: Vec<(BackgroundRun, String)>,
+    /// A sub-agent or a workflow's run is at work: its end is no news of its
+    /// own, but the thread list reads it off this chat's kept projection.
+    pub agents: bool,
 }
 
 /// What a watch's end does (watch1), as the workspace's watch_end_action says.
@@ -276,15 +279,23 @@ fn work_json(run: &BackgroundRun) -> Value {
     Value::Object(out)
 }
 
-/// What a chat watches (watch1): its running background work, only while
+/// All [fold]'s chat has running as session [sid] (watch1): the background
+/// commands and monitors, less those the operator stopped, and the
+/// sub-agents and workflow runs at work.
+pub(super) fn still_running(fold: &team::DeskFold, transcript: &std::path::Path, sid: &str) -> Option<crate::chat_work::Watching> {
+    if !fold.runs_in(sid) {
+        return None;
+    }
+    let agents = fold.agents_at_work(&crate::workflow_runs::stopped(transcript), now_ms());
+    fold.work().stopped_by(&operator_stopped(transcript)).watching(&agents)
+}
+
+/// What a chat watches (watch1): what is still [running] in it, only while
 /// its session is [live] and no turn is [open]. A watch never holds the chat
 /// on a turn (its composer stays free), but the thread counts as working for
 /// it everywhere its working state is read (the thread list, `thread_status`).
-pub(super) fn watching_of(work: &crate::chat_work::Work, live: bool, open: bool) -> Option<crate::chat_work::Watching> {
-    if !live || open {
-        return None;
-    }
-    work.watching()
+pub(super) fn watching_of(running: Option<crate::chat_work::Watching>, live: bool, open: bool) -> Option<crate::chat_work::Watching> {
+    running.filter(|_| live && !open)
 }
 
 /// The builds a read carries: the newest [READ_BUILDS] with a card, and
@@ -333,17 +344,17 @@ impl Engine {
     /// catches each live chat's cache up. A chat with no live session has
     /// nothing running, so only the few that are up are read.
     pub(super) fn watching_threads(&self, targets: &[ChatTarget]) -> HashMap<String, crate::chat_work::Watching> {
-        let live: Vec<&ChatTarget> = {
+        let live: Vec<(&ChatTarget, String)> = {
             let st = self.state.locked();
-            targets.iter().filter(|t| Self::live_sid(&st, &t.session_key()).is_some()).collect()
+            targets.iter().filter_map(|t| Some((t, Self::live_sid(&st, &t.session_key())?.to_string()))).collect()
         };
         live.into_iter()
-            .filter_map(|t| {
+            .filter_map(|(t, sid)| {
                 // Only read already-open caches so thread-list refreshes never
                 // force full-transcript parses or evict active chat caches.
                 let cache = crate::chat_cache::peek_open(&t.transcript())?;
                 let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
-                cache.fold().work().stopped_by(&operator_stopped(&t.transcript())).watching().map(|w| (t.thread_id.clone(), w))
+                still_running(cache.fold(), &t.transcript(), &sid).map(|w| (t.thread_id.clone(), w))
             })
             .collect()
     }
@@ -377,7 +388,8 @@ impl Engine {
                 (r.clone(), tail)
             })
             .collect();
-        Some(WatchCheck { running, ended })
+        let agents = !cache.fold().agents_at_work(&crate::workflow_runs::stopped(&target.transcript()), now_ms()).is_empty();
+        Some(WatchCheck { running, ended, agents })
     }
 
     /// Stops [target]'s running background work where the harness can
@@ -556,9 +568,42 @@ mod tests {
             raw(3, json!({"type": "result", "subtype": "success", "is_error": false, "result": ""})),
         ];
         let chat = crate::team::project_desk_chat("claude", &(lines.join("\n") + "\n"), None, Vec::new()).unwrap();
-        assert_eq!(watching_of(&chat.work, true, false).map(|w| w.label), Some("deploy log".into()));
-        assert_eq!(watching_of(&chat.work, true, true), None, "a turn open is Working, not Watching");
-        assert_eq!(watching_of(&chat.work, false, false), None, "nothing runs once the session is gone");
+        assert_eq!(watching_of(chat.work.watching(&[]), true, false).map(|w| w.label), Some("deploy log".into()));
+        assert_eq!(watching_of(chat.work.watching(&[]), true, true), None, "a turn open is Working, not Watching");
+        assert_eq!(watching_of(chat.work.watching(&[]), false, false), None, "nothing runs once the session is gone");
+    }
+
+    #[test]
+    fn a_sub_agent_at_work_keeps_its_chat_from_a_quiet_suspend_while_its_process_is_there() {
+        let raw = |seq: i64, line: Value| {
+            json!({"v": 1, "ts": "2026-11-19T03:40:00.000Z", "provider": "claude", "kind": "raw", "sid": "s", "seq": seq, "line": line.to_string()})
+                .to_string()
+        };
+        let mut lines = vec![
+            raw(
+                1,
+                json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a1", "name": "Agent", "input": {"description": "Review the diff", "prompt": "go", "run_in_background": true}}]}}),
+            ),
+            raw(
+                2,
+                json!({"type": "system", "subtype": "task_started", "task_id": "k1", "run_id": "r1", "tool_use_id": "a1", "description": "Review the diff", "is_backgrounded": true, "task_type": "local_agent"}),
+            ),
+            raw(3, json!({"type": "result", "subtype": "success", "is_error": false, "result": ""})),
+        ];
+        let fold = |lines: &[String]| {
+            let mut fold = team::DeskFold::new("claude", Vec::new(), true, true).unwrap();
+            fold.records(&crate::transcript::parse_all(&(lines.join("\n") + "\n")));
+            fold
+        };
+        let nowhere = std::path::Path::new("no-such-chat.jsonl");
+        let blocked = |lines: &[String], sid: &str| {
+            let watching = still_running(&fold(lines), nowhere, sid).is_some();
+            crate::wake::blocked_reason(crate::wake::Busy { watching, ..Default::default() })
+        };
+        assert!(blocked(&lines, "s").is_some());
+        assert_eq!(blocked(&lines, "s-resumed"), None, "it went with the process that ran it");
+        lines.push(raw(4, json!({"type": "system", "subtype": "task_notification", "task_id": "k1", "status": "completed", "summary": ""})));
+        assert_eq!(blocked(&lines, "s"), None);
     }
 
     fn ended(status: WorkStatus, exit_code: Option<i64>) -> BackgroundRun {

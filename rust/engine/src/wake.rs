@@ -331,7 +331,7 @@ pub struct Busy {
     pub at_prompt: bool,
     /// A send or a pre-warm waits on its launch, or a line on its turn.
     pub pending: bool,
-    /// Between turns with background work running (watch1): it is working,
+    /// Between turns with background work or sub-agents running (watch1): it is working,
     /// not quiet, so a quiet suspend leaves it alone.
     pub watching: bool,
 }

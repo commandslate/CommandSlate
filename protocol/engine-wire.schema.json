@@ -1671,7 +1671,7 @@
         "working": { "type": "boolean", "description": "Its chat is on a turn or watches background work (watch1), or was under six seconds ago. A coordinator's counts while any of its open sub-threads is on one." },
         "waitingOnYou": { "type": "boolean", "description": "Its agent waits on a tool approval, a question or a repo it asked for." },
         "asleep": { "type": "boolean", "description": "Its chat has a conversation and no session running, on a harness that keeps one between turns: the next message wakes it (wake1). Never with working." },
-        "watching": { "$ref": "#/$defs/Watching", "description": "watch1. Its chat is on no turn and has background work running (a monitor, a backgrounded command). The watch counts as working: the row is working and in the working group for it, its status kept as it would be, and this says what it watches. Older engines sent it without working, with a watching status; a client reads that as working too." },
+        "watching": { "$ref": "#/$defs/Watching", "description": "watch1. Its chat is on no turn and has background work running (a monitor, a backgrounded command, a sub-agent, a workflow's run). The watch counts as working: the row is working and in the working group for it, its status kept as it would be, and this says what it watches. Older engines sent it without working, with a watching status; a client reads that as working too." },
         "questions": { "type": "integer", "description": "A question and a repo request waiting, one each." },
         "hasChanges": { "type": "boolean", "description": "Its worktrees have uncommitted files or commits not merged." },
         "merged": { "type": "boolean", "description": "A plugin's badge says its work has landed." },
@@ -1806,9 +1806,10 @@
     },
     "Watching": {
       "type": "object",
-      "description": "watch1. A thread's background work still running while no turn is open: a monitor or a backgrounded command. Claude Code's alone today; Codex and Grok send no event for it.",
+      "description": "watch1. A thread's background work still running while no turn is open: a monitor, a backgrounded command, a sub-agent or a workflow's run. Only Claude Code reports monitors and commands.",
       "properties": {
-        "count": { "type": "integer", "description": "How many run." },
+        "count": { "type": "integer", "description": "How many run, sub-agents and workflow runs included." },
+        "agents": { "type": "integer", "description": "How many of count are sub-agents and workflow runs; absent when none is. An engine that does not count them never sends it." },
         "label": { "type": "string", "description": "The longest-running one's label." },
         "since": { "type": "integer", "description": "Epoch milliseconds the longest-running one started." }
       },

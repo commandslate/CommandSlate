@@ -186,8 +186,11 @@ test("a computer is taken only by an id the list gave, and one that is away or t
 });
 
 test("a computer that drops keeps its threads listed as they were, refuses their asks, and holds up nothing here", async (t) => {
-  const { feed, there, last, listed, here } = await feeding(t);
+  const row = { id: "t-far", working: true, waitingOnYou: false, questions: 0, watching: { count: 1, agents: 1, label: "Look", since: 5 } };
+  const { feed, there, last, listed, here } = await feeding(t, { there: away({ threadList: () => ({ type: "threadList", rows: [row] }) }) });
+  assert.deepEqual(listed("t-far")!.watching, row.watching);
   feed.host(ENV, null);
+  assert.equal(listed("t-far")!.watching, undefined);
   assert.equal(last("environments")![1]!.ready, false);
   assert.equal(listed("t-far")!.working, false, "nothing is known to be under way");
   await assert.rejects(feed.act({ verb: "reply", thread: "t-far", text: "go" }), /Big Box is offline/);
@@ -230,6 +233,23 @@ test("a chat opened before its computer is there is not told it is gone, and ope
   const there = away();
   feed.host(ENV, there);
   await until(() => there.of("watchThread").length === 1, "the watch");
+});
+
+test("what runs between turns reaches a phone as its name and state, never its command, output or folders", async (t) => {
+  const watching = { count: 2, agents: 1, label: `node /home/me/secret-dir/watch.js ${"x".repeat(300)}`, since: 7 };
+  // An older engine says only that it watches.
+  const { feed, heard, last, listed } = await feeding(t, { here: home({ threadList: () => ({ type: "threadList", rows: [{ id: "t-here", waitingOnYou: false, questions: 0, watching }] }) }), thread: "t-here" });
+  assert.equal(listed("t-here")!.working, true);
+  assert.equal(listed("t-here")!.watching!.label.length, 120);
+  const work = { id: "w1", kind: "command", label: "npm test\n  in C:\\Users\\me\\secret-dir\\app", command: "npm test --secret-dir", status: "running", startedAt: 3, outputFile: "/home/me/secret-dir/out", output: "secret-dir" };
+  const update = { type: "threadChatUpdate", threadId: "t-here", messages: [], delta: true, live: true, working: false, watching, backgroundWork: [work] } as unknown as Parameters<typeof feed.chat>[0];
+  feed.chat(update);
+  assert.deepEqual(last("chat")!.backgroundWork, [{ id: "w1", kind: "command", label: "npm test in app", status: "running", startedAt: 3 }]);
+  assert.deepEqual([last("chat")!.watching!.count, last("chat")!.watching!.agents, last("chat")!.watching!.since], [2, 1, 7]);
+  // A null says it ended, which a phone has to hear.
+  feed.chat({ ...update, watching: null, backgroundWork: null } as unknown as typeof update);
+  assert.deepEqual([last("chat")!.watching, last("chat")!.backgroundWork], [null, null]);
+  assert.ok(!JSON.stringify(heard).includes("secret-dir"));
 });
 
 test("paths are cut from another computer's words, and web addresses are not", () => {

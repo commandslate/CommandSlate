@@ -361,6 +361,8 @@ export const l10n = {
   rowStatusMerged: "Merged",
   /** A watching row's line: "Watching · deploy log · 4m", "Watching 2 · deploy log · 4m". */
   rowStatusWatching: (label: string, count: number, elapsed: string) => `Watching${count > 1 ? ` ${count}` : ""} · ${label} · ${elapsed}`,
+  /** A row whose turn is over and whose sub-agents still work: "2 agents working · 12m", with its [others] watched beside them. */
+  rowStatusAgents: (agents: number, others: number, elapsed: string) => `${agents === 1 ? "1 agent" : `${agents} agents`} working${others > 0 ? `, watching ${others}` : ""} · ${elapsed}`,
   // "PR #7 open into main", "MR !12 merged into staging"; the target is left out when the host did not say.
   requestState: (ref: string, merged: boolean, into?: string) => `${ref} ${merged ? "merged" : "open"}${into ? ` into ${into}` : ""}`,
   rowMerged: "Merged into the base branch",

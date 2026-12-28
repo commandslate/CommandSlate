@@ -12,11 +12,11 @@ import { hostname } from "node:os";
 import { basename } from "node:path";
 import { createHash } from "node:crypto";
 
-import type { ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, WorkflowRun, Workspace } from "../../engine/wire.ts";
+import type { ChatBackgroundWork, ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, Watching, WorkflowRun, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
 import type { OperatorConfirmReply } from "../../engine/wire.ts";
-import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
+import type { PhoneAct, PhoneAgent, PhoneBackgroundWork, PhoneWatching, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { l10n } from "../../renderer/l10n.ts";
 import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
 import { carryAccess, foldersOn, shareable } from "./onHost.ts";
@@ -223,9 +223,23 @@ const agentOf = (a: ChatSubAgent) => ({
   feed: a.feed.slice(-MAX_AGENT_FEED).map(messageOf),
 });
 
+/** The most of a running thing's name a phone is sent. */
+const MAX_WORK_LABEL = 120;
+/** A command or agent's name in one cut line: it may be the start of a command, so it loses its paths. */
+const workLabel = (label: string): string => pathless(label).replace(/\s+/g, " ").slice(0, MAX_WORK_LABEL);
+const watchingOf = (w: Watching): PhoneWatching => ({ count: w.count, ...(w.agents ? { agents: w.agents } : {}), label: workLabel(w.label), since: w.since });
+const workOf = (w: ChatBackgroundWork): PhoneBackgroundWork => ({
+  id: w.id,
+  kind: w.kind,
+  label: workLabel(w.label),
+  status: w.status,
+  startedAt: w.startedAt,
+  ...(w.endedAt === undefined ? {} : { endedAt: w.endedAt }),
+});
+
 /** [reply] with only what the page draws: no paths, commands list, usage or images. An approval is never cut: it is what a yes allows. */
 export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): PhoneChat {
-  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands" | "turns" | "turnOutputTokens" | "usageLimit" | "goal" | "subAgents" | "workflowRuns">;
+  const r = reply as Pick<ThreadChatUpdateReply, "messages" | "question" | "approvals" | "repoRequest" | "queued" | "slashCommands" | "turns" | "turnOutputTokens" | "usageLimit" | "goal" | "subAgents" | "workflowRuns" | "watching" | "backgroundWork">;
   const kept: Record<string, unknown> = {};
   for (const key of ["type", "threadId", "provider", "full", "delta", "epoch", "version", "cursor", "more", "removed", "live", "working", "waking"]) {
     const value = (reply as unknown as Record<string, unknown>)[key];
@@ -241,6 +255,8 @@ export function chatForPhone(reply: ThreadChatReply | ThreadChatUpdateReply): Ph
   if (r.goal !== undefined) kept.goal = r.goal && { objective: r.goal.objective, status: r.goal.status, note: r.goal.note, elapsedMs: r.goal.elapsedMs };
   if (r.subAgents !== undefined) kept.subAgents = r.subAgents?.map(agentOf) ?? null;
   if (r.workflowRuns !== undefined) kept.workflowRuns = r.workflowRuns?.map(runOf) ?? null;
+  if (r.watching !== undefined) kept.watching = r.watching && watchingOf(r.watching);
+  if (r.backgroundWork !== undefined) kept.backgroundWork = r.backgroundWork?.map(workOf) ?? null;
   // Only the commands a phone may send are offered to it.
   if (r.slashCommands !== undefined) kept.slashCommands = r.slashCommands?.filter((name) => sendable(name.toLowerCase())) ?? null;
   if (r.queued !== undefined) kept.queued = r.queued?.map((q) => ({ id: q.id, text: q.text, files: [] })) ?? null;
@@ -257,7 +273,9 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     space: space.threadsHome ? "" : space.label,
     ...(waiting ? { waiting } : {}),
     ...(waiting === "you" && needs ? { note: needs } : {}),
-    working: row?.working === true,
+    // An older engine sends a watch without working.
+    working: row?.working === true || !!row?.watching,
+    ...(row?.watching ? { watching: watchingOf(row.watching) } : {}),
     ...(thread.pinned === true ? { pinned: true as const } : {}),
     ...(thread.parentId ? { parent: thread.parentId } : {}),
     ...(thread.snoozed ? { away: "snoozed" as const, until: thread.snoozed.until } : thread.tidied ? { away: "tidied" as const } : {}),
@@ -1497,8 +1515,8 @@ export class PhoneFeed {
         .flatMap(([, threads]) => threads)
         .filter((t) => !mine.has(t.id))
         .map((t) => {
-          const { waiting, note, ...still } = t;
-          return { ...still, ...(computer.ready ? { ...(waiting ? { waiting } : {}), ...(note ? { note } : {}) } : { working: false }), computer: computer.name.slice(0, 120) };
+          const { waiting, note, watching, ...still } = t;
+          return { ...still, ...(computer.ready ? { ...(waiting ? { waiting } : {}), ...(note ? { note } : {}), ...(watching ? { watching } : {}) } : { working: false }), computer: computer.name.slice(0, 120) };
         }),
     );
   }

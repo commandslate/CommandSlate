@@ -134,7 +134,7 @@ function Paired(props: { onShut: () => void }) {
           // The page starts no thread, so it has no use for the projects.
           else if (news.event === "chat") {
             setGone(false);
-            const next = applyUpdate(held.current, news.data);
+            const next = applyUpdate(held.current, news.data as Parameters<typeof applyUpdate>[1]);
             // It does not follow from what is held, so the stream starts over with a whole one.
             if (next) hold(next);
             else setAgain((n) => n + 1);

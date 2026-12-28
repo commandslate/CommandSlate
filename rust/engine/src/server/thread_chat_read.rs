@@ -225,17 +225,19 @@ impl Engine {
                 .and_then(|sid| st.sessions.get(sid))
                 .filter(|s| s.running())
                 .map_or_else(|| json!([]), |s| Value::Array(s.waiting_approvals()));
-            (Self::live_sid(&st, &key).map(|_| ()), approvals, streamed)
+            (Self::live_sid(&st, &key).map(str::to_string), approvals, streamed)
         };
         let ws = Self::chat_workspace(target);
         let now = now_ms();
-        let mut peek = cache.peek(live.is_some(), now);
+        // Whether what it left running is this process's, not one's before it.
+        let here = live.as_deref().is_some_and(|sid| cache.fold().runs_in(sid));
+        let mut peek = cache.peek(here, now);
         // A forked command's agent says nothing over the wire while it
         // works: its transcript does, as `read_forked` last read it.
         let forked = cache.fold().forked_agents();
         let forked_output = if forked.is_empty() { 0 } else { crate::forked_agents::apply(&mut peek.sub_agents, &forked) };
         let stopped = crate::workflow_runs::stopped(&target.transcript());
-        let runs = cache.fold().workflows().finish_read(live.is_some(), &stopped, now);
+        let runs = cache.fold().workflows().finish_read(here, &stopped, now);
         // A turn whose closing line is in is still working until its end
         // checkpoint is written, so the read of its changes that follows finds them.
         let checkpointing = live.is_some() && ws.is_some_and(|ws| crate::thread_checkpoints::turn_open(ws, &target.thread_id)) && {
@@ -431,8 +433,9 @@ impl Engine {
         // The chat cards' keys (ulim1, note1, bgw1, build1, ctx1).
         self.chat_notices_reply(&mut reply, target, cache.fold(), live.is_some(), now);
         let work = cache.fold().work().stopped_by(&crate::chat_work::operator_stopped(&target.transcript()));
-        self.chat_work_reply(&mut reply, &work, live.is_some(), now);
-        if let Some(watching) = super::chat_work::watching_of(&work, live.is_some(), working) {
+        self.chat_work_reply(&mut reply, &work, here, now);
+        let running = work.watching(&cache.fold().agents_at_work(&stopped, now));
+        if let Some(watching) = super::chat_work::watching_of(running, here, working) {
             reply["watching"] = watching.to_json();
         }
         self.chat_cards_reply(&mut reply, target, threads_stamp);

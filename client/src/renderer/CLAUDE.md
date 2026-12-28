@@ -44,8 +44,8 @@ Stories sit beside their component as `*.stories.tsx`.
   `listGroups.ts` (pinned, then the groups in order, then the ungrouped
   threads) and drawn by
   `_components/GroupFold.tsx`; with no group made, the list is drawn
-  exactly as without them. A thread whose agent watches background work
-  between turns (watch1) is working: the store reads every `threadList`
+  exactly as without them. A thread whose agent watches background work, or
+  left sub-agents at work, between turns (watch1) is working: the store reads every `threadList`
   row through `watchAsWorking` (`rowStatus.ts`, which also turns an older
   engine's `watching` status into working), so it spins, sorts and counts
   with the working, and its line says what it watches (`rowWord` with the
