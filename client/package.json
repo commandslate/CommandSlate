@@ -6,7 +6,7 @@
   "description": "The CommandSlate desktop client on Electron and React, a client of cs-engine.",
   "homepage": "https://commandslate.ai",
   "author": "CommandSlate <support@commandslate.ai>",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "main": "dist/main.mjs",
   "engines": {
     "node": ">=23.6"

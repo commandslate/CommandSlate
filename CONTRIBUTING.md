@@ -1,6 +1,6 @@
 # Contributing
 
-CommandSlate is open source (MIT) and pull requests from forks are welcome.
+CommandSlate is open source (AGPL-3.0-only) and pull requests from forks are welcome.
 
 1. Fork the repo, then create a branch from `main`.
 2. Build and run it: see [Development](README.md#development).

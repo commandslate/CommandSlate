@@ -13,7 +13,8 @@ MIT, BSD and Apache-2.0 all require their notice and copyright line to
 accompany the copies we distribute. Reproducing the full texts is the
 obligation, not a formality.
 
-CommandSlate distributes **no copyleft component**. It used to: the Piper
+CommandSlate's own code is AGPL-3.0-only. It distributes **no third-party
+copyleft component**. It used to: the Piper
 speech engine's phonemizer linked espeak-ng (GPL-3.0-or-later), which was the
 one GPL component that reached a user's machine. That engine was removed, and
 espeak-ng, piper-phonemize and the GPL text went with it. Piper voices are
