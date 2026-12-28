@@ -130,6 +130,15 @@ try {
     # cargo is the incremental cache: an up-to-date crate makes this a
     # sub-second no-op, which is what keeps the build hook cheap on every run
     # after the first. Nothing here second-guesses it or forces a rebuild.
+    # ort-sys places its DLLs beside the exe, and in `examples` and `deps` next
+    # to that, three folders up from its build output. A newer cargo nests that
+    # output one level deeper, so it lands on `build` and panics on the two
+    # folders that are not there. Both layouts get them.
+    foreach ($under in @("target\$cargoProfile", "target\$cargoProfile\build")) {
+        foreach ($leaf in @('examples', 'deps')) {
+            New-Item -ItemType Directory -Force (Join-Path $crateDir (Join-Path $under $leaf)) | Out-Null
+        }
+    }
     cargo build --profile $cargoProfile
     if ($LASTEXITCODE -ne 0) {
         # In the build-hook (non-required) mode a broken or half-downloaded
