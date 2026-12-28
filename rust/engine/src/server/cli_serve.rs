@@ -207,6 +207,10 @@ impl Engine {
         }
     }
 
+    pub(crate) fn thread_roots(&self, workspace: &Path, thread_id: &str) -> Vec<PathBuf> {
+        thread_roots_in(Path::new(&self.config.data_root), workspace, thread_id)
+    }
+
     /// The worktree or folder holding the caller's cwd,
     /// else the thread's first worktree, its first folder, the workspace's
     /// first folder.
@@ -949,6 +953,17 @@ impl Engine {
         let Some(typed) = call.request.string("url") else {
             return Answer::error("invalid", "Give a URL, or --run <session>.");
         };
+        // A page file the agent made, from its thread's own folders.
+        if crate::browser_relay::names_a_file(&typed) {
+            return match crate::browser_relay::page_file_url(
+                &typed,
+                Path::new(&call.request.cwd),
+                &self.thread_roots(&call.workspace, &call.thread_id),
+            ) {
+                Ok(url) => self.cli_preview(call, Some(url), call.request.string("note")),
+                Err(why) => Answer::error("invalid", format!("\"{typed}\": {why}")),
+            };
+        }
         // A bare `localhost:3000` is what people type; it means http.
         let url = if typed.contains("://") { typed.clone() } else { format!("http://{typed}") };
         let scheme_ok = url.starts_with("http://") || url.starts_with("https://");
@@ -1025,4 +1040,26 @@ mod tests {
         assert!(!counts_as_work("exec", "npm run storybook"));
         assert!(!counts_as_work("exec", "python -m http.server"));
     }
+}
+
+/// Every folder that is [thread_id]'s to work in: where it works (its own
+/// directory, and its scratch folder with no project), its worktrees, its
+/// folders and the workspace's.
+pub(crate) fn thread_roots_in(data_root: &Path, workspace: &Path, thread_id: &str) -> Vec<PathBuf> {
+    let record =
+        threads::read_threads(workspace).ok().and_then(|all| all.into_iter().find(|r| r.get("id").and_then(Value::as_str) == Some(thread_id)));
+    let list = |key: &str, field: Option<&str>| -> Vec<PathBuf> {
+        record
+            .as_ref()
+            .and_then(|r| r.get(key))
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|e| field.map_or(e.as_str(), |f| e.get(f).and_then(Value::as_str))).map(PathBuf::from).collect())
+            .unwrap_or_default()
+    };
+    // Scratch first: a relative path is most likely what the agent just wrote there.
+    let mut roots: Vec<PathBuf> = crate::threads_home::work_dirs(workspace, thread_id).into_iter().rev().collect();
+    roots.extend(list("worktrees", Some("path")));
+    roots.extend(list("folders", None));
+    roots.extend(crate::workspaces::facts(data_root, workspace).map(|f| f.folders).unwrap_or_default().into_iter().map(PathBuf::from));
+    roots
 }

@@ -7607,21 +7607,24 @@ export type ThreadWorkRequest = {
    */
   teammateId?: string;
   /**
-   * files: a folder's entries (repo, path). file: one file's text or picture
-   * (repo, path). search: file names matching query (repo, query). grep: the
-   * lines holding query, three characters or more, matched as typed and exactly
-   * once it has a capital (repo, query); answers matches, each path, line, text
-   * and the match's start and end in it, and truncated. turns: the completed
-   * turns that changed a file, newest first, led by the thread's open turn once
-   * it has changed one: live true, endedAt 0, its repos counted from its start
-   * checkpoint to the working tree as it stands (tracked and untracked files,
-   * .gitignore respected); a repo git could not read is listed failed true with
-   * files, added and removed 0. turnDiff: what one turn changed in one repo
-   * (turn, repo), the live turn's included. locate: which checkout holds path,
-   * a relative path its chat named, led by a repo's name or not; answers repo,
+   * page: a web page file (.html, .htm, .xhtml, .svg) inside the thread's own
+   * folders (path, relative or absolute), answered as url, the file: address
+   * the Browser loads; ok false for anything else. files: a folder's entries
+   * (repo, path). file: one file's text or picture (repo, path). search: file
+   * names matching query (repo, query). grep: the lines holding query, three
+   * characters or more, matched as typed and exactly once it has a capital
+   * (repo, query); answers matches, each path, line, text and the match's start
+   * and end in it, and truncated. turns: the completed turns that changed a
+   * file, newest first, led by the thread's open turn once it has changed one:
+   * live true, endedAt 0, its repos counted from its start checkpoint to the
+   * working tree as it stands (tracked and untracked files, .gitignore
+   * respected); a repo git could not read is listed failed true with files,
+   * added and removed 0. turnDiff: what one turn changed in one repo (turn,
+   * repo), the live turn's included. locate: which checkout holds path, a
+   * relative path its chat named, led by a repo's name or not; answers repo,
    * path and dir.
    */
-  read: "files" | "file" | "search" | "grep" | "turns" | "turnDiff" | "locate";
+  read: "files" | "file" | "search" | "grep" | "turns" | "turnDiff" | "locate" | "page";
   /**
    * A checkout by its repo's folder name.
    */

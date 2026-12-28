@@ -21,7 +21,7 @@ const BROWSER_POLL: Duration = Duration::from_millis(60);
 
 const NO_WINDOW_CONTROL: &str = "No CommandSlate window is open, so there is no browser to act on. Ask the operator to open CommandSlate.";
 const NO_WINDOW_PREVIEW: &str = "No CommandSlate window is open to show the browser preview.";
-const INVALID_URL: &str = "That is not an http(s) URL the browser can open, so nothing was opened.";
+const INVALID_URL: &str = "That is not an http(s) URL, or a web page file in this thread's folders, so nothing was opened.";
 const OPENED_UNREAD: &str = "Opened in the thread's browser. Its text is not read back here: call browser_read to read the page.";
 
 impl Engine {
@@ -94,8 +94,16 @@ impl Engine {
 
     /// Short of reading the page:
     /// the window only says it opened the tab.
-    async fn open_preview(&self, given: &str, workspace: &Path, thread_id: &str, pane: &Path, request: OpenPreview) {
-        let answer = if !browser_relay::is_page_url(&request.url) {
+    async fn open_preview(&self, given: &str, workspace: &Path, thread_id: &str, pane: &Path, mut request: OpenPreview) {
+        // A page file the agent made, from its thread's own folders, opens as its `file:` URL.
+        if browser_relay::names_a_file(&request.url) {
+            let roots = self.thread_roots(workspace, thread_id);
+            let cwd = roots.first().cloned().unwrap_or_else(|| workspace.to_path_buf());
+            if let Ok(url) = browser_relay::page_file_url(&request.url, &cwd, &roots) {
+                request.url = url;
+            }
+        }
+        let answer = if !browser_relay::is_page_url(&request.url) && !request.url.starts_with("file:///") {
             OpenPreviewAnswer { status: "invalidUrl", thread_title: None, on_screen: false, message: Some(INVALID_URL) }
         } else {
             let (ws, id) = (workspace.to_path_buf(), thread_id.to_string());

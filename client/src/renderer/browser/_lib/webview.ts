@@ -11,6 +11,7 @@ export type Webview = HTMLElement & {
   reloadIgnoringCache(): void;
   openDevTools(): void;
   stop(): void;
+  setAudioMuted(muted: boolean): void;
   loadURL(url: string): Promise<void>;
   /** The page's id in the main process, which drives it for an agent; throws until attached. */
   getWebContentsId(): number;

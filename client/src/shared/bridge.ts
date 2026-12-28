@@ -320,6 +320,9 @@ export type FolderPick = {
   many?: boolean;
 };
 
+/** What a cookie file brought: the cookies now in the Browser, and the rows that were not taken. */
+export type BrowserCookieImport = { imported: number; skipped: number };
+
 export type FilePick = {
   message: string;
   prompt: string;
@@ -705,6 +708,8 @@ export interface Bridge {
   browserPickEnd(webContentsId: number): void;
   /** Clears the Browser's cookies and site storage, or its cache, for every page in it. */
   browserClearData(what: "cookies" | "cache"): Promise<void>;
+  /** Has the operator pick a cookie file they exported from their own browser and adds its cookies to the Browser's; null when they picked none. */
+  browserImportCookies(pick: FilePick): Promise<BrowserCookieImport | null>;
   /** The overlay's state as it stands, for a Browser that mounts after the agent started. */
   browserActivity(): Promise<BrowserActivity>;
   /** The installed plugins. */
@@ -821,6 +826,7 @@ export const CHANNEL = {
   browserPick: "cs:browser-pick",
   browserPickEnd: "cs:browser-pick-end",
   browserClearData: "cs:browser-clear-data",
+  browserImportCookies: "cs:browser-import-cookies",
   browserActivity: "cs:browser-activity",
   plugins: "cs:plugins",
   installPlugin: "cs:plugin-install",

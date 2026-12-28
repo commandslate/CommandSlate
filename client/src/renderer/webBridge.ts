@@ -280,6 +280,7 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     browserPick: async () => null,
     browserPickEnd: () => undefined,
     browserClearData: async () => undefined,
+    browserImportCookies: async () => null,
     browserActivity: () => call(CHANNEL.browserActivity),
     plugins: () => call(CHANNEL.plugins),
     installPlugin: (source) => call(CHANNEL.installPlugin, source),

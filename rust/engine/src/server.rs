@@ -2935,6 +2935,15 @@ impl Engine {
                 "turns" => work.turns("", thread, true),
                 "turnDiff" => work.turn_diff("", thread, text("turn"), repo),
                 "locate" => work.locate("", thread, text("path")),
+                // A web page file of the thread's own, as the address the Browser loads.
+                "page" => {
+                    let roots = cli_serve::thread_roots_in(&root, &(work.workspace_dir)().unwrap_or_default(), thread);
+                    let cwd = roots.first().cloned().unwrap_or_default();
+                    match (thread.is_empty(), crate::browser_relay::page_file_url(text("path"), &cwd, &roots)) {
+                        (false, Ok(url)) => json!({"ok": true, "url": url}),
+                        _ => json!({"ok": false}),
+                    }
+                }
                 other => return Err((ERROR_BAD_REQUEST, format!("no thread read {other}"))),
             };
             Ok(json!({"type": "threadWork", "read": read, "result": result}))

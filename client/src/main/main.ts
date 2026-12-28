@@ -1080,7 +1080,8 @@ function openWindow(popped?: { key: string; workspaceDir: string; bounds: Rect; 
     preferences.nodeIntegration = false;
     preferences.contextIsolation = true;
     preferences.sandbox = true;
-    if (!/^https?:/.test(params.src)) event.preventDefault();
+    // A page, or a web page file from disk (the operator's pick, or one the engine checked is a thread's own).
+    if (!/^https?:/.test(params.src) && !/^file:\/\/[^?#]*\.(html?|xhtml|svg)([?#]|$)/i.test(params.src)) event.preventDefault();
   });
   // A scripted check's window never takes the keyboard from the person at the machine.
   // A handsfree run (CS_DESKTOP_HANDSFREE, the website stills) is not even seen: drawn but see-through, and clicks pass through it.

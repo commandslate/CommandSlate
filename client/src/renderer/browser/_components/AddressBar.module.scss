@@ -7,6 +7,35 @@
   border-bottom: 1px solid var(--cs-border);
 }
 
+.field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.outside {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--cs-space-sm) + 3px);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  border-radius: var(--cs-radius-pill);
+  color: var(--cs-text-tertiary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cs-hover-strong);
+    color: var(--cs-text-primary);
+  }
+}
+
 .address {
   @include selectable;
   flex: 1;
@@ -24,6 +53,11 @@
 
   &:focus {
     border-color: var(--cs-focus-ring);
+  }
+
+  /* Room for the button that sits inside its right end. */
+  &[data-outside] {
+    padding-right: 30px;
   }
 
   /* A page on its way in. */

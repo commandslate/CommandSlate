@@ -146,6 +146,7 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.browserPick, null],
   [CHANNEL.browserPickEnd, undefined],
   [CHANNEL.browserClearData, undefined],
+  [CHANNEL.browserImportCookies, null],
   [CHANNEL.answerPluginTool, undefined],
   // Pairing a phone hands out a key to this computer, so it is an app window's alone.
   [CHANNEL.phone, null],

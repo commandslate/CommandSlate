@@ -1,10 +1,10 @@
 import { memo, useContext, useSyncExternalStore, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import type { PluggableList } from "unified";
 
-import { openPageOnDeck } from "../../store.ts";
+import { openChatPage, openPageOnDeck } from "../../store.ts";
 import { useDecoded } from "../_lib/decoded.ts";
 import { FileLinks } from "../_lib/fileLinks.ts";
 import { markdownBlocks } from "../_lib/markdownBlocks.ts";
@@ -80,6 +80,12 @@ function PageLink(props: { href: string | undefined; children: ReactNode }) {
       target="_blank"
       rel="noreferrer"
       onClick={(e) => {
+        // A relative target names a file, never a page of the app's own address: the thread's Browser opens it, or nothing does.
+        if (!props.href || !/^[a-z][a-z0-9+.-]*:/i.test(props.href)) {
+          e.preventDefault();
+          if (props.href) void openChatPage(decodeURI(props.href));
+          return;
+        }
         if (!beside) return;
         e.preventDefault();
         openPageOnDeck(page);
@@ -89,6 +95,14 @@ function PageLink(props: { href: string | undefined; children: ReactNode }) {
     </a>
   );
 }
+
+/**
+ * A link target that names a file keeps its words, so `a` can tell it from a
+ * page: the default drops a `file:` address and a drive path, and the empty
+ * link left behind opens the app's own address. Such a target never reaches
+ * an anchor: `a` draws it as a FileLink.
+ */
+const urlTransform = (url: string): string => (isFileShapedHref(url) ? url : defaultUrlTransform(url));
 
 const REMARK: PluggableList = [remarkGfm, remarkMath];
 /** Parsed blocks by their text, the least recently read going first: a row scrolled back into view is not parsed again. */
@@ -131,9 +145,9 @@ export function parse(text: string, streaming = false): ReactNode {
   const source = texMath(linked);
   if (rehypeMath === null && MATH.test(source)) {
     void loadMath().catch(() => {});
-    return ReactMarkdown({ remarkPlugins: [remarkGfm], components, children: linked });
+    return ReactMarkdown({ remarkPlugins: [remarkGfm], components, urlTransform, children: linked });
   }
-  const tree = ReactMarkdown({ remarkPlugins: REMARK, rehypePlugins: rehypeMath ?? undefined, components, children: source });
+  const tree = ReactMarkdown({ remarkPlugins: REMARK, rehypePlugins: rehypeMath ?? undefined, components, urlTransform, children: source });
   if (!streaming) parsed.set(text, tree);
   return tree;
 }

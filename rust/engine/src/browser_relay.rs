@@ -221,6 +221,88 @@ pub fn is_page_url(url: &str) -> bool {
         .is_some_and(|host| !host.is_empty())
 }
 
+/// Whether [typed] names a file on this computer rather than a web address:
+/// a `file:` URL, or a path to a web page file.
+pub fn names_a_file(typed: &str) -> bool {
+    typed.starts_with("file:") || (!typed.contains("://") && is_page_file(Path::new(typed)))
+}
+
+fn is_page_file(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["html", "htm", "xhtml", "svg"].iter().any(|k| e.eq_ignore_ascii_case(k)))
+}
+
+/// A web page file an agent asks to show, as the `file:` URL the Browser
+/// loads. Only a page file that exists inside one of [roots] (the thread's
+/// own folders) after links resolve: an agent shows what it made, never any
+/// other file on the computer. A relative path is read against [cwd], then
+/// each root.
+pub fn page_file_url(typed: &str, cwd: &Path, roots: &[PathBuf]) -> Result<String, &'static str> {
+    const NOT_A_PAGE: &str = "Only an .html, .htm, .xhtml or .svg file opens in the browser.";
+    const NOT_FOUND: &str = "No such file.";
+    const OUTSIDE: &str = "That file is outside this thread's folders, so it was not opened.";
+    let named = typed.strip_prefix("file://").map(|rest| rest.strip_prefix("localhost").unwrap_or(rest)).unwrap_or(typed);
+    // `file:///C:/x` leaves `/C:/x`, which is no Windows path.
+    let named = match named.as_bytes() {
+        [b'/', drive, b':', ..] if drive.is_ascii_alphabetic() => &named[1..],
+        _ => named,
+    };
+    let decoded = percent_decoded(named);
+    let given = Path::new(&decoded);
+    if !is_page_file(given) {
+        return Err(NOT_A_PAGE);
+    }
+    let candidates: Vec<PathBuf> = if given.is_absolute() {
+        vec![given.to_path_buf()]
+    } else {
+        std::iter::once(cwd).chain(roots.iter().map(PathBuf::as_path)).map(|base| base.join(given)).collect()
+    };
+    let real = candidates.iter().find_map(|c| std::fs::canonicalize(c).ok().filter(|p| p.is_file())).ok_or(NOT_FOUND)?;
+    // The link's target decides, so a link out of the thread's folders is refused.
+    if !is_page_file(&real) {
+        return Err(NOT_A_PAGE);
+    }
+    if !roots.iter().filter_map(|r| std::fs::canonicalize(r).ok()).any(|root| real.starts_with(root)) {
+        return Err(OUTSIDE);
+    }
+    Ok(file_url(&real))
+}
+
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = (bytes[i] == b'%').then(|| text.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())).flatten();
+        match hex {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// [path], absolute, as a `file:` URL: forward slashes, Windows' `\\?\` prefix
+/// dropped, and every byte a URL would read as its own escaped.
+fn file_url(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let text = text.strip_prefix("//?/").unwrap_or(&text);
+    let mut url = String::from(if text.starts_with('/') { "file://" } else { "file:///" });
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/:-._~".contains(&byte) {
+            url.push(byte as char);
+        } else {
+            url.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    url
+}
+
 /// An open-preview result, as its channel writes it.
 pub struct OpenPreviewAnswer {
     pub status: &'static str,
@@ -432,6 +514,33 @@ mod tests {
         assert_eq!(body["requestedUrl"], "https://example.com");
 
         assert!(watch.sweep(now).is_empty(), "each is taken once");
+    }
+
+    #[test]
+    fn an_agent_opens_only_a_page_file_inside_its_threads_folders() {
+        let base = std::env::temp_dir().join(format!("cs-page-file-{}", std::process::id()));
+        let (mine, other) = (base.join("mine dir"), base.join("other"));
+        fs::create_dir_all(&mine).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        fs::write(mine.join("index.html"), "<p>hi</p>").unwrap();
+        fs::write(mine.join("notes.txt"), "x").unwrap();
+        fs::write(other.join("secret.html"), "x").unwrap();
+        let roots = vec![mine.clone()];
+        let url = page_file_url("index.html", &mine, &roots).unwrap();
+        assert!(url.starts_with("file:///") && url.ends_with("/mine%20dir/index.html"), "{url}");
+        // The URL it was given opens the same file.
+        assert_eq!(page_file_url(&url, &other, &roots).unwrap(), url);
+        assert!(page_file_url("notes.txt", &mine, &roots).is_err());
+        assert!(page_file_url("missing.html", &mine, &roots).is_err());
+        assert!(page_file_url(other.join("secret.html").to_str().unwrap(), &mine, &roots).is_err());
+        assert!(page_file_url("../other/secret.html", &mine, &roots).is_err());
+        assert!(
+            names_a_file("out/report.html")
+                && names_a_file("file:///x.html")
+                && !names_a_file("localhost:3000")
+                && !names_a_file("https://a.dev/x.html")
+        );
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

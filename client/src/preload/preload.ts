@@ -105,6 +105,7 @@ const bridge: Bridge = {
   browserPick: (webContentsId) => ipcRenderer.invoke(CHANNEL.browserPick, webContentsId),
   browserPickEnd: (webContentsId) => ipcRenderer.send(CHANNEL.browserPickEnd, webContentsId),
   browserClearData: (what) => ipcRenderer.invoke(CHANNEL.browserClearData, what),
+  browserImportCookies: (pick) => ipcRenderer.invoke(CHANNEL.browserImportCookies, pick),
   browserActivity: () => ipcRenderer.invoke(CHANNEL.browserActivity),
   plugins: () => ipcRenderer.invoke(CHANNEL.plugins),
   installPlugin: (source) => ipcRenderer.invoke(CHANNEL.installPlugin, source),

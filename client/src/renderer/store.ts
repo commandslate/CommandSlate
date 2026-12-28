@@ -606,7 +606,8 @@ export type State = {
   terminalMax: boolean;
   terminalId: string | null;
   /** A page an agent asked the Browser to open, for whose Browser (`browserOwner`) and which of its tabs; seq tells a repeat of the same page apart. */
-  browserAsk: { url: string; seq: number; owner: string; tab: string } | null;
+  /** `file` marks a page file this computer's engine checked is the thread's own; nothing else may ask for a `file:` address. */
+  browserAsk: { url: string; seq: number; owner: string; tab: string; file?: boolean } | null;
   /** Each Browser owner's tabs this window has read or changed (`browserTabsOf` reads the rest from where they are kept). */
   browserTabs: Record<string, browserTabs.TabSet>;
   /** The threads' Browser's active tab's page as it is mounted: its webContents id, "empty" with no page in it, null when not on screen. */
@@ -8949,7 +8950,7 @@ export async function deleteWorktrees(
  * folder, a file, a file search, its turns or a turn's diff. Resolves the
  * read's own answer, or null when it found nothing.
  */
-export async function threadWork<T>(read: "files" | "file" | "search" | "grep" | "turns" | "turnDiff" | "locate", more: { repo?: string; path?: string; query?: string; turn?: string; live?: boolean } = {}): Promise<T | null> {
+export async function threadWork<T>(read: "files" | "file" | "search" | "grep" | "turns" | "turnDiff" | "locate" | "page", more: { repo?: string; path?: string; query?: string; turn?: string; live?: boolean } = {}): Promise<T | null> {
   const { workspaceDir, threadId, hubFolder, teammateId } = state;
   // On the hub the Explorer reads the project clicked there, and beside a teammate its folders; turns are only ever a thread's.
   const turns = read === "turns" || read === "turnDiff";
@@ -9223,12 +9224,27 @@ export async function locateChatFile(written: string): Promise<{ repo: string; p
   return threadWork<{ repo: string; path: string; dir: boolean }>("locate", { path });
 }
 
-/** Opens what a chat link named: a file in the Explorer at its line, or a folder in its tree. False when it is not there. */
+/**
+ * Opens what a chat link named: a web page file of the thread's own in its
+ * Browser, any other file in the Explorer at its line, or a folder in its
+ * tree. False when it is not there.
+ */
 export async function openChatFile(written: string, line?: number): Promise<boolean> {
+  if (line === undefined && (await openChatPage(written))) return true;
   const found = await locateChatFile(written);
   if (!found) return false;
   if (found.dir) revealFolder(found.repo, found.path);
   else openFile(found.repo, found.path, line);
+  return true;
+}
+
+/** Opens [written] in the open thread's Browser when the engine says it is a web page file of that thread's. */
+export async function openChatPage(written: string): Promise<boolean> {
+  const threadId = state.view === "thread" ? state.threadId : null;
+  if (!threadId || !CAPABILITIES.browserPanel || !/\.(html?|xhtml|svg)([?#].*)?$/i.test(written)) return false;
+  const page = await threadWork<{ url: string }>("page", { path: written.replace(/[?#].*$/, "") }).catch(() => null);
+  if (!page) return false;
+  openInBrowser(page.url, threadId, false, true);
   return true;
 }
 
@@ -9509,6 +9525,18 @@ export const pickOnBrowserPage = (webContentsId: number): Promise<BrowserPick | 
 /** Ends a pick under way on Browser page [webContentsId]. */
 export const endBrowserPick = (webContentsId: number): void => bridge.browserPickEnd(webContentsId);
 
+/** Adds the cookies of a file the operator picks to the Browser's, and says how many. */
+export async function importBrowserCookies(): Promise<void> {
+  try {
+    const result = await bridge.browserImportCookies({ message: l10n.browserImportCookiesMessage, prompt: l10n.browserImportCookiesPrompt });
+    if (!result) return;
+    if (result.imported === 0) notify("error", [l10n.browserCookiesNone]);
+    else notify("success", [result.skipped ? l10n.browserCookiesImportedSome(result.imported, result.skipped) : l10n.browserCookiesImported(result.imported)]);
+  } catch {
+    notify("error", [l10n.browserCookiesUnreadable]);
+  }
+}
+
 /** Clears the Browser's cookies and site storage, or its cache, and says so. */
 export async function clearBrowserData(what: "cookies" | "cache"): Promise<void> {
   try {
@@ -9524,10 +9552,10 @@ export const noteBrowserTab = (owner: string, id: string, change: { url?: string
   void changeBrowserTabs(owner, (t) => browserTabs.updateTab(t, id, change));
 
 /** Asks [owner]'s Browser to open [url] in its front tab; kept as that tab's page too, so a Browser not mounted yet opens there. */
-function askBrowser(url: string, owner: string): void {
+function askBrowser(url: string, owner: string, file = false): void {
   const tab = browserTabs.activeTab(browserTabsOf(state, owner)).id;
   noteBrowserTab(owner, tab, { url });
-  set({ browserAsk: { url, seq: (state.browserAsk?.seq ?? 0) + 1, owner, tab } });
+  set({ browserAsk: { url, seq: (state.browserAsk?.seq ?? 0) + 1, owner, tab, ...(file && { file }) } });
 }
 
 /**
@@ -9538,7 +9566,7 @@ function askBrowser(url: string, owner: string): void {
  * screen with room for the chat; otherwise the Browser waits in its deck,
  * counted, for when the thread is back.
  */
-export function openInBrowser(url: string, threadId: string | null = state.threadId, byAgent = false): void {
+export function openInBrowser(url: string, threadId: string | null = state.threadId, byAgent = false, file = false): void {
   // A browser tab has no Browser panel; the app window opens the page as it always does.
   if (!threadId || !CAPABILITIES.browserPanel) return;
   // A remote thread's dev server listens on its own computer: its port is opened here first.
@@ -9551,12 +9579,12 @@ export function openInBrowser(url: string, threadId: string | null = state.threa
     );
     return;
   }
-  showInBrowser(url, threadId, byAgent);
+  showInBrowser(url, threadId, byAgent, file);
 }
 
 /** Opens [url] in [threadId]'s deck Browser; one an agent opened leads its strip (`leadAgentBrowser`). */
-function showInBrowser(url: string, threadId: string, byAgent = false): void {
-  askBrowser(url, `thread:${threadId}`);
+function showInBrowser(url: string, threadId: string, byAgent = false, file = false): void {
+  askBrowser(url, `thread:${threadId}`, file);
   if (state.view === "thread" && state.threadId === threadId && (deckShown(state) || roomForDeck(state))) showSurface("browser");
   else holdOnThread(threadId, { surface: "browser", url });
   if (byAgent) leadAgentBrowser(threadId);
@@ -9975,8 +10003,10 @@ bridge.onEvent((event) => {
       }
       // The asking thread's deck only, in the window that holds it.
       else if (reply.type === "previewRequest" && reply.workspaceDir === state.workspaceDir && holdsThread({ popped: state.popped, poppedThread: POPPED_THREAD, teammateWindow: POPPED_TEAMMATE !== null }, reply.threadId)) {
-        if (reply.url) openInBrowser(reply.url, reply.threadId, true);
-        else closeThreadBrowser(reply.threadId);
+        // A page file is a path on the engine's computer: a host's would name a file here that is not it.
+        const file = reply.url?.startsWith("file:///") ?? false;
+        if (reply.url && !(file && state.remoteThreadHosts[reply.threadId])) openInBrowser(reply.url, reply.threadId, true, file);
+        else if (!reply.url) closeThreadBrowser(reply.threadId);
       }
       else if (reply.type === "sideQuestionChanged") {
         sideListeners.get(reply.sideId)?.({ state: reply.state, answer: reply.answer, error: reply.error });

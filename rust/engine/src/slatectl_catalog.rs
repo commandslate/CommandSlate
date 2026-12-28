@@ -230,9 +230,9 @@ pub const CATALOG: &[Command] = &[
     Command {
         id: "browser.open",
         summary: "Open a page in the board's browser preview, on your thread.",
-        description: "Pass a URL, or --run <session> to open the URL that session's dev server printed (waiting for it if needed).",
+        description: "Pass a URL, a web page file you made in your thread's folders (.html, .svg), or --run <session> to open the URL that session's dev server printed (waiting for it if needed).",
         positionals: &[
-            Positional { name: "url", help: "http(s) URL to open.", required: false, rest: false, shell_words: false, stdin: false },
+            Positional { name: "url", help: "http(s) URL, or an .html file in your thread's folders.", required: false, rest: false, shell_words: false, stdin: false },
         ],
         flags: &[
             Flag { name: "run", help: "Open this session's dev server URL.", kind: FlagKind::String, value_name: "session", short: None, repeatable: false },
@@ -241,6 +241,7 @@ pub const CATALOG: &[Command] = &[
         ],
         examples: &[
             "slatectl browser open http://localhost:5173",
+            "slatectl browser open report.html",
             "slatectl browser open --run web --note \"New pricing page\"",
         ],
         wait_flag: true,

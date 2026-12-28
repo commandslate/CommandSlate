@@ -3,13 +3,16 @@
 // in the main process, and the answer goes straight to the engine. Nothing of
 // this is reachable from the page: it has no preload, and the driver's scripts
 // run in a world of their own.
-import { app, clipboard, ClipboardItem, session, webContents, type WebContents } from "electron";
+import { readFile, stat } from "node:fs/promises";
 
-import { CHANNEL, type BridgeEvent } from "../../shared/bridge.ts";
-import { handle, on } from "../handlers.ts";
+import { app, clipboard, ClipboardItem, dialog, session, webContents, type WebContents } from "electron";
+
+import { CHANNEL, type BridgeEvent, type BrowserCookieImport, type FilePick } from "../../shared/bridge.ts";
+import { handle, on, windowOf } from "../handlers.ts";
 import { IDLE_ACTIVITY, type BrowserControlJob, type BrowserControlResult, type BrowserControlResultRequest, type BrowserPick } from "../../shared/browserControl.ts";
 import { AgentActivity } from "./activity.ts";
 import { ACTIONS, Driver, EMPTY_MESSAGE, STOPPED_MESSAGE } from "./driver.ts";
+import { readCookieFile } from "./cookieFile.ts";
 import { PageSession } from "./page.ts";
 import { pickOn } from "./pick.ts";
 import { endPickScript } from "./scripts.ts";
@@ -17,6 +20,8 @@ import { answerSizes } from "./sizes.ts";
 
 /** The Browser's cookie jar; only its pages are driven. */
 const BROWSER_PARTITION = "persist:browser";
+/** A cookie export is text of a few hundred KB at most. */
+const COOKIE_FILE_LIMIT = 8 * 1024 * 1024;
 
 const sessions = new Map<number, PageSession>();
 const activities = new Map<number, AgentActivity>();
@@ -165,5 +170,42 @@ export function serveBrowserDriver(answer: (body: BrowserControlResultRequest, e
     const jar = session.fromPartition(BROWSER_PARTITION);
     if (what === "cache") await jar.clearCache();
     else await jar.clearStorageData({ storages: ["cookies", "localstorage", "indexdb", "serviceworkers", "cachestorage", "filesystem", "shadercache"] });
+  });
+  // The operator's own sign-ins, from a file they exported and pick here: the page names no path,
+  // and only an app window may ask. Null when they picked nothing.
+  handle(CHANNEL.browserImportCookies, async (caller, pick: FilePick): Promise<BrowserCookieImport | null> => {
+    const owner = windowOf(caller);
+    if (!owner) return null;
+    // A scripted check answers for the dialog, which nothing but a person can.
+    const scripted = process.env.CS_DESKTOP_PICK_FILES;
+    const picked = scripted
+      ? { canceled: false, filePaths: [scripted] }
+      : await dialog.showOpenDialog(owner, {
+          title: pick.message,
+          message: pick.message,
+          buttonLabel: pick.prompt,
+          properties: ["openFile"],
+          filters: [
+            { name: "Cookies", extensions: ["txt", "json"] },
+            { name: "*", extensions: ["*"] },
+          ],
+        });
+    const file = picked.filePaths[0];
+    if (picked.canceled || !file) return null;
+    if ((await stat(file)).size > COOKIE_FILE_LIMIT) throw new Error("the cookie file is too large");
+    const { cookies, skipped } = readCookieFile(await readFile(file, "utf8"));
+    const jar = session.fromPartition(BROWSER_PARTITION).cookies;
+    // One the jar refuses (a bad prefix, an odd host) is counted, not fatal.
+    const taken = await Promise.all(
+      cookies.map((cookie) =>
+        jar.set(cookie).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    );
+    const imported = taken.filter(Boolean).length;
+    await jar.flushStore();
+    return { imported, skipped: skipped + cookies.length - imported };
   });
 }

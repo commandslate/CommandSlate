@@ -139,6 +139,8 @@ export const fakeBridge: Bridge = {
   browserPick: method("browserPick", async () => null),
   browserPickEnd: method("browserPickEnd", () => {}),
   browserClearData: method("browserClearData", async () => {}),
+
+  browserImportCookies: async () => null,
   browserActivity: method("browserActivity", async () => IDLE_ACTIVITY),
   plugins: method("plugins", async () => []),
   installPlugin: method("installPlugin", async () => ({ ok: false as const, reason: "Storybook installs nothing" })),

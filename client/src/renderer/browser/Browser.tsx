@@ -13,6 +13,10 @@ import {
   browserTabsOf,
   closeBrowserSizes,
   getState,
+  importBrowserCookies,
+  notify,
+  pickFiles,
+  sendToThread,
   toggleBrowserSizes,
   clearBrowserData,
   clearBrowserPage,
@@ -24,11 +28,14 @@ import {
   stopBrowserAgent,
   useStore,
 } from "../store.ts";
+import { allRuns, showRunOutput, showRunTools, useRunTools } from "../run/_lib/runTools.ts";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { AddressBar } from "./_components/AddressBar.tsx";
 import { AgentOverlay } from "./_components/AgentOverlay.tsx";
 import { BlankPage } from "./_components/BlankPage.tsx";
-import { isThreadOwner, toUrl } from "./_lib/address.ts";
+import { ServerList } from "./_components/ServerList.tsx";
+import { ServersMenu } from "./_components/ServersMenu.tsx";
+import { ADD_SERVER_ASK, fileUrl, isPageFileUrl, isThreadOwner, toUrl } from "./_lib/address.ts";
 import { frameCapFor, frameCapScript } from "./_lib/frameCap.ts";
 import { pickInto } from "./_lib/pick.ts";
 import { activeTab, type BrowserTab } from "./_lib/tabs.ts";
@@ -66,6 +73,17 @@ function OwnedBrowser({ owner, tabId }: { owner: string; tabId?: string }) {
       {sizes && front ? <SizesView key={tab.id} owner={owner} tab={tab} sizes={sizes} /> : <BrowserPage key={tab.id} owner={owner} tab={tab} front={front} />}
     </div>
   );
+}
+
+/** Whether two addresses are one server's: localhost and 127.0.0.1 are the same machine. */
+function sameServer(a: string, b: string): boolean {
+  try {
+    const [x, y] = [new URL(a), new URL(b)];
+    const host = (u: URL) => (["127.0.0.1", "[::1]", "0.0.0.0"].includes(u.hostname) ? "localhost" : u.hostname);
+    return x.port === y.port && host(x) === host(y);
+  } catch {
+    return false;
+  }
 }
 
 /** A page's icon as a data URL, read inside the page: a dev server's http icon is not one this window may load. */
@@ -129,14 +147,47 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
     return () => events.forEach(([name, handler]) => view.removeEventListener(name, handler));
   }, [start, owner, tab.id]);
 
-  const go = (typed: string) => {
-    const next = toUrl(typed);
-    if (!next) return setFailure(l10n.browserBadAddress);
+  const load = (next: string) => {
     setFailure(null);
     setUrl(next);
     // A page not up yet cannot be sent anywhere, so it starts again at the new address.
     const view = page.current;
     if (!view || !onPage(() => view.loadURL(next))) setStart(next);
+  };
+  const go = (typed: string) => {
+    const next = toUrl(typed);
+    if (!next) return setFailure(l10n.browserBadAddress);
+    load(next);
+  };
+  // A file from disk is the operator's pick alone: no typed or agent's address reaches `file:`.
+  const openFile = async () => {
+    const [path] = await pickFiles({ message: l10n.browserOpenFileMessage, prompt: l10n.browserOpenFilePrompt });
+    if (!path) return;
+    const next = fileUrl(path);
+    if (next) load(next);
+    else notify("error", [l10n.browserNotAPage]);
+  };
+
+  // A new page starts with its sound on.
+  const [muted, setMuted] = useState(false);
+  const mute = () => {
+    try {
+      page.current?.setAudioMuted(!muted);
+      setMuted(!muted);
+    } catch {
+      // Not attached yet: nothing to silence.
+    }
+  };
+
+  // The dev server behind this page, by the address it printed.
+  const runs = useRunTools((s) => s.groups);
+  const server = allRuns(runs).find((run) => run.url && url && sameServer(run.url, url));
+  // What an empty page offers: the servers up now that have printed an address.
+  const reachable = allRuns(runs).filter((run) => run.running && run.url);
+  // A thread's Browser asks its agent, in the chat beside it; any other has no agent, so Run Tools opens.
+  const addServer = () => {
+    if (isThreadOwner(owner) && getState().threadId === browserChat(owner)) void sendToThread(ADD_SERVER_ASK);
+    else showRunTools();
   };
 
   // The operator is on the page while the pointer is over it or its keys are theirs; the cap follows.
@@ -203,7 +254,9 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
   useEffect(() => {
     if (!asked || followed.current === asked.seq) return;
     followed.current = asked.seq;
-    go(asked.url);
+    // A page file the engine checked opens as it is; anything else is read as a typed address.
+    if (asked.file && isPageFileUrl(asked.url)) load(asked.url);
+    else go(asked.url);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- go is this render's; the ask is what moves.
   }, [asked]);
 
@@ -227,11 +280,17 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
                 },
                 onHardReload: () => page.current?.reloadIgnoringCache(),
                 onDevTools: () => page.current?.openDevTools(),
+                muted,
+                onMute: mute,
               }
             : undefined
         }
         sizes={{ on: false, onToggle: () => toggleBrowserSizes(owner) }}
         pick={chat ? { on: picking, onToggle: () => void pick(chat) } : undefined}
+        servers={<ServersMenu threadId={isThreadOwner(owner) ? (chat ?? undefined) : undefined} onOpen={go} onAdd={addServer} />}
+        onOpenFile={() => void openFile()}
+        onServerLogs={server ? () => showRunOutput(server.sessionId) : undefined}
+        onImportCookies={() => void importBrowserCookies()}
         onClearCookies={() => void clearBrowserData("cookies")}
         onClearCache={() => void clearBrowserData("cache")}
       />
@@ -257,6 +316,8 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
             />
           )}
         </div>
+      ) : reachable.length > 0 ? (
+        <ServerList runs={reachable} onOpen={go} />
       ) : (
         <EmptyState art={<BlankPage />} headline={l10n.browserEmpty} data-empty="browser">
           {l10n.browserEmptyBody}

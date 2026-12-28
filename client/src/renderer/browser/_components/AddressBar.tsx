@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight, Camera, Code, Copy, Cookie, Ellipsis, ExternalLink, MonitorSmartphone, RefreshCcw, RotateCw, SquareDashedMousePointer, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Camera, Code, Copy, Cookie, Ellipsis, ExternalLink, FileCode, Import, MonitorSmartphone, RefreshCcw, RotateCw, ScrollText, SquareDashedMousePointer, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { l10n } from "../../l10n.ts";
 import { IconButton } from "../../ui/IconButton.tsx";
@@ -7,10 +7,12 @@ import { Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import styles from "./AddressBar.module.scss";
 
 /**
- * Back, forward, reload, the address, a screenshot to the clipboard, and a
- * menu of the rest: the page out in the operator's own browser, its address,
- * a reload past the cache, DevTools, and clearing the Browser's cookies or
- * cache. Enter loads what is typed.
+ * Back, forward, reload, the address with the page out in the operator's own
+ * browser at its end, the dev servers, a screenshot to the clipboard, and a
+ * menu of the rest: its address, an HTML file from disk, a reload past the
+ * cache, DevTools, muting, the logs of the server behind the page, and the
+ * Browser's cookies (brought in from a file, or cleared) and cache. Enter
+ * loads what is typed.
  */
 export function AddressBar(props: {
   url: string;
@@ -26,7 +28,18 @@ export function AddressBar(props: {
     onScreenshot: () => void;
     onHardReload: () => void;
     onDevTools: () => void;
+    /** Whether the page is silenced, and its switch; absent where it cannot be. */
+    muted?: boolean;
+    onMute?: () => void;
   };
+  /** The dev servers menu, where there is a workspace to have them. */
+  servers?: ReactNode;
+  /** Opens a web page file the operator picks. */
+  onOpenFile?: () => void;
+  /** Shows the output of the dev server behind this page; absent when none serves it. */
+  onServerLogs?: () => void;
+  /** Brings in cookies from a file the operator picks. */
+  onImportCookies?: () => void;
   /** The switch into the Sizes canvas (the page at several device sizes) and back; absent where there is none. */
   sizes?: { on: boolean; onToggle: () => void };
   /** Pointing at something on the page for the chat; absent where there is no chat to take it. */
@@ -49,20 +62,30 @@ export function AddressBar(props: {
       <IconButton title={props.loading ? l10n.browserStop : l10n.browserReload} disabled={!props.url} onClick={props.onReload}>
         {props.loading ? <X size={15} /> : <RotateCw size={14} />}
       </IconButton>
-      <input
-        className={styles.address}
-        placeholder={l10n.browserAddress}
-        value={typed}
-        spellCheck={false}
-        data-action="address"
-        data-loading={props.loading || undefined}
-        onChange={(e) => setTyped(e.target.value)}
-        onFocus={(e) => e.target.select()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") props.onGo(typed);
-          if (e.key === "Escape") setTyped(props.url);
-        }}
-      />
+      <span className={styles.field}>
+        <input
+          className={styles.address}
+          placeholder={l10n.browserAddress}
+          value={typed}
+          spellCheck={false}
+          data-action="address"
+          data-loading={props.loading || undefined}
+          data-outside={props.url ? "" : undefined}
+          onChange={(e) => setTyped(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") props.onGo(typed);
+            if (e.key === "Escape") setTyped(props.url);
+          }}
+        />
+        {/* The main process opens a new window's address in the operator's browser. */}
+        {props.url && (
+          <button className={styles.outside} title={l10n.browserOpenOutside} aria-label={l10n.browserOpenOutside} data-action="browser-open-outside" onClick={() => window.open(props.url)}>
+            <ExternalLink size={13} />
+          </button>
+        )}
+      </span>
+      {props.servers}
       {props.sizes && (
         <IconButton
           title={props.sizes.on ? l10n.browserSizesOff : l10n.browserSizesOn}
@@ -99,20 +122,42 @@ export function AddressBar(props: {
       >
         {(close) => (
           <>
-            {/* The main process opens a new window's address in the operator's browser. */}
-            <MenuItem icon={<ExternalLink size={14} />} disabled={!props.url} onClick={() => (window.open(props.url), close())}>
-              {l10n.browserOpenOutside}
-            </MenuItem>
             <MenuItem icon={<Copy size={14} />} disabled={!props.url} onClick={() => (void navigator.clipboard.writeText(props.url).catch(() => undefined), close())}>
               {l10n.browserCopyAddress}
             </MenuItem>
+            {props.onOpenFile && (
+              <MenuItem icon={<FileCode size={14} />} data-action="browser-open-file" onClick={() => (props.onOpenFile?.(), close())}>
+                {l10n.browserOpenFile}
+              </MenuItem>
+            )}
             <MenuItem icon={<RefreshCcw size={14} />} disabled={!page} onClick={() => (page?.onHardReload(), close())}>
               {l10n.browserHardReload}
             </MenuItem>
             <MenuItem icon={<Code size={14} />} disabled={!page} data-action="browser-devtools" onClick={() => (page?.onDevTools(), close())}>
               {l10n.browserDevTools}
             </MenuItem>
+            {page?.onMute && (
+              <MenuItem icon={page.muted ? <Volume2 size={14} /> : <VolumeX size={14} />} data-action="browser-mute" onClick={() => (page.onMute?.(), close())}>
+                {page.muted ? l10n.browserUnmute : l10n.browserMute}
+              </MenuItem>
+            )}
+            {props.servers && (
+              <MenuItem
+                icon={<ScrollText size={14} />}
+                disabled={!props.onServerLogs}
+                hint={props.onServerLogs ? undefined : l10n.browserServerLogsNone}
+                data-action="browser-server-logs"
+                onClick={() => (props.onServerLogs?.(), close())}
+              >
+                {l10n.browserServerLogs}
+              </MenuItem>
+            )}
             <MenuSeparator />
+            {props.onImportCookies && (
+              <MenuItem icon={<Import size={14} />} hint={l10n.browserImportCookiesHint} data-action="browser-import-cookies" onClick={() => (props.onImportCookies?.(), close())}>
+                {l10n.browserImportCookies}
+              </MenuItem>
+            )}
             <MenuItem icon={<Cookie size={14} />} data-action="browser-clear-cookies" onClick={() => (props.onClearCookies(), close())}>
               {l10n.browserClearCookies}
             </MenuItem>
