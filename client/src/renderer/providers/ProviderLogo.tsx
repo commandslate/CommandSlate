@@ -15,7 +15,7 @@ const marks = import.meta.glob<string>("../../../../assets/branding/providers/*.
 });
 
 /** Where a provider's mark is filed under its maker's name rather than its id. */
-const filedAs: Record<string, string> = { codex: "openai" };
+const filedAs: Record<string, string> = { codex: "openai", muse: "meta" };
 
 const named = (name: string) => Object.entries(marks).find(([path]) => path.endsWith(`/${name}.svg`))?.[1];
 

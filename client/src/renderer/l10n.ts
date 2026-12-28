@@ -3161,6 +3161,7 @@ export const l10n = {
     grokNoData: () => "No plan figure from Grok yet. Run grok in a terminal once and it records one.",
     grokStale: (date: string) => `Last read on ${date}, for a week that has ended. Run grok in a terminal to refresh it.`,
     antigravityNoFigure: () => "Google Antigravity gave no plan-limit figure. Run agy usage in a terminal to see why.",
+    museNoFigure: () => "Muse Code gave no plan-limit figure. Run muse usage in a terminal to see why.",
   } satisfies Record<string, (date: string) => string>,
   // The bottom bar's right-click menu and its Customise dialog.
   bottomBar: {
@@ -3274,6 +3275,7 @@ export const l10n = {
     environments: "Environments",
     phone: "Phone",
     localModels: "Local models",
+    providers: "Providers",
     connections: "Connections",
     plugins: "Plugins",
     notifications: "Notifications",

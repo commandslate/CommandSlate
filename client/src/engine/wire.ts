@@ -3346,7 +3346,7 @@ export type HarnessUsage = {
   /**
    * Why there is no figure, when not known.
    */
-  unknown?: "claudeFailed" | "claudeOutput" | "codexUnreadable" | "codexNoSessions" | "codexNoLimits" | "codexNoEvents" | "grokUnreadable" | "grokNoData" | "grokStale" | "antigravityNoFigure";
+  unknown?: "claudeFailed" | "claudeOutput" | "codexUnreadable" | "codexNoSessions" | "codexNoLimits" | "codexNoEvents" | "grokUnreadable" | "grokNoData" | "grokStale" | "antigravityNoFigure" | "museNoFigure";
   /**
    * Grok: when its terminal app logged the figure.
    */

@@ -2862,7 +2862,7 @@
         "caveat": { "type": "string", "description": "The harness's own note on how exact the figure is." },
         "unknown": {
           "type": "string",
-          "enum": ["claudeFailed", "claudeOutput", "codexUnreadable", "codexNoSessions", "codexNoLimits", "codexNoEvents", "grokUnreadable", "grokNoData", "grokStale", "antigravityNoFigure"],
+          "enum": ["claudeFailed", "claudeOutput", "codexUnreadable", "codexNoSessions", "codexNoLimits", "codexNoEvents", "grokUnreadable", "grokNoData", "grokStale", "antigravityNoFigure", "museNoFigure"],
           "description": "Why there is no figure, when not known."
         },
         "loggedAtMs": { "type": "integer", "description": "Grok: when its terminal app logged the figure." },

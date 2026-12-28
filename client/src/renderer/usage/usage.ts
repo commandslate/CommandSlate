@@ -107,7 +107,7 @@ export function meters(usage: HarnessUsage): MeterFacts[] {
   }
   if (usage.windows.length > 0) {
     // Claude Code and Antigravity name their windows; Codex's are known by their length.
-    const named = usage.provider === "claude" || usage.provider === "antigravity";
+    const named = usage.provider === "claude" || usage.provider === "antigravity" || usage.provider === "muse";
     return usage.windows.map((w) => ({ label: named ? w.label : capital(windowName(w.windowMinutes)), value: percentText(w.percent), percent: w.percent, caption: resets(w) }));
   }
   return [{ label: usage.windowLabel ?? capital(windowName(usage.windowMinutes)), value: percentText(usage.percent), percent: usage.percent, caption: resets(usage) }];

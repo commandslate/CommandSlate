@@ -36,7 +36,7 @@ const GROK_MARKER: &str = "billing: fetched credits config";
 fn keep_for(provider: &str, known: bool) -> Duration {
     let keep = match provider {
         "claude" => Duration::from_secs(180),
-        "grok" | "antigravity" => Duration::from_secs(300),
+        "grok" | "antigravity" | "muse" => Duration::from_secs(300),
         _ => Duration::from_secs(90),
     };
     if known {
@@ -123,8 +123,6 @@ fn signed_in(provider: &str, account: &Account) -> bool {
         "codex" | "grok" => account.home.as_ref().is_some_and(|h| h.join("auth.json").is_file()),
         // Its models are the operator's own: no plan, no limits.
         "slate" => false,
-        // Nothing reads Muse Code's plan usage yet.
-        "muse" => false,
         _ => true,
     }
 }
@@ -143,6 +141,10 @@ fn read(provider: &Provider, account: &Account, now_ms: i64) -> Value {
         "antigravity" => match provider.resolve().and_then(|exe| run_cli(&exe, &["usage", "--json"], &account.env)) {
             Some(out) => parse_antigravity(&out),
             None => unknown("antigravityNoFigure"),
+        },
+        "muse" => match provider.resolve().and_then(|exe| run_cli(&exe, &["usage", "--json"], &account.env)) {
+            Some(out) => parse_muse(&out),
+            None => unknown("museNoFigure"),
         },
         _ => match &account.home {
             Some(home) => read_grok(&home.join("logs").join("unified.jsonl"), now_ms),
@@ -242,6 +244,37 @@ fn parse_claude(output: &str) -> Map<String, Value> {
     }
     if let Some(caveat) = caveat {
         usage.insert("caveat".into(), json!(caveat));
+    }
+    usage.insert("windows".into(), Value::Array(windows));
+    usage
+}
+
+/// `muse usage --json`: the plan's five-hour window, which the bar takes,
+/// and its week. No allowance (signed out, or no plan) is no figure.
+fn parse_muse(output: &str) -> Map<String, Value> {
+    let reply = serde_json::from_str::<Value>(output.trim()).unwrap_or_default();
+    let allowance = &reply["allowance"];
+    let mut windows: Vec<Value> = Vec::new();
+    for (key, label, minutes) in [("window", "Session", 300), ("weekly", "Week", 10080)] {
+        let Some(percent) = allowance[key]["usedPercent"].as_f64() else { continue };
+        let mut window = json!({"label": label, "percent": percent.clamp(0.0, 100.0), "windowMinutes": minutes});
+        if let Some(at) = allowance[key]["resetsAtMs"].as_i64().filter(|at| *at > 0) {
+            window["resetsAtMs"] = json!(at);
+        }
+        windows.push(window);
+    }
+    let Some(bar) = windows.first().cloned() else { return unknown("museNoFigure") };
+    let mut usage = Map::new();
+    usage.insert("known".into(), json!(true));
+    usage.insert("percent".into(), bar["percent"].clone());
+    usage.insert("windowLabel".into(), bar["label"].clone());
+    for field in ["windowMinutes", "resetsAtMs"] {
+        if let Some(value) = bar.get(field) {
+            usage.insert(field.into(), value.clone());
+        }
+    }
+    if let Some(tier) = allowance["tier"].as_str().filter(|t| !t.is_empty()) {
+        usage.insert("plan".into(), json!(tier));
     }
     usage.insert("windows".into(), Value::Array(windows));
     usage
