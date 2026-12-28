@@ -130,7 +130,9 @@ export async function loadRuns(): Promise<void> {
     ]);
     // Its runs' terminals are that computer's too: listed, they are known as its.
     if (hosts.some((h) => h.items.length > 0)) await refreshSessions();
-    if (reply.workspaceDir === getState().workspaceDir) put({ groups: [...reply.groups, ...hosts.flatMap((h) => h.items)] });
+    if (reply.workspaceDir !== getState().workspaceDir) return;
+    put({ groups: [...reply.groups, ...hosts.flatMap((h) => h.items)] });
+    openAwaited();
   } catch {
     // The next change reads it again.
   }
@@ -164,8 +166,22 @@ export function showRunOutput(sessionId: string): void {
   void openTerminal({ sessionId });
 }
 
-/** Starts [target] in [checkout] and opens its output. */
-export async function startTarget(checkout: RunCheckout, target: RunTarget): Promise<void> {
+/** The runs started for their page, by session id: what opens the address each prints. */
+const awaitingUrl = new Map<string, (url: string) => void>();
+
+/** Opens the page of each awaited run that has printed its address; one that ended first shows its output instead. */
+function openAwaited(): void {
+  for (const run of allRuns(runTools.groups)) {
+    const open = awaitingUrl.get(run.sessionId);
+    if (!open || (run.running && !run.url)) continue;
+    awaitingUrl.delete(run.sessionId);
+    if (run.running && run.url) open(run.url);
+    else showRunOutput(run.sessionId);
+  }
+}
+
+/** Starts [target] in [checkout] and opens its output, or with [onUrl] only the address it prints. */
+export async function startTarget(checkout: RunCheckout, target: RunTarget, onUrl?: (url: string) => void): Promise<void> {
   const workspaceDir = getState().workspaceDir;
   if (!workspaceDir) return;
   const key = targetKey(checkout, target);
@@ -179,7 +195,8 @@ export async function startTarget(checkout: RunCheckout, target: RunTarget): Pro
       host?.environmentId,
     );
     await refreshSessions();
-    showRunOutput(reply.session.sessionId);
+    if (onUrl) awaitingUrl.set(reply.session.sessionId, onUrl);
+    else showRunOutput(reply.session.sessionId);
     void loadRuns();
   } catch (e) {
     notify("error", [l10n.runDidNotStart(`${target.project}:${target.action}`), failureReason(e)]);
@@ -190,6 +207,8 @@ export async function startTarget(checkout: RunCheckout, target: RunTarget): Pro
 
 async function change(run: RunRow, type: "runStop" | "runRestart" | "runDismiss"): Promise<void> {
   busy(run.sessionId, true);
+  // Stopped by hand, its end is no failure to show.
+  awaitingUrl.delete(run.sessionId);
   try {
     const reply = await ask({ type, sessionId: run.sessionId }, "runSession");
     if (type === "runRestart") {
@@ -222,6 +241,7 @@ function follow(): void {
   const open = ready() ? getState().workspaceDir : null;
   if (open === following) return;
   following = open;
+  awaitingUrl.clear();
   put({ workspaceDir: open, checkouts: null, groups: [], error: null, busy: [] });
   if (open) void loadRuns();
   if (open && runTools.open) void loadRunTargets();
