@@ -3,7 +3,7 @@ name = "kokoro-synth"
 version = "0.1.0"
 edition = "2021"
 description = "CommandSlate's TTS sidecar for Kokoro and Piper voices: misaki-rs G2P + ONNX Runtime inference, streaming raw PCM to stdout."
-license = "MIT"
+license = "AGPL-3.0-only"
 publish = false
 
 # LICENSING INVARIANT: misaki-rs MUST be built with default-features = false.

@@ -71,4 +71,7 @@ See [client/README.md](client/README.md) for tests and packaging, and
 
 ## Licence
 
-[MIT](LICENSE). [Third-party licences](THIRD_PARTY_LICENCES.md).
+Copyright (C) 2026 CommandSlate.
+
+[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
+[Third-party licences](THIRD_PARTY_LICENCES.md).
