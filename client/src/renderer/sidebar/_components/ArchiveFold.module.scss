@@ -1,20 +1,22 @@
 @use "../../styles/mixins" as *;
 
-/* At the list's foot, opening upward into a scroll of its
-   own that never takes more than 45% of the column. */
+/* At the list's foot, opening upward into a scroll of its own: as tall as its
+   threads need, up to 45% of the column or the height its seam was dragged to,
+   and always leaving the list some room. */
 .archive {
   flex: none;
   min-block-size: 0;
-  max-block-size: 45%;
+  max-block-size: min(var(--archive-height, 45%), 80%);
   display: flex;
   flex-direction: column;
-  padding-block: var(--cs-space-xs);
+  padding-block-end: var(--cs-space-xs);
   transition: background-color var(--cs-motion-slow) ease-out;
 
   > section {
     display: flex;
     flex-direction: column;
     min-block-size: 0;
+    padding-block-start: var(--cs-space-xs);
   }
 
   /* Open, it lifts onto a faint wash of its own so it reads as a drawer, not more list. */
@@ -100,7 +102,7 @@
   align-items: center;
   gap: var(--cs-space-sm);
   margin-inline: var(--cs-row-inset, 6px);
-  margin-block: var(--cs-space-xs) var(--cs-space-xs);
+  margin-block: var(--cs-space-md) var(--cs-space-sm);
   padding-inline: 8px 2px;
   block-size: 26px;
   border-radius: var(--cs-radius-md);
@@ -144,31 +146,19 @@
   padding-block-end: var(--cs-space-xs);
 }
 
-/* Each group's label holds at the top while its threads scroll under it. */
+/* Each group's label, on the drawer's own ground so no band is drawn behind it. */
 .when {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
   display: flex;
   align-items: baseline;
   gap: var(--cs-space-sm);
   margin: 0;
-  padding-block: 8px 3px;
+  padding-block: var(--cs-space-lg) var(--cs-space-sm);
   padding-inline: calc(var(--cs-row-inset, 6px) + 10px);
   font-size: var(--cs-text-micro);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--cs-text-tertiary);
-  /* The drawer's wash over the list's panel, so the held label hides the rows under it. */
-  background:
-    linear-gradient(color-mix(in srgb, var(--cs-text-primary) 2.5%, transparent) 0 0),
-    var(--cs-list-ground);
-
-  /* Over a backdrop the list has no floor, only its tint on the frosted scene, so the label wears that tint as the list's own sticky head does. */
-  @include over-backdrop {
-    background: var(--cs-glass-list);
-  }
 }
 
 .whenCount {

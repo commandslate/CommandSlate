@@ -627,7 +627,7 @@ export const homeStore = (threads: ThreadRecord[] = HOME_THREADS, home = true, e
   });
 
 export const inThreadList: Decorator = (Story) => (
-  <div style={{ width: 296, padding: "var(--cs-space-sm)", background: "var(--cs-panel-list)", borderRadius: "var(--cs-radius-lg)" }}>
+  <div style={{ width: 296, padding: "var(--cs-space-sm)", background: "var(--cs-list-ground)", borderRadius: "var(--cs-radius-lg)" }}>
     <Story />
   </div>
 );

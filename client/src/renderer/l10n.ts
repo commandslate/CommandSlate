@@ -671,6 +671,8 @@ export const l10n = {
   rowRepoMore: (repo: string, more: number) => `${repo} +${more}`,
   /** A row's optional parts (Settings > Sidebar > Thread rows). */
   rowLastActive: "Last active",
+  rowArchived: "Archived",
+  rowNoBranch: "No branch",
   /** How long ago a thread was last active, from a short time: "10m ago". */
   rowAgo: (short: string) => `${short} ago`,
   rowCommitsAhead: (n: number) => (n === 1 ? "1 commit ahead" : `${n} commits ahead`),
@@ -682,6 +684,7 @@ export const l10n = {
   threadListClose: "Close the thread list",
   resizeThreadList: "Resize the thread list",
   resizeDock: "Resize the dock",
+  resizeArchive: "Resize the Archive",
   resizeTerminal: "Resize the terminal panel",
   sourceControl: "Source control",
   terminal: "Terminal",

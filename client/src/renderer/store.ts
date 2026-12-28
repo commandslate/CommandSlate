@@ -189,6 +189,15 @@ function savedSizes(): Record<PanelName, number> {
   return sizes;
 }
 
+/** The least the open Archive is dragged to: its bar, its search and a row. */
+export const ARCHIVE_MIN = 120;
+
+/** How tall the Archive was dragged, or null while it takes its own share of the list. */
+function savedArchiveHeight(): number | null {
+  const stored = Number(localStorage.getItem("cs.archiveHeight"));
+  return stored >= ARCHIVE_MIN ? stored : null;
+}
+
 export type Chat = {
   threadId: string;
   provider: string;
@@ -633,6 +642,8 @@ export type State = {
   /** The window's width in CSS pixels, so after the UI scale, as the fit of the panels reads it. */
   windowWidth: number;
   showArchived: boolean;
+  /** The most height the open Archive takes, as dragged; null for its default share. */
+  archiveHeight: number | null;
   /** The one of Snoozed and Tidied away open at the list's foot (shelf1). */
   openShelf: Shelf | null;
   /** The thread the snooze dialog asks about; null while it is closed. */
@@ -863,6 +874,7 @@ let state: State = {
   flyout: null,
   windowWidth: typeof window === "undefined" ? 1280 : window.innerWidth,
   showArchived: false,
+  archiveHeight: savedArchiveHeight(),
   openShelf: null,
   snoozing: null,
   sizes: savedSizes(),
@@ -8603,6 +8615,12 @@ if (typeof window !== "undefined") {
 }
 // The list's foot holds one open drawer at a time.
 export const toggleArchived = () => set({ showArchived: !state.showArchived, openShelf: null });
+/** Sets how tall the open Archive may be; null puts its default share back. */
+export function resizeArchive(height: number | null): void {
+  const archiveHeight = height === null ? null : Math.round(Math.max(ARCHIVE_MIN, height));
+  save("archiveHeight", archiveHeight === null ? null : String(archiveHeight));
+  set({ archiveHeight });
+}
 export const toggleShelf = (shelf: Shelf) => set({ openShelf: state.openShelf === shelf ? null : shelf, showArchived: false });
 
 /** `git <args>` in [dir], reads only; stdout decoded as text. */

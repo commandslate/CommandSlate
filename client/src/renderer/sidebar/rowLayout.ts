@@ -107,6 +107,23 @@ export function useRowLayout(): RowLayout {
   });
 }
 
+/**
+ * An archived row's own lines, so the Archive reads as one even list however
+ * little is kept of a thread: the title, age and branch always have something
+ * to say, and the parts that may not sit where they leave no hole. One line
+ * when the list's own rows are.
+ */
+export function archivedRowLayout(chosen: RowLayout): RowLayout {
+  const lines: RowLine[] =
+    chosen.lines.length === 1
+      ? [{ start: ["provider", "title"], end: ["diff", "active"] }]
+      : [
+          { start: ["title"], end: ["active"] },
+          { start: ["branch"], end: ["diff", "provider"] },
+        ];
+  return { lines, density: chosen.density };
+}
+
 /** What to store for [layout]: null, which clears the setting, when it is the default. */
 export function storedRowLayout(layout: RowLayout): (RowLayout & { v: number }) | null {
   return sameLines(layout.lines, DEFAULT_ROW_LAYOUT.lines) && layout.density === DEFAULT_ROW_LAYOUT.density ? null : { ...layout, v: ROW_LAYOUT_VERSION };

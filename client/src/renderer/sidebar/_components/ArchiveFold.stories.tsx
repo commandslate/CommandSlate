@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
 import { mocked } from "../../../../.storybook/mocks/index.ts";
-import { inThreadList, MANY_ARCHIVED, sidebarStore, THREAD_ARCHIVED } from "../../../../.storybook/samples/sidebar.tsx";
-import type { ThreadRecord } from "../../../engine/wire.ts";
+import { API, inThreadList, listed, MANY_ARCHIVED, sidebarStore, THREAD_ARCHIVED, WEB } from "../../../../.storybook/samples/sidebar.tsx";
+import type { ThreadListRow, ThreadRecord } from "../../../engine/wire.ts";
+import { presetLayout } from "../rowLayout.ts";
 import { ArchiveFold } from "./ArchiveFold.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,6 +17,34 @@ const SPREAD: ThreadRecord[] = [THREAD_ARCHIVED, ...MANY_ARCHIVED.slice(0, 9)].m
 }));
 
 const ARCHIVED = SPREAD.slice(0, 4);
+
+const SPARE = { createdAt: daysAgo(9), lastActiveAt: daysAgo(1), archivedAt: daysAgo(0, 1) };
+const cut = (folder: string, branch: string) => ({ folder, path: `${folder}-worktree`, branch, provenance: "created" as const });
+
+/** Archived threads that each lack something else: a branch, a provider, a title, or all of it. */
+const SPARSE: ThreadRecord[] = [
+  { ...SPARE, id: "a-full", title: "Structured logging", provider: "claude", folders: [API], worktrees: [cut(API, "feature/structured-logging")], workedMs: 7_200_000 },
+  { ...SPARE, id: "a-merged", title: "Rate limit the public endpoints", provider: "codex", folders: [API, WEB], worktrees: [cut(API, "fix/rate-limit-public-endpoints"), cut(WEB, "fix/rate-limit-public-endpoints")] },
+  { ...SPARE, id: "a-no-branch", title: "Why is the build slow?", provider: "claude", folders: [WEB] },
+  { ...SPARE, id: "a-no-repo", title: "Plan the launch week", provider: "grok" },
+  { ...SPARE, id: "a-no-provider", title: "Tidy the README", folders: [API], worktrees: [cut(API, "docs/readme")] },
+  { ...SPARE, id: "a-title-only", title: "A long title from before anything else about a thread was kept" },
+  { ...SPARE, id: "a-untitled", provider: "claude" },
+  { id: "a-bare", archivedAt: SPARE.archivedAt },
+].map((t, i) => ({ ...t, archivedAt: daysAgo([0, 0, 0, 1, 2, 5, 20, 90][i] ?? 0, i) }));
+
+const SPARSE_ROWS: ThreadListRow[] = SPARSE.slice(0, 5).map((t, i) => ({
+  id: t.id,
+  group: "archived",
+  working: false,
+  waitingOnYou: false,
+  questions: 0,
+  hasChanges: false,
+  inReview: false,
+  merged: i === 1,
+  status: i === 1 ? { kind: "merged" } : { kind: "worked", millis: t.workedMs ?? 0 },
+  ...(i === 0 ? { git: { changed: 0, added: 248, deleted: 31, ahead: 1, behind: 0, behindBase: 0, conflictFiles: [] } } : {}),
+}));
 
 /**
  * The Archive, its own fold at the thread list's foot. Its
@@ -45,6 +74,18 @@ export const Open: Story = { parameters: mocked({ store: sidebarStore({ showArch
 export const Grouped: Story = {
   args: { threads: SPREAD, subThreads: new Map([[SPREAD[0]!.id, [MANY_ARCHIVED[20]!, MANY_ARCHIVED[21]!]]]) },
   parameters: mocked({ store: sidebarStore({ showArchived: true }) }),
+};
+
+/** Threads with details missing: every row keeps the same height and the same edges. */
+export const MissingDetails: Story = {
+  args: { threads: SPARSE },
+  parameters: mocked({ store: sidebarStore({ ...listed(SPARSE_ROWS), showArchived: true }) }),
+};
+
+/** The same threads where the list's rows are set to one line. */
+export const MissingDetailsOneLine: Story = {
+  args: { threads: SPARSE },
+  parameters: mocked({ store: sidebarStore({ ...listed(SPARSE_ROWS), showArchived: true, settings: { threadRows: { ...presetLayout("oneLine", "comfortable"), v: 2 } } }) }),
 };
 
 /** More than one page archived: the list ends in Show more. */

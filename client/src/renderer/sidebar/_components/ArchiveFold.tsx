@@ -1,25 +1,26 @@
 // The Archive: its own fold at the thread list's foot, apart from the spaces.
 // Its bar counts the archived threads and opens them in a scroll of their own:
 // a search on top, then the threads grouped by when they were archived (Today,
-// Yesterday, This week, This month, Older), newest first, each group's label
-// held at the top while its threads scroll under it. An archived parent has
+// Yesterday, This week, This month, Older), newest first, each group under its
+// label. An archived parent has
 // its sub-threads nested under it, at any depth; a sub-thread archived alone
 // stays under its open parent in the list instead. Rows are the list's own
 // thread rows, Restore and Close in their right-click menu; a page shows at a time. Close all sits on the
-// bar. A thread dragged onto the bar is archived. The bar is always drawn, so
+// bar, and the seam over it sets how tall it may be. A thread dragged onto the bar is archived. The bar is always drawn, so
 // the Archive is found where it was; empty, it counts 0 and does not open.
 import { Archive, ChevronDown, Search, Trash2, X } from "lucide-react";
-import { Fragment, useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useDeferredValue, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { ThreadRecord } from "../../../engine/wire.ts";
 import { l10n } from "../../l10n.ts";
-import { toggleArchived, useStore } from "../../store.ts";
+import { resizeArchive, toggleArchived, useStore } from "../../store.ts";
 import { rollupOf, type SubNode } from "../spaceList.ts";
 import { SubThreads } from "../SubThreadRow.tsx";
 import { ThreadRow } from "../ThreadRow.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { Count } from "../../ui/Count.tsx";
 import { IconButton } from "../../ui/IconButton.tsx";
+import { SplitSeam } from "../../ui/Splitter.tsx";
 import { Spacer } from "../../ui/Text.tsx";
 import { archiveGroups } from "../archiveGroups.ts";
 import { DropZone } from "./DropZone.tsx";
@@ -46,6 +47,10 @@ export function ArchiveFold(props: {
   onDrag: (threadId: string | null) => void;
 }) {
   const open = useStore((s) => s.showArchived);
+  const height = useStore((s) => s.archiveHeight);
+  const section = useRef<HTMLElement>(null);
+  /** The height on screen as a drag of the seam starts, which may be less than the height it may take. */
+  const pressed = useRef(0);
   const [limit, setLimit] = useState(PAGE);
   const [query, setQuery] = useState("");
   const typed = useDeferredValue(query);
@@ -77,8 +82,19 @@ export function ArchiveFold(props: {
   });
   const more = found - limit;
   return (
-    <DropZone zone="archive" active={props.dragging} onDrop={props.onDrop} className={styles.archive} tint>
-      <section data-archive data-open={shown || undefined}>
+    <DropZone zone="archive" active={props.dragging} onDrop={props.onDrop} className={styles.archive} style={height === null ? undefined : ({ "--archive-height": `${height}px` } as CSSProperties)} tint>
+      {shown && (
+        <SplitSeam
+          grip
+          axis="y"
+          label={l10n.resizeArchive}
+          onStart={() => (pressed.current = section.current?.parentElement?.offsetHeight ?? 0)}
+          onDrag={(moved) => resizeArchive(pressed.current - moved)}
+          onEnd={() => {}}
+          onReset={() => resizeArchive(null)}
+        />
+      )}
+      <section ref={section} data-archive data-open={shown || undefined}>
         <div className={styles.head}>
           <button className={styles.bar} aria-expanded={shown} data-action="archive" onClick={toggleArchived}>
             <Archive size={14} />
