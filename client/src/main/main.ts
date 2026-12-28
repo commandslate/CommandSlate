@@ -57,6 +57,7 @@ import { placePopped, type Rect } from "./poppedPlacement.ts";
 import { dragOutVerdict } from "./dragOut.ts";
 import { serveEditableFiles } from "./editableFiles.ts";
 import { createPromptStash } from "./promptStash.ts";
+import { timeoutOf } from "./askTimeouts.ts";
 import { holdsEdits, mayDropEdits, serveUnsavedEdits } from "./unsavedEdits.ts";
 import { attachEditContextMenu } from "./editContextMenu.ts";
 import { attachWebviewContextMenu } from "./webviewContextMenu.ts";
@@ -105,7 +106,7 @@ const gateway = createGateway({
 const phone = createPhone({
   dataDir,
   pageDir: join(here, "phone"),
-  link: (feed) => linkFeed(dataDir, feed),
+  link: (feed) => linkFeed(dataDir, feed, envManager),
   changed: (status) => send({ type: "phone", status }),
   log: (line) => console.log(line),
   // Read when a phone asks, which is long after the stash below is made.
@@ -619,28 +620,6 @@ handle(CHANNEL.openIn, async (_, id: string | null, paths: string[]): Promise<bo
   console.log(`OPEN-IN ${id ?? "default"} ${paths.join(" | ")}`);
   return true;
 });
-/** Requests that read a host's CLI, given a minute rather than half of one. */
-const SLOW_ASKS: ReadonlySet<string> = new Set([
-  "hostRepos",
-  "writePullRequestText",
-  "threadChecks",
-  "ciFailures",
-  "pullRequests",
-  "pullRequestLog",
-  "pullRequestComments",
-  "pullRequestReview",
-  "pullRequestFile",
-  "pullRequestViewed",
-  "findWorkspaceIcon",
-  "prepareMirroredRepos",
-  "shipPlan",
-  "importableConversations",
-  "importConversation",
-]);
-/** Requests that push, pull or open a request (git over the network and then the host's CLI) or start an added agent that may download itself first: half a minute cuts these short on a slow link. */
-const NETWORK_WRITES: ReadonlySet<string> = new Set(["ship", "gitWrite", "prepareThreadMove", "finishThreadMove", "abortThreadMove", "dropMovedThreads", "acpAgentAction", "submitPullRequestReview", "replyPullRequest"]);
-/** A thread move's push waits on the operator's confirm card (up to ten minutes) and its import fetches every branch. */
-const LONG_ASKS: ReadonlySet<string> = new Set(["cloneRepo", "prepareMirroredRepos", "pushThreadMove", "importThread"]);
 handle(CHANNEL.phone, (_, action: PhoneAction) => phone.do(action));
 handle(CHANNEL.environments, () => envManager.listStatuses());
 handle(CHANNEL.pairEnvironment, (_, code: string, name?: string) => envManager.pairWithCode(code, name));
@@ -696,15 +675,7 @@ handle(CHANNEL.ask, async (caller, body: RequestBody, environmentId?: string): P
   }
   // Only a local terminal spawn inherits this machine's process env; never send local env secrets over the LAN.
   const full = !isRemote && body.type === "spawn" && !body.env ? { ...body, env: childEnv() } : body;
-  const timeoutMs =
-    LONG_ASKS.has(body.type)
-      ? 900_000
-      : NETWORK_WRITES.has(body.type)
-        ? 180_000
-        : SLOW_ASKS.has(body.type)
-          ? 60_000
-          : 30_000;
-  const answer = await envManager.ask(environmentId, full, timeoutMs);
+  const answer = await envManager.ask(environmentId, full, timeoutOf(body.type));
   if (sender && answer.ok && (answer.reply.type === "attached" || answer.reply.type === "spawned")) {
     const sid = (answer.reply as { sessionId?: unknown }).sessionId;
     if (typeof sid === "string") subscribeMap(sessionSubs, sid, sender);

@@ -38,8 +38,10 @@ export type PhoneAct =
    * [repos]: the project's repos it works in, by the ids the list gave; a
    * worktree is cut in each unless [local], which works in them where they
    * are. [model] and [effort] go with [agent], from what that agent lists.
+   * [environment]: the computer it runs on, a `PhoneEnvironment.id`; this one
+   * when absent, and [agent] is then one of that computer's own.
    */
-  | { verb: "start"; project: string; text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[] }
+  | { verb: "start"; project: string; text: string; agent?: string; model?: string; effort?: string; boost?: true; repos?: string[]; local?: true; research?: true; diagram?: true; photos?: string[]; environment?: string }
   | { verb: "rename"; thread: string; title: string }
   /** Into the Archive; bringing one back is the computer's. */
   | { verb: "archive"; thread: string }
@@ -334,6 +336,8 @@ export type PhoneThread = {
   at: string;
   /** What the desktop's row says of it, for the parts the operator put on a row. */
   row?: PhoneRowFacts;
+  /** The paired computer it runs on, by name; absent for this one. */
+  computer?: string;
 };
 
 /** A thread's facts for a row's parts. Names only: no folder or address. */
@@ -370,7 +374,24 @@ export type PhoneProject = {
   hue: number;
   /** Its repos a new thread can work in, each by the server's own id and its folder's name. */
   repos: { id: string; name: string }[];
+  /** Where its new threads start unless a phone picks: a `PhoneEnvironment.id`, absent for this computer. */
+  environment?: string;
 };
+
+/**
+ * A computer a thread can run on. This one is always first, under the id
+ * `local`; a paired one's id is a digest that says nothing of where it is.
+ */
+export type PhoneEnvironment = {
+  id: string;
+  name: string;
+  /** Whether it can take a thread now. */
+  ready: boolean;
+  /** What a paired computer that is ready can run; this one's are the `agents` event's. */
+  agents?: PhoneAgent[];
+};
+/** This computer's own `PhoneEnvironment.id`. */
+export const PHONE_LOCAL = "local";
 
 /** A chat read or update as a phone gets it: the engine's own, cut to what the page draws. */
 export type PhoneChat = (ThreadChatUpdateReply | ThreadChatReply) & { messages: ChatMessage[] };
@@ -385,6 +406,8 @@ export type PhoneNews =
   | { event: "threads"; data: PhoneThread[] }
   | { event: "projects"; data: PhoneProject[] }
   | { event: "agents"; data: PhoneAgent[] }
+  /** The computers a thread can run on, this one first. */
+  | { event: "environments"; data: PhoneEnvironment[] }
   | { event: "rows"; data: PhoneRows }
   | { event: "chat"; data: PhoneChat }
   /** The push, merge, pull request, land or release that waits on a yes; null once none does. */

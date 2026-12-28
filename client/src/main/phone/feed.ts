@@ -4,6 +4,11 @@
 // keeps one watch per thread and connection, and the app's windows start and
 // stop theirs. A phone names a thread by its id alone: only one this feed
 // lists can be opened, and its workspace is looked up here.
+//
+// A thread can be on a paired computer (`computers.ts`), whose engine this
+// feed asks on a connection of its own too. Such a thread's asks go to that
+// computer's engine alone: its id, folder and paths never reach this one's.
+import { hostname } from "node:os";
 import { basename } from "node:path";
 import { createHash } from "node:crypto";
 
@@ -12,10 +17,13 @@ import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
 import type { OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
+import { l10n } from "../../renderer/l10n.ts";
+import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
+import { carryAccess, foldersOn, shareable } from "./onHost.ts";
 import { readShown, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
-import { PHONE_PREFS, PHONE_FACE_KEYS, phoneFace, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
+import { PHONE_LOCAL, PHONE_PREFS, PHONE_FACE_KEYS, type PhoneEnvironment, phoneFace, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
 import { readText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
@@ -28,14 +36,17 @@ const POLL_MS = 15_000;
 /** The most of a step's result or diff a phone is sent. */
 const MAX_STEP = 20_000;
 
-/** [input] types into a session; an engine link that cannot has none, and a phone's terminals are then read-only. */
-export type FeedEngine = { ask: (body: RequestBody) => Promise<Reply>; input?: (sessionId: string, data: string) => void };
+/** How long a phone that opens a thread not listed yet waits for the paired computers' first lists before it is told the thread is gone. */
+const UNREAD_MS = 8_000;
+/** How long a start on a paired computer waits to hear that its first message was turned down. */
+const FIRST_TURN_MS = 5_000;
+
+export { Refused, type FeedEngine };
 export type Listener = { thread?: string; tell: (news: PhoneNews) => void };
 
-/** An ask the feed turns down, with why in the engine's words when it is the engine's no. */
-export class Refused extends Error {}
+/** What a phone may ask of a thread on a paired computer. */
+const FAR_VERBS: ReadonlySet<string> = new Set(["earlier", "reply", "stopTurn", "answer", "approve", "unqueue", "sendNow", "tuning", "tune", "rename", "archive", "changes", "diff"]);
 
-type Listed = PhoneThread & { workspaceDir: string };
 /** An ask about a thread there already. */
 type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
 
@@ -347,7 +358,15 @@ export function filesForPhone(result: Record<string, unknown>): PhoneDiffFile[] 
     .filter((f) => f.path !== "");
 }
 
+/** The agents an engine has installed, with what each can be set to. */
+const agentsOf = (reply: Extract<Reply, { type: "providers" }>): PhoneAgent[] =>
+  reply.providers
+    .filter((p) => p.installed)
+    .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name, ...(m.description ? { description: m.description.slice(0, 160) } : {}), ...(m.primary ? {} : { more: true as const }) })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
+
 const here = (t: ThreadRecord) => (!t.environmentId || t.environmentId === "local") && !t.archivedAt && !t.outcome && !t.movedTo;
+
+const noPhotos = (name: string): string => `pictures cannot be sent to ${name} from a phone`;
 
 /** The most shown files whose places the feed remembers; the oldest go first. */
 const MAX_SHOWN_KEPT = 2000;
@@ -364,19 +383,30 @@ export class PhoneFeed {
   /** The card that waits on a yes, with the engine's own id for it. */
   private confirming: { card: PhoneConfirm; requestId: string } | null = null;
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
-  private readonly shownAt = new Map<string, { title: string; path: string }>();
+  private readonly shownAt = new Map<string, { title: string; path: string; env?: string }>();
+  /** The paired computers, by the store's id. */
+  private readonly computers = new Map<string, Computer>();
+  /** The paired computer each space's threads start on, by its folder here; none for this one. */
+  private homes: Record<string, string> = {};
+  /** Each space's groups, a thread's id to its group's name: kept here for the space's threads anywhere. */
+  private readonly groups = new Map<string, Map<string, string>>();
+  /** The engine each open chat is watched on, by thread. */
+  private readonly watching = new Map<string, FeedEngine>();
+  /** Phones waiting for a thread no list has yet, by thread. */
+  private readonly unread = new Map<string, NodeJS.Timeout>();
+  private toldEnvironments = "";
   /** [workspacesDir]: `<data>/workspaces`, the only place a shown file is read from; without it none is. */
   constructor(
     private readonly workspacesDir?: string,
     private readonly stash?: PhoneStash,
   ) {}
 
-  private note(reply: ThreadChatReply | ThreadChatUpdateReply): void {
+  private note(reply: ThreadChatReply | ThreadChatUpdateReply, env?: string): void {
     const noted = (m: ChatMessage) => {
       if (!m.shown || !shownKind(m.shown.path)) return;
       const key = `${reply.threadId}:${m.id}`;
       this.shownAt.delete(key);
-      this.shownAt.set(key, { title: m.shown.title, path: m.shown.path });
+      this.shownAt.set(key, { title: m.shown.title, path: m.shown.path, ...(env ? { env } : {}) });
     };
     for (const m of reply.messages) noted(m);
     for (const agent of (reply as ThreadChatReply).subAgents ?? []) for (const m of agent.feed) noted(m);
@@ -394,6 +424,8 @@ export class PhoneFeed {
   private poll: NodeJS.Timeout | undefined;
   private reading: Promise<void> | null = null;
   private told = "";
+  /** Whether the spaces were read once: before that there is no list to tell. */
+  private wasRead = false;
 
   /** The engine is there ([engine]) or gone (null). */
   connected(engine: FeedEngine | null): void {
@@ -404,13 +436,54 @@ export class PhoneFeed {
     this.confirming = null;
     this.tell({ event: "engine", data: { ready: engine !== null } });
     this.tell({ event: "confirm", data: null });
+    this.announce();
     if (!engine) return;
     // An older engine says no, and the poll still finds what waits.
     void engine.ask({ type: "watchAgentNews" }).catch(() => undefined);
     // Shown the confirm cards as a window is, and sent one that already waits.
     void engine.ask({ type: "watchThreads", answersConfirms: true }).catch(() => undefined);
-    if (this.listeners.size > 0) void this.readAll().catch(() => undefined);
-    for (const thread of this.watched()) void this.watch(thread);
+    if (this.listeners.size === 0) return;
+    // After the first read: before it no thread is listed, and an open one would be told it is gone.
+    void this.readAll()
+      .catch(() => undefined)
+      .then(() => {
+        if (this.engine === engine) for (const thread of this.watched()) if (!this.find(thread)?.env) void this.watch(thread);
+      });
+  }
+
+  /** The computers paired with this one now, and the one each space's threads start on. One no longer paired takes its threads with it. */
+  paired(computers: { id: string; name: string }[], homes: Record<string, string>): void {
+    this.homes = homes;
+    const now = new Set(computers.map(({ id }) => id));
+    for (const [env, computer] of this.computers) {
+      if (now.has(env)) continue;
+      clearTimeout(computer.settling);
+      this.computers.delete(env);
+    }
+    for (const { id, name } of computers) {
+      const known = this.computers.get(id);
+      if (known) known.name = name;
+      else this.computers.set(id, new Computer(id, name));
+    }
+    this.announce();
+  }
+
+  /** The paired computer [env]'s engine is there ([engine]) or gone (null). Its threads stay listed while it is away, and an ask of one is refused. */
+  host(env: string, engine: FeedEngine | null): void {
+    const computer = this.computers.get(env);
+    if (!computer) return;
+    computer.engine = engine;
+    this.announce();
+    if (!engine) return;
+    void computer.ask({ type: "watchAgentNews" }).catch(() => undefined);
+    void computer.ask({ type: "watchThreads", answersBrowser: true }).catch(() => undefined);
+    if (this.listeners.size > 0) void this.readComputer(computer);
+  }
+
+  /** What the paired computer [env] says unasked. */
+  hostHeard(env: string, reply: Reply): void {
+    const computer = this.computers.get(env);
+    if (computer && (reply.type === "threadsChanged" || reply.type === "agentNews" || reply.type === "workspacesChanged" || reply.type === "threadChatChanged")) this.settleComputer(computer);
   }
 
   /** What the engine says unasked, on this connection or the app's own. */
@@ -426,16 +499,18 @@ export class PhoneFeed {
       this.tell({ event: "confirm", data: null });
     }
     else if (reply.type === "threadChatChanged") {
-      const dir = this.find(reply.threadId)?.workspaceDir;
-      if (dir) this.settle(dir);
+      const thread = this.find(reply.threadId);
+      if (thread && !thread.env) this.settle(thread.workspaceDir);
     }
   }
 
-  /** A chat update, from this feed's own connection only: another's follows another watch. */
-  chat(reply: ThreadChatUpdateReply): void {
+  /** A chat update, from this feed's own connections only: another's follows another watch. [env]: the paired computer it came from, which speaks for its own threads alone. */
+  chat(reply: ThreadChatUpdateReply, env?: string): void {
+    const listed = this.find(reply.threadId);
+    if (listed ? listed.env !== env : env !== undefined) return;
     const wanting = [...this.listeners].filter((l) => l.thread === reply.threadId);
     if (wanting.length === 0) return;
-    this.note(reply);
+    this.note(reply, env);
     const data = chatForPhone(reply);
     for (const listener of wanting) listener.tell({ event: "chat", data });
   }
@@ -444,6 +519,7 @@ export class PhoneFeed {
   listen(listener: Listener): () => void {
     this.listeners.add(listener);
     listener.tell({ event: "engine", data: { ready: this.engine !== null } });
+    listener.tell({ event: "environments", data: this.environments() });
     if (this.told) {
       listener.tell({ event: "agents", data: this.installed });
       listener.tell({ event: "projects", data: this.projects() });
@@ -464,7 +540,13 @@ export class PhoneFeed {
     this.poll ??= setInterval(() => void this.readAll().catch(() => undefined), POLL_MS);
     return () => {
       this.listeners.delete(listener);
-      if (listener.thread && !this.watched().includes(listener.thread)) void this.engine?.ask({ type: "unwatchThread", threadId: listener.thread }).catch(() => undefined);
+      if (listener.thread && !this.watched().includes(listener.thread)) {
+        clearTimeout(this.unread.get(listener.thread));
+        this.unread.delete(listener.thread);
+        // Where the watch was taken: a paired computer's thread is not this engine's to hear of.
+        void this.watching.get(listener.thread)?.ask({ type: "unwatchThread", threadId: listener.thread }).catch(() => undefined);
+        this.watching.delete(listener.thread);
+      }
       if (this.listeners.size === 0) {
         clearInterval(this.poll);
         this.poll = undefined;
@@ -476,6 +558,9 @@ export class PhoneFeed {
     clearInterval(this.poll);
     for (const timer of this.settling.values()) clearTimeout(timer);
     this.settling.clear();
+    for (const timer of this.unread.values()) clearTimeout(timer);
+    this.unread.clear();
+    for (const computer of this.computers.values()) clearTimeout(computer.settling);
     this.listeners.clear();
   }
 
@@ -492,7 +577,7 @@ export class PhoneFeed {
       if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
       return {};
     }
-    if (act.verb === "start") return { thread: await this.start(engine, act, files) };
+    if (act.verb === "start") return { thread: act.environment ? await this.startOn(engine, act) : await this.start(engine, act, files) };
     if (act.verb === "insights") return { insights: await this.insights(engine) };
     if (act.verb === "team") return { team: await this.team(engine) };
     if (act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove") {
@@ -661,7 +746,7 @@ export class PhoneFeed {
         // Only threads this feed lists in the teammate's own project, under the titles the computer has.
         const threadRefs = (act.refs ?? []).map((ref) => {
           const found = this.find(ref);
-          if (!found || found.workspaceDir !== mate.workspaceDir) throw new Refused("no such thread to refer to");
+          if (!found || found.env || found.workspaceDir !== mate.workspaceDir) throw new Refused("no such thread to refer to");
           return { threadId: found.id, title: found.title };
         });
         const said = await engine.ask({ type: "teammateTurn", ...at, text: act.text, ...(files.length > 0 ? { attachments: files } : {}), ...(threadRefs.length > 0 ? { threadRefs } : {}) });
@@ -749,7 +834,7 @@ export class PhoneFeed {
       // Only what was said in a thread this phone lists.
       const hits = found.hits.flatMap((hit): PhoneHit[] => {
         const thread = this.find(hit.threadId);
-        if (!thread || thread.workspaceDir !== hit.workspaceDir) return [];
+        if (!thread || thread.env || thread.workspaceDir !== hit.workspaceDir) return [];
         return [{ thread: thread.id, title: thread.title, space: thread.space, mine: hit.mine, at: hit.at, text: hit.text.slice(0, 400), start: Math.min(hit.start, 400), end: Math.min(hit.end, 400) }];
       });
       return { hits: hits.slice(0, 60), more: found.left > 0 };
@@ -773,10 +858,45 @@ export class PhoneFeed {
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
-    if (act.verb === "tune") return { tuning: await this.tune(engine, act, thread.workspaceDir) };
+    if (thread.env) return this.onComputer(this.computerOf(thread)!, act, thread, files);
+    if (act.verb === "tune") return { tuning: await this.tune(engine, this.installed, act, thread.workspaceDir) };
     if (act.verb === "accounts" || act.verb === "account") return this.accountsAt(engine, { workspaceDir: thread.workspaceDir, threadId: thread.id }, act.verb === "account" ? act : undefined);
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
     return this.onThread(engine, act, thread, files);
+  }
+
+  private computerOf(thread: Listed): Computer | undefined {
+    return thread.env === undefined ? undefined : this.computers.get(thread.env);
+  }
+
+  /** [act] on a thread of [computer], asked of that computer's engine and no other. */
+  private async onComputer(computer: Computer, act: Extract<PhoneAct, { thread: string }>, thread: Listed, files: string[]): Promise<PhoneDone> {
+    if (!FAR_VERBS.has(act.verb)) throw new Refused(`${computer.name} runs this thread: do that on a computer`);
+    computer.check();
+    if (files.length > 0) throw new Refused(noPhotos(computer.name));
+    if (act.verb === "tune") return { tuning: await this.tune(computer, computer.agents, act, thread.workspaceDir) };
+    return this.onThread(computer, act as OnThread, thread, files);
+  }
+
+  /** Turns [act] down before its pictures are spent, when they could not go where it does. */
+  async takesPhotos(act: PhoneAct): Promise<void> {
+    const computer = act.verb === "start" ? (act.environment ? this.named(act.environment) : undefined) : act.verb === "reply" ? await this.found(act.thread).then((thread) => this.computerOf(thread)) : undefined;
+    if (computer) throw new Refused(noPhotos(computer.name));
+  }
+
+  /** The thread a phone named, looked for afresh when no list has it. */
+  private async found(id: string): Promise<Listed> {
+    if (!this.find(id)) await this.readAll();
+    const thread = this.find(id);
+    if (!thread) throw new Refused("no such thread");
+    return thread;
+  }
+
+  /** The paired computer the list named [id]. */
+  private named(id: string): Computer {
+    const computer = [...this.computers.values()].find((one) => one.id === id);
+    if (!computer) throw new Refused("no such computer");
+    return computer;
   }
 
   /** The accounts for the chat [at] names, after moving it to the one [move] picks. */
@@ -923,16 +1043,17 @@ export class PhoneFeed {
       if (reply.result.ok !== true) throw new Refused("that could not be read");
       return checked.verb === "changes" ? { turns: turnsForPhone(reply.result) } : { files: filesForPhone(reply.result), cut: reply.result.truncated === true };
     }
-    this.settle(thread.workspaceDir);
+    const computer = this.computerOf(thread);
+    if (computer) this.settleComputer(computer);
+    else this.settle(thread.workspaceDir);
     if (reply.type !== "threadChat") return {};
-    this.note(reply);
+    this.note(reply, thread.env);
     return { page: chatForPhone(reply) };
   }
 
-  /** Makes a thread in the project [act] names, one this feed lists, and sends its first message; the thread's id. */
-  /** [pick] held against what [agent] lists: a model or level it does not name is refused. */
-  private offered(agent: string, pick: { model?: string; effort?: string; boost?: boolean }): void {
-    const listed = this.installed.find((one) => one.id === agent);
+  /** [pick] held against what [agent] lists among [agents], this computer's unless said: a model or level it does not name is refused. */
+  private offered(agent: string, pick: { model?: string; effort?: string; boost?: boolean }, agents: PhoneAgent[] = this.installed): void {
+    const listed = agents.find((one) => one.id === agent);
     if (!listed) throw new Refused("no such agent");
     if (pick.model !== undefined && !listed.models.some((one) => one.id === pick.model)) throw new Refused("that agent has no such model");
     if (pick.effort !== undefined && !listed.efforts.includes(pick.effort)) throw new Refused("that agent has no such level");
@@ -940,12 +1061,12 @@ export class PhoneFeed {
   }
 
   /** Sets what a thread runs on: its model or level, or another installed agent; what it runs on after. */
-  private async tune(engine: FeedEngine, act: Extract<PhoneAct, { verb: "tune" }>, workspaceDir: string): Promise<PhoneTuning> {
+  private async tune(engine: FeedEngine, agents: PhoneAgent[], act: Extract<PhoneAct, { verb: "tune" }>, workspaceDir: string): Promise<PhoneTuning> {
     const now = await engine.ask({ type: "threadTuning", workspaceDir, threadId: act.thread });
     if (now.type !== "tuning") throw new Refused("what it runs on could not be read");
-    // To another agent only when it is one installed here; the thread's chat with each agent is kept.
+    // To another agent only when it is one installed there; the thread's chat with each agent is kept.
     const provider = act.agent ?? now.provider;
-    this.offered(provider, act);
+    this.offered(provider, act, agents);
     if (provider !== now.provider) {
       const moved = await engine.ask({ type: "setThreadProvider", workspaceDir, threadId: act.thread, provider });
       if (moved.type === "error") throw new Refused(moved.message || "the thread could not be moved to that agent");
@@ -956,18 +1077,78 @@ export class PhoneFeed {
     return { agent: set.provider, ...(set.model ? { model: set.model } : {}), ...(set.effort ? { effort: set.effort } : {}), ...(set.boost ? { boost: true } : {}) };
   }
 
-  private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[]): Promise<string> {
+  /** The project a start names, one this feed lists, and the repos of it, each found by the id the list gave it. */
+  private async placeOf(act: Extract<PhoneAct, { verb: "start" }>): Promise<{ space: Workspace; folders: string[] }> {
     const named = () => [...this.known.values()].find((space) => projectId(space.workspaceDir) === act.project);
     if (!named()) await this.readAll();
     const space = named();
     if (!space) throw new Refused("no such project");
-    if (act.agent !== undefined) this.offered(act.agent, act);
-    // Only the project's own repos, each found by the id the list gave it.
     const folders = (act.repos ?? []).map((repo) => {
       const found = space.folders.find((folder) => repoId(folder) === repo && !space.missing?.includes(folder));
       if (!found) throw new Refused("no such repo in that project");
       return found;
     });
+    return { space, folders };
+  }
+
+  /**
+   * Makes a thread on the paired computer [act] names, as the window does it:
+   * the project sent there as it is now, every repo cloned there or nothing
+   * made, then the thread, its agent and its first message.
+   */
+  private async startOn(local: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>): Promise<string> {
+    const computer = this.named(act.environment!);
+    computer.check();
+    if (act.photos) throw new Refused(noPhotos(computer.name));
+    const { space, folders } = await this.placeOf(act);
+    if (!shareable(space)) throw new Refused(`${space.threadsHome ? "a thread with no project" : space.label} runs on this computer alone`);
+    if (act.agent !== undefined) this.offered(act.agent, act, computer.agents);
+    const { workspaceDir, paths } = await foldersOn(local, computer, space, this.homes[space.workspaceDir] === computer.env, folders);
+    const whole = act.local === true || paths.length === 0 || computer.capabilities.includes("tsetup1");
+    const made = await computer.ask(createRequest(act, workspaceDir, whole ? paths : []));
+    if (made.type !== "thread") throw new Refused("the thread could not be started");
+    const at = { workspaceDir, threadId: made.thread.id };
+    const sent = (async () => {
+      if (made.setupRefused) throw new Refused(pathless(made.setupRefused));
+      if (!whole) for (const folder of paths) await computer.ask({ type: "addRepoToThread", ...at, folder });
+      if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) await computer.ask(tuneRequest(act, workspaceDir, at.threadId, act.agent));
+    })();
+    // One that could not be set up, or whose message was turned down, is put away: nothing half made is left in the list.
+    const putAway = async (error: unknown): Promise<never> => {
+      await computer.ask({ type: "archiveThread", ...at, archived: true }).catch(() => undefined);
+      this.settleComputer(computer);
+      throw error;
+    };
+    await sent.catch(putAway);
+    computer.spaces.set(space.workspaceDir, workspaceDir);
+    computer.threads.set(space.workspaceDir, [...(computer.threads.get(space.workspaceDir) ?? []).filter((one) => one.id !== at.threadId), this.far(computer, space, workspaceDir, made.thread, undefined)]);
+    this.announce();
+    const turn = computer.ask(firstTurn(act, workspaceDir, at.threadId)).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    void turn.then(() => this.settleComputer(computer));
+    // A slow first turn goes on behind the answer; only that computer's own no, soon enough to be told, takes the thread back.
+    const failed = await Promise.race([turn, new Promise<null>((done) => setTimeout(() => done(null), FIRST_TURN_MS).unref())]);
+    if (failed instanceof Refused && failed.said) {
+      computer.threads.set(space.workspaceDir, (computer.threads.get(space.workspaceDir) ?? []).filter((one) => one.id !== at.threadId));
+      this.announce();
+      return putAway(failed);
+    }
+    return at.threadId;
+  }
+
+  /** [thread] of [space], on [computer] in its folder [workspaceDir], as this feed lists it. */
+  private far(computer: Computer, space: Workspace, workspaceDir: string, thread: ThreadRecord, row: ThreadListRow | undefined): Listed {
+    // Its teammate is that computer's own, which no phone is listed.
+    const { mate: _mate, ...one } = listed({ ...space, workspaceDir }, thread, row, this.groups.get(space.workspaceDir)?.get(thread.id));
+    return { ...one, env: computer.env, home: space.workspaceDir };
+  }
+
+  /** Makes a thread in the project [act] names, one this feed lists, and sends its first message; the thread's id. */
+  private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[]): Promise<string> {
+    const { space, folders } = await this.placeOf(act);
+    if (act.agent !== undefined) this.offered(act.agent, act);
     const made = await engine.ask(createRequest(act, space.workspaceDir, folders));
     if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
     if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) await engine.ask(tuneRequest(act, space.workspaceDir, made.thread.id, act.agent));
@@ -992,7 +1173,18 @@ export class PhoneFeed {
       ...(pictureOf(space.icon) ? { icon: space.icon } : {}),
       hue: hueOf(space.name),
       repos: space.folders.filter((folder) => !space.missing?.includes(folder)).map((folder) => ({ id: repoId(folder), name: basename(folder.replace(/\\/g, "/")) })),
+      ...this.homeOf(space),
     }));
+  }
+
+  private homeOf(space: Workspace): { environment?: string } {
+    const home = shareable(space) ? this.computers.get(this.homes[space.workspaceDir] ?? "") : undefined;
+    return home ? { environment: home.id } : {};
+  }
+
+  /** The computers a thread can run on, this one first. */
+  environments(): PhoneEnvironment[] {
+    return [{ id: PHONE_LOCAL, name: hostname().slice(0, 120) || l10n.environments.thisComputer, ready: this.engine !== null }, ...[...this.computers.values()].map((computer) => computer.view())];
   }
 
   /** The threads [act] refers to, each one this feed lists in [thread]'s own space, under the title the computer has for it. */
@@ -1000,7 +1192,7 @@ export class PhoneFeed {
     if (act.verb !== "reply" || !act.refs) return [];
     return act.refs.map((ref) => {
       const found = this.find(ref);
-      if (!found || found.workspaceDir !== thread.workspaceDir || found.id === thread.id) throw new Refused("no such thread to refer to");
+      if (!found || found.env !== thread.env || found.workspaceDir !== thread.workspaceDir || found.id === thread.id) throw new Refused("no such thread to refer to");
       return { threadId: found.id, title: found.title };
     });
   }
@@ -1101,6 +1293,8 @@ export class PhoneFeed {
     if (act.thread && !this.find(act.thread)) await this.readAll();
     const thread = act.thread ? this.find(act.thread) : undefined;
     if (act.thread && !thread) throw new Refused("no such thread");
+    // The space's settings are kept here, for its threads on another computer too.
+    const spaceDir = thread?.home ?? thread?.workspaceDir;
     if (act.verb === "prefSet") {
       const refuse = (reply: Reply) => {
         if (reply.type === "error") throw new Refused(reply.message || "that setting could not be changed");
@@ -1112,7 +1306,7 @@ export class PhoneFeed {
         const rows = now.type === "settings" && now.values.threadRows && typeof now.values.threadRows === "object" ? (now.values.threadRows as Record<string, unknown>) : {};
         refuse(await engine.ask({ type: "setSettings", values: { threadRows: { ...rows, density: act.value } } }));
       } else {
-        if (!thread) throw new Refused("that setting belongs to a space");
+        if (!spaceDir) throw new Refused("that setting belongs to a space");
         if (act.pref === "agent" && act.value !== null && !this.installed.some((agent) => agent.id === act.value)) throw new Refused("no such agent on this computer");
         const values =
           act.pref === "access" ? { director_approval_mode: act.value === null ? null : act.value === "ask" ? "prompt" : "auto" }
@@ -1120,12 +1314,14 @@ export class PhoneFeed {
           : act.pref === "questions" ? { allow_operator_questions: act.value }
           : act.pref === "diffBase" ? { diff_base: act.value }
           : { default_agent: act.value, default_model: null, default_effort: null };
-        refuse(await engine.ask({ type: "setWorkspaceSettings", workspaceDir: thread.workspaceDir, values }));
+        refuse(await engine.ask({ type: "setWorkspaceSettings", workspaceDir: spaceDir, values }));
+        // Each paired computer that has the space takes the same choice now; one that cannot is told again, and checked, before a thread starts there.
+        if (act.pref === "access") for (const computer of this.computers.values()) if (computer.ready && computer.spaces.has(spaceDir)) void carryAccess(computer, computer.spaces.get(spaceDir)!, act.value === "ask").catch(() => undefined);
       }
       if (PHONE_PREFS[act.pref].of === "app") await this.readRows(engine);
     }
-    if (!thread) return {};
-    const read = await engine.ask({ type: "workspaceSettings", workspaceDir: thread.workspaceDir });
+    if (!spaceDir) return {};
+    const read = await engine.ask({ type: "workspaceSettings", workspaceDir: spaceDir });
     if (read.type !== "workspaceSettings") throw new Refused("the space's settings could not be read");
     const v = read.values as Record<string, unknown>;
     return { space: { access: v.director_approval_mode === "prompt" ? "ask" : "full", away: v.unattended_tool_policy === "allow" ? "allow" : "wait", questions: v.allow_operator_questions !== false, diffBase: v.diff_base === "local" ? "local" : "remote", agent: typeof v.default_agent === "string" && this.installed.some((agent) => agent.id === v.default_agent) ? v.default_agent : null } };
@@ -1287,10 +1483,24 @@ export class PhoneFeed {
   /** Every thread a phone may open: those waiting on the operator first, then the latest. */
   threads(): PhoneThread[] {
     const rank = (t: PhoneThread) => (t.waiting ? 0 : 1);
-    return [...this.spaces.values()]
-      .flat()
+    return [...[...this.spaces.values()].flat(), ...this.farThreads()]
       .sort((a, b) => rank(a) - rank(b) || Date.parse(b.at || "0") - Date.parse(a.at || "0"))
-      .map(({ workspaceDir: _kept, ...thread }) => thread);
+      .map(({ workspaceDir: _kept, env: _env, home: _home, ...thread }) => thread);
+  }
+
+  /** The threads on paired computers, in the spaces a phone sees. Of one that is away, as it was last read, with nothing under way. */
+  private farThreads(): Listed[] {
+    const mine = new Set([...this.spaces.values()].flat().map((t) => t.id));
+    return [...this.computers.values()].flatMap((computer) =>
+      [...computer.threads]
+        .filter(([home]) => this.known.has(home))
+        .flatMap(([, threads]) => threads)
+        .filter((t) => !mine.has(t.id))
+        .map((t) => {
+          const { waiting, note, ...still } = t;
+          return { ...still, ...(computer.ready ? { ...(waiting ? { waiting } : {}), ...(note ? { note } : {}) } : { working: false }), computer: computer.name.slice(0, 120) };
+        }),
+    );
   }
 
   private ready(): FeedEngine {
@@ -1303,7 +1513,7 @@ export class PhoneFeed {
       const found = threads.find((t) => t.id === id);
       if (found) return found;
     }
-    return undefined;
+    return this.farThreads().find((t) => t.id === id);
   }
 
   private watched(): string[] {
@@ -1316,19 +1526,95 @@ export class PhoneFeed {
 
   /** Watches [id]'s chat afresh, so its whole newest page is sent, to a phone that joined late too. */
   private async watch(id: string): Promise<void> {
-    const engine = this.engine;
     const gone = () => {
       for (const l of this.listeners) if (l.thread === id) l.tell({ event: "gone", data: { thread: id } });
     };
-    if (!engine) return;
+    if (!this.engine) return;
     const thread = this.find(id);
-    if (!thread) return gone();
+    if (!thread) {
+      if (![...this.computers.values()].some((computer) => !computer.read)) return gone();
+      // It may be on a computer whose threads are not read yet.
+      if (!this.unread.has(id))
+        this.unread.set(
+          id,
+          setTimeout(() => {
+            this.unread.delete(id);
+            if (!this.find(id)) gone();
+          }, UNREAD_MS),
+        );
+      return;
+    }
+    clearTimeout(this.unread.get(id));
+    this.unread.delete(id);
+    const computer = this.computerOf(thread);
+    // One that is away is watched when it is back.
+    if (computer && !computer.ready) return;
+    const engine = computer?.engine ?? this.engine;
+    this.watching.set(id, engine);
     try {
       await engine.ask({ type: "unwatchThread", threadId: id }).catch(() => undefined);
       await engine.ask({ type: "watchThread", workspaceDir: thread.workspaceDir, threadId: id, since: Number.MAX_SAFE_INTEGER, chat: true, turns: PAGE_TURNS });
     } catch {
-      if (this.engine === engine) gone();
+      if (this.watching.get(id) !== engine) return;
+      this.watching.delete(id);
+      // A paired computer that dropped meanwhile is asked again when it is back.
+      if (computer ? computer.engine === engine : this.engine === engine) gone();
     }
+  }
+
+  /** Rereads [computer]'s threads once its news settles, on its own time: this computer's list never waits on it. */
+  private settleComputer(computer: Computer): void {
+    if (this.listeners.size === 0) return;
+    clearTimeout(computer.settling);
+    computer.settling = setTimeout(() => void (computer.reading ?? Promise.resolve()).then(() => this.readComputer(computer)), SETTLE_MS);
+  }
+
+  /** Reads [computer]'s agents and threads, one read at a time; a read that fails leaves what was read before. */
+  private readComputer(computer: Computer): Promise<void> {
+    if (!computer.engine) return Promise.resolve();
+    computer.reading ??= this.readFar(computer)
+      .catch(() => undefined)
+      .finally(() => {
+        computer.reading = null;
+      });
+    return computer.reading;
+  }
+
+  private async readFar(computer: Computer): Promise<void> {
+    const { engine } = computer;
+    // One too old to ask has nothing to wait for.
+    if (!computer.ready) return void (computer.read = true);
+    if (this.known.size === 0) await this.readAll();
+    const [spaces, providers] = await Promise.all([computer.ask({ type: "workspaces" }), computer.ask({ type: "providers" }).catch(() => null)]);
+    if (spaces.type !== "workspaces" || computer.engine !== engine) return;
+    if (providers?.type === "providers") computer.agents = agentsOf(providers);
+    // Its copy of each space here, found by the id they share: reading it changes nothing there.
+    const mirrors = [...this.known.values()].flatMap((space) => {
+      if (!shareable(space)) return [];
+      // A space just sent there may have been read here before it had an id to share.
+      const there = space.sharedId ? spaces.workspaces.find((one) => one.sharedId === space.sharedId && one.mirroredFrom)?.workspaceDir : computer.spaces.get(space.workspaceDir);
+      return there ? [{ space, workspaceDir: there }] : [];
+    });
+    computer.spaces.clear();
+    for (const { space, workspaceDir } of mirrors) computer.spaces.set(space.workspaceDir, workspaceDir);
+    for (const home of [...computer.threads.keys()]) if (!computer.spaces.has(home)) computer.threads.delete(home);
+    const read = await Promise.all(
+      mirrors.map(async ({ space, workspaceDir }) => {
+        const [records, rows] = await Promise.all([computer.ask({ type: "threads", workspaceDir }), computer.ask({ type: "threadList", workspaceDir })]).catch(() => [null, null]);
+        if (records?.type !== "threads" || rows?.type !== "threadList" || computer.engine !== engine) return false;
+        const byId = new Map(rows.rows.map((row) => [row.id, row]));
+        computer.threads.set(
+          space.workspaceDir,
+          records.threads.filter(here).map((thread) => this.far(computer, space, workspaceDir, thread, byId.get(thread.id))),
+        );
+        return true;
+      }),
+    );
+    if (computer.engine !== engine) return;
+    if (read.every(Boolean)) computer.read = true;
+    this.announce();
+    // A chat opened before its thread was listed, or whose computer has come back, is watched now.
+    for (const id of this.watched()) if (this.find(id)?.env === computer.env && this.watching.get(id) !== engine) void this.watch(id);
   }
 
   /** Rereads [dir]'s threads once its news settles, or every space's for "". Nobody looking, nothing is read. */
@@ -1360,16 +1646,17 @@ export class PhoneFeed {
     const shown = reply.workspaces.filter((w) => !w.hidden);
     // An older engine names none, and a thread then starts on the computer's default.
     const providers = await engine.ask({ type: "providers" }).catch(() => null);
-    if (providers?.type === "providers") this.installed = providers.providers
-        .filter((p) => p.installed)
-        .map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => ({ id: m.id, name: m.name, ...(m.description ? { description: m.description.slice(0, 160) } : {}), ...(m.primary ? {} : { more: true as const }) })), efforts: [...p.efforts], ...(p.defaultModel ? { model: p.defaultModel } : {}), ...(p.defaultEffort ? { effort: p.defaultEffort } : {}), ...(p.boost ? { boost: p.boost } : {}) }));
+    if (providers?.type === "providers") this.installed = agentsOf(providers);
     await this.readRows(engine);
     this.known.clear();
     for (const space of shown) this.known.set(space.workspaceDir, space);
     for (const dir of [...this.spaces.keys()]) if (!this.known.has(dir)) this.spaces.delete(dir);
     // One space that cannot be read does not hide the others.
     for (const space of shown) await this.readSpace(engine, space).catch(() => undefined);
+    this.wasRead = true;
     this.announce();
+    // Each on its own time: one that is slow or away holds up nothing here.
+    for (const computer of this.computers.values()) void this.readComputer(computer);
   }
 
   private async readSpace(engine: FeedEngine, space: Workspace): Promise<void> {
@@ -1378,6 +1665,7 @@ export class PhoneFeed {
     const groupOf = new Map<string, string>();
     if (grouped?.type === "threadGroups") for (const group of grouped.groups) for (const id of group.threadIds) groupOf.set(id, group.name);
     if (records.type !== "threads" || rows.type !== "threadList" || this.engine !== engine) return;
+    this.groups.set(workspaceDir, groupOf);
     const byId = new Map(rows.rows.map((row) => [row.id, row]));
     this.spaces.set(
       workspaceDir,
@@ -1387,6 +1675,13 @@ export class PhoneFeed {
 
   /** Tells every phone the list, when it is not the one last told. */
   private announce(): void {
+    const environments = this.environments();
+    const computers = JSON.stringify(environments);
+    if (computers !== this.toldEnvironments) {
+      this.toldEnvironments = computers;
+      this.tell({ event: "environments", data: environments });
+    }
+    if (!this.wasRead) return;
     const threads = this.threads();
     const projects = this.projects();
     const now = JSON.stringify([projects, threads, this.installed]);

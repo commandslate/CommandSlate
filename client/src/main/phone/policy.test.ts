@@ -35,6 +35,15 @@ test("a new thread is a plain chat on the computer's defaults: a phone names its
     assert.equal(phoneAct(body), null, JSON.stringify(body));
 });
 
+test("a start names its computer only as the list does: this one, or a digest", () => {
+  const start = { verb: "start", project: "p-1", text: "hi" };
+  const digest = "0123456789abcdef0123456789abcdef";
+  assert.deepEqual(phoneAct({ ...start, environment: digest }), { ...start, environment: digest });
+  assert.deepEqual(phoneAct({ ...start, environment: "local" }), start);
+  for (const environment of ["", null, 7, "env-1a2b3c", "Big Box", "192.168.1.20", `${digest}0`, digest.toUpperCase(), [digest], { id: digest }]) assert.equal(phoneAct({ ...start, environment }), null, JSON.stringify(environment));
+  assert.equal(phoneAct({ verb: "reply", thread: "t", text: "hi", environment: digest }), null, "a thread's computer is the server's to know");
+});
+
 test("an allowed ask cannot carry anything its verb does not list", () => {
   const allowed = {
     reply: { thread: "t", text: "hi" },

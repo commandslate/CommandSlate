@@ -18,7 +18,7 @@ A second switch, **On your local network**, lets the CommandSlate phone app reac
 
 1. **Connection.** The app listens on one address: the private one (`10.x`, `172.16-31.x` or `192.168.x`) this computer has on the network it reaches the world by. It never listens on every address or on a public one. With no private address it listens nowhere and says so, and it moves by itself when the address changes. This does open a port, on that address, so your firewall may ask.
 2. **The certificate.** No authority signs a certificate for an address like `192.168.1.20`, so the computer makes its own, once, and keeps it in `<data>/phone/` (`lan-key.pem`, `lan-cert.pem`). The pairing link carries the certificate's SHA-256, the pin: `https://192.168.1.20:<port>/#pair=<code>&pin=<sha256>`. The phone app talks only to a server that shows exactly that certificate, so someone else on the network can neither read what is said nor stand in the middle.
-3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same fifty-three asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
+3. **App only.** A browser cannot be told a pin, so this listener serves no page. It takes the same asks, makes the same Host, Origin and cookie checks against its own address, and pairs the same way: code, six digits, your yes.
 4. **Limits.** The phone has to be on the same network. If the computer's address changes, a paired phone cannot find it until it pairs again. Deleting the certificate files unpairs every phone that came this way.
 
 Turn it on only on a network you trust. Anyone on that network can reach the port; only a paired phone is answered.
@@ -27,7 +27,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 
 | A phone may | A phone may not |
 | :--- | :--- |
-| List this computer's open threads and read their chats | Open terminals, files, settings or git actions |
+| List the open threads of this computer and of the computers paired with it, and read their chats | Open terminals, files, settings or git actions |
 | Reply, in full-access threads too, with research or diagram mode and references to its space's other threads (the phone app) | Attach a file that is not a picture, or name a file on the computer |
 | Start a thread in a project's own repos, in a worktree each or where they are (the phone app) | Name any other folder, or a branch |
 | Pick a thread's model and reasoning level from those its agent lists (the phone app) | Change its agent's access, or what it may do unasked |
@@ -35,6 +35,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Send a `/` command the chat itself offers (the phone app) | Send one that changes the model, access, settings, account, tools or memory, or ends the conversation |
 | Take a queued message back, or send it now (the phone app) | Edit or reorder the queue |
 | Stop a turn | Add an agent |
+| Choose which computer a new thread runs on, this one or a paired one, from the list it was given (the phone app) | Pair, rename or remove a computer, or learn its address, certificate or token |
 | Start a thread in a project the list names, as a plain chat, on an agent installed here (the phone app) | Pick its model, access, repos or folders: those are this computer's defaults |
 | Rename a thread, or put it in the Archive (the phone app) | Bring one back from the Archive, or delete one |
 | Read which turns changed files, and a turn's diff (the phone app) | |
@@ -44,7 +45,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Change how the thread list looks, and for a thread's space: whether agents ask before tools, what happens to approvals while you are away, whether agents may ask you questions, what the diff counts from, and the agent new threads start on (the phone app) | Any other setting: folders, prompts, connections, accounts, keys, or phone access itself |
 | Snooze a thread or put it away until something moves, bring it back, move it between your groups, and see what your threads have cost (the phone app) | Make, rename or delete a group |
 | See your teammates, read a teammate's chat, send it a message with pictures, stop its turn, clear its chat, answer the tool it asks to run and the thread it proposes, see its Home, add, change, remove, pause, resume or run its automations, give it full access to tools, let its threads start by themselves, allow a blocked trigger, read and edit its memory, pick its agent, model and reasoning, and add, change or remove a teammate: its name, role or job, colour, face and agent (the phone app) | Change a teammate's folders, access, automations or memory, or answer its thread proposals |
-| See archived threads and bring one back, pin a thread, search what was said in your threads, and see how much of each agent's plan is used (the phone app) | Delete a thread; search or see a thread on another computer |
+| See archived threads and bring one back, pin a thread, search what was said in your threads, and see how much of each agent's plan is used (the phone app) | Delete a thread; search the threads of another computer |
 | See the pipelines on a thread's branches: each check and whether it passed (the phone app) | Rerun a check, or read its log |
 | Browse the folders of a thread's own repos, and read or edit a text file in one (the phone app) | Reach a file outside those checkouts or in `.git`, make, delete, rename or move a file, or save over a file that changed since it was read |
 | Say yes or no to a push, merge, pull request, land or release an agent asked for, on the card as shown (the phone app) | Start a merge, a pull request, a land or a release |
@@ -57,7 +58,16 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 
 The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy-three asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
-A reply sent while an agent works goes when that turn ends. Archived and finished threads, threads on paired computers and teammates' chats are not listed.
+A reply sent while an agent works goes when that turn ends. Archived and finished threads, and teammates' chats are not listed.
+
+### Threads on your other computers
+
+A computer paired in **Settings > Environments** can run the threads a phone starts, and its threads are listed with its name. The phone still talks to this computer alone: this computer passes each ask on to the thread's own computer, over a connection beside the one its windows use, so a phone and a window never end each other's view of a chat.
+
+- **Starting one** does what the desktop does: it sends the project there, clones each repo from its git remote, and only then makes the thread. A repo with no remote, or with commits that are not pushed, is refused before anything is made. The first start can take minutes while repos are cloned.
+- **What works there:** reading, replying, stopping, answering, allowing or denying a tool, the queue, the model, renaming, archiving, and a turn's changes. Anything else is refused in plain words.
+- **A computer that is away** holds nothing else up. Its threads stay listed as they last were, not working, until this app closes; an ask of one is refused with the computer's name. After a restart they are listed again once that computer is connected.
+- A phone names a computer by a digest from the list. It is never told an address, certificate, token or folder.
 
 ## Before you turn it on
 
@@ -85,4 +95,4 @@ The tests use a stand-in for Tailscale and a phone-sized desktop browser. These 
 
 ## Tests
 
-`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, and which Serve entry is made and removed. For the local network: which addresses may be bound, the certificate and its pin, and the same checks over a real TLS connection (skipped on a computer with no private address). `client/src/renderer/lib/qr.test.ts` covers the QR code.
+`client/src/main/phone/*.test.ts`: pairing, expiry and wrong tries, revoking, the 30 days, Host, Funnel and Origin checks, the allow-list, which Serve entry is made and removed, and that a thread on a paired computer is asked for there and nowhere else. For the local network: which addresses may be bound, the certificate and its pin, and the same checks over a real TLS connection (skipped on a computer with no private address). `client/src/renderer/lib/qr.test.ts` covers the QR code.

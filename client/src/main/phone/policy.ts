@@ -6,7 +6,7 @@
 // is then built from the checked values alone; no object a phone sent is ever
 // passed on.
 import type { RequestBody } from "../../shared/bridge.ts";
-import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb, type PhoneWhenSet } from "../../shared/phone.ts";
+import { isPhoneTermKey, PHONE_GIT_OPS, PHONE_LOCAL, PHONE_PREFS, PHONE_SNOOZE_HOURS, phoneFace, type PhoneAct, type PhoneGitOp, type PhonePref, type PhoneVerb, type PhoneWhenSet } from "../../shared/phone.ts";
 import { MAX_PHOTO, MAX_PHOTOS } from "./photos.ts";
 
 /** A reply this long is a paste gone wrong. */
@@ -21,6 +21,8 @@ export const MAX_PHOTO_TEXT = Math.ceil(MAX_PHOTO / 3) * 4;
 const setting = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:\[\]@-]{0,99}$/.test(v);
 const MAX_REPOS = 20;
 const photoId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{32}$/.test(v);
+/** A computer as the list names one: this one, or a paired one's digest. */
+const computerId = (v: unknown): v is string => v === PHONE_LOCAL || photoId(v);
 /** A new thread is titled from its first line, this much of it, until its agent names it. */
 const MAX_TITLE = 80;
 /** A title the operator types. */
@@ -126,10 +128,11 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
   },
   // Where, what and which agent: the model, access, repos and folders stay the computer's defaults.
   start: {
-    fields: ["project", "text", "agent", "model", "effort", "boost", "repos", "local", "research", "diagram", "photos"],
-    act: ({ project, text, agent, model, effort, boost, repos, local, research, diagram, photos }) => {
+    fields: ["project", "text", "agent", "model", "effort", "boost", "repos", "local", "research", "diagram", "photos", "environment"],
+    act: ({ project, text, agent, model, effort, boost, repos, local, research, diagram, photos, environment }) => {
       const saying = id(project) && words(text) ? said(text) : null;
       if (saying === null || (agent !== undefined && !id(agent))) return null;
+      if (environment !== undefined && !computerId(environment)) return null;
       // A model is one of a named agent's own.
       if ((model !== undefined || effort !== undefined || boost !== undefined) && agent === undefined) return null;
       if ((model !== undefined && !setting(model)) || (effort !== undefined && !setting(effort))) return null;
@@ -149,6 +152,8 @@ const VERBS: Record<PhoneVerb, { fields: readonly string[]; act: (f: Fields) => 
         ...(research ? { research: true as const } : {}),
         ...(diagram ? { diagram: true as const } : {}),
         ...(photos ? { photos: [...(photos as string[])] } : {}),
+        // Named this computer, or none: the same start.
+        ...(environment === undefined || environment === PHONE_LOCAL ? {} : { environment }),
       };
     },
   },

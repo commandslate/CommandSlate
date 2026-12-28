@@ -194,8 +194,19 @@ See `docs/phone.md`.
   (`stash`, `stashKeep`, `stashDrop`): never a file. It
   snoozes a thread only for one of `PHONE_SNOOZE_HOURS`, moves it only into a
   group its space has now, and never makes, renames or deletes a group.
-- `feed.ts`: what phones see, on an engine connection of its own (`link.ts`,
-  which never starts an engine). A phone names a project by a digest of its
+- `computers.ts`, `onHost.ts`: the paired computers. A `Computer` holds one's
+  connection and the threads it last listed; a phone names it by a digest
+  (`environmentId`), never by the store's id. Every ask of a thread goes
+  through that thread's own computer (`feed.ts`'s `found` and `far`): a remote
+  thread's id, folder or path never reaches this computer's engine or disk.
+  A verb works on a remote thread only once it is in `FAR_VERBS`. Its words
+  lose their paths (`pathless`) before a phone reads them. One that is slow or
+  away never holds up the list. `onHost.ts` readies a project there for a new
+  thread: the space, its approval mode, then the clones.
+- `feed.ts`: what phones see, on engine connections of its own (`link.ts`,
+  which never starts an engine): one to this computer's, and a second one to
+  each paired computer (`EnvironmentManager.linkHosts`), since an engine keeps
+  one watch for each connection and thread. A phone names a project by a digest of its
   folder (`projectId`), never by a path, and a thread it starts is a plain
   chat on this computer's defaults. An approval's id carries a digest of the tool
   use, so a yes is only for what was on the phone's screen.

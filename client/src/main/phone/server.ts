@@ -68,7 +68,7 @@ export type PhoneServerOptions = {
   photosDir?: string;
   phones: PhonesStore;
   pairing: PhonePairing;
-  feed: Pick<PhoneFeed, "listen" | "act"> & Partial<Pick<PhoneFeed, "runTarget">>;
+  feed: Pick<PhoneFeed, "listen" | "act"> & Partial<Pick<PhoneFeed, "runTarget" | "takesPhotos">>;
   /** A link for [phone] to open the web app on [target]; null when no way in can carry it now. With none, no web app is opened. */
   preview?: (phone: string, target: { port: number; path: string }) => Promise<string | null>;
   /** Pairing or a phone's connection moved, so Settings should look again. */
@@ -241,6 +241,8 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
         if (!phones.has(phone)) return no(response, 401, "unpaired");
         return link ? answer(response, 200, { preview: link }) : no(response, 409, "failed", "previews need Tailscale");
       }
+      // Turned down before its pictures are spent.
+      if ((asked.verb === "reply" || asked.verb === "start") && asked.photos) await feed.takesPhotos?.(asked);
       // Only pictures this very phone sent, each used once.
       const files = (asked.verb === "reply" || asked.verb === "start" || asked.verb === "mateSay") && asked.photos ? photos?.take(phone, asked.photos) : [];
       if (!files) return no(response, 409, "failed", "no such picture");
