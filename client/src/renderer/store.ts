@@ -9326,8 +9326,8 @@ export async function newTerminal(splitWith?: string, startIn?: string): Promise
   }
 }
 
-/** Each CLI's own sign-in as a bare command line, for an engine that names none. */
-const SIGN_IN: Record<string, string> = { claude: "claude auth login", codex: "codex login", grok: "grok login --oauth", antigravity: "agy acp --login" };
+/** Each CLI's own sign-in as a bare command line, for an engine that names none. Muse Code has no login command: its first run asks. */
+const SIGN_IN: Record<string, string> = { claude: "claude auth login", codex: "codex login", grok: "grok login --oauth", antigravity: "agy acp --login", muse: "muse" };
 
 /** Whether [provider]'s CLI has a sign-in this window can open. */
 export const canSignInTo = (provider: string): boolean => provider in SIGN_IN;

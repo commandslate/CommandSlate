@@ -19,12 +19,13 @@ pub mod antigravity;
 mod claude;
 mod codex;
 mod grok;
+pub mod muse;
 mod slate;
 
 pub(crate) use slate::forget as forget_slate_models;
 
 /// The built-in providers, in the order a picker lists them.
-pub const ALL: [&Provider; 5] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY, &slate::SLATE];
+pub const ALL: [&Provider; 6] = [&claude::CLAUDE, &codex::CODEX, &grok::GROK, &antigravity::ANTIGRAVITY, &muse::MUSE, &slate::SLATE];
 
 /// [ALL]'s ids, in the same order.
 pub const IDS: [&str; ALL.len()] = {
@@ -229,7 +230,7 @@ pub fn known(id: &str) -> bool {
 
 /// Whether [id]'s turns are driven over ACP (`antigravity_chat`).
 pub fn acp(id: &str) -> bool {
-    id == "antigravity" || added::shaped(id)
+    id == "antigravity" || id == muse::MUSE.id || added::shaped(id)
 }
 
 /// What Send now does on [id]'s chat mid-turn; an unknown one queues.
@@ -239,9 +240,9 @@ pub fn steer(id: &str) -> Steer {
 
 /// The providers whose chat is a process per turn. Codex takes its turns
 /// per turn too, but in one long-lived app-server.
-const PROCESS_PER_TURN: [&str; 2] = ["grok", "antigravity"];
+const PROCESS_PER_TURN: [&str; 3] = ["grok", "antigravity", "muse"];
 
-/// Whether [id]'s chat is a process per turn (Grok, Antigravity, an added
+/// Whether [id]'s chat is a process per turn (Grok, Antigravity, Muse Code, an added
 /// ACP agent): nothing
 /// runs between turns, and a turn ends with its process.
 pub fn per_turn(id: &str) -> bool {
@@ -425,7 +426,9 @@ mod tests {
         assert_eq!(get("antigravity").unwrap().default_model(), Some("gemini-4-hydrogen"));
         assert_eq!(get("claude").unwrap().default_effort(), Some("medium"));
         assert_eq!(get("antigravity").unwrap().default_effort(), Some("medium"));
-        assert_eq!(IDS, ["claude", "codex", "grok", "antigravity", "slate"]);
+        assert_eq!(IDS, ["claude", "codex", "grok", "antigravity", "muse", "slate"]);
+        assert_eq!(get("muse").unwrap().default_model(), Some("muse-spark-1.2"));
+        assert!(acp("muse") && per_turn("muse"));
     }
 
     #[test]

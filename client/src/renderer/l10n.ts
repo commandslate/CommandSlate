@@ -1035,6 +1035,7 @@ export const l10n = {
     codex: "Codex",
     grok: "Grok",
     agy: "Google Antigravity",
+    muse: "Meta Muse Code",
     gemini: "Gemini",
     git: "Git",
     node: "Node.js",

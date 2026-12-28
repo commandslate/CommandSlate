@@ -70,7 +70,8 @@ fn harness_parser(provider: &str) -> Option<ChatLineParser> {
             let mut p = antigravity::LineParser::new();
             Some(Box::new(move |l| p.parse_line(l)))
         }
-        added if crate::providers::added::shaped(added) => {
+        // Muse Code speaks plain ACP, as an added agent does.
+        added if added == "muse" || crate::providers::added::shaped(added) => {
             let mut p = antigravity::LineParser::added();
             Some(Box::new(move |l| p.parse_line(l)))
         }

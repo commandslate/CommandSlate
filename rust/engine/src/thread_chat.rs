@@ -882,6 +882,9 @@ pub fn antigravity_turn(data_root: &Path, workspace_dir: &Path, target: &ChatTar
     if let Some(agent) = providers::added::agent(provider.id) {
         return added_turn(data_root, workspace_dir, target, prompt, wired, (agent, provider, executable), (cwd, others));
     }
+    if provider.id == providers::muse::MUSE.id {
+        return Ok(muse_turn(data_root, workspace_dir, target, prompt, wired, (provider, executable), (cwd, others)));
+    }
     let account = crate::harness_account_hub::launch_account(data_root, provider.id, workspace_dir, &target.thread_id, None);
     let home = crate::antigravity_home::prepare(target, account.home.as_deref().map(Path::new))?;
     let resume = stored_session(workspace_dir, target).filter(|session| crate::antigravity_home::has_session(target, session));
@@ -944,6 +947,50 @@ fn added_turn(
         }),
     };
     Ok(AntigravityTurn { launch: Launch { executable, args, cwd, env: agent.variables(), on: Some(on), ..Launch::default() }, plan })
+}
+
+/// A turn of Muse Code: `muse acp` on the operator's own sign-in, driven as an
+/// added agent's is. Which session options set the model and the reasoning
+/// level is what the CLI itself answers (`providers::muse::offers`); a pick
+/// it does not list is left to the CLI's default.
+fn muse_turn(
+    data_root: &Path,
+    workspace_dir: &Path,
+    target: &ChatTarget,
+    prompt: &str,
+    wired: &Wired,
+    (provider, executable): (&'static providers::Provider, String),
+    (cwd, others): (String, Vec<String>),
+) -> AntigravityTurn {
+    let offers =
+        providers::muse::offers(&executable, &data_root.join("acp-check"), |exe, args, folder| crate::antigravity_chat::look(exe, args, &[], folder))
+            .unwrap_or_default();
+    let on = providers::pick(workspace_dir, &target.thread_id, provider);
+    let relay = wired.server.as_ref().and(wired.relay.clone()).map(|launch| {
+        let environment = crate::chat_mcp::environment(data_root, workspace_dir, target);
+        crate::chat_mcp::Server::Relay { launch, environment }
+    });
+    let mut stdio_servers = crate::antigravity_home::mcp_servers(relay.as_ref(), &wired.own);
+    stdio_servers.retain(|server| server.get("command").is_some());
+    let models: Vec<String> = offers.models.iter().map(|m| m.id.clone()).collect();
+    let plan = crate::antigravity_chat::Plan {
+        model: providers::muse::offered(on.model.clone(), &models),
+        effort: providers::muse::offered(on.effort.clone(), &offers.efforts).filter(|_| offers.effort_option.is_some()),
+        cwd: cwd.clone(),
+        others,
+        servers: crate::antigravity_home::mcp_servers(wired.server.as_ref(), &wired.own),
+        resume: stored_session(workspace_dir, target),
+        words: owed_turn(None, wired.owed.clone(), prompt),
+        briefed: owed_turn(wired.brief.as_ref().map(|(_, briefing)| briefing.clone()), wired.owed.clone(), prompt),
+        added: Some(crate::antigravity_chat::Added {
+            model_option: offers.model_option,
+            effort_option: offers.effort_option,
+            stdio_servers,
+            asks: asks_before_tools(workspace_dir, &target.thread_id),
+        }),
+    };
+    let args = providers::muse::ACP_ARGS.iter().map(|a| a.to_string()).collect();
+    AntigravityTurn { launch: Launch { executable, args, cwd, on: Some(on), ..Launch::default() }, plan }
 }
 
 /// The chat as a stream-json process in the

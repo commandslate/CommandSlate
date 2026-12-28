@@ -9,6 +9,7 @@ const AGENTS: Record<string, string> = {
   grok: "Grok",
   agy: "Antigravity",
   antigravity: "Antigravity",
+  muse: "Muse Code",
   opencode: "OpenCode",
   aider: "Aider",
   cursor: "Cursor",

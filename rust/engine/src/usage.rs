@@ -123,6 +123,8 @@ fn signed_in(provider: &str, account: &Account) -> bool {
         "codex" | "grok" => account.home.as_ref().is_some_and(|h| h.join("auth.json").is_file()),
         // Its models are the operator's own: no plan, no limits.
         "slate" => false,
+        // Nothing reads Muse Code's plan usage yet.
+        "muse" => false,
         _ => true,
     }
 }
