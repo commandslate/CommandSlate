@@ -185,7 +185,7 @@ export function WorkspaceSettingsDialog(props: { workspace: Workspace; onClose: 
                   accounts={accounts}
                   onManage={() => {
                     props.onClose();
-                    showSettings(true, "connections#integrations");
+                    showSettings(true, "providers");
                   }}
                 />
               </div>

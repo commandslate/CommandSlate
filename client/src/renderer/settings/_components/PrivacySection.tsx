@@ -20,7 +20,7 @@ export function PrivacySection() {
         <SettingGroup title={l10n.prefs.screenSharing}>
           {/* A named account never shows its email, so naming them is how emails stay off a stream. */}
           <SettingRow name={l10n.prefs.nameAccounts} about={l10n.prefs.nameAccountsSubtitle} words="streaming recording content creator hide email account names">
-            <Button variant="subtle" data-action="privacy-name-accounts" onClick={() => showSettings(true, "connections#integrations")}>
+            <Button variant="subtle" data-action="privacy-name-accounts" onClick={() => showSettings(true, "providers")}>
               {l10n.prefs.nameAccountsAction}
             </Button>
           </SettingRow>

@@ -69,6 +69,7 @@ export const Voice: Story = on("voice");
 export const Agents: Story = on("agents");
 export const Git: Story = on("git");
 export const LocalModels: Story = on("localModels");
+export const Providers: Story = on("providers");
 export const Connections: Story = on("connections");
 export const Plugins: Story = on("plugins");
 export const Privacy: Story = on("privacy");

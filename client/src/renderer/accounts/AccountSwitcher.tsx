@@ -52,7 +52,7 @@ export function AccountSwitcher() {
             accounts={accounts}
             onManage={() => {
               close();
-              showSettings(true, "connections#integrations");
+              showSettings(true, "providers");
             }}
           />
         </Shown>

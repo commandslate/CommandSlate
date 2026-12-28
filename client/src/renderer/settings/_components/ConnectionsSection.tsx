@@ -13,15 +13,25 @@ import { SettingPart } from "./SettingRow.tsx";
  * a deep link (`connections#outsideAgents`) lands on. A paired computer's
  * page has its agents, their sign-ins and git's only.
  */
+/** The agents themselves: each one's sign-in and accounts, and the ones added by their command. */
+export function ProvidersSection() {
+  return (
+    <PerComputer about={l10n.environments.loginsAbout} aboutHost={l10n.environments.loginsOnHost}>
+      {(host) => (
+        <SettingPart id="integrations" title={l10n.settingsParts.integrations}>
+          {host ? <AgentAccounts environmentId={host.id} /> : <IntegrationsSection />}
+          <AcpAgentsGroup environmentId={host?.id} />
+        </SettingPart>
+      )}
+    </PerComputer>
+  );
+}
+
 export function ConnectionsSection() {
   return (
     <PerComputer about={l10n.environments.loginsAbout} aboutHost={l10n.environments.loginsOnHost}>
       {(host) => (
         <>
-          <SettingPart id="integrations" title={l10n.settingsParts.integrations}>
-            {host ? <AgentAccounts environmentId={host.id} /> : <IntegrationsSection />}
-            <AcpAgentsGroup environmentId={host?.id} />
-          </SettingPart>
           <SettingPart id="gitHosts" title={l10n.settingsParts.gitHosts}>
             <GitHostsSection environmentId={host?.id} />
           </SettingPart>

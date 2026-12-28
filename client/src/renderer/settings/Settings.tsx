@@ -6,7 +6,7 @@
 // deep link to `<page>#<part>` scrolls to one. Settings are read and written
 // through the engine. A search shows the rows that answer it, with their
 // controls, under the category each is in.
-import { AudioLines, Bell, Bot, ChevronRight, Cpu, GitBranch, Info, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, Smartphone, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Bell, Bot, ChevronRight, Cpu, GitBranch, Info, KeyRound, Keyboard, Laptop, LayoutDashboard, Lock, MessageSquare, Palette, PanelLeft, Plug, Puzzle, RotateCcw, Search, Smartphone, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 
 import { diagnostics } from "../diagnostics/diagnostics.ts";
@@ -22,7 +22,7 @@ import { Refusal } from "../ui/Text.tsx";
 import { AboutSection } from "./_components/AboutSection.tsx";
 import { AgentsSection } from "./_components/AgentsSection.tsx";
 import { ChatSection } from "./_components/ChatSection.tsx";
-import { ConnectionsSection } from "./_components/ConnectionsSection.tsx";
+import { ConnectionsSection, ProvidersSection } from "./_components/ConnectionsSection.tsx";
 import { EnvironmentsSection } from "./_components/EnvironmentsSection.tsx";
 import { PhoneSection } from "./_components/PhoneGroup.tsx";
 import { GeneralSection } from "./_components/GeneralSection.tsx";
@@ -276,15 +276,13 @@ const ALL_CATEGORIES: Category[] = [
     workspaceKeys: [],
   },
   {
-    id: "connections",
-    name: r.connections,
+    id: "providers",
+    name: r.providers,
     group: r.work,
-    icon: Plug,
-    section: ConnectionsSection,
+    icon: KeyRound,
+    section: ProvidersSection,
     words: [
       l10n.settingsParts.integrations,
-      l10n.settingsParts.gitHosts,
-      l10n.settingsParts.outsideAgents,
       p.harnessSignIn,
       p.cliAutoUpdate,
       p.mcpServers,
@@ -293,16 +291,29 @@ const ALL_CATEGORIES: Category[] = [
       l10n.acpAgents.title,
       l10n.acpAgents.add,
       "acp agent client protocol gemini goose opencode custom",
-      l10n.outside.endpoint,
-      l10n.outside.agentsHeader,
-      l10n.cliPath.rowTitle,
-      "integrations harness sign in login claude codex grok antigravity agy gemini google cli update mcp servers",
+      "providers integrations harness sign in login claude codex grok antigravity agy gemini google muse meta cli update mcp servers",
       "accounts account add switch rename remove sign-in signed out",
-      "git hosts github gitlab gitea git gh glab gt install check now name email",
-      "outside agents mcp endpoint url approved revoke token level slatectl command line terminal path install",
     ],
     appKeys: ["agentCliAutoUpdate"],
     workspaceKeys: ["wire_workspace_mcp_servers"],
+  },
+  {
+    id: "connections",
+    name: r.connections,
+    group: r.work,
+    icon: Plug,
+    section: ConnectionsSection,
+    words: [
+      l10n.settingsParts.gitHosts,
+      l10n.settingsParts.outsideAgents,
+      l10n.outside.endpoint,
+      l10n.outside.agentsHeader,
+      l10n.cliPath.rowTitle,
+      "git hosts github gitlab gitea git gh glab gt install check now name email",
+      "outside agents mcp endpoint url approved revoke token level slatectl command line terminal path install",
+    ],
+    appKeys: [],
+    workspaceKeys: [],
   },
   {
     id: "plugins",

@@ -63,9 +63,9 @@ section.
   models Ollama runs for Slate: installed, downloading, suggested),
   Environments (`EnvironmentsSection`: targets, this computer as a target, then
   `PhoneGroup`, which keeps no app setting: `main/phone/` holds its state),
-  Connections (`ConnectionsSection`: `IntegrationsSection`,
+  Providers (`ProvidersSection`: `IntegrationsSection` and
   `AcpAgentsGroup` (acpa1: agents added by their command, checked before
-  they are kept), `GitHostsSection` and `OutsideAgentsSection` as parts; `PerComputer`
+  they are kept)), Connections (`ConnectionsSection`: `GitHostsSection` and `OutsideAgentsSection` as parts; `PerComputer`
   puts the paired computer picker over it and over Local models; the agent CLI updater heads `IntegrationsSection`; `GitHostsSection`
   is a card for git (install, then name and email) and one per host CLI
   with its install and sign-in steps and Check now), Plugins (`PluginsSection`: plugins are called plugins
