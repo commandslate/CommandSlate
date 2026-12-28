@@ -145,19 +145,18 @@ test("an untitled thread with no message yet is named Untitled project, as is an
   assert.equal(made().find((a) => a.type === "createWorkspace")!.body.name, "Untitled project");
 });
 
-test("a thread with repos is refused with why, and nothing is asked or made", async () => {
+test("a thread with repos is offered a project too, and nothing is made until it is answered", async () => {
   await createProjectFromThread("t-repo", HOME);
-  assert.equal(getState().creatingProject, null);
+  assert.equal(getState().creatingProject?.threadId, "t-repo");
   assert.deepEqual(made(), []);
-  assert.match(JSON.stringify(getState().notice), /repos/);
 });
 
-test("a thread with no project that has made nothing yet stays, and nothing is asked", async () => {
+test("a thread with no project that has made nothing yet is offered a project too, with no files to ask about", async () => {
   getState().threads.push({ id: "t-empty", title: "Just chatting", dir: "t-empty", ownFiles: false } as State["threads"][number]);
   await createProjectFromThread("t-empty", HOME);
-  assert.equal(getState().creatingProject, null);
+  assert.equal(getState().creatingProject?.threadId, "t-empty");
+  assert.equal(getState().creatingProject?.files, null);
   assert.deepEqual(made(), []);
-  assert.match(JSON.stringify(getState().notice), /not made anything yet/);
 });
 
 test("a thread's own files go into the new project unless unticked", async () => {
