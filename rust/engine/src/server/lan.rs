@@ -909,6 +909,8 @@ impl Engine {
         let source_name = m.get("sourceName").and_then(Value::as_str).unwrap_or("Remote computer").to_string();
         let removed = m.get("removed").and_then(Value::as_bool).unwrap_or(false);
         let hidden = m.get("hidden").and_then(Value::as_bool).unwrap_or(false);
+        let links = m.get("links").and_then(Value::as_bool).unwrap_or(false);
+        let link_only = links && m.get("linkOnly").and_then(Value::as_bool).unwrap_or(false);
         let repos = m
             .get("repos")
             .and_then(Value::as_array)
@@ -927,12 +929,27 @@ impl Engine {
         // The source's own icon as a data URL, "" for none; a sender that does not say leaves the mirror's as it is.
         let icon = m.get("icon").and_then(Value::as_str).map(String::from);
 
-        let req =
-            crate::environment_sync::MirrorWorkspaceRequest { shared_id, name, display_name, folder_colors, source_name, repos, removed, hidden };
+        let req = crate::environment_sync::MirrorWorkspaceRequest {
+            shared_id,
+            name,
+            display_name,
+            folder_colors,
+            source_name,
+            repos,
+            removed,
+            hidden,
+            links,
+            link_only,
+        };
         let repos_root = self.lan.locked().config.repos_root.clone();
         let data_root = self.config.data_root.clone();
         let res = tokio::task::spawn_blocking(move || {
-            let val = crate::environment_sync::mirror_workspace(Path::new(&data_root), &repos_root, &req)?;
+            let root = Path::new(&data_root);
+            // A space of this computer's own keeps its picture, and is news here only the first time.
+            if let Some((val, made)) = crate::environment_sync::link_own_space(root, &req)? {
+                return Ok((val, made));
+            }
+            let val = crate::environment_sync::mirror_workspace(root, &repos_root, &req)?;
             let dir = val.get("workspaceDir").and_then(Value::as_str).filter(|d| !d.is_empty());
             if let (Some(icon), Some(dir), false) = (icon, dir, req.removed) {
                 // A picture this computer will not take leaves the mirror without one; the space itself is mirrored.
@@ -940,13 +957,13 @@ impl Engine {
                     eprintln!("mirrorWorkspace: could not take the space's icon: {why}");
                 }
             }
-            Ok(val)
+            Ok((val, true))
         })
         .await;
         let mut written = None;
         let reply_msg = match res {
-            Ok(Ok(val)) => {
-                written = val.get("workspaceDir").and_then(Value::as_str).map(String::from);
+            Ok(Ok((val, wrote))) => {
+                written = val.get("workspaceDir").filter(|_| wrote).and_then(Value::as_str).map(String::from);
                 with_id(msg(val), &rid)
             }
             Ok(Err((code, why))) => coded_error(&rid, code, &why),

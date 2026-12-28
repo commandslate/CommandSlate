@@ -5,6 +5,9 @@
 //! - A repo's cross-machine identity is its normalized git remote URL, never its path.
 //! - Mirroring is one-way in v1: the client is the source of truth; the host
 //!   marks the space `mirroredFrom` and refuses local definition edits.
+//! - A space both computers set up for themselves is one project, told by its
+//!   repos: the host answers with its own (`link_own_space`) and no mirror is
+//!   made. Its definition and settings stay the host's.
 //! - Removing a repo from the source space marks its host clone orphaned without
 //!   deleting the clone or threads.
 
@@ -43,6 +46,10 @@ pub struct MirrorWorkspaceRequest {
     /// The source keeps this space off the host's own list (`hiddenOnHost`):
     /// it has not been used there. A sender that does not say shows it.
     pub hidden: bool,
+    /// The sender takes a space of this computer's own for an answer (`envown1`).
+    pub links: bool,
+    /// Only that: no mirror is made when there is none.
+    pub link_only: bool,
 }
 
 /// Progress update emitted while cloning or fetching a mirrored repo.
@@ -248,6 +255,225 @@ pub fn ensure_shared_id(data_root: &Path, workspace_dir: &str) -> Result<Value, 
         out["folderColors"] = Value::Object(fc);
     }
     Ok(out)
+}
+
+/// The key of a space of this computer's own that holds the spaces of other
+/// computers it is the same project as: `{sharedId: the computer's name}`.
+const LINKED: &str = "linkedShares";
+
+/// A checkout a space has, with the repo it is of.
+struct OwnRepo {
+    folder: String,
+    remote_url: String,
+    norm: String,
+}
+
+fn own_repos(entry: &Map<String, Value>) -> Vec<OwnRepo> {
+    entry
+        .get("folders")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|f| Path::new(f).join(".git").exists())
+        .filter_map(|f| {
+            let (_, remote_url) = primary_remote(Path::new(f))?;
+            Some(OwnRepo { folder: f.to_string(), norm: normalize_remote_url(&remote_url), remote_url })
+        })
+        .collect()
+}
+
+fn is_mirror(entry: &Map<String, Value>) -> bool {
+    entry.get("mirroredFrom").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
+}
+
+/// Where a repo a linked space of this computer's own lacks is cloned: beside
+/// its other repos, never inside one.
+fn own_clone_root(entry: &Map<String, Value>) -> Option<PathBuf> {
+    let first = entry.get("folders").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_str).map(Path::new);
+    match entry.get("root").and_then(Value::as_str).filter(|r| !r.is_empty()).map(Path::new) {
+        Some(root) if !root.join(".git").exists() => Some(root.to_path_buf()),
+        Some(root) => root.parent().map(Path::to_path_buf),
+        None => first.and_then(Path::parent).map(Path::to_path_buf),
+    }
+}
+
+/// The space of this computer's own that is the same project as the one [req]
+/// sends, as a `workspaceMirrored` reply, and whether it was linked only now.
+/// None when the sender does not take one or there is none, and a mirror is
+/// the answer.
+///
+/// One linked before stays so while it shares a repo. Else it is one of the
+/// same name that shares a repo, or one of exactly the same repos under any
+/// name that is not already another space's of that computer. A mirror with
+/// threads still open is kept, so none of them leaves the sender's list; one
+/// with none is taken off this computer's list, its clones left on disk.
+pub fn link_own_space(data_root: &Path, req: &MirrorWorkspaceRequest) -> Result<Option<(Value, bool)>, WsError> {
+    let id = req.shared_id.as_str();
+    if req.removed {
+        // The project is gone there: this computer's own is only let go of, and a mirror is removed as before.
+        workspaces::mutate_entries(data_root, |entries| {
+            let mut changed = false;
+            for entry in entries.iter_mut().filter_map(Value::as_object_mut) {
+                if let Some(linked) = entry.get_mut(LINKED).and_then(Value::as_object_mut) {
+                    changed |= linked.shift_remove(id).is_some();
+                }
+            }
+            Ok(((), changed))
+        })?;
+        return Ok(None);
+    }
+    if !req.links || id.trim().is_empty() {
+        return Ok(None);
+    }
+    let none = || {
+        req.link_only.then(|| {
+            let reply = json!({
+                "type": reply::WORKSPACE_MIRRORED, "workspaceDir": "", "sharedId": id, "name": req.name,
+                "root": "", "mirroredFrom": req.source_name, "repos": [],
+            });
+            (reply, false)
+        })
+    };
+    let wanted: HashSet<String> = req.repos.iter().map(|r| normalize_remote_url(&r.remote_url)).collect();
+    let entries: Vec<Map<String, Value>> =
+        workspaces::mutate_entries(data_root, |entries| Ok((entries.iter().filter_map(Value::as_object).cloned().collect(), false)))?;
+
+    let same_id = entries.iter().find(|e| e.get("sharedId").and_then(Value::as_str) == Some(id));
+    let open_there = same_id
+        .and_then(|e| workspaces::workspace_dir_of(data_root, e))
+        .is_some_and(|dir| !threads::read_threads(&dir).is_ok_and(|all| all.iter().all(|t| t.get("archivedAt").is_some_and(|at| !at.is_null()))));
+    if wanted.is_empty() || open_there || same_id.is_some_and(|e| !is_mirror(e)) {
+        return Ok(none());
+    }
+
+    let fold = |s: &str| s.trim().to_lowercase();
+    let sent: HashSet<String> = [Some(req.name.as_str()), req.display_name.as_deref()].into_iter().flatten().map(fold).collect();
+    let linked_to = |e: &Map<String, Value>| e.get(LINKED).and_then(Value::as_object).cloned().unwrap_or_default();
+    // 0: linked before, 1: of the same name, 2: any other.
+    let mut candidates: Vec<(u8, &Map<String, Value>)> = entries
+        .iter()
+        .filter(|e| !is_mirror(e) && !crate::mod_space::is_mod_space(e) && !crate::threads_home::is_home(e))
+        .map(|e| {
+            let named = ["name", "displayName"].iter().filter_map(|k| e.get(*k).and_then(Value::as_str)).any(|n| sent.contains(&fold(n)));
+            (
+                if linked_to(e).contains_key(id) {
+                    0
+                } else if named {
+                    1
+                } else {
+                    2
+                },
+                e,
+            )
+        })
+        .collect();
+    candidates.sort_by_key(|(rank, _)| *rank);
+    let found = candidates.into_iter().find_map(|(rank, e)| {
+        let repos = own_repos(e);
+        let norms: HashSet<String> = repos.iter().map(|r| r.norm.clone()).collect();
+        let same = match rank {
+            2 => norms == wanted && !linked_to(e).values().any(|from| from.as_str() == Some(&req.source_name)),
+            _ => norms.intersection(&wanted).next().is_some(),
+        };
+        same.then_some((e, repos))
+    });
+    let Some((own, repos)) = found else { return Ok(none()) };
+    let Some(dir) = workspaces::workspace_dir_of(data_root, own) else { return Ok(none()) };
+
+    let made = workspaces::mutate_entries(data_root, |entries| {
+        let mut changed = false;
+        for entry in entries.iter_mut().filter_map(Value::as_object_mut) {
+            if entry.get("sharedId").and_then(Value::as_str) == Some(id) && is_mirror(entry) {
+                if entry.get("hiddenOnHost").and_then(Value::as_bool) != Some(true) {
+                    entry.insert("hiddenOnHost".into(), true.into());
+                    changed = true;
+                }
+                continue;
+            }
+            let is_own = workspaces::workspace_dir_of(data_root, entry).is_some_and(|d| d == dir);
+            let mut linked = linked_to(entry);
+            let was = linked.clone();
+            if is_own {
+                linked.insert(id.to_string(), req.source_name.clone().into());
+            } else {
+                linked.shift_remove(id);
+            }
+            if linked != was {
+                entry.insert(LINKED.into(), Value::Object(linked));
+                changed = true;
+            }
+        }
+        Ok((changed, changed))
+    })?;
+
+    let root = own_clone_root(own);
+    let mut claimed: Vec<(String, String)> = repos.iter().map(|r| (r.folder.clone(), r.norm.clone())).collect();
+    let mut seen = HashSet::new();
+    let mut states = Vec::new();
+    for repo in &req.repos {
+        let norm = normalize_remote_url(&repo.remote_url);
+        if !seen.insert(norm.clone()) {
+            continue;
+        }
+        let here = repos.iter().find(|r| r.norm == norm);
+        let path = match (here, &root) {
+            (Some(own), _) => own.folder.clone(),
+            (None, Some(root)) => allocate_repo_path(root, &repo.name, &norm, &claimed).to_string_lossy().into_owned(),
+            (None, None) => continue,
+        };
+        claimed.push((path.clone(), norm.clone()));
+        states.push(json!({
+            "name": repo.name,
+            "remoteUrl": repo.remote_url,
+            "normalizedUrl": norm,
+            "path": path,
+            "cloned": here.is_some(),
+            "orphaned": false,
+        }));
+    }
+    let others: Vec<&str> = repos.iter().filter(|r| !wanted.contains(&r.norm)).map(|r| r.folder.as_str()).collect();
+    let reply = json!({
+        "type": reply::WORKSPACE_MIRRORED,
+        "workspaceDir": dir.to_string_lossy(),
+        "sharedId": id,
+        "name": own.get("name").and_then(Value::as_str).unwrap_or(&req.name),
+        "root": own.get("root").and_then(Value::as_str).unwrap_or_default(),
+        "mirroredFrom": req.source_name,
+        "repos": states,
+        "hostFolders": others,
+        "linked": true,
+    });
+    Ok(Some((reply, made)))
+}
+
+/// What `prepareMirroredRepos` works on in a linked space of this computer's
+/// own: its checkouts of the repos asked for, and a new clone beside them for
+/// each it lacks. As (normalized url, name, remote url, path).
+fn own_targets(entry: &Map<String, Value>, urls: Option<&[String]>) -> Vec<(String, String, String, String)> {
+    let repos = own_repos(entry);
+    let Some(urls) = urls.filter(|u| !u.is_empty()) else {
+        return repos.into_iter().map(|r| (r.norm, folder_leaf(&r.folder), r.remote_url, r.folder)).collect();
+    };
+    let root = own_clone_root(entry);
+    let mut claimed: Vec<(String, String)> = repos.iter().map(|r| (r.folder.clone(), r.norm.clone())).collect();
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for url in urls {
+        let norm = normalize_remote_url(url);
+        if !seen.insert(norm.clone()) {
+            continue;
+        }
+        if let Some(own) = repos.iter().find(|r| r.norm == norm) {
+            out.push((norm, folder_leaf(&own.folder), own.remote_url.clone(), own.folder.clone()));
+        } else if let Some(root) = &root {
+            let name = url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("repo").trim_end_matches(".git").to_string();
+            let path = allocate_repo_path(root, &name, &norm, &claimed).to_string_lossy().into_owned();
+            claimed.push((path.clone(), norm.clone()));
+            out.push((norm, name, url.clone(), path));
+        }
+    }
+    out
 }
 
 /// Creates or updates a mirrored workspace on this host by `sharedId` (idempotent).
@@ -602,7 +828,7 @@ pub fn prepare_mirrored_repos(
         repo_urls_filter.filter(|list| !list.is_empty()).map(|list| list.iter().map(|u| normalize_remote_url(u)).collect());
 
     // Snapshot remotes from the workspace entry.
-    let (space_root, targets) = workspaces::mutate_entries(data_root, |entries| {
+    let (space_root, targets, own) = workspaces::mutate_entries(data_root, |entries| {
         let entry = entries
             .iter()
             .filter_map(Value::as_object)
@@ -610,6 +836,9 @@ pub fn prepare_mirrored_repos(
             .ok_or_else(|| (ERROR_UNKNOWN_WORKSPACE, format!("no workspace at {workspace_dir}")))?;
 
         let root = entry.get("root").and_then(Value::as_str).unwrap_or_default().to_string();
+        if !is_mirror(entry) && entry.get(LINKED).and_then(Value::as_object).is_some_and(|l| !l.is_empty()) {
+            return Ok(((root, own_targets(entry, repo_urls_filter), true), false));
+        }
         let remotes = entry.get("remotes").and_then(Value::as_object).cloned().unwrap_or_default();
         let mut list = Vec::new();
         for (norm, meta) in remotes {
@@ -625,7 +854,7 @@ pub fn prepare_mirrored_repos(
                 list.push((norm, name, remote_url, path));
             }
         }
-        Ok(((root, list), false))
+        Ok(((root, list, false), false))
     })?;
 
     if !space_root.is_empty() {
@@ -667,12 +896,9 @@ pub fn prepare_mirrored_repos(
                 message: None,
                 path: Some(path_str.clone()),
             });
-            let run = Command::new("git")
-                .args(["fetch", "--prune"])
-                .current_dir(&target_path)
-                .env("GIT_TERMINAL_PROMPT", "0")
-                .stdin(Stdio::null())
-                .output();
+            // The operator's own checkout keeps every branch it knows of.
+            let fetch: &[&str] = if own { &["fetch"] } else { &["fetch", "--prune"] };
+            let run = Command::new("git").args(fetch).current_dir(&target_path).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null()).output();
             let fetched = match run {
                 Ok(out) if out.status.success() => Ok(()),
                 Ok(out) => {

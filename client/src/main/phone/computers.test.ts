@@ -181,6 +181,32 @@ test("a start on another computer sends the project, clones every repo, then mak
   never(here, "/srv/clones", "t-made");
 });
 
+test("a project the other computer set up for itself is listed and started in, and is never loosened", async (t) => {
+  const OWN = "/srv/own";
+  let asks = false;
+  const there = away(
+    {
+      workspaces: () => ({ type: "workspaces", workspaces: [{ name: "mine", label: "Mine", workspaceDir: OWN, folders: ["/srv/code/app"] }] }),
+      threads: (b) => ({ type: "threads", threads: b.workspaceDir === OWN ? [{ id: "t-far", title: "Far", createdAt: "2026-01-01" }] : [] }),
+      mirrorWorkspace: () => ({ type: "workspaceMirrored", workspaceDir: OWN, repos: [], linked: true }),
+    },
+    [...PHONE_NEEDS, "tsetup1", "wset1", "envown1"],
+  );
+  const here = home({
+    ensureSharedId: () => ({ type: "workspaceShareDef", workspaceDir: DIR, sharedId: "s-1", name: "a", repos: [{ name: "app", remoteUrl: URL }] }),
+    workspaceSettings: () => ({ type: "workspaceSettings", values: asks ? { director_approval_mode: "prompt" } : {} }),
+  });
+  const { feed, listed } = await feeding(t, { here, there });
+  assert.equal(listed("t-far")?.computer, "Big Box");
+  assert.ok(there.of("mirrorWorkspace").every((one) => one.links === true && one.linkOnly === true), "looking makes nothing");
+  await feed.act({ ...START, repos: [repoId(APP)] });
+  assert.equal(there.of("createThread")[0]!.workspaceDir, OWN);
+  assert.deepEqual(there.of("setWorkspaceSettings"), []);
+  asks = true;
+  await feed.act({ ...START, repos: [repoId(APP)] });
+  assert.deepEqual(there.of("setWorkspaceSettings").map((one) => one.values), [{ director_approval_mode: "prompt" }]);
+});
+
 test("a start that cannot be whole makes nothing, and says why in plain words", async (t) => {
   const refusals: [Handlers, Handlers, RegExp][] = [
     [{ preflightRemoteThread: () => ({ type: "remoteThreadPreflight", ok: false, repos: [{ name: "app", folder: APP, status: "no_remote" }] }) }, {}, /app has no git remote/],

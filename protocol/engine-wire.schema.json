@@ -805,6 +805,11 @@
       "description": "linkHostFolder links a git checkout of the host's own to a space mirrored there, and mirrorWorkspace keeps it linked (its reply's hostFolders), so a remote thread can work in a repo only the host has."
     },
     {
+      "value": "envown1",
+      "x-rust": "CAP_OWN_SPACES",
+      "description": "A space both computers set up for themselves is one project: mirrorWorkspace with links answers with the host's own space of the same repos (linked) in place of a mirror, linkOnly asks for that alone and makes nothing, and prepareMirroredRepos works on such a space, reusing its checkouts."
+    },
+    {
       "value": "side2",
       "x-rust": "CAP_SIDE_COMPOSER",
       "description": "A side chat is asked from a composer like the thread's: askSideChat's attachments and command. Files are copied where the chat reads them and named on the question as a turn's are, a $skill is pointed at its SKILL.md, and a question that opens with a slash command tells the fork to run it."
@@ -1133,6 +1138,7 @@
         "lastOpened": { "type": "string", "description": "ISO 8601, as the app writes it." },
         "icon": { "type": "string", "description": "Its own icon as a data URL (a PNG at most 128px a side, or an SVG), when it has one (wsicon1); absent shows its letter." },
         "sharedId": { "type": "string", "description": "Stable cross-machine identity for a mirrored space (env1)." },
+        "linkedIds": { "type": "array", "items": { "type": "string" }, "description": "The sharedIds of other computers' spaces this one of the host's own was found to be the same project as (envown1)." },
         "mirroredFrom": { "type": "string", "description": "Computer name that mirrors this space here; when set, its definition is read-only on this host (env1)." },
         "hidden": { "type": "boolean", "description": "A mirror its source keeps off this computer's space list (mirrorWorkspace's hidden) and that has no threads here; the app leaves it out." },
         "orphanedRepos": { "type": "array", "items": { "type": "string" }, "description": "Local paths of clones removed from the source space; kept on disk for the host user to clean up (env1)." },
@@ -5856,7 +5862,9 @@
         "repos": { "type": "array", "items": { "$ref": "#/$defs/MirrorRepoDef" } },
         "removed": { "type": "boolean" },
         "hidden": { "type": "boolean", "description": "Keep the mirror off the host's own space list while it has no threads there: the source's space is not shown on paired computers. Absent shows it." },
-        "icon": { "type": "string", "description": "The source space's icon (wsicon1) as a PNG or SVG data URL, made the mirror's icon under setWorkspaceIcon's checks; empty takes it off. Absent leaves the mirror's icon as it is. A picture the host will not take leaves the mirror without one and does not fail the mirror." }
+        "icon": { "type": "string", "description": "The source space's icon (wsicon1) as a PNG or SVG data URL, made the mirror's icon under setWorkspaceIcon's checks; empty takes it off. Absent leaves the mirror's icon as it is. A picture the host will not take leaves the mirror without one and does not fail the mirror." },
+        "links": { "type": "boolean", "description": "The sender takes a space of the host's own for an answer (envown1): one that holds the same repos, or one of the same name that shares a repo. Its name, icon and settings stay the host's. Absent always mirrors." },
+        "linkOnly": { "type": "boolean", "description": "With links: make no mirror when the host has no such space; workspaceDir is then empty (envown1)." }
       },
       "required": ["sharedId", "name", "sourceName", "repos"]
     },
@@ -8121,7 +8129,8 @@
         "root": { "type": "string" },
         "mirroredFrom": { "type": "string" },
         "repos": { "type": "array", "items": { "$ref": "#/$defs/MirroredRepoState" } },
-        "hostFolders": { "type": "array", "items": { "type": "string" }, "description": "Folders of the host's own linked to the mirror with linkHostFolder (hostdir1), kept linked by every mirror." }
+        "hostFolders": { "type": "array", "items": { "type": "string" }, "description": "Folders of the host's own linked to the mirror with linkHostFolder (hostdir1), kept linked by every mirror." },
+        "linked": { "type": "boolean", "description": "workspaceDir is a space of the host's own, not a mirror (envown1): its settings are not the sender's to loosen, and hostFolders are those of its folders the sender has no repo of." }
       },
       "required": ["workspaceDir", "sharedId", "name", "root", "mirroredFrom", "repos"]
     },

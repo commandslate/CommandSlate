@@ -68,6 +68,10 @@ export class Computer implements FeedEngine {
   agents: PhoneAgent[] = [];
   /** Its own folder for each space of this computer that it mirrors, by the folder here. */
   readonly spaces = new Map<string, string>();
+  /** Those of its folders that are projects of its own, not mirrors: their settings are not loosened from here. */
+  own: ReadonlySet<string> = new Set();
+  /** The spaces of here it was asked for a project of its own for, on this connection. */
+  readonly sought = new Set<string>();
   /** Its threads in each of those spaces, by the folder here; the last read ones while it is away. */
   readonly threads = new Map<string, Listed[]>();
   /** Whether its threads were read since it was first heard of. */

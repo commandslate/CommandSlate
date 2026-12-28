@@ -224,6 +224,7 @@ export const CAPABILITIES = [
   "tref3",
   "env1",
   "hostdir1",
+  "envown1",
   "side2",
   "gtw1",
   "tmown1",
@@ -418,6 +419,11 @@ export type Workspace = {
    * Stable cross-machine identity for a mirrored space (env1).
    */
   sharedId?: string;
+  /**
+   * The sharedIds of other computers' spaces this one of the host's own was
+   * found to be the same project as (envown1).
+   */
+  linkedIds?: string[];
   /**
    * Computer name that mirrors this space here; when set, its definition is
    * read-only on this host (env1).
@@ -9261,6 +9267,17 @@ export type MirrorWorkspaceRequest = {
    * the mirror without one and does not fail the mirror.
    */
   icon?: string;
+  /**
+   * The sender takes a space of the host's own for an answer (envown1): one
+   * that holds the same repos, or one of the same name that shares a repo. Its
+   * name, icon and settings stay the host's. Absent always mirrors.
+   */
+  links?: boolean;
+  /**
+   * With links: make no mirror when the host has no such space; workspaceDir is
+   * then empty (envown1).
+   */
+  linkOnly?: boolean;
 };
 
 /**
@@ -13515,6 +13532,12 @@ export type WorkspaceMirroredReply = {
    * (hostdir1), kept linked by every mirror.
    */
   hostFolders?: string[];
+  /**
+   * workspaceDir is a space of the host's own, not a mirror (envown1): its
+   * settings are not the sender's to loosen, and hostFolders are those of its
+   * folders the sender has no repo of.
+   */
+  linked?: boolean;
 };
 
 /**

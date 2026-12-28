@@ -282,6 +282,8 @@ mod sharing_tests {
             repos: Vec::new(),
             removed,
             hidden: false,
+            links: false,
+            link_only: false,
         };
         let before = workspaces::names(&data).len();
         assert!(mirror_workspace(&data, &dir.join("repos").to_string_lossy(), &offer(false)).is_err());

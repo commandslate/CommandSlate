@@ -670,6 +670,115 @@ async fn mirror_ownership_name_collisions_and_partial_prepare() {
     host_engine.shutdown(true);
 }
 
+/// A project both computers set up for themselves is one: told by its repos in
+/// either direction, worked on in the checkouts already there, and never
+/// renamed, given an icon or emptied by the other computer. One that only
+/// looks alike is mirrored, as before.
+#[tokio::test]
+async fn a_project_set_up_on_both_computers_is_linked_not_mirrored() {
+    let dir = TempDir::new("own-spaces");
+    let git = dir.path().join("git");
+    let (_, web_a, url_web) = make_bare_remote_and_local_clone(&git, "web");
+    let (_, _, url_api) = make_bare_remote_and_local_clone(&git, "api");
+    let (_, other, _) = make_bare_remote_and_local_clone(&git, "other");
+    let laptop_code = dir.path().join("laptop/code");
+    fs::create_dir_all(&laptop_code).unwrap();
+    let web_b = laptop_code.join("my-web");
+    run_git(&laptop_code, &["clone", &url_web, "my-web"]);
+
+    let mut peers = Vec::new();
+    let mut engines = Vec::new();
+    for name in ["desk", "laptop"] {
+        let data = dir.path().join(format!("{name}-data"));
+        fs::create_dir_all(&data).unwrap();
+        let engine = Engine::new(Config {
+            data_root: data.to_string_lossy().into_owned(),
+            version: "0.4.8-test".into(),
+            idle_shutdown: Duration::from_secs(60),
+        });
+        engine.start().await.unwrap();
+        let mut peer = connect_loopback(&engine).await;
+        let repos_root = dir.path().join(format!("{name}-mirrors"));
+        peer.ask(json!({"type": "lanConfigure", "enabled": false, "reposRoot": repos_root.to_string_lossy()})).await.unwrap();
+        peers.push(peer);
+        engines.push(engine);
+    }
+    let mut laptop = peers.pop().unwrap();
+    let mut desk = peers.pop().unwrap();
+    async fn made<S: AsyncRead + AsyncWrite + Unpin>(on: &mut WirePeer<S>, name: &str, folder: &Path) -> (String, Value) {
+        let made = on.ask(json!({"type": "createWorkspace", "name": name, "folders": [folder.to_string_lossy()]})).await.unwrap();
+        let ws = made["workspace"]["workspaceDir"].as_str().unwrap().to_string();
+        let def = on.ask(json!({"type": "ensureSharedId", "workspaceDir": ws})).await.unwrap();
+        (ws, def)
+    }
+    let sent = |def: &Value, from: &str, more: Value| {
+        let mut body =
+            json!({"type": "mirrorWorkspace", "sharedId": def["sharedId"], "name": def["name"], "sourceName": from, "repos": def["repos"]});
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        body
+    };
+    let (desk_ws, desk_def) = made(&mut desk, "command-slate", &web_a).await;
+
+    // Nothing there yet: asked only to look, the laptop makes nothing.
+    let before = laptop.ask(json!({"type": "workspaces"})).await.unwrap()["workspaces"].as_array().unwrap().len();
+    let looked = laptop.ask(sent(&desk_def, "Desk", json!({"links": true, "linkOnly": true}))).await.unwrap();
+    assert_eq!((looked["type"].as_str(), looked["workspaceDir"].as_str()), (Some("workspaceMirrored"), Some("")));
+    assert_eq!(laptop.ask(json!({"type": "workspaces"})).await.unwrap()["workspaces"].as_array().unwrap().len(), before);
+
+    // Another name, the same repos: the laptop's own, in either direction, with its own checkout.
+    let (laptop_ws, laptop_def) = made(&mut laptop, "Slate", &web_b).await;
+    let linked = laptop.ask(sent(&desk_def, "Desk", json!({"links": true, "icon": ""}))).await.unwrap();
+    assert_eq!((linked["linked"].clone(), linked["workspaceDir"].as_str()), (json!(true), Some(laptop_ws.as_str())));
+    let same = |a: &Value, b: &Path| fs::canonicalize(a.as_str().unwrap()).unwrap() == fs::canonicalize(b).unwrap();
+    assert!(same(&linked["repos"][0]["path"], &web_b));
+    assert_eq!(linked["repos"][0]["cloned"], true);
+    let back = desk.ask(sent(&laptop_def, "Laptop", json!({"links": true}))).await.unwrap();
+    assert_eq!((back["linked"].clone(), back["workspaceDir"].as_str()), (json!(true), Some(desk_ws.as_str())));
+    let kept = laptop.ask(json!({"type": "workspaces"})).await.unwrap();
+    let kept: Vec<&Value> = kept["workspaces"].as_array().unwrap().iter().filter(|w| w["threadsHome"] != true).collect();
+    assert_eq!(kept.len(), 1, "no copy was made");
+    assert_eq!((kept[0]["name"].as_str(), kept[0]["linkedIds"].clone()), (Some("Slate"), json!([desk_def["sharedId"]])));
+    assert!(kept[0].get("mirroredFrom").is_none());
+
+    // A repo only the desk has is cloned beside the laptop's own once a thread needs it; the rest stay where they are.
+    let mut grown = desk_def.clone();
+    grown["repos"].as_array_mut().unwrap().push(json!({"name": "api", "remoteUrl": url_api}));
+    let linked = laptop.ask(sent(&grown, "Desk", json!({"links": true}))).await.unwrap();
+    assert_eq!((linked["workspaceDir"].as_str(), linked["repos"][1]["cloned"].clone()), (Some(laptop_ws.as_str()), json!(false)));
+    let prepared = laptop.ask(json!({"type": "prepareMirroredRepos", "workspaceDir": laptop_ws, "repoUrls": [url_web, url_api]})).await.unwrap();
+    assert_eq!(prepared["type"], "mirroredReposPrepared", "{prepared}");
+    assert!(same(&prepared["repos"][0]["path"], &web_b));
+    assert!(same(&prepared["repos"][1]["path"], &laptop_code.join("api")));
+    assert_eq!(workspace_entry(&mut laptop, &laptop_ws).await["folders"].as_array().unwrap().len(), 2);
+
+    // The same name over other repos is another project, and a sender that does not know of links gets its mirror.
+    let (_, other_def) = made(&mut desk, "Slate", &other).await;
+    let mirrored = laptop.ask(sent(&other_def, "Desk", json!({"links": true}))).await.unwrap();
+    assert!(mirrored.get("linked").is_none() && mirrored["workspaceDir"] != laptop_ws.as_str());
+    let old = laptop.ask(sent(&desk_def, "Desk", json!({}))).await.unwrap();
+    assert!(old.get("linked").is_none() && old["workspaceDir"] != laptop_ws.as_str());
+    // That mirror has no thread, so the laptop's own is the answer again and the mirror leaves its list.
+    let again = laptop.ask(sent(&desk_def, "Desk", json!({"links": true}))).await.unwrap();
+    assert_eq!(again["workspaceDir"], laptop_ws.as_str());
+    assert_eq!(workspace_entry(&mut laptop, old["workspaceDir"].as_str().unwrap()).await["hidden"], true);
+    // With an open thread in it, it is kept.
+    let old_ws = old["workspaceDir"].as_str().unwrap().to_string();
+    let thread = laptop.ask(json!({"type": "createThread", "workspaceDir": old_ws, "title": "t"})).await.unwrap();
+    assert_eq!(thread["type"], "thread", "{thread}");
+    let held = laptop.ask(sent(&desk_def, "Desk", json!({"links": true}))).await.unwrap();
+    assert_eq!(held["workspaceDir"], old_ws.as_str());
+
+    // The project removed on the desk leaves the laptop's own whole.
+    laptop.ask(sent(&desk_def, "Desk", json!({"removed": true}))).await.unwrap();
+    let whole = workspace_entry(&mut laptop, &laptop_ws).await;
+    assert!(whole.get("linkedIds").is_none() && web_b.join(".git").exists());
+    assert_eq!(whole["folders"].as_array().unwrap().len(), 2);
+
+    for engine in engines {
+        engine.shutdown(true);
+    }
+}
+
 /// A git checkout of the host's own links to a space mirrored there, stays
 /// linked when the space is mirrored again, and is dropped once it is gone
 /// from disk; a space of the host's own, or a folder that is no checkout, is

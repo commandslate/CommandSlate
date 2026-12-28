@@ -868,6 +868,12 @@ pub const CAP_ENVIRONMENTS: &str = "env1";
 /// remote thread can work in a repo only the host has.
 pub const CAP_HOST_FOLDERS: &str = "hostdir1";
 
+/// A space both computers set up for themselves is one project: mirrorWorkspace
+/// with links answers with the host's own space of the same repos (linked) in
+/// place of a mirror, linkOnly asks for that alone and makes nothing, and
+/// prepareMirroredRepos works on such a space, reusing its checkouts.
+pub const CAP_OWN_SPACES: &str = "envown1";
+
 /// A side chat is asked from a composer like the thread's: askSideChat's
 /// attachments and command. Files are copied where the chat reads them and
 /// named on the question as a turn's are, a $skill is pointed at its SKILL.md,
@@ -981,7 +987,7 @@ pub const CAP_FILE_EDIT: &str = "fedit1";
 pub const CAP_LINK_FOLDERS: &str = "link1";
 
 /// Every capability, in the order a welcome lists them.
-pub const CAPABILITIES: [&str; 157] = [
+pub const CAPABILITIES: [&str; 158] = [
     CAP_PIPE,
     CAP_PACE,
     CAP_SESSION_META,
@@ -1122,6 +1128,7 @@ pub const CAPABILITIES: [&str; 157] = [
     CAP_THREAD_REFS_ACROSS_COMPUTERS,
     CAP_ENVIRONMENTS,
     CAP_HOST_FOLDERS,
+    CAP_OWN_SPACES,
     CAP_SIDE_COMPOSER,
     CAP_GIT_WRITERS,
     CAP_TEAMMATE_OWNED_THREAD,
