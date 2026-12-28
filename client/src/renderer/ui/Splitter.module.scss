@@ -128,6 +128,19 @@
   pointer-events: none;
 }
 
+/* A flat seam's handle: a short pill centred on its line. */
+.pill {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 28px;
+  block-size: 3px;
+  border-radius: var(--cs-radius-pill);
+  background: var(--cs-border-strong);
+  pointer-events: none;
+}
+
 /* Over a backdrop the line is see-through and nothing is behind it, so the
    scene showed through it as a raw stripe: the panels' glass floor under it. */
 :global(html[data-backdrop]) .seam {

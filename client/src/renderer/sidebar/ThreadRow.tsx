@@ -25,7 +25,7 @@ import { PluginRowActions } from "../plugins/_components/PluginMenuItems.tsx";
 import type { AttemptsTone } from "./attemptsSay.ts";
 import { markClick, useMarked } from "./marks.ts";
 import { useRowFill } from "./rowFill.ts";
-import { presetLayout, useRowLayout } from "./rowLayout.ts";
+import { archivedRowLayout, presetLayout, useRowLayout } from "./rowLayout.ts";
 import { overlapMark, overlapSays, rowSays, rowTone, rowWord, setupState, type RowWake } from "./rowStatus.ts";
 import { branchLine, isNewThread, repoLine } from "./threadGroups.ts";
 import styles from "./ThreadRow.module.scss";
@@ -36,7 +36,8 @@ import styles from "./ThreadRow.module.scss";
  * its diff, then what it says of itself (RowEnd). A coloured edge says what needs the operator, or work
  * ready or merged. A fork names the thread it came from on a line under
  * its lines. A new thread (isNewThread) is always one line, whatever it
- * says beside its title. What the mods put on it is the Ticket part. What the
+ * says beside its title, and an archived one has the Archive's own lines
+ * (archivedRowLayout). What the mods put on it is the Ticket part. What the
  * edge means and its repos are on the hover card, with the rest, and in the
  * row's spoken name. A busy row shimmers its title; one that needs the
  * operator has a wider edge and a filled dot at its end, the loudest signal.
@@ -112,7 +113,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
   const chosen = useRowLayout();
   // Until a branch is cut there is little to say, so it takes one line whatever the settings' layout.
   const isNew = isNewThread(thread);
-  const layout = isNew ? presetLayout("oneLine", chosen.density) : chosen;
+  const layout = isNew ? presetLayout("oneLine", chosen.density) : thread.archivedAt ? archivedRowLayout(chosen) : chosen;
   // What the mods put on it, drawn by the layout's Ticket part.
   const badges = useThreadBadges(thread.id);
   const fill = useRowFill();
@@ -157,6 +158,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
   const request = listed?.ci?.mergeRequests[0];
   const facts: RowFacts = {
     title: thread.title || l10n.untitled,
+    untitled: !thread.title,
     provider,
     attempts: props.attemptsSay && props.attemptsTone ? { says: props.attemptsSay, tone: props.attemptsTone } : undefined,
     busy,
@@ -175,6 +177,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
     tickets: badges.length > 0 ? <TicketChips badges={badges} /> : undefined,
     model,
     lastActiveAt: thread.lastActiveAt,
+    archivedAt: thread.archivedAt,
     pinned: !!thread.pinned && !thread.archivedAt,
     overlap,
     // Its marker opens the thread it meets, in the space that row is in.

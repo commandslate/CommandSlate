@@ -131,6 +131,8 @@ export function SplitSeam(props: {
   onDrag: (moved: number) => void;
   onEnd: () => void;
   onReset: () => void;
+  /** A short pill on the seam, so the handle can be seen before a hover. */
+  grip?: boolean;
   /** Where the seam is, for a screen reader: its value and range (a percentage, say). */
   position?: { now: number; min: number; max: number };
 }) {
@@ -172,7 +174,9 @@ export function SplitSeam(props: {
         if (e.key === forward) step(16);
         if (e.key === back) step(-16);
       }}
-    />
+    >
+      {props.grip && <span className={styles.pill} />}
+    </div>
   );
 }
 

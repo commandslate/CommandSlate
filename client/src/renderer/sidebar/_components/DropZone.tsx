@@ -1,7 +1,7 @@
 // A part of the thread list a dragged thread can be let go on. It lights
 // while the drag is over it, and only the innermost zone under the pointer
 // takes the drop.
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 
 import { cx } from "../../ui/cx.ts";
 import styles from "./DropZone.module.scss";
@@ -15,6 +15,7 @@ export function DropZone(props: {
   active: boolean;
   onDrop: (threadId: string) => void;
   className?: string;
+  style?: CSSProperties;
   /** Tints the whole zone while the drag is over it. */
   tint?: boolean;
   children: ReactNode | ((over: boolean) => ReactNode);
@@ -27,6 +28,7 @@ export function DropZone(props: {
   return (
     <div
       className={cx(props.className, props.tint && lit && styles.tint)}
+      style={props.style}
       data-zone={props.zone}
       data-over={lit || undefined}
       onDragEnter={(event) => {

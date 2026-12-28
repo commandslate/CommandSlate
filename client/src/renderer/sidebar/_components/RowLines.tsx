@@ -1,4 +1,4 @@
-import { Columns3, GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
+import { Bot, Columns3, Folder, GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import type { CiState } from "../../../engine/wire.ts";
@@ -18,6 +18,8 @@ import styles from "./RowLines.module.scss";
 /** Everything a row's parts are drawn from; a part with nothing to say draws nothing. */
 export type RowFacts = {
   title: string;
+  /** It has no title of its own: [title] only stands in, and is drawn quieter. */
+  untitled?: boolean;
   provider?: string;
   /** A task's agents (try1), in place of one provider. */
   providers?: string[];
@@ -42,6 +44,8 @@ export type RowFacts = {
   tickets?: ReactNode;
   model?: string;
   lastActiveAt?: string;
+  /** When it was archived. The Last active part says this instead, and the Branch part is never empty: the repo stands in, else that there is no branch. */
+  archivedAt?: string;
   /** Its chat has no agent up: the next message wakes it. */
   asleep?: boolean;
   /** Close session is putting its agent to sleep: the moon pulses until it is. */
@@ -56,7 +60,7 @@ export type RowFacts = {
 /** The first line's leading provider mark puts every other line's start under the title. */
 export const indented = (layout: RowLayout) => layout.lines.find((line) => lineParts(line).includes("title"))?.start[0] === "provider";
 
-function part(item: RowItem, facts: RowFacts): ReactNode {
+function part(item: RowItem, facts: RowFacts, titled: boolean): ReactNode {
   const { status, work } = facts;
   switch (item) {
     case "provider":
@@ -68,10 +72,11 @@ function part(item: RowItem, facts: RowFacts): ReactNode {
             ))}
           </span>
         );
-      // The same width with or without one, so titles line up.
-      return <span className={styles.mark}>{facts.provider && <ProviderLogo id={facts.provider} />}</span>;
+      // Beside a title an unknown one is the plain agent glyph, so titles line up; on any other line it leaves no hole.
+      if (!facts.provider && !titled) return null;
+      return <span className={styles.mark}>{facts.provider ? <ProviderLogo id={facts.provider} /> : <Bot size={14} />}</span>;
     case "title":
-      return <span className={cx(styles.name, facts.busy && styles.busy)}>{facts.title}</span>;
+      return <span className={cx(styles.name, facts.busy && styles.busy, facts.untitled && styles.untitled)}>{facts.title}</span>;
     case "agentState":
       // A running turn: a spinner, where the moon goes.
       if (facts.busy)
@@ -119,6 +124,20 @@ function part(item: RowItem, facts: RowFacts): ReactNode {
     case "repo":
       return facts.repo && <span className={styles.text}>{facts.repo}</span>;
     case "branch":
+      if (facts.archivedAt) {
+        const place = facts.branch || facts.repo;
+        const merged = rowTone(status) === "merged";
+        // Merged is the glyph's to say, so the branch keeps the line's width.
+        const Glyph = merged ? GitMerge : facts.branch || !place ? GitBranch : Folder;
+        return (
+          <span className={cx(styles.glyphed, !place && styles.none)} title={merged ? l10n.rowStatusMerged : place} data-row-place>
+            <span className={cx(styles.glyphed, styles.fixed, styles.state)} data-row-state={merged ? "merged" : undefined}>
+              <Glyph size={10} />
+            </span>
+            <span className={styles.text}>{place || l10n.rowNoBranch}</span>
+          </span>
+        );
+      }
       return (
         facts.branch && (
           <span className={styles.glyphed} title={facts.branch}>
@@ -153,6 +172,12 @@ function part(item: RowItem, facts: RowFacts): ReactNode {
       );
     }
     case "active": {
+      if (facts.archivedAt)
+        return (
+          <span className={cx(styles.fixed, styles.age)} title={l10n.rowArchived} data-row-archived>
+            {ago(facts.archivedAt, Date.now())}
+          </span>
+        );
       if (!facts.lastActiveAt) return null;
       const short = ago(facts.lastActiveAt, Date.now());
       return (
@@ -206,7 +231,7 @@ export function RowLines(props: { layout: RowLayout; facts: RowFacts }) {
   const saysState = layout.lines.some((line) => lineParts(line).includes("state"));
   return layout.lines.map((line, i) => {
     const titled = lineParts(line).includes("title");
-    const draw = (items: RowItem[]) => items.map((each) => ({ each, node: part(each, facts) || null })).filter((drawn) => drawn.node !== null);
+    const draw = (items: RowItem[]) => items.map((each) => ({ each, node: part(each, facts, titled) || null })).filter((drawn) => drawn.node !== null);
     const start = draw(line.start);
     const end = draw(line.end);
     // Every part with nothing to say: no line.
