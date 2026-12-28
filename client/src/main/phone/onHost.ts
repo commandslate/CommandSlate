@@ -57,12 +57,29 @@ export async function sendSpace(local: Local, computer: Host, space: Workspace, 
       repos: def.repos,
       hidden: !(typeof shows === "boolean" ? shows : home),
       icon: space.icon ?? "",
+      links: true,
     }),
     "workspaceMirrored",
     `the project could not be put on ${computer.name}`,
   );
-  await carryAccess(computer, mirrored.workspaceDir, settings.director_approval_mode === "prompt");
+  const asks = settings.director_approval_mode === "prompt";
+  // That computer's own project keeps its own choice, unless the one here asks and it must too.
+  if (asks || !mirrored.linked) await carryAccess(computer, mirrored.workspaceDir, asks);
   return { workspaceDir: mirrored.workspaceDir, repos: mirrored.repos };
+}
+
+/**
+ * [computer]'s own project that is [space], set up there by itself and told by
+ * its repos; its folder there, or undefined when it has none or is too old to
+ * say (envown1). Nothing is made or cloned there.
+ */
+export async function ownSpaceOn(local: Local, computer: Computer, space: Workspace): Promise<string | undefined> {
+  if (!computer.capabilities.includes("envown1") || space.folders.length === 0) return undefined;
+  const def = await said(local.ask({ type: "ensureSharedId", workspaceDir: space.workspaceDir }), "workspaceShareDef", "that project cannot be on another computer");
+  if (def.repos.length === 0) return undefined;
+  const { sharedId, name, displayName, repos } = def;
+  const found = await said(computer.ask({ type: "mirrorWorkspace", sharedId, name, displayName, sourceName: await thisComputer(local), repos, links: true, linkOnly: true }), "workspaceMirrored", `${computer.name} could not be asked for the project`);
+  return found.workspaceDir || undefined;
 }
 
 /** The clones [computer] has of the repos at [remoteUrls], cloned there first when it has none, by normalized url. */

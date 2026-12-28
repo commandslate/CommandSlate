@@ -21,7 +21,7 @@ import { l10n } from "../../renderer/l10n.ts";
 import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
 import { type PhoneMove, PhoneMoves, type SteadyAsk } from "./moves.ts";
 import { PhoneProjects } from "./projects.ts";
-import { carryAccess, foldersOn, sendPhotos, shareable, takesPhotos } from "./onHost.ts";
+import { carryAccess, foldersOn, ownSpaceOn, sendPhotos, shareable, takesPhotos } from "./onHost.ts";
 import { readShown, shownFrom, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
@@ -528,6 +528,7 @@ export class PhoneFeed {
     const computer = this.computers.get(env);
     if (!computer) return;
     computer.engine = engine;
+    computer.sought.clear();
     // A new connection is attached to nothing, and is sent the card that waits again.
     this.forgetScreens(env);
     if (this.confirming.delete(env)) this.tellConfirm();
@@ -1587,7 +1588,12 @@ export class PhoneFeed {
           : { default_agent: act.value, default_model: null, default_effort: null };
         refuse(await engine.ask({ type: "setWorkspaceSettings", workspaceDir: spaceDir, values }));
         // Each paired computer that has the space takes the same choice now; one that cannot is told again, and checked, before a thread starts there.
-        if (act.pref === "access") for (const computer of this.computers.values()) if (computer.ready && computer.spaces.has(spaceDir)) void carryAccess(computer, computer.spaces.get(spaceDir)!, act.value === "ask").catch(() => undefined);
+        if (act.pref === "access")
+          for (const computer of this.computers.values()) {
+            const there = computer.spaces.get(spaceDir);
+            // Its own project is never loosened from here.
+            if (computer.ready && there && (act.value === "ask" || !computer.own.has(there))) void carryAccess(computer, there, act.value === "ask").catch(() => undefined);
+          }
       }
       if (PHONE_PREFS[act.pref].of === "app") await this.readRows(engine);
     }
@@ -1879,12 +1885,24 @@ export class PhoneFeed {
     if (spaces.type !== "workspaces" || computer.engine !== engine) return;
     if (providers?.type === "providers") computer.agents = agentsOf(providers);
     // Its copy of each space here, found by the id they share: reading it changes nothing there.
-    const mirrors = [...this.known.values()].flatMap((space) => {
-      if (!shareable(space)) return [];
-      // A space just sent there may have been read here before it had an id to share.
-      const there = space.sharedId ? spaces.workspaces.find((one) => one.sharedId === space.sharedId && one.mirroredFrom)?.workspaceDir : computer.spaces.get(space.workspaceDir);
-      return there ? [{ space, workspaceDir: there }] : [];
-    });
+    const local = this.engine;
+    const found = await Promise.all(
+      [...this.known.values()].filter(shareable).map(async (space) => {
+        const { workspaceDir: here, sharedId } = space;
+        // Its own project is preferred to a mirror; a space just sent there may have been read here before it had an id to share.
+        const listed = sharedId ? (spaces.workspaces.find((one) => one.linkedIds?.includes(sharedId)) ?? spaces.workspaces.find((one) => one.sharedId === sharedId && one.mirroredFrom))?.workspaceDir : computer.spaces.get(here);
+        if (listed) return { space, workspaceDir: listed };
+        if (!local || computer.sought.has(here)) return null;
+        // Once a connection: whether it has the project already, set up there by itself.
+        computer.sought.add(here);
+        const own = await ownSpaceOn(local, computer, space).catch(() => undefined);
+        return own ? { space, workspaceDir: own } : null;
+      }),
+    );
+    if (computer.engine !== engine) return;
+    const mirrors = found.filter((one) => one !== null);
+    const mirrored = new Set(spaces.workspaces.filter((one) => one.mirroredFrom).map((one) => one.workspaceDir));
+    computer.own = new Set(mirrors.map((one) => one.workspaceDir).filter((dir) => !mirrored.has(dir)));
     computer.spaces.clear();
     for (const { space, workspaceDir } of mirrors) computer.spaces.set(space.workspaceDir, workspaceDir);
     for (const home of [...computer.threads.keys()]) if (!computer.spaces.has(home)) computer.threads.delete(home);

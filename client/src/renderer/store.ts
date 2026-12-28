@@ -1277,6 +1277,8 @@ type MirroredSpace = {
   repos: { name: string; remoteUrl: string; normalizedUrl: string; path: string; cloned: boolean; orphaned: boolean }[];
   /** Checkouts of the host's own linked to the mirror (hostdir1). */
   hostFolders?: string[];
+  /** The host's own project, found by its repos (envown1), not a mirror. */
+  linked?: boolean;
 };
 
 /**
@@ -1300,15 +1302,16 @@ async function sendWorkspaceDefinition(localWorkspaceDir: string, environmentId:
       sourceName,
       repos: def.repos,
       hidden: !showsOnComputer(settings, localWorkspaceDir, environmentId),
+      links: true,
       ...(icon === undefined ? {} : { icon }),
     },
     "workspaceMirrored",
     environmentId,
   );
-  const entry = { workspaceDir: mirrored.workspaceDir, repos: mirrored.repos, hostFolders: mirrored.hostFolders };
+  const entry = { workspaceDir: mirrored.workspaceDir, repos: mirrored.repos, hostFolders: mirrored.hostFolders, linked: mirrored.linked };
   const byEnv = { ...(state.mirroredWorkspaces[localWorkspaceDir] ?? {}), [environmentId]: entry };
   set({ mirroredWorkspaces: { ...state.mirroredWorkspaces, [localWorkspaceDir]: byEnv } });
-  await sendApprovalMode(settings, environmentId, entry.workspaceDir);
+  await sendApprovalMode(settings, environmentId, entry);
   return entry;
 }
 
@@ -1400,15 +1403,17 @@ export function reshareSpace(localWorkspaceDir: string): void {
  * default, full access, so without this a space set to ask would run its
  * threads there unasked. Rejects when the host did not store "ask", which
  * stops the thread being started; a host left on full access is no harm.
+ * A project of the host's own is never loosened from here.
  */
-async function sendApprovalMode(localSettings: Record<string, unknown>, environmentId: string, hostWorkspaceDir: string): Promise<void> {
+async function sendApprovalMode(localSettings: Record<string, unknown>, environmentId: string, there: MirroredSpace): Promise<void> {
   if (!canSetApproval()) return;
   const mode = approvalOf(localSettings);
+  if (there.linked && mode !== "prompt") return;
   const env = state.environments.find((e) => e.id === environmentId);
   const name = env?.name ?? "Remote host";
   try {
     if (!env?.capabilities?.includes("wset1")) throw new Refused(l10n.environments.accessNotCarried(name));
-    const stored = await ask({ type: "setWorkspaceSettings", workspaceDir: hostWorkspaceDir, values: { director_approval_mode: mode } }, "workspaceSettings", environmentId);
+    const stored = await ask({ type: "setWorkspaceSettings", workspaceDir: there.workspaceDir, values: { director_approval_mode: mode } }, "workspaceSettings", environmentId);
     if (approvalOf(stored.values) !== mode) throw new Refused(l10n.environments.accessNotCarried(name));
   } catch (e) {
     if (mode === "prompt") throw e instanceof Refused ? e : new Refused(l10n.environments.accessNotCarried(name));
@@ -3443,7 +3448,7 @@ export async function setApprovalMode(mode: ApprovalMode): Promise<void> {
   // Its mirrors take the same choice now; one that cannot is told again, and checked, before a thread starts there.
   for (const [environmentId, mirrored] of Object.entries(state.mirroredWorkspaces[workspaceDir] ?? {})) {
     if (state.environments.find((e) => e.id === environmentId)?.state !== "ready") continue;
-    void sendApprovalMode(values, environmentId, mirrored.workspaceDir).catch((e) => recordQuiet("environments", "Could not carry the tool approval choice to a remote computer", e));
+    void sendApprovalMode(values, environmentId, mirrored).catch((e) => recordQuiet("environments", "Could not carry the tool approval choice to a remote computer", e));
   }
 }
 
@@ -6887,11 +6892,15 @@ async function writeThreadGroups(workspaceDir: string, body: RequestBody): Promi
 /** Whether a group write names [threadId] as a thread on another computer of the space (tgrp2). */
 const elsewhereOf = (threadId: string | undefined) => (threadId !== undefined && threadId in state.remoteThreadHosts ? { elsewhere: true } : {});
 
-/** The paired computers that mirror [localWorkspaceDir] and keep its groups in step (tgrp2), each with its folder for the space. */
+/**
+ * The paired computers that mirror [localWorkspaceDir] and keep its groups in
+ * step (tgrp2), each with its folder for the space. One with a project of its
+ * own (envown1) has groups of its own, which the newer copy would replace.
+ */
 function groupHosts(localWorkspaceDir: string): { environmentId: string; workspaceDir: string }[] {
   const mirrors = state.mirroredWorkspaces[localWorkspaceDir] ?? {};
   return state.environments
-    .filter((env) => env.state === "ready" && env.capabilities?.includes("tgrp2") && mirrors[env.id])
+    .filter((env) => env.state === "ready" && env.capabilities?.includes("tgrp2") && mirrors[env.id] && !mirrors[env.id]!.linked)
     .map((env) => ({ environmentId: env.id, workspaceDir: mirrors[env.id]!.workspaceDir }));
 }
 
@@ -7145,7 +7154,9 @@ async function fetchAfterMerge(from: string, workspaceDir: string, catchUp?: str
     const mirrored = state.mirroredWorkspaces[local]?.[env.id];
     if (!mirrored) continue;
     const dirs = [...mirrored.repos.filter((r) => r.cloned && !r.orphaned).map((r) => r.path), ...(mirrored.hostFolders ?? [])];
-    for (const dir of dirs) checkouts.push({ dir, environmentId: env.id, name: l10n.afterMergeOnComputer(leaf(dir), env.name), ...mode });
+    // Checkouts of its operator's own project are only fetched: the branches they have out are not moved from here.
+    const how = mirrored.linked ? { ...mode, fetchOnly: true, settles: false } : mode;
+    for (const dir of dirs) checkouts.push({ dir, environmentId: env.id, name: l10n.afterMergeOnComputer(leaf(dir), env.name), ...how });
   }
   const settled: string[] = [];
   const diverged: (Checkout & { branch: string })[] = [];

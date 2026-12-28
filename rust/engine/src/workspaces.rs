@@ -353,6 +353,9 @@ pub fn describe(data_root: &Path, entry: &Map<String, Value>) -> Option<Value> {
     if let Some(shared_id) = entry.get("sharedId").and_then(Value::as_str).filter(|s| !s.is_empty()) {
         item.insert("sharedId".into(), shared_id.into());
     }
+    if let Some(linked) = entry.get("linkedShares").and_then(Value::as_object).filter(|l| !l.is_empty()) {
+        item.insert("linkedIds".into(), json!(linked.keys().collect::<Vec<_>>()));
+    }
     if let Some(mirrored_from) = entry.get("mirroredFrom").and_then(Value::as_str).filter(|s| !s.is_empty()) {
         item.insert("mirroredFrom".into(), mirrored_from.into());
         // Its source keeps it off this computer's list until it is used here:
