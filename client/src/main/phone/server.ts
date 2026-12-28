@@ -27,7 +27,7 @@ import { createServer as createTlsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { extname } from "node:path";
 
-import { PHONE_PATHS, type PhoneNews, type PhoneRefusal } from "../../shared/phone.ts";
+import { PHONE_PATHS, type PhoneAct, type PhoneDone, type PhoneNews, type PhoneRefusal } from "../../shared/phone.ts";
 import { assertLoopback, LOOPBACK, named } from "../gateway/security.ts";
 import { ALWAYS, refuse, rendererFile, TYPES } from "../gateway/server.ts";
 import { Refused, type PhoneFeed } from "./feed.ts";
@@ -51,6 +51,9 @@ const MAX_STREAMS = 4;
 const MAX_BEHIND = 8 * 1024 * 1024;
 /** Unpaired or wrong asks taken in a minute before the rest wait: a guesser's, since a paired phone makes none. */
 const MAX_BAD = 60;
+
+/** How long what an ask made is kept for a phone that stopped waiting before it was answered. */
+const UNHEARD_MS = 10 * 60_000;
 
 const PAGE_POLICY =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -227,6 +230,28 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
     options.changed();
   };
 
+  // A start may clone for longer than a phone waits. The phone then asks
+  // again, and must get what the first ask makes, never a second thread.
+  const makings = new Map<string, Promise<PhoneDone>>();
+  /** What [make] makes for [phone]'s [asked], or what the same ask it has not heard back from does. */
+  const once = async (response: ServerResponse, phone: string, asked: PhoneAct, make: () => Promise<PhoneDone>): Promise<PhoneDone> => {
+    if (asked.verb !== "start" && asked.verb !== "projectNew") return make();
+    // Its pictures are sent again under other ids, so they are only counted.
+    const key = JSON.stringify([phone, { ...asked, ...("photos" in asked ? { photos: asked.photos?.length } : {}) }]);
+    const making = makings.get(key) ?? make();
+    makings.set(key, making);
+    const forget = () => void (makings.get(key) === making && makings.delete(key));
+    try {
+      const done = await making;
+      if (response.destroyed) setTimeout(forget, UNHEARD_MS).unref();
+      else forget();
+      return done;
+    } catch (error) {
+      forget();
+      throw error;
+    }
+  };
+
   const act = async (response: ServerResponse, phone: string, body: unknown) => {
     const asked = phoneAct(body);
     if (!asked) return no(response, 403, "refused", whyNot(body));
@@ -241,12 +266,14 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
         if (!phones.has(phone)) return no(response, 401, "unpaired");
         return link ? answer(response, 200, { preview: link }) : no(response, 409, "failed", "previews need Tailscale");
       }
-      // Turned down before its pictures are spent.
-      if ((asked.verb === "reply" || asked.verb === "start") && asked.photos) await feed.takesPhotos?.(asked);
-      // Only pictures this very phone sent, each used once.
-      const files = (asked.verb === "reply" || asked.verb === "start" || asked.verb === "mateSay") && asked.photos ? photos?.take(phone, asked.photos) : [];
-      if (!files) return no(response, 409, "failed", "no such picture");
-      const done = await feed.act(asked, files);
+      const done = await once(response, phone, asked, async () => {
+        // Turned down before its pictures are spent.
+        if ((asked.verb === "reply" || asked.verb === "start") && asked.photos) await feed.takesPhotos?.(asked);
+        // Only pictures this very phone sent, each used once.
+        const files = (asked.verb === "reply" || asked.verb === "start" || asked.verb === "mateSay") && asked.photos ? photos?.take(phone, asked.photos) : [];
+        if (!files) throw new Refused("no such picture");
+        return feed.act(asked, files);
+      });
       // Removed while the engine worked: it hears nothing more.
       if (!phones.has(phone)) return no(response, 401, "unpaired");
       return answer(response, 200, done);
