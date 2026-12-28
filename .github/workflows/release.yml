@@ -198,7 +198,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - run: |
-          rustup toolchain install stable --profile minimal --no-self-update
+          # The Rust the Linux image pins, not the newest: a newer cargo lays out
+          # target/ differently, and ort-sys then fails to place its DLLs.
+          rust="$(sed -n 's/^ARG RUST_VERSION=//p' ci/images/linux.Dockerfile)"
+          rustup toolchain install "$rust" --profile minimal --no-self-update
+          rustup default "$rust"
           cargo --version && node --version && npm --version
           bash tool/package_react_windows.sh
       - uses: actions/upload-artifact@v4
