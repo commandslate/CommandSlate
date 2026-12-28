@@ -2,9 +2,12 @@
 //! `.dart_tool` taken from the main checkout's in well under a second and
 //! almost no disk, the blocks shared until either side writes. macOS clones
 //! the whole tree in one `clonefile(2)` (APFS); Linux reflinks each file
-//! (`FICLONE`: Btrfs, XFS, bcachefs, ZFS 2.2+). A filesystem or platform that
-//! cannot is reported, never answered with a plain full copy: the caller
-//! installs instead. Nothing is ever linked back to the source.
+//! (`FICLONE`: Btrfs, XFS, bcachefs, ZFS 2.2+); Windows shares each file's
+//! blocks (`FSCTL_DUPLICATE_EXTENTS_TO_FILE`: ReFS, so a Dev Drive). A
+//! filesystem or platform that cannot is reported, never answered with a
+//! plain full copy: the caller installs instead. Nothing is ever linked back
+//! to the source: a Windows link holding the main checkout's path is pointed
+//! at the worktree's.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,10 +21,33 @@ pub enum CloneError {
     Failed(String),
 }
 
-/// [from] (a directory) cloned to [to], which must not exist yet. The tree
-/// is cloned under a temporary name beside [to] and renamed into place, so
-/// an interrupted clone never leaves a half folder that looks installed.
+/// Where a clone ends up, for the links in it that hold absolute paths.
+/// Only Windows reads it: its package managers make such links.
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Place<'a> {
+    /// The cloned folder's final path, not the temporary one.
+    to: &'a Path,
+    /// The main checkout's root; a link into it leads to the same place in
+    /// [worktree] instead.
+    main: &'a Path,
+    worktree: &'a Path,
+}
+
+/// [from] (a directory) cloned to [to], which must not exist yet.
 pub fn clone_tree(from: &Path, to: &Path) -> Result<(), CloneError> {
+    clone_in_checkout(from, to, from, to)
+}
+
+/// [from], a folder of the checkout at [main], cloned to [to], the same
+/// folder of the one at [worktree], which must not exist yet.
+pub fn clone_in_checkout(from: &Path, to: &Path, main: &Path, worktree: &Path) -> Result<(), CloneError> {
+    into_place(from, to, |temp| platform::clone(from, temp, &Place { to, main, worktree }))
+}
+
+/// The tree is cloned by [clone] under a temporary name beside [to] and
+/// renamed into place, so an interrupted clone never leaves a half folder
+/// that looks installed.
+fn into_place(from: &Path, to: &Path, clone: impl FnOnce(&Path) -> Result<(), CloneError>) -> Result<(), CloneError> {
     if fs::symlink_metadata(to).is_ok() {
         return Err(CloneError::Failed(format!("{} already exists", to.display())));
     }
@@ -31,12 +57,20 @@ pub fn clone_tree(from: &Path, to: &Path) -> Result<(), CloneError> {
     let parent = to.parent().ok_or_else(|| CloneError::Failed("no parent folder".into()))?;
     fs::create_dir_all(parent).map_err(|e| CloneError::Failed(e.to_string()))?;
     let temp = temp_beside(to);
-    let _ = fs::remove_dir_all(&temp);
-    let cloned = platform::clone(from, &temp).and_then(|()| fs::rename(&temp, to).map_err(|e| CloneError::Failed(e.to_string())));
+    remove_tree(&temp);
+    let cloned = clone(&temp).and_then(|()| fs::rename(&temp, to).map_err(|e| CloneError::Failed(e.to_string())));
     if cloned.is_err() {
-        let _ = fs::remove_dir_all(&temp);
+        remove_tree(&temp);
     }
     cloned
+}
+
+#[cfg(windows)]
+use platform::remove_tree;
+
+#[cfg(not(windows))]
+fn remove_tree(dir: &Path) {
+    let _ = fs::remove_dir_all(dir);
 }
 
 fn temp_beside(to: &Path) -> PathBuf {
@@ -46,7 +80,7 @@ fn temp_beside(to: &Path) -> PathBuf {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::CloneError;
+    use super::{CloneError, Place};
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
     use std::path::Path;
@@ -54,7 +88,7 @@ mod platform {
     /// `<sys/clonefile.h>`: links inside the tree are cloned as links.
     const CLONE_NOFOLLOW: u32 = 0x0001;
 
-    pub fn clone(from: &Path, to: &Path) -> Result<(), CloneError> {
+    pub fn clone(from: &Path, to: &Path, _: &Place) -> Result<(), CloneError> {
         let c = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|e| CloneError::Failed(e.to_string()));
         let (src, dst) = (c(from)?, c(to)?);
         // SAFETY: both are NUL-terminated paths that outlive the call.
@@ -72,7 +106,7 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::CloneError;
+    use super::{CloneError, Place};
     use std::fs::{self, File, OpenOptions};
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
@@ -88,7 +122,7 @@ mod platform {
         CloneError::Failed(e.to_string())
     }
 
-    pub fn clone(from: &Path, to: &Path) -> Result<(), CloneError> {
+    pub fn clone(from: &Path, to: &Path, _: &Place) -> Result<(), CloneError> {
         let parent = to.parent().unwrap_or(to);
         let (a, b) = (fs::metadata(from).map_err(failed)?, fs::metadata(parent).map_err(failed)?);
         if a.dev() != b.dev() {
@@ -134,12 +168,16 @@ mod platform {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+#[path = "cow_clone/windows.rs"]
+mod platform;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod platform {
-    use super::CloneError;
+    use super::{CloneError, Place};
     use std::path::Path;
 
-    pub fn clone(_from: &Path, _to: &Path) -> Result<(), CloneError> {
+    pub fn clone(_from: &Path, _to: &Path, _: &Place) -> Result<(), CloneError> {
         Err(CloneError::Unsupported("copy-on-write clones are not supported on this platform".into()))
     }
 }
@@ -192,6 +230,78 @@ mod tests {
         fs::write(dir.join("b").join("keep"), "x").unwrap();
         assert!(matches!(clone_tree(&dir.join("a"), &dir.join("b")), Err(CloneError::Failed(_))));
         assert!(dir.join("b").join("keep").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A main checkout and a worktree, each with `packages/core`, and the main
+    /// one's `node_modules`. The links are cloned as on ReFS and the files
+    /// copied, so this runs on any volume.
+    #[cfg(windows)]
+    fn clone_links(dir: &Path, link: impl Fn(&Path, &Path)) -> (PathBuf, PathBuf, Result<(), CloneError>) {
+        let (main, worktree) = (dir.join("main"), dir.join("wt"));
+        for root in [&main, &worktree] {
+            fs::create_dir_all(root.join("packages").join("core")).unwrap();
+        }
+        let (from, to) = (main.join("node_modules"), worktree.join("node_modules"));
+        fs::create_dir_all(from.join("a")).unwrap();
+        fs::write(from.join("a").join("index.js"), "main's").unwrap();
+        link(&main, &from);
+        let place = Place { to: &to, main: &main, worktree: &worktree };
+        let done = into_place(&from, &to, |temp| {
+            platform::clone_with(&from, temp, &place, |a, b| fs::copy(a, b).map(drop).map_err(|e| CloneError::Failed(e.to_string())))
+        });
+        assert!(!temp_beside(&to).exists(), "no temporary folder is left");
+        assert_eq!(fs::read_to_string(from.join("a").join("index.js")).unwrap(), "main's", "the main checkout is untouched");
+        (main, worktree, done)
+    }
+
+    #[cfg(windows)]
+    fn junction(link: &Path, target: &Path) {
+        let made = std::process::Command::new("cmd").args(["/d", "/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_into_the_main_checkout_leads_to_the_worktree() {
+        let dir = scratch("junction");
+        let (_, worktree, done) = clone_links(&dir, |main, tree| {
+            junction(&tree.join("b"), &tree.join("a"));
+            junction(&tree.join("core"), &main.join("packages").join("core"));
+            // Spelled so that only following it shows where it leads.
+            junction(&dir.join("alias"), main);
+            junction(&tree.join("c"), &dir.join("alias").join("node_modules").join("a"));
+        });
+        assert_eq!(done, Ok(()));
+        let (tree, real) = (worktree.join("node_modules"), fs::canonicalize(&worktree).unwrap());
+        for (link, target) in [("b", "node_modules/a"), ("c", "node_modules/a"), ("core", "packages/core")] {
+            let link = tree.join(link);
+            assert!(fs::symlink_metadata(&link).unwrap().is_symlink(), "a link, not a copy of what is behind it");
+            assert_eq!(fs::canonicalize(&link).unwrap(), real.join(Path::new(target).components().collect::<PathBuf>()));
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_clone_that_fails_is_removed_without_following_its_junctions() {
+        let dir = scratch("junction-fails");
+        let outside = dir.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("keep"), "x").unwrap();
+        let (_, worktree, done) = clone_links(&dir, |main, tree| {
+            // Read in name order: both are in the temporary folder by the time the last one fails.
+            junction(&tree.join("b"), &outside);
+            fs::write(tree.join("read-only"), "").unwrap();
+            let mut permissions = fs::metadata(tree.join("read-only")).unwrap().permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(tree.join("read-only"), permissions).unwrap();
+            fs::create_dir_all(main.join("untracked")).unwrap();
+            junction(&tree.join("z"), &main.join("untracked"));
+        });
+        assert!(matches!(done, Err(CloneError::Failed(_))), "the worktree has no such folder: {done:?}");
+        assert!(!worktree.join("node_modules").exists());
+        assert!(outside.join("keep").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

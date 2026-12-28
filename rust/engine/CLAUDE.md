@@ -1319,7 +1319,8 @@ over a protocol, never through FFI.
   ignored-file copy globs, the dependency install, the port variables in an
   ignored `.env`, then the setup commands. The install clones the main
   checkout's `node_modules` or `.dart_tool` copy-on-write (`src/cow_clone.rs`:
-  `clonefile` on APFS, `FICLONE` reflinks on Linux, none on Windows) while
+  `clonefile` on APFS, `FICLONE` reflinks on Linux, block cloning on ReFS and
+  Dev Drives, where links into the main checkout are pointed at the worktree) while
   the lockfile is byte for byte the main checkout's and that folder was
   installed from it (marker newer, else npm's hidden lockfile or pnpm's
   `.pnpm/lock.yaml` agreeing); the clone drops `.cache`/`.vite` and
