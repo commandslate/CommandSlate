@@ -1,11 +1,13 @@
 //! Meta's Muse Code (`muse`). A chat turn is a `muse acp` process of its own,
 //! driven as an added ACP agent's is (`antigravity_chat`, with `Plan.added`):
 //! its permission requests are answered here, and its sign-in is the CLI's
-//! own, in the operator's home.
+//! own, in the operator's `~/.config/muse`.
 //!
-//! Meta documents the model ids and the reasoning levels, and not which
-//! session options set them, so those are asked of the CLI itself ([offers])
-//! the first time a turn needs them.
+//! Read from `muse` 1.5.5 on 2026-12-28. `session/new` offers the models as
+//! the `model` config option and the approval modes as `mode`; it offers no
+//! reasoning level, which is the host setting `reasoning_effort` (`-c`),
+//! fixed for the process. The list below is what that answer held; a turn
+//! asks again ([offers]) so a model Meta has since dropped is not sent.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -22,21 +24,35 @@ pub const MUSE: Provider = Provider {
     steer: Steer::None { reason: "Muse Code can not take a message mid-reply yet, so it waits for the reply to end." },
     turns: Turns::PerTurn,
     models: &[
-        // From Meta's Muse Code and Model API docs, read 2026-12-28.
-        Model::main("muse-spark-1.2", "Muse Spark 1.2", "Muse Code's default"),
-        Model::main("muse-spark-1.3", "Muse Spark 1.3", "The newest Muse Spark"),
-        Model::plain("muse-spark-1.1", "Muse Spark 1.1", false),
+        Model::main("muse-wonder-1.0", "Muse Wonder 1.0", "Muse Code's default"),
+        Model::main("muse-ember-1.1", "Muse Ember 1.1", "The newer Ember"),
+        Model::plain("muse-ember-1.0", "Muse Ember 1.0", false),
+        Model::main("muse-spark-1.3", "Muse Spark 1.3", "The newer Spark"),
+        Model::plain("muse-spark-1.2", "Muse Spark 1.2", false),
     ],
-    // `--reasoning-effort`'s values, lowest first. `none` is refused by
-    // Meta's own models and `ultra` is made up by the CLI's terminal UI.
+    // `reasoning_effort`'s served tiers (`muse model-profile`), lowest first.
     efforts: &["minimal", "low", "medium", "high", "xhigh", "max"],
-    everyday: Some("muse-spark-1.2"),
+    everyday: Some("muse-wonder-1.0"),
     flagships: &[],
     boost: None,
 };
 
 /// The arguments that start it as an ACP agent on stdio.
 pub const ACP_ARGS: [&str; 1] = ["acp"];
+
+/// [ACP_ARGS] for one turn. The reasoning level is a host setting, a JSON
+/// string. On full access the shell runs unsandboxed, as the other agents'
+/// does; a thread that asks before tools keeps Muse Code's own sandbox.
+pub fn turn_args(effort: Option<&str>, asks: bool) -> Vec<String> {
+    let mut args: Vec<String> = ACP_ARGS.iter().map(|a| a.to_string()).collect();
+    if let Some(effort) = effort.filter(|e| MUSE.efforts.contains(e)) {
+        args.extend(["-c".to_string(), format!("reasoning_effort=\"{effort}\"")]);
+    }
+    if !asks {
+        args.push("--disable-sandbox".to_string());
+    }
+    args
+}
 
 /// How long an answer stands, and how soon a failed ask is tried again: a
 /// signed-out or missing CLI answers nothing, and each ask is a process.
@@ -75,8 +91,16 @@ mod tests {
     fn a_pick_the_cli_does_not_list_is_not_sent() {
         let listed = vec!["muse-spark-1.2".to_string()];
         assert_eq!(offered(Some("muse-spark-1.2".into()), &listed), Some("muse-spark-1.2".into()));
+        assert!(MUSE.models.iter().any(|m| Some(m.id) == MUSE.everyday));
         assert_eq!(offered(Some("muse-spark-9".into()), &listed), None);
         assert_eq!(offered(Some("muse-spark-9".into()), &[]), Some("muse-spark-9".into()));
         assert_eq!(offered(None, &listed), None);
+    }
+
+    #[test]
+    fn a_turn_sets_a_known_level_and_keeps_the_sandbox_only_where_the_thread_asks() {
+        assert_eq!(turn_args(Some("high"), true), ["acp", "-c", "reasoning_effort=\"high\""]);
+        assert_eq!(turn_args(None, false), ["acp", "--disable-sandbox"]);
+        assert_eq!(turn_args(Some("\"; rm"), true), ["acp"]);
     }
 }

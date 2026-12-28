@@ -1056,10 +1056,13 @@ over a protocol, never through FFI.
   run's `permissions.json`. The engine never asks the OS; the client with a
   window does and reports the outcome.
 - `prov1` (`src/providers/`): the harnesses as data, one file each
-  (`claude.rs`, `codex.rs`, `grok.rs`, `antigravity.rs`, `slate.rs`): id,
+  (`claude.rs`, `codex.rs`, `grok.rs`, `antigravity.rs`, `muse.rs`, `slate.rs`): id,
   name, CLI, how its chat takes a turn, its models, reasoning levels, defaults
   and extra, as `ModelCatalog` and `ModelChoice` hold them. Slate is our own
-  agent (the `slate` CLI, on any OpenAI-compatible model): it speaks Claude
+  agent (the `slate` CLI, on any OpenAI-compatible model). Muse Code is
+  Meta's `muse acp`, a process a turn run as an added ACP agent's is
+  (`thread_chat::muse_turn`): threads only, the model set on the session and
+  the reasoning level on the process. Slate speaks Claude
   Code's stream-json, and `Provider::models()` asks `slate models` for its list. **Adding a provider is a new file with a
   `Provider` const and its line in `providers::ALL`**; `CHAT_PROVIDERS`, the
   stdin-turn check and the replies all read that list. `providers` describes

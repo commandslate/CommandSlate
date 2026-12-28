@@ -26,7 +26,7 @@ pub struct Harness {
 }
 
 /// Each harness's sign-in facts, in order.
-pub const HARNESSES: [Harness; 4] = [
+pub const HARNESSES: [Harness; 5] = [
     Harness {
         id: "claude",
         config_dir: ".claude",
@@ -61,6 +61,16 @@ pub const HARNESSES: [Harness; 4] = [
         auth_files: &crate::antigravity_home::SIGN_IN_FILES,
         login_args: &["acp", "--login"],
         status_args: &["models"],
+    },
+    // Muse Code keeps one sign-in under `~/.config/muse`, which no variable
+    // moves. `muse usage` reads the account with no model turn.
+    Harness {
+        id: "muse",
+        config_dir: ".config/muse",
+        home_env: None,
+        auth_files: &["auth.json"],
+        login_args: &["login"],
+        status_args: &["usage", "--json"],
     },
 ];
 

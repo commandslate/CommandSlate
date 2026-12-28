@@ -950,9 +950,10 @@ fn added_turn(
 }
 
 /// A turn of Muse Code: `muse acp` on the operator's own sign-in, driven as an
-/// added agent's is. Which session options set the model and the reasoning
-/// level is what the CLI itself answers (`providers::muse::offers`); a pick
-/// it does not list is left to the CLI's default.
+/// added agent's is. The model is set on the session, where the CLI still
+/// lists it (`providers::muse::offers`), and the reasoning level on the
+/// process. A thread that asks before tools gets Muse Code's permission
+/// requests as cards; on full access each is allowed and its shell is unsandboxed.
 fn muse_turn(
     data_root: &Path,
     workspace_dir: &Path,
@@ -973,9 +974,11 @@ fn muse_turn(
     let mut stdio_servers = crate::antigravity_home::mcp_servers(relay.as_ref(), &wired.own);
     stdio_servers.retain(|server| server.get("command").is_some());
     let models: Vec<String> = offers.models.iter().map(|m| m.id.clone()).collect();
+    let asks = asks_before_tools(workspace_dir, &target.thread_id);
     let plan = crate::antigravity_chat::Plan {
         model: providers::muse::offered(on.model.clone(), &models),
-        effort: providers::muse::offered(on.effort.clone(), &offers.efforts).filter(|_| offers.effort_option.is_some()),
+        // Not a session option: `turn_args` sets it on the process.
+        effort: None,
         cwd: cwd.clone(),
         others,
         servers: crate::antigravity_home::mcp_servers(wired.server.as_ref(), &wired.own),
@@ -983,13 +986,13 @@ fn muse_turn(
         words: owed_turn(None, wired.owed.clone(), prompt),
         briefed: owed_turn(wired.brief.as_ref().map(|(_, briefing)| briefing.clone()), wired.owed.clone(), prompt),
         added: Some(crate::antigravity_chat::Added {
-            model_option: offers.model_option,
-            effort_option: offers.effort_option,
+            model_option: offers.model_option.or(Some("model".to_string())),
+            effort_option: None,
             stdio_servers,
-            asks: asks_before_tools(workspace_dir, &target.thread_id),
+            asks,
         }),
     };
-    let args = providers::muse::ACP_ARGS.iter().map(|a| a.to_string()).collect();
+    let args = providers::muse::turn_args(on.effort.as_deref(), asks);
     AntigravityTurn { launch: Launch { executable, args, cwd, on: Some(on), ..Launch::default() }, plan }
 }
 

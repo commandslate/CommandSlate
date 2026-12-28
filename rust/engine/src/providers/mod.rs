@@ -427,7 +427,7 @@ mod tests {
         assert_eq!(get("claude").unwrap().default_effort(), Some("medium"));
         assert_eq!(get("antigravity").unwrap().default_effort(), Some("medium"));
         assert_eq!(IDS, ["claude", "codex", "grok", "antigravity", "muse", "slate"]);
-        assert_eq!(get("muse").unwrap().default_model(), Some("muse-spark-1.2"));
+        assert_eq!(get("muse").unwrap().default_model(), Some("muse-wonder-1.0"));
         assert!(acp("muse") && per_turn("muse"));
     }
 
