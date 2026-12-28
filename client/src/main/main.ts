@@ -111,6 +111,7 @@ const phone = createPhone({
   log: (line) => console.log(line),
   // The stash and the tunnels are made below: both are read when a phone asks.
   forward: (environmentId, port) => hostTunnels.forward(environmentId, port),
+  ask: (environmentId, body, timeoutMs) => envManager.ask(environmentId, body, timeoutMs),
   stash: {
     list: () => promptStash.list(),
     keep: async (text) => {

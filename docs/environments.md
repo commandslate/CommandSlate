@@ -49,13 +49,15 @@ A live thread can move from the computer it runs on to another connected one: a 
    - Title, provider, model and effort, pins, ticket links, the parent/sub-thread links and `landOrder` (mapped to the new ids), side chats and shown files all come along.
    - The conversation ends with a handoff mark, "Moved from `<host>` to `<computer>`". The next turn goes out in a fresh session briefed with it, the way a harness switch does (`prompts/move/replay.md`).
    - A worktree is cut on each branch.
-5. **Close out the source** (`finishThreadMove`). This step is refused unless the push landed and origin still has each branch at the move's commit. Each record gets `movedTo`, and the orchestrator is archived with its sub-threads. Their chats, runs and terminals are stopped. Each worktree goes through the worktree manager's delete, whose checks run again (a refusal is reported, not forced). The branches stay.
+5. **Close out the source** (`finishThreadMove`). This step is refused unless the push landed and origin still has each branch at the move's commit, and unless each worktree is as the move left it: a commit or a change made there since is not on the other computer, so it is never deleted. Each record gets `movedTo`, and the orchestrator is archived with its sub-threads. Their chats, runs and terminals are stopped. Each worktree goes through the worktree manager's delete, whose checks run again (a refusal is reported, not forced). The branches stay.
 
 **Failure safety.** No step leaves two live copies:
 
 - A failure before `prepareThreadMove` changes nothing.
 - A failure after it cancels the move where it began (`abortThreadMove`). Each WIP commit is undone with `git reset --soft` and the index restored, unless it was already pushed (then it stays, and the notice says why). The `moving` marks are cleared.
 - If `finishThreadMove` fails, the threads the target made are taken back first (`dropMovedThreads`: worktrees, side chats, folders and records, with no closed-thread entry), and then the source is cancelled.
+- If the source gives no answer to `finishThreadMove`, it may have let go, and the copy on the target is then the only one. The source is asked until it is known: one that let go has moved, one that did not is cancelled as above. If it cannot be reached, neither copy is touched and the notice says so.
+- Two moves of one thread, from two windows or a window and a phone, cannot both begin: the engine checks and marks the thread in one step.
 - A window that went away part way leaves `moving` on the records. The row says so, and the thread's menu offers **Cancel the Move**.
 
 **What stays behind** (`LEFT_BEHIND`, listed in the dialog):

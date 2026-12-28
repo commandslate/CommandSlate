@@ -16,9 +16,10 @@ import type { ChatBackgroundWork, ChatMessage, ChatSubAgent, Reply, ThreadChatRe
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
 import type { OperatorConfirmClosedReply, OperatorConfirmReply } from "../../engine/wire.ts";
-import type { PhoneAct, PhoneAgent, PhoneBackgroundWork, PhoneWatching, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
+import type { PhoneAct, PhoneAgent, PhoneBackgroundWork, PhoneWatching, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneMovePlan, PhoneMoving, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { l10n } from "../../renderer/l10n.ts";
 import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
+import { type PhoneMove, PhoneMoves, type SteadyAsk } from "./moves.ts";
 import { carryAccess, foldersOn, sendPhotos, shareable, takesPhotos } from "./onHost.ts";
 import { readShown, shownFrom, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
@@ -53,13 +54,19 @@ export type Forward = (env: string, port: number) => Promise<{ ok: true; port: n
 const ANY_HOST_SHELL = "/bin/sh -l";
 /** A terminal as the feed keeps it: two computers' engines may give out one id. */
 const screenKey = (env: string | undefined, sessionId: string): string => `${env ?? ""}\n${sessionId}`;
+/** How long a move's mark with nothing known of who runs it is taken for one under way: its push may wait ten minutes on the operator. */
+const MARK_LIVE_MS = 15 * 60_000;
+/** What would change a thread, or its worktrees, behind a move that has packed them. */
+const NOT_WHILE_MOVING: ReadonlySet<PhoneAct["verb"]> = new Set(["reply", "sendNow", "fileSave", "gitDo", "archive", "termOpen", "termType"]);
+/** The most moved threads whose new ids are remembered for a phone that was asleep. */
+const MAX_MOVED_KEPT = 500;
 /** Engine words for a phone: another computer's folders are cut from them. */
 const wordsOf = (thread: Listed, words: string): string => (thread.env ? pathless(words) : words);
 /** [asked]'s answer, or null when it fails or takes longer than a list waits. */
 const inTime = <T>(asked: Promise<T>): Promise<T | null> => Promise.race([asked.catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), FAR_LIST_MS).unref())]);
 
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
+type OnThread = Exclude<PhoneAct, { verb: "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
 
 /** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
 export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
@@ -294,6 +301,7 @@ function listed(space: Workspace, thread: ThreadRecord, row: ThreadListRow | und
     ...(group ? { group: group.slice(0, 80) } : {}),
     at: thread.lastActiveAt ?? thread.lastWorkedAt ?? thread.createdAt ?? "",
     row: rowFacts(thread, row),
+    ...(thread.moving ? { mark: { moveId: thread.moving.moveId, to: thread.moving.to, ...(thread.moving.at ? { at: thread.moving.at } : {}) } } : {}),
     workspaceDir: space.workspaceDir,
   };
 }
@@ -424,12 +432,21 @@ export class PhoneFeed {
   /** Phones waiting for a thread no list has yet, by thread. */
   private readonly unread = new Map<string, NodeJS.Timeout>();
   private toldEnvironments = "";
+  private readonly moves?: PhoneMoves;
+  /** Threads that went to another computer, old id to new. */
+  private readonly movedIds = new Map<string, string>();
+  /** When each move's mark was first read here. */
+  private readonly marks = new Map<string, number>();
   /** [workspacesDir]: `<data>/workspaces`, the only place on this computer a shown file is read from; without it none is. */
   constructor(
     private readonly workspacesDir?: string,
     private readonly stash?: PhoneStash,
     private readonly forward?: Forward,
-  ) {}
+    steady?: SteadyAsk,
+    movePauseMs?: number,
+  ) {
+    if (steady) this.moves = new PhoneMoves(steady, () => this.announce(), (move, targetSpace, ids) => this.landed(move, targetSpace, ids), movePauseMs);
+  }
 
   private note(reply: ThreadChatReply | ThreadChatUpdateReply, env?: string): void {
     const noted = (m: ChatMessage) => {
@@ -916,10 +933,24 @@ export class PhoneFeed {
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
-    // On a paired computer, asked of that computer's engine and no other.
     const computer = this.computerOf(thread);
+    // A wait ends here, wherever its thread is and whether or not that computer is there.
+    if (act.verb === "moveCancel" && this.moves?.cancel(thread.id)) return {};
+    // On a paired computer, asked of that computer's engine and no other.
     computer?.check();
     const on = computer ?? engine;
+    if (act.verb === "movePlan") return { move: await this.movePlan(on, thread) };
+    if (act.verb === "moveThread") return this.moveThread(act, thread);
+    if (act.verb === "moveCancel") {
+      if (!thread.mark) return {};
+      const aborted = await on.ask({ type: "abortThreadMove", workspaceDir: thread.workspaceDir, moveId: thread.mark.moveId });
+      if (aborted.type === "error") throw new Refused(l10n.environments.moveAbortFailed(wordsOf(thread, aborted.message ?? "")));
+      if (computer) await this.readAgain(computer);
+      else await this.readHome(thread.workspaceDir);
+      return {};
+    }
+    const going = NOT_WHILE_MOVING.has(act.verb) ? this.movingOf(thread) : undefined;
+    if (going?.state === "moving") throw new Refused(`it is being moved to ${going.to}: wait until it is there, or cancel the move`);
     if (act.verb === "tune") return { tuning: await this.tune(on, computer?.agents ?? this.installed, act, thread.workspaceDir) };
     if (act.verb === "accounts" || act.verb === "account") return this.accountsAt(on, { workspaceDir: thread.workspaceDir, threadId: thread.id }, act.verb === "account" ? act : undefined);
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
@@ -928,6 +959,125 @@ export class PhoneFeed {
 
   private computerOf(thread: Listed): Computer | undefined {
     return thread.env === undefined ? undefined : this.computers.get(thread.env);
+  }
+
+  /** Where [thread]'s move has got to: one this feed runs, else what its engine's mark says of one from a window or left part way. */
+  private movingOf(thread: Listed): PhoneMoving | undefined {
+    const mine = this.moves?.of(thread.id);
+    if (mine || !thread.mark) return mine;
+    const { moveId, to, at } = thread.mark;
+    if (!this.marks.has(moveId)) this.marks.set(moveId, Date.now());
+    // Another computer's clock says nothing here, so its marks are timed from when they were first read.
+    const since = Math.min(this.marks.get(moveId)!, (thread.env ? NaN : Date.parse(at ?? "")) || Infinity);
+    return Date.now() - since < MARK_LIVE_MS ? { to: to.slice(0, 120), state: "moving" } : { to: to.slice(0, 120), state: "failed", why: l10n.environments.moveLeftUndone };
+  }
+
+  /** [env], "local" or a paired computer, as one end of a move. */
+  private moveEnd(env: string): PhoneMove["from"] {
+    const t = l10n.environments;
+    const computer = this.computers.get(env);
+    const name = computer?.name ?? this.environments()[0]!.name;
+    const capabilities = env === PHONE_LOCAL ? this.engine?.capabilities : computer?.capabilities;
+    const away = env === PHONE_LOCAL ? !this.engine : !computer?.engine;
+    return { engine: env, name, barred: away ? t.disabledOffline(name) : capabilities?.includes("tmove1") ? null : t.moveUnsupported(name) };
+  }
+
+  /** [thread] and the sub-threads listed under it. */
+  private groupOf(thread: Listed): string[] {
+    const ids = [thread.id];
+    const all = [...[...this.spaces.values()].flat(), ...this.farThreads()].filter((one) => one.env === thread.env);
+    for (const id of ids) for (const one of all) if (one.parent === id && !ids.includes(one.id)) ids.push(one.id);
+    return ids;
+  }
+
+  /** Why no thread of [thread]'s project can be on another computer, or null. */
+  private keptHere(thread: Listed): string | null {
+    const space = this.known.get(thread.home ?? thread.workspaceDir);
+    return space && shareable(space) ? null : `${space?.label || "a thread with no project"} runs on this computer alone`;
+  }
+
+  /** What moving [thread] would take, asked of its own computer's engine [on], and where it can go. */
+  private async movePlan(on: FeedEngine, thread: Listed): Promise<PhoneMovePlan> {
+    const here = thread.env ?? PHONE_LOCAL;
+    const from = this.moveEnd(here);
+    const group = this.groupOf(thread);
+    const targets = [PHONE_LOCAL, ...this.computers.keys()]
+      .filter((env) => env !== here)
+      .map((env) => {
+        const { name, barred } = this.moveEnd(env);
+        const why = barred ?? this.keptHere(thread);
+        return { id: this.computers.get(env)?.id ?? PHONE_LOCAL, name: name.slice(0, 120), ok: why === null, ...(why ? { why } : {}) };
+      });
+    const base = { from: from.name.slice(0, 120), running: false, subs: group.length - 1, repos: [], targets };
+    const barred = this.moves ? from.barred : "a thread cannot be moved from a phone here";
+    if (barred) return { ...base, why: barred };
+    const already = this.movingOf(thread);
+    if (already && already.state !== "failed") return { ...base, why: `it is already being moved to ${already.to}` };
+    const planned = await on.ask({ type: "planThreadMove", workspaceDir: thread.workspaceDir, threadId: thread.id }).catch((error: unknown) => ({ type: "error" as const, message: error instanceof Error ? error.message : undefined, code: (error as { code?: string }).code }));
+    const running = planned.type === "error" && planned.code === "chatUnavailable";
+    if (planned.type !== "threadMovePlan" && !running) return { ...base, why: ((planned.type === "error" && wordsOf(thread, planned.message ?? "")) || "it cannot be moved now").slice(0, 600) };
+    // The plan names each repo; its checkout says how much of it is not committed. A busy thread has no plan, and its worktrees are the repos.
+    const ids = planned.type === "threadMovePlan" ? [...new Set(planned.repos.map((repo) => repo.threadId))] : group;
+    const checkouts = (await Promise.all(ids.slice(0, 40).map((id) => this.checkouts(on, { ...thread, id }).catch(() => [])))).flat();
+    const changed = new Map(checkouts.map((one) => [one.path, one.changed ?? 0]));
+    const repos =
+      planned.type === "threadMovePlan"
+        ? planned.repos.map((repo) => ({ name: repo.name, uncommitted: repo.uncommitted ? Math.max(1, changed.get(repo.path) ?? 0) : 0 }))
+        : [...new Map(checkouts.filter((one) => one.path !== one.folder).map((one) => [one.path, { name: one.name || basename(one.folder.replace(/\\/g, "/")), uncommitted: one.changed ?? 0 }])).values()];
+    return { ...base, running, subs: planned.type === "threadMovePlan" ? planned.threads.length - 1 : base.subs, repos: repos.slice(0, 60).map((repo) => ({ ...repo, name: repo.name.slice(0, 120) })) };
+  }
+
+  /** Begins [thread]'s move to the computer [act] names, one `environments` listed. */
+  private async moveThread(act: Extract<PhoneAct, { verb: "moveThread" }>, thread: Listed): Promise<PhoneDone> {
+    if (!this.moves) throw new Refused("a thread cannot be moved from a phone here");
+    const env = act.environment === PHONE_LOCAL ? PHONE_LOCAL : this.named(act.environment).env;
+    if (env === (thread.env ?? PHONE_LOCAL)) throw new Refused("the thread is on that computer already");
+    const kept = this.keptHere(thread);
+    if (kept) throw new Refused(kept);
+    const space = this.known.get(thread.home ?? thread.workspaceDir)!;
+    await this.moves.start({
+      thread: thread.id,
+      group: this.groupOf(thread),
+      space,
+      sourceSpace: thread.workspaceDir,
+      from: this.moveEnd(thread.env ?? PHONE_LOCAL),
+      to: this.moveEnd(env),
+      home: this.homes[space.workspaceDir] === env,
+      ...(act.when ? { when: act.when } : {}),
+    });
+    return {};
+  }
+
+  /** [move] is over: both computers' lists read again, then every phone told each thread's new id. */
+  private async landed(move: PhoneMove, targetSpace: string, ids: { from: string; to: string }[]): Promise<void> {
+    for (const { from, to } of ids) this.movedIds.set(from, to);
+    while (this.movedIds.size > MAX_MOVED_KEPT) this.movedIds.delete(this.movedIds.keys().next().value!);
+    this.computers.get(move.to.engine)?.spaces.set(move.space.workspaceDir, targetSpace);
+    await Promise.all(
+      [move.from.engine, move.to.engine].map((engine) => {
+        const computer = this.computers.get(engine);
+        return (computer ? this.readAgain(computer) : this.readHome(move.space.workspaceDir)).catch(() => undefined);
+      }),
+    );
+    // One that dropped since is not listed as it was: the thread is not there any longer.
+    const gone = new Set(ids.map(({ from }) => from));
+    const left = this.computers.get(move.from.engine)?.threads;
+    for (const [home, threads] of left ?? []) left!.set(home, threads.filter((one) => !gone.has(one.id)));
+    this.announce();
+    for (const pair of ids) this.tell({ event: "moved", data: pair });
+  }
+
+  /** [computer]'s threads read now, and not by a read that began before. */
+  private async readAgain(computer: Computer): Promise<void> {
+    await computer.reading;
+    await this.readComputer(computer);
+  }
+
+  private async readHome(workspaceDir: string): Promise<void> {
+    const space = this.known.get(workspaceDir);
+    if (!space || !this.engine) return;
+    await this.readSpace(this.engine, space);
+    this.announce();
   }
 
   /** Turns [act] down before its pictures are spent, when they could not go where it does. */
@@ -981,7 +1131,7 @@ export class PhoneFeed {
   }
 
   /** The rest of what a phone asks of a thread it names. */
-  private async onThread(engine: FeedEngine, act: Exclude<Extract<PhoneAct, { thread: string }>, { verb: "restore" | "tune" | "accounts" | "account" | "preview" }>, thread: Listed, files: string[]): Promise<PhoneDone> {
+  private async onThread(engine: FeedEngine, act: Exclude<Extract<PhoneAct, { thread: string }>, { verb: "movePlan" | "moveThread" | "moveCancel" | "restore" | "tune" | "accounts" | "account" | "preview" }>, thread: Listed, files: string[]): Promise<PhoneDone> {
     if (act.verb === "runs") return { runs: (await this.served(engine, thread)).map(({ row, target }) => ({ id: runId(row.sessionId), title: row.title.slice(0, 120), at: `localhost:${target.port}`, byAgent: row.byAgent })) };
     if (act.verb === "prs") {
       const reply = await engine.ask({ type: "pullRequests", workspaceDir: thread.workspaceDir, threadId: thread.id });
@@ -1576,7 +1726,11 @@ export class PhoneFeed {
     const rank = (t: PhoneThread) => (t.waiting ? 0 : 1);
     return [...[...this.spaces.values()].flat(), ...this.farThreads()]
       .sort((a, b) => rank(a) - rank(b) || Date.parse(b.at || "0") - Date.parse(a.at || "0"))
-      .map(({ workspaceDir: _kept, env: _env, home: _home, ...thread }) => thread);
+      .map((one) => {
+        const { workspaceDir: _kept, env: _env, home: _home, mark: _mark, ...thread } = one;
+        const moving = this.movingOf(one);
+        return { ...thread, ...(moving ? { moving } : {}) };
+      });
   }
 
   /** The threads on paired computers, in the spaces a phone sees. Of one that is away, as it was last read, with nothing under way. */
@@ -1618,6 +1772,8 @@ export class PhoneFeed {
   /** Watches [id]'s chat afresh, so its whole newest page is sent, to a phone that joined late too. */
   private async watch(id: string): Promise<void> {
     const gone = () => {
+      const now = this.movedIds.get(id);
+      if (now) return this.tell({ event: "moved", data: { from: id, to: now } });
       for (const l of this.listeners) if (l.thread === id) l.tell({ event: "gone", data: { thread: id } });
     };
     if (!this.engine) return;

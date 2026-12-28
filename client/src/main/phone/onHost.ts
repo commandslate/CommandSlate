@@ -11,6 +11,11 @@ import { type Computer, type FeedEngine, pathless, Refused } from "./computers.t
 
 const t = l10n.environments;
 
+/** A paired computer as these steps ask it. */
+export type Host = Pick<Computer, "name" | "ask">;
+/** This computer's engine, likewise. */
+type Local = Pick<FeedEngine, "ask">;
+
 /** Whether [space] can be on another computer at all: not one mirrored from there, the Mod Space or the home of threads with no project. */
 export const shareable = (space: Workspace): boolean => !space.mirroredFrom && !space.modSpace && !space.threadsHome;
 
@@ -22,13 +27,13 @@ export async function said<T extends Reply["type"]>(asked: Promise<Reply>, type:
 }
 
 /** This computer's name, as a paired one knows it. */
-export async function thisComputer(local: FeedEngine): Promise<string> {
+export async function thisComputer(local: Local): Promise<string> {
   const lan = await local.ask({ type: "lanStatus" }).catch(() => null);
   return (lan?.type === "lanStatus" && lan.hostName) || hostname() || t.thisComputer;
 }
 
 /** Stores [asks] (whether agents ask before a tool) for the space at [workspaceDir] on [computer]; a space that asks is refused when it cannot be, since its threads would run there unasked. */
-export async function carryAccess(computer: Computer, workspaceDir: string, asks: boolean): Promise<void> {
+export async function carryAccess(computer: Host, workspaceDir: string, asks: boolean): Promise<void> {
   const mode = asks ? "prompt" : "auto";
   const set = await computer.ask({ type: "setWorkspaceSettings", workspaceDir, values: { director_approval_mode: mode } }).catch(() => null);
   const stored = set?.type === "workspaceSettings" && ((set.values as Record<string, unknown>).director_approval_mode === "prompt") === asks;
@@ -36,7 +41,7 @@ export async function carryAccess(computer: Computer, workspaceDir: string, asks
 }
 
 /** Sends [space] as it is now to [computer]; its folder there. [home]: whether the space's threads start there unless told otherwise. */
-export async function sendSpace(local: FeedEngine, computer: Computer, space: Workspace, home: boolean): Promise<{ workspaceDir: string; repos: MirroredRepoState[] }> {
+export async function sendSpace(local: Local, computer: Host, space: Workspace, home: boolean): Promise<{ workspaceDir: string; repos: MirroredRepoState[] }> {
   const { workspaceDir } = space;
   const def = await said(local.ask({ type: "ensureSharedId", workspaceDir }), "workspaceShareDef", "that project cannot be on another computer");
   const settings = (await said(local.ask({ type: "workspaceSettings", workspaceDir }), "workspaceSettings", "the project's settings could not be read")).values as Record<string, unknown>;
@@ -61,7 +66,7 @@ export async function sendSpace(local: FeedEngine, computer: Computer, space: Wo
 }
 
 /** The clones [computer] has of the repos at [remoteUrls], cloned there first when it has none, by normalized url. */
-export async function clonesOn(local: FeedEngine, computer: Computer, space: Workspace, home: boolean, remoteUrls: string[]): Promise<{ workspaceDir: string; byUrl: Map<string, string> }> {
+export async function clonesOn(local: Local, computer: Host, space: Workspace, home: boolean, remoteUrls: string[]): Promise<{ workspaceDir: string; byUrl: Map<string, string> }> {
   const { workspaceDir } = await sendSpace(local, computer, space, home);
   // The host reads an empty list as every repo of the space.
   if (remoteUrls.length === 0) return { workspaceDir, byUrl: new Map() };
@@ -70,7 +75,7 @@ export async function clonesOn(local: FeedEngine, computer: Computer, space: Wor
 }
 
 /** Where [computer] keeps each of this computer's [folders], repos of [space], in their order: refused, before anything is changed, when one could not be the same there. */
-export async function foldersOn(local: FeedEngine, computer: Computer, space: Workspace, home: boolean, folders: string[]): Promise<{ workspaceDir: string; paths: string[] }> {
+export async function foldersOn(local: Local, computer: Host, space: Workspace, home: boolean, folders: string[]): Promise<{ workspaceDir: string; paths: string[] }> {
   const checked = folders.length > 0 ? await said(local.ask({ type: "preflightRemoteThread", workspaceDir: space.workspaceDir, folders }), "remoteThreadPreflight", "the repos could not be checked") : null;
   for (const repo of checked?.repos ?? []) {
     if (repo.status === "no_remote" || (repo.status === "ok" && !repo.remoteUrl)) throw new Refused(t.preflightNoRemote(repo.name));

@@ -35,6 +35,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Send a `/` command the chat itself offers (the phone app) | Send one that changes the model, access, settings, account, tools or memory, or ends the conversation |
 | Take a queued message back, or send it now (the phone app) | Edit or reorder the queue |
 | Stop a turn | Add an agent |
+| Move a thread, with its sub-threads, to another computer from the list it was given, now or once its turn ends, and cancel that (the phone app) | Push without the yes on the push's card, force one, or name a branch, remote or folder |
 | Choose which computer a new thread runs on, this one or a paired one, from the list it was given (the phone app) | Pair, rename or remove a computer, or learn its address, certificate or token |
 | Start a thread in a project the list names, as a plain chat, on an agent installed here (the phone app) | Pick its model, access, repos or folders: those are this computer's defaults |
 | Rename a thread, or put it in the Archive (the phone app) | Bring one back from the Archive, or delete one |
@@ -56,7 +57,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy-three asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy-six asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, and teammates' chats are not listed.
 
@@ -67,6 +68,7 @@ A computer paired in **Settings > Environments** can run the threads a phone sta
 - **Starting one** does what the desktop does: it sends the project there, clones each repo from its git remote, and only then makes the thread. A repo with no remote, or with commits that are not pushed, is refused before anything is made. The first start can take minutes while repos are cloned.
 - **Pictures** in a first message or a reply are copied to that computer first, into the folder the desktop's own attachments go to. If one does not arrive, nothing is sent and no thread is made. An older CommandSlate there cannot take them, and says so.
 - **What works there:** everything a phone can do with a thread here, by the same rules: its files, git steps, terminals, pull requests, pipelines, side questions, accounts, groups, web apps and the cards its agents ask with. A card from another computer names that computer. An older CommandSlate there cannot do all of it, and the ask is refused in plain words.
+- **Moving a thread** runs the same steps as a move from the desktop (see [Environments](environments.md)). Its branches are pushed only after a yes on the push's card, which the phone shows too. The move goes on in this app when the phone sleeps or phone access is turned off; quitting the app leaves it part way, to be cancelled from either. If a step fails the thread stays where it was, and the phone says why. While a thread moves, the phone sends it no words and changes none of its files.
 - **What stays on this computer:** a reply refers only to threads on its own thread's computer. Teammates, usage and insights are this computer's alone.
 - **A computer that is away** holds nothing else up. Its threads stay listed as they last were, not working, until this app closes; an ask of one is refused with the computer's name. After a restart they are listed again once that computer is connected.
 - A phone names a computer by a digest from the list. It is never told an address, certificate, token or folder.

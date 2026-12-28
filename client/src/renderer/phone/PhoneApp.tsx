@@ -131,6 +131,10 @@ function Paired(props: { onShut: () => void }) {
             remember();
             setThreads(news.data);
           } else if (news.event === "gone") setGone(true);
+          // Followed in place: the thread it was is not there to go back to.
+          else if (news.event === "moved") {
+            if (news.data.from === thread) window.location.replace(`#${THREAD_FRAGMENT}${encodeURIComponent(news.data.to)}`);
+          }
           // The page starts no thread, so it has no use for the projects.
           else if (news.event === "chat") {
             setGone(false);

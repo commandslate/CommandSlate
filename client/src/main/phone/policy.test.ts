@@ -9,7 +9,7 @@ import { createRequest, engineRequest, MAX_REPLY, phoneAct } from "./policy.ts";
 const DIR = "/data/workspaces/a";
 const made = (body: unknown) => {
   const act = phoneAct(body);
-  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" || act.verb === "archived" || act.verb === "restore" || act.verb === "pin" || act.verb === "search" || act.verb === "usage" || act.verb === "team" || act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove" || act.verb === "snooze" || act.verb === "tidy" || act.verb === "groups" || act.verb === "group" || act.verb === "insights" || act.verb === "mateTune" || act.verb === "mateClear" || act.verb === "accounts" || act.verb === "account" || act.verb === "stash" || act.verb === "stashKeep" || act.verb === "stashDrop" || act.verb === "mateApprove" || act.verb === "mateProposal" || act.verb === "mateHome" || act.verb === "mateAuto" || act.verb === "mateMemory" || act.verb === "mateMemorySave" || act.verb === "mateRefused" || act.verb === "mateShown" || act.verb === "mateAccounts" || act.verb === "mateAccount" || act.verb === "mateAccess" || act.verb === "mateAutoSave" || act.verb === "mateAutoRemove" ? null : engineRequest(act, DIR));
+  return act && (act.verb === "start" ? createRequest(act, DIR) : act.verb === "movePlan" || act.verb === "moveThread" || act.verb === "moveCancel" || act.verb === "photo" || act.verb === "tune" || act.verb === "shown" || act.verb === "confirm" || act.verb === "runs" || act.verb === "preview" || act.verb === "git" || act.verb === "gitDo" || act.verb === "files" || act.verb === "file" || act.verb === "fileSave" || act.verb === "checks" || act.verb === "prs" || act.verb === "sides" || act.verb === "sideAsk" || act.verb === "terms" || act.verb === "term" || act.verb === "termType" || act.verb === "termOpen" || act.verb === "termEnd" || act.verb === "retitle" || act.verb === "prefs" || act.verb === "prefSet" || act.verb === "archived" || act.verb === "restore" || act.verb === "pin" || act.verb === "search" || act.verb === "usage" || act.verb === "team" || act.verb === "mate" || act.verb === "mateSay" || act.verb === "mateStop" || act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove" || act.verb === "snooze" || act.verb === "tidy" || act.verb === "groups" || act.verb === "group" || act.verb === "insights" || act.verb === "mateTune" || act.verb === "mateClear" || act.verb === "accounts" || act.verb === "account" || act.verb === "stash" || act.verb === "stashKeep" || act.verb === "stashDrop" || act.verb === "mateApprove" || act.verb === "mateProposal" || act.verb === "mateHome" || act.verb === "mateAuto" || act.verb === "mateMemory" || act.verb === "mateMemorySave" || act.verb === "mateRefused" || act.verb === "mateShown" || act.verb === "mateAccounts" || act.verb === "mateAccount" || act.verb === "mateAccess" || act.verb === "mateAutoSave" || act.verb === "mateAutoRemove" ? null : engineRequest(act, DIR));
 };
 
 test("each allowed ask becomes one engine request, built from its checked values", () => {
@@ -35,6 +35,16 @@ test("a new thread is a plain chat on the computer's defaults: a phone names its
     assert.equal(phoneAct(body), null, JSON.stringify(body));
 });
 
+test("a move names a thread, a computer the list gave and what to do with its turn; never how the work travels", () => {
+  const digest = "0123456789abcdef0123456789abcdef";
+  const move = { verb: "moveThread", thread: "t-1", environment: digest };
+  for (const act of [move, { ...move, environment: "local" }, { ...move, when: "stop" }, { ...move, when: "wait" }, { verb: "movePlan", thread: "t-1" }, { verb: "moveCancel", thread: "t-1" }]) assert.deepEqual(phoneAct(act), act);
+  assert.equal(phoneAct({ verb: "moveThread", thread: "t-1" }), null);
+  for (const environment of ["", null, "env-1a2b3c", "Big Box", [digest]]) assert.equal(phoneAct({ ...move, environment }), null, JSON.stringify(environment));
+  for (const when of ["now", true, null, ""]) assert.equal(phoneAct({ ...move, when }), null, JSON.stringify(when));
+  for (const extra of ["approve", "force", "moveId", "folders", "branch", "workspaceDir", "computer"]) for (const act of [move, { verb: "movePlan", thread: "t-1" }, { verb: "moveCancel", thread: "t-1" }]) assert.equal(phoneAct({ ...act, [extra]: "x" }), null, extra);
+});
+
 test("a start names its computer only as the list does: this one, or a digest", () => {
   const start = { verb: "start", project: "p-1", text: "hi" };
   const digest = "0123456789abcdef0123456789abcdef";
@@ -46,6 +56,9 @@ test("a start names its computer only as the list does: this one, or a digest", 
 
 test("an allowed ask cannot carry anything its verb does not list", () => {
   const allowed = {
+    movePlan: { verb: "movePlan", thread: "t" },
+    moveThread: { verb: "moveThread", thread: "t", environment: "local", when: "wait" },
+    moveCancel: { verb: "moveCancel", thread: "t" },
     reply: { thread: "t", text: "hi" },
     stopTurn: { thread: "t" },
     approve: { thread: "t", requestId: "r", allow: true },

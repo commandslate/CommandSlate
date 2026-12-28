@@ -46,6 +46,8 @@ export type Listed = PhoneThread & {
   /** The paired computer it is on, by the store's id, and its space's folder here; both absent for this computer. */
   env?: string;
   home?: string;
+  /** The move its engine has begun and not ended. */
+  mark?: { moveId: string; to: string; at?: string };
 };
 
 const digest = (of: string): string => createHash("sha256").update(of).digest("hex").slice(0, 32);

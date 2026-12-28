@@ -77,6 +77,7 @@ import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
 import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, EditSource, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
+import { busyTurn, MOVE_WAIT_MS, runThreadMove } from "../shared/threadMove.ts";
 import { APP_WINDOW_CAPABILITIES, teammateKey as teammateWindowKey } from "../shared/bridge.ts";
 import {
   IDLE_ACTIVITY,
@@ -1916,10 +1917,6 @@ const markMove = (ids: string[], move: ThreadMove | null) => {
   set({ threadMoves: next });
 };
 
-/** How often a move that waits for a turn to end asks again, in ms. */
-const MOVE_WAIT_MS = 3_000;
-const busyTurn = (e: unknown) => e instanceof Refused && e.code === "chatUnavailable";
-
 /** Stops waiting for a turn to end before a move: the move never begins. */
 export function cancelMoveWait(threadId: string): void {
   const move = state.threadMoves[threadId];
@@ -1956,79 +1953,44 @@ export async function moveThreadToComputer(threadId: string, to: string, when?: 
   const title = threadById(state.threads, threadId)?.title || l10n.untitled;
   const toName = engineName(to);
   const t = l10n.environments;
-  let moveId: string | null = null;
-  let made: { workspaceDir: string; ids: string[] } | null = null;
   markMove(group, { to, waiting: when === "wait" });
   try {
-    for (const engine of [from, to]) if (!movesThreads(state, engine)) throw new Refused(t.moveUnsupported(engineName(engine)));
-    if (to !== "local" && state.environments.find((e) => e.id === to)?.state !== "ready") throw new Refused(t.disabledOffline(toName));
-    if (when === "stop") for (const id of group) await ask({ type: "stopThread", workspaceDir: sourceSpace, threadId: id }, "ok", from).catch(() => undefined);
-    // Waits for the turn to end: the engine's refusal says when it has.
-    for (;;) {
-      try {
-        await ask({ type: "planThreadMove", workspaceDir: sourceSpace, threadId }, "threadMovePlan", from);
-        break;
-      } catch (e) {
-        if (!busyTurn(e) || when === undefined) throw e;
-        await new Promise((r) => setTimeout(r, MOVE_WAIT_MS));
-        if (!state.threadMoves[threadId]) return;
-      }
+    const done = await runThreadMove(
+      {
+        ask: (engine, body, type) => ask(body, type, engine),
+        name: engineName,
+        thisComputer: thisComputerName,
+        barred: (engine) => {
+          if (engine !== "local" && state.environments.find((e) => e.id === engine)?.state !== "ready") return t.disabledOffline(engineName(engine));
+          return movesThreads(state, engine) ? null : t.moveUnsupported(engineName(engine));
+        },
+        // Where it goes: this computer's folders of its repos, or the host's clones of them (mirrored and cloned there first).
+        here: async () => {
+          const pf = await preflightRemoteThread(localSpace, spaceFolders());
+          return { workspaceDir: localSpace, byUrl: new Map(pf.repos.flatMap((r) => (r.normalizedUrl ? [[r.normalizedUrl, r.folder] as const] : []))) };
+        },
+        there: async (host, urls) => {
+          const prepared = await prepareRemoteRepos(localSpace, host, urls);
+          return { workspaceDir: prepared.workspaceDir, byUrl: new Map(prepared.repos.filter((r) => r.cloned).map((r) => [r.normalizedUrl, r.path] as const)) };
+        },
+        wanted: () => !!state.threadMoves[threadId],
+        began: () => markMove(group, { to }),
+        words: t,
+      },
+      { threadId, from, sourceSpace, to, group, when },
+    );
+    if (done.state === "cancelled") return;
+    if (done.state === "failed") {
+      if (done.touched) await Promise.all([rereadThreadsOn(to, done.targetSpace ?? localSpace), rereadThreadsOn(from, sourceSpace)]);
+      return notify("error", [...(done.unsettled ? [] : [t.moveFailed(done.why)]), ...done.undone]);
     }
-    markMove(group, { to });
-    // Each computer's name as the other one knows it, for the commit, the card and the chat's note.
-    const [fromName, toCalled] = await Promise.all([from === "local" ? thisComputerName() : engineName(from), to === "local" ? thisComputerName() : toName]);
-    // Where it goes: this computer's folders of its repos, or the host's clones of them (mirrored and cloned there first).
-    const plan = await ask({ type: "planThreadMove", workspaceDir: sourceSpace, threadId }, "threadMovePlan", from);
-    const urls = [...new Set([...plan.repos, ...plan.inPlace].map((r) => r.remoteUrl))];
-    let targetSpace = localSpace;
-    let byUrl: Map<string, string>;
-    if (to === "local") {
-      const pf = await preflightRemoteThread(localSpace, spaceFolders());
-      byUrl = new Map(pf.repos.flatMap((r) => (r.normalizedUrl ? [[r.normalizedUrl, r.folder] as const] : [])));
-    } else {
-      const prepared = await prepareRemoteRepos(localSpace, to, urls);
-      targetSpace = prepared.workspaceDir;
-      byUrl = new Map(prepared.repos.filter((r) => r.cloned).map((r) => [r.normalizedUrl, r.path] as const));
-    }
-    const folders = [...plan.repos, ...plan.inPlace].map((r) => {
-      const folder = byUrl.get(r.normalizedUrl);
-      if (!folder) throw new Refused(t.moveNoClone(r.name, toName));
-      return { normalizedUrl: r.normalizedUrl, folder };
-    });
-    const prepared = await ask({ type: "prepareThreadMove", workspaceDir: sourceSpace, threadId, computer: toCalled }, "threadMovePrepared", from);
-    moveId = prepared.moveId;
-    // The package (records, conversations, side chats; never a repo file), piece by piece, to the engine that unpacks it.
-    for (let offset = 0; ; ) {
-      const piece = await ask({ type: "readThreadMove", moveId, offset }, "threadMovePiece", from);
-      const put = await ask({ type: "putThreadMove", moveId, offset, data: piece.data }, "threadMovePut", to);
-      offset = put.size;
-      if (offset >= piece.size) break;
-    }
-    // The branches go through origin, behind the operator's push card.
-    await ask({ type: "pushThreadMove", moveId, computer: toCalled }, "threadMovePushed", from);
-    const moved = await ask({ type: "importThread", workspaceDir: targetSpace, moveId, folders, computer: fromName }, "threadsMoved", to);
-    made = { workspaceDir: targetSpace, ids: moved.ids.map((p) => p.to) };
-    const finished = await ask({ type: "finishThreadMove", workspaceDir: sourceSpace, moveId, computer: toCalled, ids: moved.ids }, "threadMoveFinished", from);
-    made = null;
-    moveId = null;
     // Both lists as they are now: the new threads where they went, the old ones archived as moved.
-    await Promise.all([rereadThreadsOn(to, targetSpace), rereadThreadsOn(from, sourceSpace)]);
-    const next = moved.ids.find((p) => p.from === state.threadId)?.to;
+    await Promise.all([rereadThreadsOn(to, done.targetSpace), rereadThreadsOn(from, sourceSpace)]);
+    const next = done.ids.find((p) => p.from === state.threadId)?.to;
     if (next) selectThread(next);
     const lines = [t.moved(title, toName)];
-    if (finished.left.length > 0) lines.push(t.moveWorktreesKept(finished.left.join("; ")));
-    notify(finished.left.length > 0 ? "warning" : "success", lines);
-  } catch (e) {
-    const why = (e as Error).message;
-    const undone: string[] = [];
-    // Never two live copies: what the other computer made goes first, then the move is cancelled where it began.
-    if (made) await ask({ type: "dropMovedThreads", workspaceDir: made.workspaceDir, threadIds: made.ids }, "ok", to).catch((d: Error) => undone.push(t.moveDropFailed(toName, d.message)));
-    if (moveId) {
-      const aborted = await ask({ type: "abortThreadMove", workspaceDir: sourceSpace, moveId }, "threadMoveAborted", from).catch((a: Error) => (undone.push(t.moveAbortFailed(a.message)), null));
-      if (aborted?.kept.length) undone.push(...aborted.kept);
-    }
-    if (moveId || made) await Promise.all([rereadThreadsOn(to, made?.workspaceDir ?? localSpace), rereadThreadsOn(from, sourceSpace)]);
-    notify("error", [t.moveFailed(why), ...undone]);
+    if (done.left.length > 0) lines.push(t.moveWorktreesKept(done.left.join("; ")));
+    notify(done.left.length > 0 ? "warning" : "success", lines);
   } finally {
     markMove(group, null);
   }

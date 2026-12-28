@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the seventy-three asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the seventy-six asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -218,6 +218,13 @@ See `docs/phone.md`.
 - `photos.ts`: pictures a phone sends with a reply. It takes bytes only, a
   JPEG or PNG by its first bytes, names the file itself under
   `<data>/phone/photos`, and a reply names a picture by the id it was given.
+- `moves.ts`: a thread moved to another computer from a phone (`movePlan`,
+  `moveThread`, `moveCancel`), run to its end on the app's own connections
+  whether or not a phone is there. The steps are `shared/threadMove.ts`, which
+  the window runs too: change them there, never here. The engine's `moving`
+  mark keeps two moves off one thread, and it alone shows the push's card:
+  nothing here answers one. A copy on the target is taken back only when the
+  source is known not to have let go.
 - `shown.ts`: a file an agent showed in its chat, for a phone's card. A phone
   names the message it was sent, never a path; only a file in a chat's own
   `shown/` folder is read, of a listed kind, up to 4 MB.
