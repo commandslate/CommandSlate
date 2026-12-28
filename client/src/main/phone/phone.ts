@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Reply } from "../../engine/wire.ts";
 import { PAIR_FRAGMENT, PIN_PARAM, type PhoneAction, type PhoneLanState, type PhoneState, type PhoneStatus } from "../../shared/phone.ts";
 import { LOOPBACK } from "../gateway/security.ts";
-import { PhoneFeed, type PhoneStash } from "./feed.ts";
+import { type Forward, PhoneFeed, type PhoneStash } from "./feed.ts";
 import { lanAddress, lanIdentity, type LanIdentity } from "./lan.ts";
 import { PAIRING_MS, PhonePairing } from "./pairing.ts";
 import { PhonesStore } from "./phonesStore.ts";
@@ -36,6 +36,8 @@ export type PhoneOptions = {
   log: (line: string) => void;
   /** The app's own prompt stash, for a phone's words alone. */
   stash?: PhoneStash;
+  /** Opens a paired computer's port on this one's loopback, for a web app a thread runs there. */
+  forward?: Forward;
   tailscale?: Pick<Tailscale, "look" | "serve" | "unserve">;
   /** This computer's private address, null when it has none, and its certificate. */
   lan?: { address: () => Promise<string | null>; identity: () => LanIdentity };
@@ -56,7 +58,7 @@ export function createPhone(options: PhoneOptions): Phone {
   const lanNet = options.lan ?? { address: lanAddress, identity: () => lanIdentity(options.dataDir) };
   const store = new PhonesStore(options.dataDir);
   const pairing = new PhonePairing();
-  const feed = new PhoneFeed(join(options.dataDir, "workspaces"), options.stash);
+  const feed = new PhoneFeed(join(options.dataDir, "workspaces"), options.stash, options.forward);
   let server: PhoneServer | null = null;
   let door: PreviewDoor | null = null;
   /** Where phones open a web app, without a scheme; null until the first is asked for. */

@@ -43,6 +43,7 @@ export function linkFeed(dataDir: string, feed: PhoneFeed, hosts: Pick<Environme
       feed.host(id, engine && feedEngine(engine));
     },
     onEvent: (id, event) => {
+      if (event.type === "output") return feed.output(event.sessionId, event.bytes, id);
       if (event.type !== "notice") return;
       const { reply } = event;
       if (reply.type === "threadChatUpdate") return feed.chat(reply, id);

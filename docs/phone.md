@@ -66,7 +66,8 @@ A computer paired in **Settings > Environments** can run the threads a phone sta
 
 - **Starting one** does what the desktop does: it sends the project there, clones each repo from its git remote, and only then makes the thread. A repo with no remote, or with commits that are not pushed, is refused before anything is made. The first start can take minutes while repos are cloned.
 - **Pictures** in a first message or a reply are copied to that computer first, into the folder the desktop's own attachments go to. If one does not arrive, nothing is sent and no thread is made. An older CommandSlate there cannot take them, and says so.
-- **What works there:** reading, replying, stopping, answering, allowing or denying a tool, the queue, the model, renaming, archiving, and a turn's changes. Anything else is refused in plain words.
+- **What works there:** everything a phone can do with a thread here, by the same rules: its files, git steps, terminals, pull requests, pipelines, side questions, accounts, groups, web apps and the cards its agents ask with. A card from another computer names that computer. An older CommandSlate there cannot do all of it, and the ask is refused in plain words.
+- **What stays on this computer:** a reply refers only to threads on its own thread's computer. Teammates, usage and insights are this computer's alone.
 - **A computer that is away** holds nothing else up. Its threads stay listed as they last were, not working, until this app closes; an ask of one is refused with the computer's name. After a restart they are listed again once that computer is connected.
 - A phone names a computer by a digest from the list. It is never told an address, certificate, token or folder.
 

@@ -109,7 +109,8 @@ const phone = createPhone({
   link: (feed) => linkFeed(dataDir, feed, envManager),
   changed: (status) => send({ type: "phone", status }),
   log: (line) => console.log(line),
-  // Read when a phone asks, which is long after the stash below is made.
+  // The stash and the tunnels are made below: both are read when a phone asks.
+  forward: (environmentId, port) => hostTunnels.forward(environmentId, port),
   stash: {
     list: () => promptStash.list(),
     keep: async (text) => {

@@ -153,6 +153,13 @@ pub fn put_checkout(checkout: &str, relative: &str, replace: bool, offset: u64, 
     Ok(bytes.len() as u64)
 }
 
+/// Whether [target], a real path links led to, is outside [root] or one of
+/// the names a path into it may not have: a link opens no way to them.
+fn leads_to_hidden(root: &Path, target: &Path) -> bool {
+    let hidden = |part: &std::ffi::OsStr| HIDDEN_NAMES.iter().any(|h| part.to_string_lossy().eq_ignore_ascii_case(h));
+    target.strip_prefix(root).map_or(true, |within| within.iter().any(hidden))
+}
+
 /// What a write refused because the file is not the one that was read says.
 pub const CHANGED: &str = "the file has changed since it was read";
 
@@ -165,10 +172,7 @@ pub fn save_checkout(checkout: &str, relative: &str, expect: &str, bytes: &[u8])
     let find = || -> Result<PathBuf, String> {
         let named = resolve_inside_checkout(checkout, relative).ok_or(CHANGED)?;
         let (root, target) = (real(Path::new(checkout)).ok_or_else(outside)?, real(&named).ok_or(CHANGED)?);
-        // Where a link leads is held to what a path may name.
-        let within = target.strip_prefix(&root).map_err(|_| outside())?;
-        let hidden = |part: &std::ffi::OsStr| HIDDEN_NAMES.iter().any(|h| part.to_string_lossy().eq_ignore_ascii_case(h));
-        if within.iter().any(hidden) || !target.is_file() {
+        if leads_to_hidden(&root, &target) || !target.is_file() {
             return Err(outside());
         }
         Ok(target)
@@ -218,6 +222,7 @@ pub fn get_checkout(checkout: &str, relative: &str, offset: u64) -> Result<(u64,
         .filter(|r| !r.is_empty())
         .and_then(|r| resolve_inside_checkout(checkout, &r))
         .filter(|t| t.is_file())
+        .filter(|t| real(Path::new(checkout)).zip(real(t)).is_some_and(|(root, real)| !leads_to_hidden(&root, &real)))
         .ok_or("no such file in the checkout")?;
     let mut f = fs::File::open(&target).map_err(|e| e.to_string())?;
     let size = f.metadata().map_err(|e| e.to_string())?.len();
@@ -288,6 +293,16 @@ mod tests {
             std::os::unix::fs::symlink(&ws, checkout.join("away")).unwrap();
             assert!(put_checkout(co, "away/escaped.txt", true, 0, b"x").is_err());
             assert!(!ws.join("escaped.txt").exists());
+            fs::create_dir_all(checkout.join(".git")).unwrap();
+            fs::write(checkout.join(".git/config"), b"secret").unwrap();
+            std::os::unix::fs::symlink(".git/config", checkout.join("notes.txt")).unwrap();
+            assert!(get_checkout(co, "notes.txt", 0).is_err(), "a link opens no way to git's own files");
+        }
+        #[cfg(windows)]
+        {
+            fs::create_dir_all(checkout.join(".git")).unwrap();
+            fs::write(checkout.join(".git/config"), b"secret").unwrap();
+            assert!(get_checkout(co, ".GIT/config", 0).is_err(), "another case is the same folder");
         }
         let (size, piece) = get_checkout(co, "docs/new/a.md", 0).unwrap();
         assert_eq!((size, piece.as_slice()), (4, b"yes!".as_slice()));

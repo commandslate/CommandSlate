@@ -15,17 +15,17 @@ import { createHash } from "node:crypto";
 import type { ChatBackgroundWork, ChatMessage, ChatSubAgent, Reply, ThreadChatReply, ThreadChatUpdateReply, ThreadListRow, ThreadRecord, ToolApproval, Watching, WorkflowRun, Workspace } from "../../engine/wire.ts";
 import type { RequestBody } from "../../shared/bridge.ts";
 import { PHONE_ROW_PARTS, type PhoneConfirm, type PhoneRowFacts, type PhoneRowPart, type PhoneRows } from "../../shared/phone.ts";
-import type { OperatorConfirmReply } from "../../engine/wire.ts";
+import type { OperatorConfirmClosedReply, OperatorConfirmReply } from "../../engine/wire.ts";
 import type { PhoneAct, PhoneAgent, PhoneBackgroundWork, PhoneWatching, PhoneGitRepo, PhoneTuning, PhoneChat, PhoneDiffFile, PhoneDone, PhoneNews, PhoneProject, PhoneThread, PhoneTurn } from "../../shared/phone.ts";
 import { l10n } from "../../renderer/l10n.ts";
 import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
 import { carryAccess, foldersOn, sendPhotos, shareable, takesPhotos } from "./onHost.ts";
-import { readShown, shownKind } from "./shown.ts";
+import { readShown, shownFrom, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
 import type { Checkout, PullRequestsRepo, RunRow, SessionInfo } from "../../engine/wire.ts";
 import { PHONE_LOCAL, PHONE_PREFS, PHONE_FACE_KEYS, type PhoneEnvironment, phoneFace, type PhoneArchived, type PhoneInsights, type PhoneMate, type PhoneSpend, type PhoneHit, type PhoneRequests, type PhoneSpacePrefs, type PhoneTerm } from "../../shared/phone.ts";
 import { CURSOR_ANSWER, CURSOR_ASK, keyBytes, localShell, Screen } from "./terminals.ts";
-import { readText, saveText } from "../checkoutText.ts";
+import { readHostText, readText, saveHostText, saveText } from "../checkoutText.ts";
 import { MAX_FILE_TEXT } from "./policy.ts";
 import { createRequest, engineRequest, firstTurn, PAGE_TURNS, sendable, slashOf, tuneRequest } from "./policy.ts";
 
@@ -43,9 +43,20 @@ const FIRST_TURN_MS = 5_000;
 
 export { Refused, type FeedEngine };
 export type Listener = { thread?: string; tell: (news: PhoneNews) => void };
+/** How long a list drawn from every computer waits for a paired one, which is then left out of it. */
+const FAR_LIST_MS = 5_000;
 
-/** What a phone may ask of a thread on a paired computer. */
-const FAR_VERBS: ReadonlySet<string> = new Set(["earlier", "reply", "stopTurn", "answer", "approve", "unqueue", "sendNow", "tuning", "tune", "rename", "archive", "changes", "diff"]);
+/** A paired computer's port opened on this one's loopback, where it is here (`HostTunnels`). */
+export type Forward = (env: string, port: number) => Promise<{ ok: true; port: number } | { ok: false; reason: string }>;
+
+/** The line a terminal on a paired computer starts with when its engine cannot start that computer's own shell. */
+const ANY_HOST_SHELL = "/bin/sh -l";
+/** A terminal as the feed keeps it: two computers' engines may give out one id. */
+const screenKey = (env: string | undefined, sessionId: string): string => `${env ?? ""}\n${sessionId}`;
+/** Engine words for a phone: another computer's folders are cut from them. */
+const wordsOf = (thread: Listed, words: string): string => (thread.env ? pathless(words) : words);
+/** [asked]'s answer, or null when it fails or takes longer than a list waits. */
+const inTime = <T>(asked: Promise<T>): Promise<T | null> => Promise.race([asked.catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), FAR_LIST_MS).unref())]);
 
 /** An ask about a thread there already. */
 type OnThread = Exclude<PhoneAct, { verb: "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
@@ -69,12 +80,13 @@ const MAX_CONFIRM_LINE = 400;
 
 /**
  * A confirm card as a phone holds it. Its id carries a digest of the card's
- * words, so a yes is only for what was on the phone's screen.
+ * words, so a yes is only for what was on the phone's screen. [on]: the paired
+ * computer whose engine asks, which the card then names.
  */
-export function confirmForPhone(c: OperatorConfirmReply): PhoneConfirm {
-  const detail = c.detail.slice(0, MAX_CONFIRM_LINES).map((line) => line.slice(0, MAX_CONFIRM_LINE));
-  const digest = createHash("sha256").update(JSON.stringify([c.kind, c.by, c.title, c.detail])).digest("hex").slice(0, 32);
-  return { id: `${digest}:${c.requestId}`, kind: c.kind, by: c.by.slice(0, MAX_CONFIRM_LINE), title: c.title.slice(0, MAX_CONFIRM_LINE), detail };
+export function confirmForPhone(c: OperatorConfirmReply, on?: Computer): PhoneConfirm {
+  const line = (words: string) => (on ? pathless(words) : words).slice(0, MAX_CONFIRM_LINE);
+  const digest = createHash("sha256").update(JSON.stringify([c.kind, c.by, c.title, c.detail, ...(on ? [on.env] : [])])).digest("hex").slice(0, 32);
+  return { id: `${digest}:${c.requestId}`, kind: c.kind, by: line(on ? l10n.environments.askedOn(c.by, on.name) : c.by), title: line(c.title), detail: c.detail.slice(0, MAX_CONFIRM_LINES).map(line) };
 }
 
 /**
@@ -392,12 +404,13 @@ export class PhoneFeed {
   /** Teammates last listed for a phone, by the digest it names them with. */
   private readonly mates = new Map<string, { workspaceDir: string; id: string }>();
   /** Archived threads last shown to a phone, each with its space. */
-  private readonly shelved = new Map<string, string>();
-  private readonly screens = new Map<string, { screen: Screen; readAt: number }>();
-  /** The shells a phone opened, which no window may be drawing. */
+  private readonly shelved = new Map<string, { workspaceDir: string; env?: string }>();
+  /** The terminals a phone reads, by `screenKey`. */
+  private readonly screens = new Map<string, { screen: Screen; readAt: number; engine: FeedEngine; sessionId: string }>();
+  /** The shells a phone opened, which no window may be drawing, by `screenKey`. */
   private readonly opened = new Set<string>();
-  /** The card that waits on a yes, with the engine's own id for it. */
-  private confirming: { card: PhoneConfirm; requestId: string } | null = null;
+  /** The cards that wait on a yes, one an engine, with its own id for it: by the paired computer that asks, "" for this one. The first is the one phones are shown. */
+  private readonly confirming = new Map<string, { card: PhoneConfirm; requestId: string }>();
   /** Where each shown file a phone was told of is, by thread and message: what a phone may ask for. */
   private readonly shownAt = new Map<string, { title: string; path: string; env?: string }>();
   /** The paired computers, by the store's id. */
@@ -411,10 +424,11 @@ export class PhoneFeed {
   /** Phones waiting for a thread no list has yet, by thread. */
   private readonly unread = new Map<string, NodeJS.Timeout>();
   private toldEnvironments = "";
-  /** [workspacesDir]: `<data>/workspaces`, the only place a shown file is read from; without it none is. */
+  /** [workspacesDir]: `<data>/workspaces`, the only place on this computer a shown file is read from; without it none is. */
   constructor(
     private readonly workspacesDir?: string,
     private readonly stash?: PhoneStash,
+    private readonly forward?: Forward,
   ) {}
 
   private note(reply: ThreadChatReply | ThreadChatUpdateReply, env?: string): void {
@@ -446,12 +460,12 @@ export class PhoneFeed {
   /** The engine is there ([engine]) or gone (null). */
   connected(engine: FeedEngine | null): void {
     // A new connection is attached to nothing.
-    this.screens.clear();
+    this.forgetScreens(undefined);
     this.engine = engine;
     this.reading = null;
-    this.confirming = null;
+    this.confirming.delete("");
     this.tell({ event: "engine", data: { ready: engine !== null } });
-    this.tell({ event: "confirm", data: null });
+    this.tellConfirm();
     this.announce();
     if (!engine) return;
     // An older engine says no, and the poll still finds what waits.
@@ -475,6 +489,8 @@ export class PhoneFeed {
       if (now.has(env)) continue;
       clearTimeout(computer.settling);
       this.computers.delete(env);
+      this.forgetScreens(env);
+      if (this.confirming.delete(env)) this.tellConfirm();
     }
     for (const { id, name } of computers) {
       const known = this.computers.get(id);
@@ -489,35 +505,56 @@ export class PhoneFeed {
     const computer = this.computers.get(env);
     if (!computer) return;
     computer.engine = engine;
+    // A new connection is attached to nothing, and is sent the card that waits again.
+    this.forgetScreens(env);
+    if (this.confirming.delete(env)) this.tellConfirm();
     this.announce();
     if (!engine) return;
     void computer.ask({ type: "watchAgentNews" }).catch(() => undefined);
-    void computer.ask({ type: "watchThreads", answersBrowser: true }).catch(() => undefined);
+    void computer.ask({ type: "watchThreads", answersBrowser: true, answersConfirms: true }).catch(() => undefined);
     if (this.listeners.size > 0) void this.readComputer(computer);
   }
 
   /** What the paired computer [env] says unasked. */
   hostHeard(env: string, reply: Reply): void {
     const computer = this.computers.get(env);
-    if (computer && (reply.type === "threadsChanged" || reply.type === "agentNews" || reply.type === "workspacesChanged" || reply.type === "threadChatChanged")) this.settleComputer(computer);
+    if (!computer) return;
+    if (reply.type === "operatorConfirm" || reply.type === "operatorConfirmClosed") return this.heardConfirm(reply, computer);
+    if ((reply.type === "threadsChanged" || reply.type === "agentNews" || reply.type === "workspacesChanged" || reply.type === "threadChatChanged")) this.settleComputer(computer);
   }
 
   /** What the engine says unasked, on this connection or the app's own. */
   heard(reply: Reply): void {
     if (reply.type === "threadsChanged" || reply.type === "agentNews") this.settle(reply.workspaceDir);
     else if (reply.type === "workspacesChanged") this.settle("");
-    else if (reply.type === "operatorConfirm") {
-      this.confirming = { card: confirmForPhone(reply), requestId: reply.requestId };
-      this.tell({ event: "confirm", data: this.confirming.card });
-    } else if (reply.type === "operatorConfirmClosed") {
-      if (this.confirming?.requestId !== reply.requestId) return;
-      this.confirming = null;
-      this.tell({ event: "confirm", data: null });
-    }
+    else if (reply.type === "operatorConfirm" || reply.type === "operatorConfirmClosed") this.heardConfirm(reply);
     else if (reply.type === "threadChatChanged") {
       const thread = this.find(reply.threadId);
       if (thread && !thread.env) this.settle(thread.workspaceDir);
     }
+  }
+
+  /** A card came to wait or was answered, on this computer or on the paired one [on]. */
+  private heardConfirm(reply: OperatorConfirmReply | OperatorConfirmClosedReply, on?: Computer): void {
+    const from = on?.env ?? "";
+    if (reply.type === "operatorConfirm") this.confirming.set(from, { card: confirmForPhone(reply, on), requestId: reply.requestId });
+    else if (this.confirming.get(from)?.requestId !== reply.requestId) return;
+    else this.confirming.delete(from);
+    this.tellConfirm();
+  }
+
+  /** The card phones are shown: the one that has waited longest. */
+  private card(): PhoneConfirm | null {
+    return this.confirming.values().next().value?.card ?? null;
+  }
+
+  private tellConfirm(): void {
+    this.tell({ event: "confirm", data: this.card() });
+  }
+
+  private forgetScreens(env: string | undefined): void {
+    const mine = screenKey(env, "");
+    for (const key of this.screens.keys()) if (key.startsWith(mine)) this.screens.delete(key);
   }
 
   /** A chat update, from this feed's own connections only: another's follows another watch. [env]: the paired computer it came from, which speaks for its own threads alone. */
@@ -541,7 +578,7 @@ export class PhoneFeed {
       listener.tell({ event: "projects", data: this.projects() });
       listener.tell({ event: "threads", data: this.threads() });
     }
-    if (this.confirming) listener.tell({ event: "confirm", data: this.confirming.card });
+    if (this.card()) listener.tell({ event: "confirm", data: this.card() });
     listener.tell({ event: "rows", data: this.rows });
     void this.readAll().then(
       () => {
@@ -587,9 +624,9 @@ export class PhoneFeed {
     const engine = this.ready();
     if (act.verb === "confirm") {
       // Only the card that waits now, word for word as this phone was shown it.
-      const waiting = this.confirming;
-      if (!waiting || waiting.card.id !== act.confirm) throw new Refused("that is no longer waiting");
-      const reply = await engine.ask({ type: "answerOperatorConfirm", requestId: waiting.requestId, approve: act.approve });
+      const [from, waiting] = [...this.confirming].find(([, one]) => one.card.id === act.confirm) ?? [];
+      if (from === undefined || !waiting) throw new Refused("that is no longer waiting");
+      const reply = await (from ? this.computers.get(from)! : engine).ask({ type: "answerOperatorConfirm", requestId: waiting.requestId, approve: act.approve });
       if (reply.type === "error") throw new Refused(reply.message || "the computer said no");
       return {};
     }
@@ -837,23 +874,28 @@ export class PhoneFeed {
     if (act.verb === "restore") {
       // Only one this phone was just shown in the archive.
       if (!this.shelved.has(act.thread)) await this.archivedThreads(engine);
-      const workspaceDir = this.shelved.get(act.thread);
-      if (!workspaceDir) throw new Refused("no such archived thread");
-      const done = await engine.ask({ type: "archiveThread", workspaceDir, threadId: act.thread, archived: false });
+      const at = this.shelved.get(act.thread);
+      const computer = at?.env === undefined ? undefined : this.computers.get(at.env);
+      if (!at || (at.env !== undefined && !computer)) throw new Refused("no such archived thread");
+      const done = await (computer ?? engine).ask({ type: "archiveThread", workspaceDir: at.workspaceDir, threadId: act.thread, archived: false });
+      if (computer) this.settleComputer(computer);
       if (done.type === "error") throw new Refused(done.message || "the thread could not be brought back");
       return { archived: await this.archivedThreads(engine) };
     }
     if (act.verb === "search") {
       if (this.spaces.size === 0) await this.readAll();
-      const found = await engine.ask({ type: "searchMessages", query: act.text });
-      if (found.type !== "messagesFound") throw new Refused("the search could not be run");
-      // Only what was said in a thread this phone lists.
-      const hits = found.hits.flatMap((hit): PhoneHit[] => {
+      const query = { type: "searchMessages", query: act.text } as const;
+      const ready = [...this.computers.values()].filter((computer) => computer.ready);
+      const [found, ...far] = await Promise.all([engine.ask(query), ...ready.map((computer) => inTime(computer.ask(query)))]);
+      if (found?.type !== "messagesFound") throw new Refused("the search could not be run");
+      const answers = [{ env: undefined as string | undefined, reply: found }, ...far.flatMap((reply, i) => (reply?.type === "messagesFound" ? [{ env: ready[i]!.env, reply }] : []))];
+      // Only what was said in a thread this phone lists, on the computer it is on.
+      const hits = answers.flatMap(({ env, reply }) => reply.hits.map((hit) => ({ env, hit }))).flatMap(({ env, hit }): PhoneHit[] => {
         const thread = this.find(hit.threadId);
-        if (!thread || thread.env || thread.workspaceDir !== hit.workspaceDir) return [];
+        if (!thread || thread.env !== env || thread.workspaceDir !== hit.workspaceDir) return [];
         return [{ thread: thread.id, title: thread.title, space: thread.space, mine: hit.mine, at: hit.at, text: hit.text.slice(0, 400), start: Math.min(hit.start, 400), end: Math.min(hit.end, 400) }];
       });
-      return { hits: hits.slice(0, 60), more: found.left > 0 };
+      return { hits: hits.sort((a, b) => b.at - a.at).slice(0, 60), more: answers.some(({ reply }) => reply.left > 0) };
     }
     if (act.verb === "usage") {
       const read = await engine.ask({ type: "harnessUsage" });
@@ -874,23 +916,18 @@ export class PhoneFeed {
     if (!this.find(act.thread)) await this.readAll();
     const thread = this.find(act.thread);
     if (!thread) throw new Refused("no such thread");
-    if (thread.env) return this.onComputer(this.computerOf(thread)!, act, thread, files);
-    if (act.verb === "tune") return { tuning: await this.tune(engine, this.installed, act, thread.workspaceDir) };
-    if (act.verb === "accounts" || act.verb === "account") return this.accountsAt(engine, { workspaceDir: thread.workspaceDir, threadId: thread.id }, act.verb === "account" ? act : undefined);
+    // On a paired computer, asked of that computer's engine and no other.
+    const computer = this.computerOf(thread);
+    computer?.check();
+    const on = computer ?? engine;
+    if (act.verb === "tune") return { tuning: await this.tune(on, computer?.agents ?? this.installed, act, thread.workspaceDir) };
+    if (act.verb === "accounts" || act.verb === "account") return this.accountsAt(on, { workspaceDir: thread.workspaceDir, threadId: thread.id }, act.verb === "account" ? act : undefined);
     if (act.verb === "preview") throw new Refused("not an ask of the computer's engine");
-    return this.onThread(engine, act, thread, files);
+    return this.onThread(on, act, thread, computer ? await sendPhotos(computer, thread.workspaceDir, files) : files);
   }
 
   private computerOf(thread: Listed): Computer | undefined {
     return thread.env === undefined ? undefined : this.computers.get(thread.env);
-  }
-
-  /** [act] on a thread of [computer], asked of that computer's engine and no other. */
-  private async onComputer(computer: Computer, act: Extract<PhoneAct, { thread: string }>, thread: Listed, files: string[]): Promise<PhoneDone> {
-    if (!FAR_VERBS.has(act.verb)) throw new Refused(`${computer.name} runs this thread: do that on a computer`);
-    computer.check();
-    if (act.verb === "tune") return { tuning: await this.tune(computer, computer.agents, act, thread.workspaceDir) };
-    return this.onThread(computer, act as OnThread, thread, await sendPhotos(computer, thread.workspaceDir, files));
   }
 
   /** Turns [act] down before its pictures are spent, when they could not go where it does. */
@@ -958,7 +995,7 @@ export class PhoneFeed {
       }
       const reply = await engine.ask({ type: "sideChats", workspaceDir: thread.workspaceDir, threadId: thread.id });
       if (reply.type !== "sideChats") throw new Refused("the side chats could not be read");
-      return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: one.error.slice(0, 400) } : {}) })) })) };
+      return { sides: reply.chats.slice(0, 50).map((chat) => ({ id: chat.id, title: chat.title.slice(0, 200), exchanges: chat.exchanges.slice(-40).map((one) => ({ id: one.id, question: one.question.slice(0, MAX_SIDE_TEXT), answer: one.answer.slice(0, MAX_SIDE_TEXT), state: one.state, ...(one.error ? { error: wordsOf(thread, one.error).slice(0, 400) } : {}) })) })) };
     }
     if (act.verb === "terms") return { terms: await this.termsOf(engine, thread) };
     if (act.verb === "snooze" || act.verb === "tidy") {
@@ -968,15 +1005,27 @@ export class PhoneFeed {
       return {};
     }
     if (act.verb === "groups" || act.verb === "group") {
-      const read = await engine.ask({ type: "threadGroups", workspaceDir: thread.workspaceDir });
+      // A space's groups are kept here, for its threads on another computer too.
+      const local = this.ready();
+      const workspaceDir = thread.home ?? thread.workspaceDir;
+      if (thread.env && !local.capabilities?.includes("tgrp2")) throw new Refused("this computer cannot group a thread on another one");
+      const read = await local.ask({ type: "threadGroups", workspaceDir });
       if (read.type !== "threadGroups") throw new Refused("the groups could not be read");
       let groups = read.groups;
       if (act.verb === "group") {
         // Only a group this space has now.
         if (act.group !== undefined && !groups.some((one) => one.id === act.group)) throw new Refused("no such group");
-        const moved = await engine.ask({ type: "setThreadGroup", workspaceDir: thread.workspaceDir, threadId: thread.id, ...(act.group === undefined ? {} : { groupId: act.group }) });
+        const moved = await local.ask({ type: "setThreadGroup", workspaceDir, threadId: thread.id, ...(act.group === undefined ? {} : { groupId: act.group }), ...(thread.env ? { elsewhere: true } : {}) });
         if (moved.type !== "threadGroups") throw new Refused(moved.type === "error" ? moved.message || "the thread could not be moved" : "the thread could not be moved");
         groups = moved.groups;
+        this.groups.set(workspaceDir, new Map(groups.flatMap((group) => group.threadIds.map((id) => [id, group.name] as const))));
+        for (const computer of this.computers.values()) {
+          const there = computer.spaces.get(workspaceDir);
+          if (!there || !computer.ready) continue;
+          // Each computer that has the space keeps the same groups; one that is away catches up from the window.
+          if (moved.updatedAt !== undefined && computer.capabilities.includes("tgrp2")) void computer.ask({ type: "putThreadGroups", workspaceDir: there, groups, updatedAt: moved.updatedAt }).catch(() => undefined);
+          this.settleComputer(computer);
+        }
       }
       return { groups: groups.slice(0, 60).map((one) => ({ id: one.id, name: one.name.slice(0, 80), on: one.threadIds.includes(thread.id) })) };
     }
@@ -1004,12 +1053,12 @@ export class PhoneFeed {
       const shell = `deck-term-${thread.id}-`;
       const n = Math.max(0, ...open.filter((one) => !one.run).map(({ session }) => Number(session.key.paneId.slice(shell.length)))) + 1;
       const [checkout] = await this.checkouts(engine, thread).catch(() => []);
-      const made = await engine.ask({ type: "spawn", key: { boardDir: thread.workspaceDir, paneId: `${shell}${n}` }, commandLine: localShell(), workingDirectory: checkout?.path ?? thread.workspaceDir, label: `Terminal ${n}`, thread: thread.id, cols: 80, rows: 24 });
+      const made = await engine.ask({ type: "spawn", key: { boardDir: thread.workspaceDir, paneId: `${shell}${n}` }, ...(thread.env ? { commandLine: ANY_HOST_SHELL, hostShell: true } : { commandLine: localShell() }), workingDirectory: checkout?.path ?? thread.workspaceDir, label: `Terminal ${n}`, thread: thread.id, cols: 80, rows: 24 });
       if (made.type !== "spawned") throw new Refused(made.type === "error" && made.message ? made.message : "a terminal could not be opened");
       // No window draws it yet, so the feed answers what its shell asks a terminal.
-      this.opened.add(made.sessionId);
+      this.opened.add(screenKey(thread.env, made.sessionId));
       const session = (await this.terminals(engine, thread)).find((one) => one.session.sessionId === made.sessionId)?.session;
-      if (session) await this.screenOf(engine, session).catch(() => undefined);
+      if (session) await this.screenOf(engine, session, thread.env).catch(() => undefined);
       return { opened: runId(made.sessionId), terms: await this.termsOf(engine, thread) };
     }
     if (act.verb === "termEnd") {
@@ -1017,8 +1066,8 @@ export class PhoneFeed {
       if (!found) throw new Refused("no such terminal on that thread");
       const ended = await engine.ask(found.run ? { type: "runStop", sessionId: found.session.sessionId } : { type: "kill", sessionId: found.session.sessionId });
       if (ended.type === "error") throw new Refused(ended.message || "that terminal could not be ended");
-      this.screens.delete(found.session.sessionId);
-      this.opened.delete(found.session.sessionId);
+      this.screens.delete(screenKey(thread.env, found.session.sessionId));
+      this.opened.delete(screenKey(thread.env, found.session.sessionId));
       await new Promise((done) => setTimeout(done, 200));
       return { terms: await this.termsOf(engine, thread) };
     }
@@ -1033,7 +1082,7 @@ export class PhoneFeed {
         // What it prints back is read a moment later.
         await new Promise((done) => setTimeout(done, 150));
       }
-      return { term: { text: await this.screenOf(engine, session), running: session.running } };
+      return { term: { text: await this.screenOf(engine, session, thread.env), running: session.running } };
     }
     if (act.verb === "checks") {
       const reply = await engine.ask({ type: "threadChecks", workspaceDir: thread.workspaceDir, threadId: thread.id });
@@ -1041,14 +1090,17 @@ export class PhoneFeed {
       // Names and states only: no folder, and no link to follow.
       return { checks: reply.repos.slice(0, 40).map((repo) => ({ name: repo.repo.slice(0, 120), branch: repo.branch.slice(0, 200), note: repo.note, ...(repo.state ? { state: repo.state } : {}), checks: repo.checks.slice(0, 200).map((check) => ({ name: check.name.slice(0, 200), state: check.state, ...(check.allowedToFail ? { optional: true as const } : {}) })) })) };
     }
-    if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map(gitForPhone) };
+    if (act.verb === "git") return { git: (await this.checkouts(engine, thread)).map((one) => gitForPhone(one.error ? { ...one, error: wordsOf(thread, one.error) } : one)) };
     if (act.verb === "gitDo") return { gitDone: await this.gitDo(engine, act, thread) };
     if (act.verb === "files" || act.verb === "file" || act.verb === "fileSave") return this.files(engine, act, thread);
     if (act.verb === "shown") {
       const at = this.shownAt.get(`${act.thread}:${act.message}`);
-      const shown = at && this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
-      if (!shown) throw new Refused("that could not be shown");
-      return { shown };
+      if (at && at.env === thread.env) {
+        const far = thread.env ? await engine.ask({ type: "readShownFile", path: at.path }) : null;
+        const shown = far ? (far.type === "shownFileData" ? shownFrom(far.base64, at.path, at.title) : null) : this.workspacesDir ? await readShown(this.workspacesDir, at.path, at.title) : null;
+        if (shown) return { shown };
+      }
+      throw new Refused("that could not be shown");
     }
     const checked = await this.checked(engine, act, thread.workspaceDir);
     const reply = await engine.ask(engineRequest(checked, thread.workspaceDir, this.referred(checked, thread), files));
@@ -1289,17 +1341,26 @@ export class PhoneFeed {
   /** The archived threads of the spaces a phone sees, newest first; their spaces are kept for a restore. */
   private async archivedThreads(engine: FeedEngine): Promise<PhoneArchived[]> {
     if (this.known.size === 0) await this.readAll();
-    const found: (PhoneArchived & { workspaceDir: string })[] = [];
-    for (const space of this.known.values()) {
-      const records = await engine.ask({ type: "threads", workspaceDir: space.workspaceDir }).catch(() => null);
-      if (records?.type !== "threads") continue;
-      // A sub-thread comes back with the thread it was archived with.
-      for (const t of records.threads) if (t.archivedAt && !t.parentId && (!t.environmentId || t.environmentId === "local")) found.push({ id: t.id, title: (t.title ?? "").slice(0, 200), space: space.threadsHome ? "" : space.label, at: t.archivedAt, workspaceDir: space.workspaceDir });
-    }
+    const found: (PhoneArchived & { workspaceDir: string; env?: string })[] = [];
+    const add = (records: Reply | null, space: Workspace, workspaceDir: string, computer?: Computer) => {
+      if (records?.type !== "threads") return;
+      // A sub-thread comes back with the thread it was archived with; one that moved is archived where it left.
+      for (const t of records.threads)
+        if (t.archivedAt && !t.parentId && !t.movedTo && (!t.environmentId || t.environmentId === "local"))
+          found.push({ id: t.id, title: (t.title ?? "").slice(0, 200), space: space.threadsHome ? "" : space.label, at: t.archivedAt, workspaceDir, ...(computer ? { env: computer.env, computer: computer.name.slice(0, 120) } : {}) });
+    };
+    const far = [...this.computers.values()].filter((computer) => computer.ready).flatMap((computer) =>
+      [...computer.spaces].flatMap(([home, workspaceDir]) => {
+        const space = this.known.get(home);
+        return space ? [inTime(computer.ask({ type: "threads", workspaceDir })).then((records) => add(records, space, workspaceDir, computer))] : [];
+      }),
+    );
+    for (const space of this.known.values()) add(await engine.ask({ type: "threads", workspaceDir: space.workspaceDir }).catch(() => null), space, space.workspaceDir);
+    await Promise.all(far);
     found.sort((a, b) => b.at.localeCompare(a.at));
     this.shelved.clear();
-    for (const one of found) this.shelved.set(one.id, one.workspaceDir);
-    return found.slice(0, 200).map(({ workspaceDir: _dir, ...rest }) => rest);
+    for (const { id, workspaceDir, env } of found) this.shelved.set(id, { workspaceDir, ...(env === undefined ? {} : { env }) });
+    return found.slice(0, 200).map(({ workspaceDir: _dir, env: _env, ...rest }) => rest);
   }
 
   /**
@@ -1362,20 +1423,21 @@ export class PhoneFeed {
   }
 
   /** What [session] shows, attaching to it the first time it is read; a terminal nobody read for a while is let go. */
-  private async screenOf(engine: FeedEngine, session: SessionInfo): Promise<string> {
+  private async screenOf(engine: FeedEngine, session: SessionInfo, env?: string): Promise<string> {
     const now = Date.now();
-    for (const [sessionId, kept] of this.screens) {
-      if (sessionId === session.sessionId || now - kept.readAt < SCREEN_KEPT_MS) continue;
-      this.screens.delete(sessionId);
-      void engine.ask({ type: "detach", sessionId }).catch(() => undefined);
+    const mine = screenKey(env, session.sessionId);
+    for (const [key, kept] of this.screens) {
+      if (key === mine || now - kept.readAt < SCREEN_KEPT_MS) continue;
+      this.screens.delete(key);
+      void kept.engine.ask({ type: "detach", sessionId: kept.sessionId }).catch(() => undefined);
     }
-    let kept = this.screens.get(session.sessionId);
+    let kept = this.screens.get(mine);
     if (!kept) {
-      kept = { screen: new Screen(), readAt: now };
-      this.screens.set(session.sessionId, kept);
+      kept = { screen: new Screen(), readAt: now, engine, sessionId: session.sessionId };
+      this.screens.set(mine, kept);
       const attached = await engine.ask({ type: "attach", key: session.key, sessionId: session.sessionId, background: true });
       if (attached.type !== "attached") {
-        this.screens.delete(session.sessionId);
+        this.screens.delete(mine);
         throw new Refused("that terminal could not be read");
       }
       // Its earlier output follows the answer.
@@ -1385,10 +1447,12 @@ export class PhoneFeed {
     return kept.screen.text();
   }
 
-  /** A terminal's output from the engine; kept only for one a phone is reading. */
-  output(sessionId: string, bytes: Buffer): void {
-    this.screens.get(sessionId)?.screen.write(bytes);
-    if (this.opened.has(sessionId) && bytes.includes(CURSOR_ASK)) this.engine?.input?.(sessionId, CURSOR_ANSWER);
+  /** A terminal's output from this computer's engine, or from the paired one [env]'s; kept only for one a phone is reading. */
+  output(sessionId: string, bytes: Buffer, env?: string): void {
+    const key = screenKey(env, sessionId);
+    this.screens.get(key)?.screen.write(bytes);
+    const engine = env === undefined ? this.engine : this.computers.get(env);
+    if (this.opened.has(key) && bytes.includes(CURSOR_ASK)) engine?.input?.(sessionId, CURSOR_ANSWER);
   }
 
   /** Where [thread]'s agent works in each of its repos, as the engine reads it now. */
@@ -1408,7 +1472,7 @@ export class PhoneFeed {
     if (!checkout || checkout.error) throw new Refused("no such repo on that thread");
     const write = async (op: string, message?: string) => {
       const reply = await engine.ask({ type: "gitWrite", dir: checkout.path, op, ...(message ? { message } : {}) });
-      if (reply.type === "gitWritten") return { ok: reply.ok, message: reply.message.slice(0, 2000) };
+      if (reply.type === "gitWritten") return { ok: reply.ok, message: wordsOf(thread, reply.message).slice(0, 2000) };
       return { ok: false, message: reply.type === "error" && reply.message ? reply.message.slice(0, 2000) : "git said no" };
     };
     if (act.op !== "commit") return write(act.op);
@@ -1422,6 +1486,7 @@ export class PhoneFeed {
    * a folder and refuses a path that leaves the checkout; a file is opened by
    * `checkoutText`, which holds the path to the checkout after links resolve
    * and saves only over the version that was read. A phone makes no new file.
+   * On a paired computer its engine reads and writes the file, by the same rules.
    */
   private async files(engine: FeedEngine, act: Extract<PhoneAct, { verb: "files" | "file" | "fileSave" }>, thread: Listed): Promise<PhoneDone> {
     const checkout = (await this.checkouts(engine, thread)).find((one) => repoId(one.folder) === act.repo);
@@ -1437,13 +1502,19 @@ export class PhoneFeed {
         },
       };
     }
+    const computer = this.computerOf(thread);
+    const there = { workspaceDir: thread.workspaceDir, threadId: thread.id, repo: basename(checkout.folder.replace(/\\/g, "/")), path: act.path };
     if (act.verb === "file") {
-      const read = await readText(checkout.path, act.path);
+      if (computer && !computer.takesFiles) throw new Refused(`${computer.name} runs a CommandSlate too old for this: update it first`);
+      const read = computer ? await readHostText(computer.asHost, computer.env, there) : await readText(checkout.path, act.path);
       if (read.kind === "text") return { file: read.text.length > MAX_FILE_TEXT ? { kind: "refused", why: "tooLarge" } : { kind: "text", text: read.text, version: read.version } };
       return { file: { kind: "refused", why: read.kind === "refused" ? read.why : "failed" } };
     }
     // The format is the file's own: it is only asked for when a file is made again, which a phone never does.
-    const saved = await saveText(checkout.path, act.path, act.text, act.version, { encoding: "utf8", bom: false, eol: "\n" });
+    const format = { encoding: "utf8", bom: false, eol: "\n" } as const;
+    // An engine without the check would write over a file that changed since.
+    if (computer && !computer.capabilities.includes("fedit1")) throw new Refused(`${computer.name} runs a CommandSlate too old to save a file safely: update it first`);
+    const saved = computer ? await saveHostText(computer.asHost, computer.env, there, act.text, act.version, format) : await saveText(checkout.path, act.path, act.text, act.version, format);
     return { saved: saved.ok ? { ok: true, version: saved.version } : { ok: false, why: saved.why } };
   }
 
@@ -1461,15 +1532,18 @@ export class PhoneFeed {
       });
   }
 
-  /** Where on this computer the run a phone named is served, checked against the engine now; throws when it is not one of [thread]'s. */
+  /** Where on this computer the run a phone named is served, through a tunnel for one on a paired computer; checked against its engine now, and throws when it is not one of the thread's. */
   async runTarget(threadId: string, run: string): Promise<{ port: number; path: string }> {
     const engine = this.ready();
-    if (!this.find(threadId)) await this.readAll();
-    const thread = this.find(threadId);
-    if (!thread) throw new Refused("no such thread");
-    const found = (await this.served(engine, thread)).find(({ row }) => runId(row.sessionId) === run);
+    const thread = await this.found(threadId);
+    const computer = this.computerOf(thread);
+    const found = (await this.served(computer ?? engine, thread)).find(({ row }) => runId(row.sessionId) === run);
     if (!found) throw new Refused("that is not running");
-    return found.target;
+    if (!computer) return found.target;
+    if (!this.forward || !computer.capabilities.includes("tun1")) throw new Refused(`a web app on ${computer.name} cannot be opened from here`);
+    const here = await this.forward(computer.env, found.target.port);
+    if (!here.ok) throw new Refused(`the web app on ${computer.name} could not be reached`);
+    return { port: here.port, path: found.target.path };
   }
 
   /** [act] held against what its thread waits on now: the very approval shown, an answer its question offers, and a command its chat offers. */

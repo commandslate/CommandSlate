@@ -5434,6 +5434,8 @@ export const l10n = {
   },
   /** LAN environments: running threads on another computer on the local network (env1). */
   environments: {
+    /** Who asks on a phone's card, when it is on another computer. */
+    askedOn: (by: string, computer: string) => `${by} on ${computer}`,
     title: "Environments",
     intro:
       "Delegate threads to a target: another computer that runs their agents, worktrees and terminals while you drive them from here. Projects mirror to it and repos clone there from their git remotes, over an encrypted, certificate-pinned connection.",

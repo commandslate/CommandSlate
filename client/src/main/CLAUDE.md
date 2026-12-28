@@ -198,9 +198,14 @@ See `docs/phone.md`.
   connection and the threads it last listed; a phone names it by a digest
   (`environmentId`), never by the store's id. Every ask of a thread goes
   through that thread's own computer (`feed.ts`'s `found` and `far`): a remote
-  thread's id, folder or path never reaches this computer's engine or disk.
-  A verb works on a remote thread only once it is in `FAR_VERBS`. Its words
-  lose their paths (`pathless`) before a phone reads them. One that is slow or
+  thread's id, folder or path never reaches this computer's engine or disk,
+  but for its id in the space's groups, which are kept here (`elsewhere`). A
+  new verb asks the `engine` it is handed and reads no disk itself: a file
+  there goes through `readHostText` and `saveHostText`, a shown one through
+  `readShownFile`, a web app through `HostTunnels`, a picture through
+  `sendToHost`. A terminal is known by its computer and id together
+  (`screenKey`). Its words lose their paths (`pathless`) before a phone reads
+  them. A confirm card its engine puts up names it, and a yes goes to it alone. One that is slow or
   away never holds up the list. `onHost.ts` readies a project there for a new
   thread: the space, its approval mode, then the clones.
 - `feed.ts`: what phones see, on engine connections of its own (`link.ts`,
