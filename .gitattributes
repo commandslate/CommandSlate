@@ -7,3 +7,7 @@ prompts/**/*.md text eol=lf
 # Shell scripts run in Git Bash on a Windows checkout too (the Windows release
 # build), where a CRLF ends every line with a stray carriage return.
 *.sh text eol=lf
+
+# Generated, and checked byte for byte against what the theme table writes
+# (client/tool/tokens.mjs --check), so a Windows checkout must not turn it CRLF.
+client/src/renderer/styles/tokens.css text eol=lf
