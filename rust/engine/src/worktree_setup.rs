@@ -10,7 +10,8 @@
 // `.dart_tool`) copy-on-write (`cow_clone`): under a second and almost no
 // disk. Otherwise, or where the filesystem cannot clone, the install runs,
 // preferring the package manager's local cache. Never a plain copy, never a
-// link to the main checkout.
+// link to the main checkout: links and shims in the clone that hold its path
+// are pointed at the worktree.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -743,12 +744,53 @@ fn repoint(file: &Path, from: &[String], to: &str) {
     let Some(text) = small.then(|| fs::read_to_string(file).ok()).flatten() else { return };
     let mut out = text.clone();
     for root in from.iter().filter(|r| !r.is_empty() && r.as_str() != to) {
-        for sep in ['/', '\\'] {
-            out = out.replace(&format!("{root}{sep}"), &format!("{to}{sep}"));
+        for (root, to) in spellings(root).iter().zip(spellings(to)) {
+            for sep in ['/', '\\'] {
+                out = out.replace(&format!("{root}{sep}"), &format!("{to}{sep}"));
+            }
         }
     }
     if out != text {
         let _ = fs::write(file, out);
+    }
+}
+
+/// The ways a package manager writes the folder [root], in a fixed order.
+#[cfg(not(windows))]
+fn spellings(root: &str) -> Vec<String> {
+    vec![root.to_string()]
+}
+
+/// The ways a package manager writes the folder [root], in a fixed order:
+/// `C:\a`, `C:/a`, `C:\\a` in JSON, and in a pnpm `sh` shim `/mnt/c/a` (once
+/// `/proc/cygdrive/c/a`).
+#[cfg(windows)]
+fn spellings(root: &str) -> Vec<String> {
+    let back = root.strip_prefix(r"\\?\").unwrap_or(root).replace('/', "\\");
+    let forward = back.replace('\\', "/");
+    let mut all = vec![back.replace('\\', r"\\"), back, forward.clone()];
+    if let Some((drive, rest)) = forward.split_once(':') {
+        all.extend(["/mnt/", "/proc/cygdrive/"].map(|mount| format!("{mount}{}{rest}", drive.to_lowercase())));
+    }
+    all
+}
+
+/// The shims in every `.bin` under [dir], links not followed, pointed from
+/// [roots] at [to].
+#[cfg(windows)]
+fn repoint_shims(dir: &Path, roots: &[String], to: &str) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if !entry.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let path = entry.path();
+        if entry.file_name() != ".bin" {
+            repoint_shims(&path, roots, to);
+            continue;
+        }
+        for shim in fs::read_dir(&path).into_iter().flatten().flatten() {
+            repoint(&shim.path(), roots, to);
+        }
     }
 }
 
@@ -783,6 +825,10 @@ fn tidy_clone(target: &Path, source: CloneSource, main_root: &str, worktree_root
     for entry in fs::read_dir(target.join(".bin")).into_iter().flatten().flatten() {
         repoint(&entry.path(), &roots, worktree_root);
     }
+    // pnpm's packages have shims of their own, which on Windows find what
+    // they run through an absolute NODE_PATH.
+    #[cfg(windows)]
+    repoint_shims(&target.join(".pnpm"), &roots, worktree_root);
 }
 
 /// npm's record of what it installed (`node_modules/.package-lock.json`)
@@ -846,7 +892,7 @@ pub fn clone_installed(main_root: &str, worktree_root: &str, step: &InstallStep)
     if !install_matches_lock(source, &main) {
         return Err(format!("the main checkout's {} is not installed from its {}", source.installed, source.lockfile));
     }
-    crate::cow_clone::clone_tree(&from, &to).map_err(|e| match e {
+    crate::cow_clone::clone_in_checkout(&from, &to, Path::new(main_root), Path::new(worktree_root)).map_err(|e| match e {
         crate::cow_clone::CloneError::Unsupported(why) | crate::cow_clone::CloneError::Failed(why) => why,
     })?;
     tidy_clone(&to, source, main_root, worktree_root);
