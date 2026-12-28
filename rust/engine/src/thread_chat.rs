@@ -963,6 +963,7 @@ fn muse_turn(
     (provider, executable): (&'static providers::Provider, String),
     (cwd, others): (String, Vec<String>),
 ) -> AntigravityTurn {
+    let executable = providers::muse::runner(Path::new(&executable)).to_string_lossy().into_owned();
     let offers =
         providers::muse::offers(&executable, &data_root.join("acp-check"), |exe, args, folder| crate::antigravity_chat::look(exe, args, &[], folder))
             .unwrap_or_default();

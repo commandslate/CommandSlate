@@ -54,6 +54,19 @@ pub fn turn_args(effort: Option<&str>, asks: bool) -> Vec<String> {
     args
 }
 
+/// The program a turn starts. On Windows `muse` is a `.cmd` that hands on to
+/// PowerShell, which drops the quotes a `-c` value needs, so the binary it
+/// would run (`.muse-version` names it) is started itself.
+pub fn runner(resolved: &Path) -> std::path::PathBuf {
+    let direct = || {
+        let dir = resolved.parent()?;
+        let version = std::fs::read_to_string(dir.join(".muse-version")).ok()?;
+        Some(dir.join(format!("muse-bin-{}.exe", version.trim()))).filter(|exe| exe.is_file())
+    };
+    let launcher = resolved.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("cmd"));
+    launcher.then(direct).flatten().unwrap_or_else(|| resolved.to_path_buf())
+}
+
 /// How long an answer stands, and how soon a failed ask is tried again: a
 /// signed-out or missing CLI answers nothing, and each ask is a process.
 const KEEP: Duration = Duration::from_secs(60 * 60);

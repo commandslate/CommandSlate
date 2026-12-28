@@ -282,6 +282,11 @@ pub(crate) fn search_dirs() -> Vec<PathBuf> {
             dirs.push(home.join(sub));
         }
     }
+    // Muse Code's Windows installer adds this to the user's PATH, which a
+    // process started before the install does not have.
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|_| cfg!(windows)) {
+        dirs.push(PathBuf::from(local).join("Programs").join("muse"));
+    }
     if cfg!(unix) {
         dirs.push("/opt/homebrew/bin".into());
         dirs.push("/usr/local/bin".into());
