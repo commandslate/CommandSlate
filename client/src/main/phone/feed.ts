@@ -1401,10 +1401,25 @@ export class PhoneFeed {
     return projectId(space.workspaceDir);
   }
 
+  /** The repos the installed plugins pick for a thread that names none, as the window's `reposFromPlugins`; with none its agent adds what it needs. */
+  private async reposFromPlugins(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, space: Workspace): Promise<string[]> {
+    const here = space.folders.filter((folder) => !space.missing?.includes(folder));
+    if (here.length === 0 || !engine.capabilities?.includes("hook1")) return [];
+    const payload = { title: act.text.split("\n", 1)[0]!.trim(), brief: act.text, provider: act.agent ?? null };
+    const reply = await engine.ask({ type: "askHook", workspaceDir: space.workspaceDir, hook: "thread.creating", payload }).catch(() => null);
+    if (reply?.type !== "hookAnswers") return [];
+    for (const { answer } of reply.answers) {
+      const picked = Array.isArray(answer.repos) ? here.filter((folder) => (answer.repos as unknown[]).includes(folder)) : [];
+      if (picked.length > 0) return picked;
+    }
+    return [];
+  }
+
   /** [setsUp]: it is the first thread of a project just made, which makes its repos itself. */
   private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[], setsUp?: PhoneProjects): Promise<string> {
-    const { space, folders } = await this.placeOf(act);
+    const { space, folders: named } = await this.placeOf(act);
     if (act.agent !== undefined) this.offered(act.agent, act);
+    const folders = named.length > 0 || setsUp || space.threadsHome ? named : await this.reposFromPlugins(engine, act, space);
     const made = await engine.ask(createRequest(act, space.workspaceDir, folders, setsUp !== undefined));
     if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
     if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) {
