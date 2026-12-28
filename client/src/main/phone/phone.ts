@@ -41,6 +41,8 @@ export type PhoneOptions = {
   forward?: Forward;
   /** Asks an engine on the app's own connection, for what goes on when no phone is there. */
   ask?: SteadyAsk;
+  /** Has the project in a folder here start its threads on a paired computer, by the store's id. */
+  setHome?: (workspaceDir: string, environmentId: string) => void;
   tailscale?: Pick<Tailscale, "look" | "serve" | "unserve">;
   /** This computer's private address, null when it has none, and its certificate. */
   lan?: { address: () => Promise<string | null>; identity: () => LanIdentity };
@@ -61,7 +63,7 @@ export function createPhone(options: PhoneOptions): Phone {
   const lanNet = options.lan ?? { address: lanAddress, identity: () => lanIdentity(options.dataDir) };
   const store = new PhonesStore(options.dataDir);
   const pairing = new PhonePairing();
-  const feed = new PhoneFeed(join(options.dataDir, "workspaces"), options.stash, options.forward, options.ask);
+  const feed = new PhoneFeed(join(options.dataDir, "workspaces"), options.stash, options.forward, options.ask, undefined, options.setHome);
   let server: PhoneServer | null = null;
   let door: PreviewDoor | null = null;
   /** Where phones open a web app, without a scheme; null until the first is asked for. */

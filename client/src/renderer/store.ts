@@ -75,6 +75,7 @@ import type {
 import { STAR_URL } from "../shared/starRepo.ts";
 import { starPromptOf, withDay, type StarPromptState } from "./starPrompt.ts";
 import type { Bridge, BridgeCapabilities, DragOutSeen, EngineStatus, EnvironmentStatus, FilePick, FindAt, GhStar, FolderPick, EditSource, HostFileSource, Machine, MenuState, OpenInApp, RelayedThreads, RepoSurface, RequestBody, SshTargetRequest, SshTargetStep, SystemPermission, WorkspaceCommand } from "../shared/bridge.ts";
+import { repoLinksIn, spaceFolderName } from "../shared/newProject.ts";
 import { repoNames } from "../shared/repoNames.ts";
 import { loopbackPort, onLocalPort } from "../shared/loopbackUrl.ts";
 import { busyTurn, MOVE_WAIT_MS, runThreadMove } from "../shared/threadMove.ts";
@@ -3962,14 +3963,6 @@ export async function createWorkspace(folders: string[], name?: string, root?: s
   return workspace.workspaceDir;
 }
 
-/** A new space's folder name from its name: lower case, a dash for each run of anything else. */
-export const spaceFolderName = (name: string): string =>
-  name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "space";
-
 /**
  * Makes a new space's folder in the workspaces folder, named from [name]; a
  * folder of that name already there is taken as it is unless another space
@@ -4126,14 +4119,6 @@ export async function suggestProjectNames(brief: string, provider: string | unde
     () => [],
   );
 }
-
-/**
- * Repo links in a request: a known host's (GitHub, GitLab, Bitbucket, Codeberg), one ending in
- * `.git`, or an scp-style `git@host:owner/repo`; any other web link is only words.
- */
-const REPO_LINK = /\bhttps?:\/\/(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.org)\/[\w.-]+\/[\w.-]+|\b(?:https?|ssh|git):\/\/\S+?\.git\b|\b[\w.-]+@[\w.-]+:[\w.-]+\/[\w.-]+/g;
-
-export const repoLinksIn = (text: string): string[] => [...new Set((text.match(REPO_LINK) ?? []).map((link) => link.replace(/[).,;:!?'"]+$/, "")))];
 
 /** How a new project's repos are laid out: all in one folder (a monorepo), or a repo per part. */
 export type RepoLayout = "monorepo" | "repos";
@@ -9875,6 +9860,8 @@ bridge.onEvent((event) => {
     }
     case "environments":
       return environmentsChanged(event.environments);
+    case "spaceEnvironmentDefaults":
+      return set({ spaceEnvironmentDefaults: event.defaults });
     case "output":
       outputSinks.get(event.sessionId)?.(event.bytes);
       return;

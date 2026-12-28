@@ -112,6 +112,12 @@ const phone = createPhone({
   // The stash and the tunnels are made below: both are read when a phone asks.
   forward: (environmentId, port) => hostTunnels.forward(environmentId, port),
   ask: (environmentId, body, timeoutMs) => envManager.ask(environmentId, body, timeoutMs),
+  setHome: (workspaceDir, environmentId) => {
+    // One unpaired while the project was made is nobody's default.
+    if (!environmentsStore.list().some((env) => env.id === environmentId)) return;
+    envManager.setSpaceDefault(workspaceDir, environmentId);
+    send({ type: "spaceEnvironmentDefaults", defaults: envManager.spaceDefaults() });
+  },
   stash: {
     list: () => promptStash.list(),
     keep: async (text) => {

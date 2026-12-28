@@ -35,7 +35,7 @@ import { assertPrivate, type LanIdentity } from "./lan.ts";
 import type { PhonePairing } from "./pairing.ts";
 import { PHONE_IDLE_MS, type PhonesStore } from "./phonesStore.ts";
 import { PhonePhotos } from "./photos.ts";
-import { MAX_FILE_TEXT, MAX_PHOTO_TEXT, MAX_REPLY, phoneAct } from "./policy.ts";
+import { MAX_FILE_TEXT, MAX_PHOTO_TEXT, MAX_REPLY, phoneAct, whyNot } from "./policy.ts";
 
 /** The `__Host-` prefix has the browser itself insist on Secure, this host alone and the whole site's path. */
 export const COOKIE = "__Host-cs-phone";
@@ -229,7 +229,7 @@ export async function startPhoneServer(options: PhoneServerOptions): Promise<Pho
 
   const act = async (response: ServerResponse, phone: string, body: unknown) => {
     const asked = phoneAct(body);
-    if (!asked) return no(response, 403, "refused");
+    if (!asked) return no(response, 403, "refused", whyNot(body));
     try {
       if (asked.verb === "photo") {
         const photo = photos?.keep(phone, asked.data);

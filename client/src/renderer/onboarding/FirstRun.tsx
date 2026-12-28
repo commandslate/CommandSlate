@@ -6,7 +6,8 @@ import { ArrowRight, FolderPlus, GitBranch, Layers, Sparkles, Users } from "luci
 import { useEffect, useState } from "react";
 
 import { l10n } from "../l10n.ts";
-import { createProject, spaceFolderName, tildePath, workspacesRoot } from "../store.ts";
+import { spaceFolderName } from "../../shared/newProject.ts";
+import { createProject, tildePath, workspacesRoot } from "../store.ts";
 import { Button } from "../ui/Button.tsx";
 import { Dialog, DialogActions, DialogBody } from "../ui/Dialog.tsx";
 import { Refusal } from "../ui/Text.tsx";

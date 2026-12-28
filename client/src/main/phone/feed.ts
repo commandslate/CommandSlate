@@ -20,6 +20,7 @@ import type { PhoneAct, PhoneAgent, PhoneBackgroundWork, PhoneWatching, PhoneGit
 import { l10n } from "../../renderer/l10n.ts";
 import { Computer, type FeedEngine, type Listed, pathless, Refused } from "./computers.ts";
 import { type PhoneMove, PhoneMoves, type SteadyAsk } from "./moves.ts";
+import { PhoneProjects } from "./projects.ts";
 import { carryAccess, foldersOn, sendPhotos, shareable, takesPhotos } from "./onHost.ts";
 import { readShown, shownFrom, shownKind } from "./shown.ts";
 import { localTarget } from "./preview.ts";
@@ -66,7 +67,7 @@ const wordsOf = (thread: Listed, words: string): string => (thread.env ? pathles
 const inTime = <T>(asked: Promise<T>): Promise<T | null> => Promise.race([asked.catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), FAR_LIST_MS).unref())]);
 
 /** An ask about a thread there already. */
-type OnThread = Exclude<PhoneAct, { verb: "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
+type OnThread = Exclude<PhoneAct, { verb: "projectNew" | "movePlan" | "moveThread" | "moveCancel" | "start" | "photo" | "tune" | "shown" | "confirm" | "runs" | "preview" | "git" | "gitDo" | "files" | "file" | "fileSave" | "checks" | "prs" | "sides" | "sideAsk" | "terms" | "term" | "termType" | "termOpen" | "termEnd" | "retitle" | "prefs" | "prefSet" | "archived" | "restore" | "pin" | "search" | "usage" | "team" | "mate" | "mateSay" | "mateStop" | "mateForm" | "mateSave" | "mateRemove" | "snooze" | "tidy" | "groups" | "group" | "insights" | "mateTune" | "mateClear" | "accounts" | "account" | "stash" | "stashKeep" | "stashDrop" | "mateApprove" | "mateProposal" | "mateHome" | "mateAuto" | "mateMemory" | "mateMemorySave" | "mateRefused" | "mateShown" | "mateAccounts" | "mateAccount" | "mateAccess" | "mateAutoSave" | "mateAutoRemove" }>;
 
 /** The app's prompt stash as a phone reaches it: the list, words set aside, and one taken off. */
 export type PhoneStash = { list(): Promise<{ id: string; text: string; at: number }[]>; keep(text: string): Promise<boolean>; drop(id: string): Promise<boolean> };
@@ -433,6 +434,8 @@ export class PhoneFeed {
   private readonly unread = new Map<string, NodeJS.Timeout>();
   private toldEnvironments = "";
   private readonly moves?: PhoneMoves;
+  /** The new projects phones make. */
+  private readonly makes?: PhoneProjects;
   /** Threads that went to another computer, old id to new. */
   private readonly movedIds = new Map<string, string>();
   /** When each move's mark was first read here. */
@@ -444,7 +447,10 @@ export class PhoneFeed {
     private readonly forward?: Forward,
     steady?: SteadyAsk,
     movePauseMs?: number,
+    /** Has the project in a folder here start its threads on a paired computer, by the store's id. */
+    private readonly setHome?: (workspaceDir: string, env: string) => void,
   ) {
+    if (steady) this.makes = new PhoneProjects(steady, () => this.tell({ event: "making", data: this.makes!.list() }), (space, env) => this.saved(space, env));
     if (steady) this.moves = new PhoneMoves(steady, () => this.announce(), (move, targetSpace, ids) => this.landed(move, targetSpace, ids), movePauseMs);
   }
 
@@ -590,6 +596,7 @@ export class PhoneFeed {
     this.listeners.add(listener);
     listener.tell({ event: "engine", data: { ready: this.engine !== null } });
     listener.tell({ event: "environments", data: this.environments() });
+    if (this.makes) listener.tell({ event: "making", data: this.makes.list() });
     if (this.told) {
       listener.tell({ event: "agents", data: this.installed });
       listener.tell({ event: "projects", data: this.projects() });
@@ -648,6 +655,7 @@ export class PhoneFeed {
       return {};
     }
     if (act.verb === "start") return { thread: act.environment ? await this.startOn(engine, act, files) : await this.start(engine, act, files) };
+    if (act.verb === "projectNew") return this.projectNew(engine, act);
     if (act.verb === "insights") return { insights: await this.insights(engine) };
     if (act.verb === "team") return { team: await this.team(engine) };
     if (act.verb === "mateForm" || act.verb === "mateSave" || act.verb === "mateRemove") {
@@ -1365,18 +1373,53 @@ export class PhoneFeed {
   }
 
   /** Makes a thread in the project [act] names, one this feed lists, and sends its first message; the thread's id. */
-  private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[]): Promise<string> {
+  /** Makes a project: from a link, which goes on by itself, or from words, with the thread that sets it up. */
+  private async projectNew(engine: FeedEngine, act: Extract<PhoneAct, { verb: "projectNew" }>): Promise<PhoneDone> {
+    const makes = this.makes;
+    if (!makes) throw new Refused("projects cannot be made here");
+    const computer = act.environment === undefined ? undefined : this.named(act.environment);
+    if ("clone" in act) return { making: await makes.clone(act.name, act.clone, computer?.env) };
+    // Its agent would make the repos over there, on no git remote, and the project here would never hold them.
+    if (computer) throw new Refused(`a project started from words begins on this computer, as its repos are made here: start it here, or clone a repo to work on ${computer.name}`);
+    if (act.agent !== undefined) {
+      if (!this.wasRead) await this.readAll();
+      this.offered(act.agent, act);
+    }
+    const { name: _, verb: __, environment: ___, ...how } = act;
+    const { project, begun } = await makes.fresh(act.name, (space) => this.start(engine, { verb: "start", project: projectId(space.workspaceDir), ...how }, [], makes));
+    return { project, thread: begun };
+  }
+
+  /** Lists [space], just saved here, and has its threads start on the paired computer [env]. */
+  private async saved(space: Workspace, env?: string): Promise<string> {
+    if (env !== undefined) this.setHome?.(space.workspaceDir, env);
+    this.known.set(space.workspaceDir, space);
+    if (!this.spaces.has(space.workspaceDir)) this.spaces.set(space.workspaceDir, []);
+    this.announce();
+    this.settle("");
+    return projectId(space.workspaceDir);
+  }
+
+  /** [setsUp]: it is the first thread of a project just made, which makes its repos itself. */
+  private async start(engine: FeedEngine, act: Extract<PhoneAct, { verb: "start" }>, files: string[], setsUp?: PhoneProjects): Promise<string> {
     const { space, folders } = await this.placeOf(act);
     if (act.agent !== undefined) this.offered(act.agent, act);
-    const made = await engine.ask(createRequest(act, space.workspaceDir, folders));
+    const made = await engine.ask(createRequest(act, space.workspaceDir, folders, setsUp !== undefined));
     if (made.type !== "thread") throw new Refused(made.type === "error" && made.message ? made.message : "the thread could not be started");
-    if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) await engine.ask(tuneRequest(act, space.workspaceDir, made.thread.id, act.agent));
+    if (act.agent !== undefined && (act.model !== undefined || act.effort !== undefined || act.boost)) {
+      const tuned = engine.ask(tuneRequest(act, space.workspaceDir, made.thread.id, act.agent));
+      // Asked for again, the project would have two threads setting it up.
+      await (setsUp ? tuned.catch(async (error: unknown) => (await engine.ask({ type: "archiveThread", workspaceDir: space.workspaceDir, threadId: made.thread.id, archived: true }).catch(() => undefined), Promise.reject(error as Error))) : tuned);
+    }
     // Listed from the engine's own answer and told at once: the phone opens the
     // chat now, and the agent's launch and the first message go on behind it.
     this.spaces.set(space.workspaceDir, [...(this.spaces.get(space.workspaceDir) ?? []).filter((one) => one.id !== made.thread.id), listed(space, made.thread, undefined)]);
     this.announce();
     void Promise.resolve()
-      .then(() => engine.ask(firstTurn(act, space.workspaceDir, made.thread.id, files)))
+      .then((): Promise<unknown> => {
+        const turn = firstTurn(act, space.workspaceDir, made.thread.id, files);
+        return setsUp ? setsUp.begin(space, made.thread.id, turn) : engine.ask(turn);
+      })
       .catch(() => undefined)
       .then(() => this.readSpace(engine, space))
       .then(() => this.announce())

@@ -37,6 +37,7 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Stop a turn | Add an agent |
 | Move a thread, with its sub-threads, to another computer from the list it was given, now or once its turn ends, and cancel that (the phone app) | Push without the yes on the push's card, force one, or name a branch, remote or folder |
 | Choose which computer a new thread runs on, this one or a paired one, from the list it was given (the phone app) | Pair, rename or remove a computer, or learn its address, certificate or token |
+| Make a new project from words, with the thread that sets it up, or from a link to a repo, which this computer clones (the phone app) | Name or see its folder, use a folder already here, or give a link that is not `https://`, `ssh://` or `git@host:owner/repo`, or that holds a password or token |
 | Start a thread in a project the list names, as a plain chat, on an agent installed here (the phone app) | Pick its model, access, repos or folders: those are this computer's defaults |
 | Rename a thread, or put it in the Archive (the phone app) | Bring one back from the Archive, or delete one |
 | Read which turns changed files, and a turn's diff (the phone app) | |
@@ -57,9 +58,15 @@ Turn it on only on a network you trust. Anyone on that network can reach the por
 | Allow or deny one tool use at a time | Choose "always allow", or change an agent's access |
 | | Pair or remove a phone |
 
-The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy-six asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
+The server enforces this (`client/src/main/phone/policy.ts`). It knows seventy-seven asks, rebuilds each one from the fields it expects, and refuses anything else. An approval counts only for the exact command that was on the phone's screen: if a different one waits by then, the yes is refused.
 
 A reply sent while an agent works goes when that turn ends. Archived and finished threads, and teammates' chats are not listed.
+
+### A new project
+
+- **Started from words**, it is made as New project makes one: a folder in your workspaces folder, and a first thread that decides on the repos and makes them. Repos the words link to are cloned onto that thread before it starts; one that could not be is said in its first message. If the project is made and the thread does not start, the project stays listed, and sending the same name again uses it.
+- **Cloned from a link**, it goes on in this app while the phone sleeps, with this computer's own git sign-in, and becomes a project once the repo is there. At most two run at once. One that fails leaves no project, and takes away the folder it made only if that is empty: a folder that was there before is never deleted. How each ended is told for an hour, or until the app quits.
+- **On another computer:** a clone can name a paired computer, which the project's threads then start on by default. The repo is cloned here too, and there when the first thread starts. A project started from words always begins on this computer, since its new repos have no git remote to reach another by.
 
 ### Threads on your other computers
 

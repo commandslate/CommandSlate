@@ -7,6 +7,7 @@ import { Lock } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { HostRepo, HostRepoSource } from "../../../engine/wire.ts";
+import { nameFromLink } from "../../../shared/newProject.ts";
 import { leaf } from "../../lib/paths.ts";
 import { since } from "../../lib/time.ts";
 import { useRead } from "../../lib/useRead.ts";
@@ -23,12 +24,6 @@ import styles from "./CloneDialog.module.scss";
 
 /** How long the link must sit still before its branches are read: one ls-remote per pause, not per keystroke. */
 const BRANCH_PAUSE_MS = 500;
-
-/** The repo's name from its link: the last segment without `.git`. */
-export const nameFromLink = (url: string): string => {
-  const last = url.trim().replace(/\/+$/, "").split(/[/:]/).pop() ?? "";
-  return last.replace(/\.git$/, "");
-};
 
 /**
  * Whether pasted or dropped text is a repo link the engine would clone: one

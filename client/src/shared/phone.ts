@@ -10,11 +10,18 @@ export const PHONE_NEEDS = ["thw1", "tchat2", "tlist1", "run1", "ask1", "queue2"
 export const canServePhones = (capabilities: readonly string[] | undefined): boolean => PHONE_NEEDS.every((need) => capabilities?.includes(need));
 
 /** Everything a phone may ask, and nothing else. None is an engine request's name. */
-export const PHONE_VERBS = ["movePlan", "moveThread", "moveCancel", "earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount", "mateAccess", "mateAutoSave", "mateAutoRemove"] as const;
+export const PHONE_VERBS = ["projectNew", "movePlan", "moveThread", "moveCancel", "earlier", "reply", "stopTurn", "answer", "approve", "start", "rename", "archive", "changes", "diff", "unqueue", "sendNow", "photo", "tuning", "tune", "shown", "confirm", "runs", "preview", "git", "gitDo", "files", "file", "fileSave", "checks", "prs", "sides", "sideAsk", "terms", "term", "termType", "termOpen", "termEnd", "retitle", "prefs", "prefSet", "archived", "restore", "pin", "search", "usage", "team", "mate", "mateSay", "mateStop", "snooze", "tidy", "groups", "group", "insights", "mateForm", "mateSave", "mateRemove", "mateTune", "mateClear", "accounts", "account", "stash", "stashKeep", "stashDrop", "mateApprove", "mateProposal", "mateHome", "mateAuto", "mateMemory", "mateMemorySave", "mateRefused", "mateShown", "mateAccounts", "mateAccount", "mateAccess", "mateAutoSave", "mateAutoRemove"] as const;
 export type PhoneVerb = (typeof PHONE_VERBS)[number];
 
 /** One checked and rebuilt ask. */
 export type PhoneAct =
+  /**
+   * A new project named [name]: begun from [text], whose first thread sets it
+   * up on [agent], or holding the repo cloned from the link [clone]. One of the
+   * two. [environment]: the computer its threads then start on, by default this one.
+   */
+  | { verb: "projectNew"; name: string; text: string; agent?: string; model?: string; effort?: string; boost?: true; environment?: string }
+  | { verb: "projectNew"; name: string; clone: string; environment?: string }
   /** What moving [thread] to another computer would take, and where it can go. */
   | { verb: "movePlan"; thread: string }
   /** Moves [thread], with its sub-threads, to a computer `environments` listed. [when]: what to do with a turn under way, without which one refuses the move. */
@@ -307,7 +314,8 @@ export type PhoneMate = { /** How many things on its Home wait on the operator. 
 export type PhoneArchived = { id: string; title: string; space: string; at: string; computer?: string };
 export type PhoneHit = { thread: string; title: string; space: string; mine: boolean; at: number; text: string; start: number; end: number };
 export type PhoneUsage = { agent: string; name: string; known: boolean; percent?: number; window?: string; reset?: string; windows: { label: string; percent: number; reset?: string }[] };
-export type PhoneDone = { move?: PhoneMovePlan; home?: PhoneMateHome; memory?: { text: string; canUndo: boolean }; accounts?: PhoneAccounts[]; stash?: PhoneStashed[]; form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: PhoneMateChat; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
+/** [project], [thread]: what a `projectNew` with words made. [making]: the clone one with a link began. */
+export type PhoneDone = { project?: string; making?: string; move?: PhoneMovePlan; home?: PhoneMateHome; memory?: { text: string; canUndo: boolean }; accounts?: PhoneAccounts[]; stash?: PhoneStashed[]; form?: PhoneMateForm; groups?: { id: string; name: string; on: boolean }[]; insights?: PhoneInsights; team?: PhoneMate[]; mate?: PhoneMateChat; archived?: PhoneArchived[]; hits?: PhoneHit[]; more?: boolean; usage?: PhoneUsage[]; prefs?: { space?: PhoneSpacePrefs }; opened?: string; prs?: PhoneRequests[]; sides?: PhoneSide[]; terms?: PhoneTerm[]; term?: { text: string; running: boolean }; checks?: PhoneChecks[]; folder?: { entries: PhoneEntry[]; cut: boolean }; file?: PhoneFile; saved?: PhoneSaved; git?: PhoneGitRepo[]; gitDone?: { ok: boolean; message: string }; runs?: PhoneRun[]; preview?: string; shown?: PhoneShown; page?: PhoneChat; thread?: string; photo?: string; tuning?: PhoneTuning; turns?: PhoneTurn[]; files?: PhoneDiffFile[]; cut?: boolean };
 
 /** The phone server's paths. Every one but the page's own files is a POST of JSON. */
 export const PHONE_PATHS = { begin: "/api/pair/begin", wait: "/api/pair/wait", act: "/api/act", live: "/api/live" } as const;
@@ -351,6 +359,8 @@ export type PhoneThread = {
 };
 
 /** A thread's move to another computer: [to] by name, and once it failed, why. */
+/** A repo being cloned into a new project, and for a while after it ended. [project]: the project's id, once it is there. */
+export type PhoneMaking = { id: string; name: string; state: "cloning" | "done" | "failed"; project?: string; why?: string };
 export type PhoneMoving = { to: string; state: "waiting" | "moving" | "failed"; why?: string };
 
 /** What a move would take. [why]: it cannot move at all. */
@@ -453,6 +463,8 @@ export type PhoneNews =
   | { event: "chat"; data: PhoneChat }
   /** The push, merge, pull request, land or release that waits on a yes; null once none does. */
   | { event: "confirm"; data: PhoneConfirm | null }
+  /** The clones into new projects, running and lately ended. */
+  | { event: "making"; data: PhoneMaking[] }
   /** A thread is on another computer now, under a new id. */
   | { event: "moved"; data: { from: string; to: string } }
   /** The thread asked for is not one this phone can open. */

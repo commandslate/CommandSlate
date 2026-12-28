@@ -121,7 +121,7 @@ file instead of opening a browser, for scripted checks.
 
 Settings > Phone: the operator's threads on their own
 phone, over Tailscale Serve. Off by default. Not the gateway: a phone never
-gets the bridge, only the seventy-six asks of `PHONE_VERBS` (`shared/phone.ts`).
+gets the bridge, only the seventy-seven asks of `PHONE_VERBS` (`shared/phone.ts`).
 See `docs/phone.md`.
 
 - `phone.ts`: turning it on and off, the 60-second recheck, and the one
@@ -225,6 +225,13 @@ See `docs/phone.md`.
   mark keeps two moves off one thread, and it alone shows the push's card:
   nothing here answers one. A copy on the target is taken back only when the
   source is known not to have let go.
+- `projects.ts`: a new project made from a phone (`projectNew`), on the app's
+  own connection. The link is the one address a phone gives: `repoLink`
+  (`policy.ts`) is stricter than the engine's check, so widen neither for the
+  other's sake. The folder is picked here (`shared/newProject.ts`, as the
+  window picks it). A clone is saved as a project only once its repo is there;
+  a failed one takes away only an empty folder it made. Every word of git's or
+  the engine's goes through `wordsForPhone`. Clones are told in `making`.
 - `shown.ts`: a file an agent showed in its chat, for a phone's card. A phone
   names the message it was sent, never a path; only a file in a chat's own
   `shown/` folder is read, of a listed kind, up to 4 MB.
