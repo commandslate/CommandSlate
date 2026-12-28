@@ -54,19 +54,6 @@ Get it from [commandslate.ai](https://commandslate.ai). It updates itself.
 4. Start a thread: pick the repos and describe a small task.
 5. Review the diff, then ask for a pull request or a merge.
 
-## Asking it to ship
-
-Say *"Ship it"* and the thread pushes, opens a pull request in each repo and
-merges in order once the checks are green. The access you pick for the thread
-sets how much it asks first:
-
-| Access | What happens |
-| --- | --- |
-| **Full access** (default) | Your ask is the go-ahead. |
-| **Ask each time** | Every push, pull request and merge waits for your OK. |
-
-It pushes only the thread's own branches, and never force-pushes.
-
 ## Also in the box
 
 - **Pull request review:** read changes, comment on lines and submit a review.
