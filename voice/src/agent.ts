@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { config } from "./config.ts";
 import { SidecarTTS } from "./synth.ts";
+import { weather } from "./weather.ts";
 import { WhisperSTT } from "./whisper.ts";
 
 /** The calls between this worker and the window; `client/src/renderer/voice/call.ts` holds the other end. */
@@ -43,6 +44,7 @@ const SAYS = {
   threadNews: prompt("thread_news"),
   messageAgent: prompt("tools/message_agent"),
   readThread: prompt("tools/read_thread"),
+  getWeather: prompt("tools/get_weather"),
 };
 
 const OUTCOMES: Record<string, string> = { finished: "finished its turn", failed: "failed", needsYou: "stopped to ask the operator something" };
@@ -105,6 +107,20 @@ export default defineAgent({
           execute: ({ message }) => ask(RPC.tell, { message }),
         }),
         llm.tool({ name: "read_thread", description: SAYS.readThread, execute: () => ask(RPC.thread, {}) }),
+        llm.tool({
+          name: "get_weather",
+          description: SAYS.getWeather,
+          parameters: z.object({ place: z.string().describe("The town or city, as the operator named it") }),
+          execute: async ({ place }) => {
+            try {
+              const found = await weather(place);
+              if (DEBUG) console.log(`[voice] get_weather ${place} -> ${found}`);
+              return found;
+            } catch (e) {
+              throw new llm.ToolError(e instanceof Error && e.message ? e.message : "The weather could not be looked up.");
+            }
+          },
+        }),
       ],
     });
 
@@ -182,7 +198,8 @@ export default defineAgent({
   },
 });
 
-// One operator, one call: a busy computer is no reason to turn it down.
-// One operator, one call: a single warm job process, and a health port
-// that is this computer's alone and never a fixed one another program holds.
-cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), loadThreshold: Number.POSITIVE_INFINITY, numIdleProcesses: 1, host: "127.0.0.1", port: 0 }));
+// One operator, one call: a busy computer is no reason to turn it down, and
+// a single warm job process is enough. The health port is this computer's
+// alone; the app hands over a free one, since the library reads 0 as its
+// fixed default, which a second copy of the agent would find taken.
+cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), loadThreshold: Number.POSITIVE_INFINITY, numIdleProcesses: 1, host: "127.0.0.1", port: Number(process.env.VOICE_AGENT_PORT) || 8081 }));

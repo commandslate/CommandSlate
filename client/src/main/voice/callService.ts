@@ -370,7 +370,7 @@ export class VoiceCallService {
     // Loopback only: the server answers this computer and nothing else.
     const config = join(dir, "livekit.yaml");
     writeFileSync(config, [`port: ${port}`, "bind_addresses:", "  - 127.0.0.1", "rtc:", `  tcp_port: ${port + 1}`, `  udp_port: ${port + 2}`, "  use_external_ip: false", "  enable_loopback_candidate: true", "logging:", "  level: warn", ""].join("\n"));
-    const [llamaPort, whisperPort] = [await freePort(), await freePort()];
+    const [llamaPort, whisperPort, agentPort] = [await freePort(), await freePort(), await freePort()];
 
     this.child("livekit", livekit, ["--config", config, "--key-file", join(dir, "livekit-keys.yaml")]);
     // Thinking off: a reply starts at once. Every layer on the GPU where there is one.
@@ -411,6 +411,7 @@ export class VoiceCallService {
         VOICE_TTS_MODEL: voice.model,
         VOICE_TTS_VOICE: voice.voice,
         VOICE_PROMPTS_DIR: agent.prompts,
+        VOICE_AGENT_PORT: String(agentPort),
       },
       (text) => {
         if (text.includes("registered worker")) registered = true;

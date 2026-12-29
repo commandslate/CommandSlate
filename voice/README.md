@@ -5,8 +5,9 @@ thread's message box and talk. The voice answers in about a second and stays
 in the conversation; work goes to that thread's agent, and its answer is
 spoken back when it comes. It runs on a self-hosted [LiveKit](https://livekit.io) server and
 local models, all free. Every address it uses is on this computer's loopback,
-and no speech, text or audio leaves it, unless the operator chooses to have
-Claude answer (below), which sends the conversation's text to Anthropic.
+and no speech, text or audio leaves it, with two exceptions: asking for the
+weather sends the place's name to Open-Meteo, and an operator who chooses to
+have Claude answer (below) sends the conversation's text to Anthropic.
 
 ## Turning it on
 
@@ -82,6 +83,10 @@ window in the same room, over LiveKit RPC, how the thread stands
 two tools go the same way: `read_thread` asks again, and `message_agent`
 (`cs.voice.tell`) has the window send the thread's agent a message through
 the store's own action, exactly as typing it would, so it shows in the chat.
+A third tool, `get_weather` (`src/weather.ts`), is the agent's own: it asks
+Open-Meteo's geocoder and forecast, which need no key, for a place the
+operator names. The agent has no web search; for anything else that needs
+looking up it offers to ask the thread's agent.
 When the thread's turn ends, fails or stops to ask, the window sends
 `cs.voice.news` with the agent's last message, and the voice agent speaks a
 short summary once the call has been quiet for a moment. While the call is

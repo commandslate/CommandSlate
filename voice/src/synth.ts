@@ -170,7 +170,8 @@ class SidecarStream extends tts.ChunkedStream {
   constructor(owner: SidecarTTS, text: string, connOptions?: ConstructorParameters<typeof tts.ChunkedStream>[2], abortSignal?: AbortSignal) {
     super(text, owner, connOptions, abortSignal);
     this.#tts = owner;
-    this.#text = text;
+    // Written as one word the name is mispronounced; it is two when spoken.
+    this.#text = text.replace(/command\s?slate/gi, "Command Slate");
     this.#signal = abortSignal;
   }
 

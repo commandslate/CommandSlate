@@ -612,6 +612,9 @@ against a pinned hash, into CommandSlate's data folder:
 - **Qwen3 4B and 8B** (Apache-2.0), as GGUF files. Copyright Alibaba Cloud.
   Source: https://huggingface.co/Qwen
 
+The call's weather comes from [Open-Meteo](https://open-meteo.com) (data under
+CC BY 4.0; its free service is for non-commercial use).
+
 The call also uses whisper.cpp and a Kokoro or Piper voice, listed above, and
 the Anthropic TypeScript SDK (`@anthropic-ai/sdk`, MIT) when it answers with
 Claude.
