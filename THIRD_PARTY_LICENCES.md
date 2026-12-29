@@ -604,6 +604,7 @@ against a pinned hash, into CommandSlate's data folder:
   file it installs). Copyright Node.js contributors. Source: https://nodejs.org
 - **LiveKit Agents for Node.js** (`@livekit/agents` 1.12.1,
   `@livekit/agents-plugin-openai`, `@livekit/agents-plugin-anthropic`,
+  `@livekit/agents-plugin-elevenlabs`,
   `@livekit/rtc-node`) (Apache-2.0), and the
   packages they depend on, each under the licence in its own folder of the
   install. Copyright LiveKit, Inc. The voice activity and end-of-turn models

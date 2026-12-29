@@ -299,11 +299,15 @@ microphone and takes the skip words out.
   on quit. Every server binds loopback. With Answer with set to Claude it
   skips llama.cpp and hands the agent the operator's API key instead.
 - `callKey.ts`: that key, encrypted with the OS keychain in
-  `<data>/voice/claude-key`. Never write it to a settings file or a log, and
-  never send it back to a window: a window is only told that one is saved.
-- `claudeSignIn.ts`: the other way to authorise that, Anthropic's `ant` CLI:
+  `<data>/voice/claude-key`, and the ElevenLabs one beside it in
+  `elevenlabs-key`. Never write either to a settings file or a log, and
+  never send one back to a window: a window is only told that one is saved.
+- `claudeSignIn.ts`: the other way to authorise Claude, Anthropic's `ant` CLI:
   it starts `ant auth login` and asks whether a sign-in is there. The token
   stays with `ant`; only the voice agent asks for it.
+- `elevenLabs.ts`: with Speak with set to ElevenLabs, the voices on the
+  operator's account, asked for with their key. The speech itself is asked
+  for by the voice agent.
 - `callInstall.ts`: what an install fetches and from where. Every download
   is pinned to a version and a hash here (the agent's packages by its npm
   lockfile); add or bump one only with its hash, and never run an install

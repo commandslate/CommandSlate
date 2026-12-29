@@ -1,5 +1,5 @@
-// The operator's Claude API key for the voice call, encrypted with the OS
-// keychain in `<data>/voice/claude-key`. It is never in the call's settings
+// An API key of the operator's for the voice call (Claude's, ElevenLabs'), encrypted with the OS
+// keychain in a file under `<data>/voice/`. It is never in the call's settings
 // file or log, and no window is ever given it back.
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

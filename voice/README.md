@@ -73,6 +73,19 @@ starts, and never into the settings file, the log or a window. The agent
 answers through `@livekit/agents-plugin-anthropic`, with thinking off on Haiku
 and at low effort on Sonnet, which cannot turn it off.
 
+### ElevenLabs instead of the local voice
+
+Settings > Voice > Voice call > Speak with can be set to ElevenLabs, on the
+operator's own ElevenLabs API key. Only the voice changes: no Kokoro or Piper
+voice is fetched and the speech sidecar is not started. What the call says
+reaches ElevenLabs as text and is billed to the key. The key is kept as the
+Claude one is, in `<data>/voice/elevenlabs-key`, and goes to the agent in its
+environment. Once a key is saved the app asks ElevenLabs for the account's
+voices and lists them; with none chosen, ElevenLabs' default voice speaks. The
+agent speaks through `@livekit/agents-plugin-elevenlabs` on its default model.
+`VOICE_ELEVEN_URL` points the app and the agent at another address, for a
+stand-in server.
+
 Models tried and left: Qwen2.5 3B is as quick but its licence is
 research-only and it calls tools it should not; `llama3.2:3b` does the same;
 Qwen3 needs llama.cpp's `--reasoning off`, since Ollama's OpenAI endpoint

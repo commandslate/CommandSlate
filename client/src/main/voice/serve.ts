@@ -166,14 +166,14 @@ export function serveVoice(dataDir: string): void {
   });
 
   // The call is the app window's: the gateway's policy answers a browser tab before it gets here.
-  const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }), callKey(join(dataDir, "voice", "claude-key"), electronTokenVault(safeStorage)));
+  const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }), callKey(join(dataDir, "voice", "claude-key"), electronTokenVault(safeStorage)), callKey(join(dataDir, "voice", "elevenlabs-key"), electronTokenVault(safeStorage)));
   handle(CHANNEL.voiceCallJoin, (caller): Promise<VoiceCallJoin> | VoiceCallJoin => (caller.kind === "window" ? call.join() : { state: "notSetUp" }));
   on(CHANNEL.voiceCallLeave, (caller) => {
     if (caller.kind === "window") call.leave();
   });
-  handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.status() : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.look() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallConfigure, (caller, patch: Partial<VoiceCallSettings>) => (caller.kind === "window" ? call.configure(patch) : VOICE_CALL_UNAVAILABLE));
-  handle(CHANNEL.voiceCallKey, (caller, key: string | null) => (caller.kind === "window" ? call.setKey(typeof key === "string" ? key : null) : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallKey, (caller, key: string | null, service: unknown) => (caller.kind === "window" ? call.setKey(typeof key === "string" ? key : null, service === "elevenlabs" ? "elevenlabs" : "claude") : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallSignIn, (caller, start: boolean) => (caller.kind === "window" ? (start ? call.signIn() : call.checkSignIn()) : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallRetry, (caller) => (caller.kind === "window" ? call.retry() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallRemove, (caller) => (caller.kind === "window" ? call.remove() : VOICE_CALL_UNAVAILABLE));

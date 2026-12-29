@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 
 import { KOKORO_DEFAULT_VOICE, KOKORO_VOICES } from "../../../shared/kokoroVoices.ts";
-import { VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
+import { VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, type VoiceCallKeyService, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
 import { l10n } from "../../l10n.ts";
 import { formatBytes } from "../../lib/bytes.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -25,6 +25,12 @@ const VOICES = [
   ...KOKORO_VOICES.map((voice) => ({ value: voice.id === KOKORO_DEFAULT_VOICE ? "" : voice.id, label: t.voiceNatural(voice.label) })),
   ...VOICE_CALL_PIPER_VOICES.map((voice) => ({ value: voice.id, label: t.voiceQuick(voice.label) })),
 ];
+
+/** The account's voices, and the chosen one even before ElevenLabs has listed it. */
+function elevenOptions(voices: VoiceCallStatus["elevenVoices"], chosen: string) {
+  const options = voices.map((voice) => ({ value: voice.id, label: voice.name }));
+  return chosen && !voices.some((voice) => voice.id === chosen) ? [{ value: chosen, label: t.elevenVoiceChosen }, ...options] : options;
+}
 
 function Installing(props: { status: VoiceCallStatus }) {
   const { step, received = 0, total = 0 } = props.status;
@@ -69,13 +75,13 @@ function ClaudeSignIn(props: { state: VoiceCallStatus["signIn"] }) {
 }
 
 /** The key is typed in and saved; a saved one is only ever said to exist. */
-function ClaudeKey(props: { saved: boolean }) {
+function ApiKey(props: { service: VoiceCallKeyService; saved: boolean; label: string; placeholder: string }) {
   const [text, setText] = useState("");
   if (props.saved) {
     return (
       <>
         <Note>{t.keySaved}</Note>
-        <Button data-action="voice-call-key-forget" onClick={() => void saveVoiceCallKey(null)}>
+        <Button data-action="voice-call-key-forget" data-service={props.service} onClick={() => void saveVoiceCallKey(null, props.service)}>
           {t.keyForget}
         </Button>
       </>
@@ -83,13 +89,13 @@ function ClaudeKey(props: { saved: boolean }) {
   }
   const save = () => {
     if (!text.trim()) return;
-    void saveVoiceCallKey(text.trim());
+    void saveVoiceCallKey(text.trim(), props.service);
     setText("");
   };
   return (
     <>
-      <Field type="password" autoComplete="off" spellCheck={false} aria-label={t.key} placeholder={t.keyPlaceholder} data-setting="voice-call-key" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
-      <Button data-action="voice-call-key-save" disabled={!text.trim()} onClick={save}>
+      <Field type="password" autoComplete="off" spellCheck={false} aria-label={props.label} placeholder={props.placeholder} data-setting="voice-call-key" data-service={props.service} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+      <Button data-action="voice-call-key-save" data-service={props.service} disabled={!text.trim()} onClick={save}>
         {t.keySave}
       </Button>
     </>
@@ -155,13 +161,40 @@ export function VoiceCallGroup() {
                 <ClaudeSignIn state={status.signIn} />
               </SettingRow>
               <SettingRow name={t.key} about={t.keyAbout} words="claude anthropic api key secret">
-                <ClaudeKey saved={status.keySet} />
+                <ApiKey service="claude" saved={status.keySet} label={t.key} placeholder={t.keyPlaceholder} />
               </SettingRow>
             </>
           )}
-          <SettingRow name={t.voice} about={t.voiceAbout} words="piper kokoro speak natural robotic">
-            <Select label={t.voice} value={settings.voice} options={VOICES} onChange={(voice) => void configureVoiceCall({ voice })} />
+          <SettingRow name={t.speak} about={t.speakAbout} words="elevenlabs eleven labs voice expressive api key speech tts">
+            <Select
+              label={t.speak}
+              value={settings.speak}
+              options={[
+                { value: "local", label: t.speaks.local },
+                { value: "elevenlabs", label: t.speaks.elevenlabs },
+              ]}
+              onChange={(speak) => void configureVoiceCall({ speak: speak === "elevenlabs" ? "elevenlabs" : "local" })}
+            />
           </SettingRow>
+          {settings.speak === "local" ? (
+            <SettingRow name={t.voice} about={t.voiceAbout} words="piper kokoro speak natural robotic">
+              <Select label={t.voice} value={settings.voice} options={VOICES} onChange={(voice) => void configureVoiceCall({ voice })} />
+            </SettingRow>
+          ) : (
+            <>
+              <SettingRow name={t.elevenKey} about={t.elevenKeyAbout} words="elevenlabs eleven labs api key secret">
+                <ApiKey service="elevenlabs" saved={status.speakKeySet} label={t.elevenKey} placeholder={t.elevenKeyPlaceholder} />
+              </SettingRow>
+              <SettingRow name={t.elevenVoice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
+                <Select
+                  label={t.elevenVoice}
+                  value={settings.elevenVoice}
+                  options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}
+                  onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
+                />
+              </SettingRow>
+            </>
+          )}
         </>
       )}
       {(settings.enabled || status.diskBytes > 0) && (

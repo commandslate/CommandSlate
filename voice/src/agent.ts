@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { type JobContext, ServerOptions, cli, defineAgent, inference, llm, voice } from "@livekit/agents";
 import Anthropic from "@anthropic-ai/sdk";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
+import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
 import * as openai from "@livekit/agents-plugin-openai";
 import { z } from "zod";
 
@@ -94,7 +95,13 @@ async function claudeClient(cfg: { apiKey: string; ant: string }): Promise<Anthr
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     const cfg = config();
-    const speech = cfg.tts.kind === "sidecar" ? new SidecarTTS(cfg.tts) : new openai.TTS({ baseURL: cfg.tts.url, model: cfg.tts.model, voice: cfg.tts.voice as never, apiKey: cfg.tts.apiKey, sampleRate: cfg.tts.sampleRate });
+    const tts = cfg.tts;
+    const speech =
+      tts.kind === "sidecar"
+        ? new SidecarTTS(tts)
+        : tts.kind === "elevenlabs"
+          ? new elevenlabs.TTS({ apiKey: tts.apiKey, ...(tts.voice ? { voiceId: tts.voice } : {}), ...(tts.url ? { baseURL: tts.url } : {}) })
+          : new openai.TTS({ baseURL: tts.url, model: tts.model, voice: tts.voice as never, apiKey: tts.apiKey, sampleRate: tts.sampleRate });
     speech.prewarm();
 
     await ctx.connect();

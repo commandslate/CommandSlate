@@ -49,13 +49,23 @@ export type VoiceCallSettings = {
   model: string;
   /** A `VOICE_CALL_CLAUDE_MODELS` id. */
   claudeModel: string;
+  /** What speaks the replies: a voice on this computer, or ElevenLabs on the operator's API key. */
+  speak: "local" | "elevenlabs";
   /** A Kokoro or Piper voice id; blank is the default voice. */
   voice: string;
+  /** An ElevenLabs voice id; blank is ElevenLabs' default voice. */
+  elevenVoice: string;
   /** The LiveKit server's port; the two after it carry the audio. */
   port: number;
 };
 
-export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], voice: "", port: VOICE_CALL_DEFAULT_PORT };
+export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], speak: "local", voice: "", elevenVoice: "", port: VOICE_CALL_DEFAULT_PORT };
+
+/** A voice on the operator's ElevenLabs account. */
+export type ElevenVoice = { id: string; name: string };
+
+/** Whose key a window hands over. */
+export type VoiceCallKeyService = "claude" | "elevenlabs";
 
 /** The parts an install fetches, in order. */
 export type VoiceCallStep = "server" | "runtime" | "agent" | "model" | "speech";
@@ -81,9 +91,13 @@ export type VoiceCallStatus = {
    * `ant` CLI on this computer, else `signedOut`, `signingIn` or `signedIn`.
    */
   signIn: "unavailable" | "signedOut" | "signingIn" | "signedIn";
+  /** Whether an ElevenLabs API key is saved. It never reaches a window either. */
+  speakKeySet: boolean;
+  /** The voices on that key's account; empty until ElevenLabs has answered. */
+  elevenVoices: ElevenVoice[];
   /** Bytes the install keeps on disk, speech models shared with dictation and read-aloud aside. */
   diskBytes: number;
 };
 
 /** What every caller but the workspace window is told. */
-export const VOICE_CALL_UNAVAILABLE: VoiceCallStatus = { settings: VOICE_CALL_DEFAULTS, supported: false, state: "off", keySet: false, signIn: "unavailable", diskBytes: 0 };
+export const VOICE_CALL_UNAVAILABLE: VoiceCallStatus = { settings: VOICE_CALL_DEFAULTS, supported: false, state: "off", keySet: false, signIn: "unavailable", speakKeySet: false, elevenVoices: [], diskBytes: 0 };

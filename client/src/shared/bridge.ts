@@ -5,7 +5,7 @@ import type { Reply, Request, ThreadListRow, ThreadRecord } from "../engine/wire
 import type { BrowserActivity, BrowserControlJob, BrowserControlResult, BrowserPick } from "./browserControl.ts";
 import type { InstalledPlugin, PluginHostCall, PluginToolCall, PluginToolResult, WorkspaceRepo } from "./plugins.ts";
 import type { PhoneAction, PhoneStatus } from "./phone.ts";
-import type { VoiceCallSettings, VoiceCallStatus } from "./voiceCall.ts";
+import type { VoiceCallKeyService, VoiceCallSettings, VoiceCallStatus } from "./voiceCall.ts";
 
 /** A point on the screen, in the OS's points. */
 export type ScreenPoint = { x: number; y: number };
@@ -714,8 +714,8 @@ export interface Bridge {
   /** Saves the operator's choices: turning it on installs it, turning it off stops it. */
   voiceCallConfigure(patch: Partial<VoiceCallSettings>): Promise<VoiceCallStatus>;
   /** Tries a failed install again. */
-  /** Saves the Claude API key the call answers with, or forgets it with null. It is never read back. */
-  voiceCallKey(key: string | null): Promise<VoiceCallStatus>;
+  /** Saves the API key the call answers with (Claude's) or speaks with (ElevenLabs'), or forgets it with null. It is never read back. */
+  voiceCallKey(key: string | null, service: VoiceCallKeyService): Promise<VoiceCallStatus>;
   /** Signs in to Claude through Anthropic's CLI in the browser when [start], else only looks again at whether one is signed in. */
   voiceCallSignIn(start: boolean): Promise<VoiceCallStatus>;
   voiceCallRetry(): Promise<VoiceCallStatus>;

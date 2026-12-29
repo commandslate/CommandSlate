@@ -11,8 +11,9 @@ import { join } from "node:path";
 
 import type { VoiceCallJoin } from "../../shared/bridge.ts";
 import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
+import { elevenVoices } from "./elevenLabs.ts";
 import { piperVoice, piperVoiceUrls } from "../../shared/piperVoices.ts";
-import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, voiceCallModel, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
+import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, voiceCallModel, type ElevenVoice, type VoiceCallKeyService, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
 import type { CallKey } from "./callKey.ts";
 import { anthropicCli, signedInAnt, signIn } from "./claudeSignIn.ts";
 import { loopback, roomToken } from "./call.ts";
@@ -86,6 +87,9 @@ function validSettings(raw: unknown): VoiceCallSettings {
     answer: from.answer === "claude" ? "claude" : "local",
     model: VOICE_CALL_MODELS.some((m) => m.id === from.model) ? (from.model as string) : VOICE_CALL_DEFAULTS.model,
     claudeModel: VOICE_CALL_CLAUDE_MODELS.some((id) => id === from.claudeModel) ? (from.claudeModel as string) : VOICE_CALL_DEFAULTS.claudeModel,
+    speak: from.speak === "elevenlabs" ? "elevenlabs" : "local",
+    // ElevenLabs' ids are letters and digits; anything else never reaches its address.
+    elevenVoice: typeof from.elevenVoice === "string" && /^[A-Za-z0-9]{1,64}$/.test(from.elevenVoice) ? from.elevenVoice : "",
     voice: typeof from.voice === "string" && (kokoroVoice(from.voice) || VOICE_CALL_PIPER_VOICES.some((voice) => voice.id === from.voice)) ? from.voice : "",
     // The two ports after it carry the audio.
     port: Number.isInteger(port) && port >= 1024 && port <= 65533 ? port : VOICE_CALL_DEFAULTS.port,
@@ -115,6 +119,7 @@ export class VoiceCallService {
     private readonly speechReady: Promise<void>,
     private readonly tell: (status: VoiceCallStatus) => void,
     private readonly claudeKey: CallKey,
+    private readonly elevenKey: CallKey,
   ) {
     this.settings = this.read();
     this.diskBytes = installedBytes(dataDir);
@@ -145,6 +150,8 @@ export class VoiceCallService {
       error: this.state === "failed" ? this.error : undefined,
       keySet: this.claudeKey.has(),
       signIn: this.signInState,
+      speakKeySet: this.elevenKey.has(),
+      elevenVoices: this.elevenVoices,
       diskBytes: this.diskBytes,
     };
   }
@@ -168,13 +175,43 @@ export class VoiceCallService {
     this.stop();
     if (next.enabled) void this.install();
     else this.set("off");
+    this.askVoices(true);
     return this.status();
   }
 
-  /** Saves the operator's Claude API key, or forgets it. A running call keeps the one it started with. */
-  setKey(key: string | null): VoiceCallStatus {
-    this.claudeKey.set(key?.trim() || null);
+  /** Saves one of the operator's API keys, or forgets it. A running call keeps the one it started with. */
+  setKey(key: string | null, service: VoiceCallKeyService): VoiceCallStatus {
+    (service === "elevenlabs" ? this.elevenKey : this.claudeKey).set(key?.trim() || null);
+    if (service === "elevenlabs") this.askVoices(true);
     this.tell(this.status());
+    return this.status();
+  }
+
+  private elevenVoices: ElevenVoice[] = [];
+  private voicesAsked = 0;
+
+  /** Asks ElevenLabs for the account's voices, at most once a minute unless something changed. */
+  private askVoices(changed = false): void {
+    const key = this.settings.speak === "elevenlabs" ? this.elevenKey.get() : null;
+    if (!key) {
+      this.elevenVoices = [];
+      return;
+    }
+    if (!changed && Date.now() - this.voicesAsked < 60_000) return;
+    this.voicesAsked = Date.now();
+    void elevenVoices(key).then(
+      (voices) => {
+        this.elevenVoices = voices;
+        this.tell(this.status());
+      },
+      // A refused key or no network: the list stays as it was, and the default voice still speaks.
+      () => undefined,
+    );
+  }
+
+  /** The status, as Settings asks for it: the voice list is looked at again. */
+  look(): VoiceCallStatus {
+    this.askVoices();
     return this.status();
   }
 
@@ -202,6 +239,11 @@ export class VoiceCallService {
 
   private get local(): boolean {
     return this.settings.answer === "local";
+  }
+
+  /** Whether the call speaks with a voice on this computer. */
+  private get ownVoice(): boolean {
+    return this.settings.speak === "local";
   }
 
   retry(): VoiceCallStatus {
@@ -259,7 +301,7 @@ export class VoiceCallService {
     if (!whisperModel(this.dataDir)) {
       await downloadFiles(key, [{ url: WHISPER_MODEL.url, dest: join(whisperModelsDir(this.dataDir), WHISPER_MODEL.fileName), bytes: WHISPER_MODEL.bytes, reportProgress: true }], told);
     }
-    if (this.voiceOnDisk()) return;
+    if (!this.ownVoice || this.voiceOnDisk()) return;
     const wanted = this.wantedVoice();
     if (wanted.engine === "kokoro") {
       const files = [];
@@ -296,7 +338,7 @@ export class VoiceCallService {
       if (!agentInstalled(this.dataDir)) await installAgent(this.dataDir, signal, this.progress("agent"));
       const model = voiceCallModel(this.settings.model);
       if (this.local && !languageModel(this.dataDir, model)) await installLanguageModel(this.dataDir, model, signal, this.progress("model"));
-      if (!whisperModel(this.dataDir) || !this.voiceOnDisk()) await this.installSpeech(signal, this.progress("speech"));
+      if (!whisperModel(this.dataDir) || (this.ownVoice && !this.voiceOnDisk())) await this.installSpeech(signal, this.progress("speech"));
       if (signal.aborted) return;
       this.installing = null;
       this.diskBytes = installedBytes(this.dataDir);
@@ -381,14 +423,16 @@ export class VoiceCallService {
     const whisperDir = whisperBinDir();
     const speech = whisperModel(this.dataDir);
     const sidecar = kokoroSidecar();
-    const voice = this.voiceOnDisk();
+    const voice = this.ownVoice ? this.voiceOnDisk() : null;
+    const eleven = this.ownVoice ? null : this.elevenKey.get();
     const node = agentNode(this.dataDir);
     // A saved key comes first; without one, the sign-in Anthropic's CLI holds.
     const claude = this.local ? null : this.claudeKey.get();
     const ant = this.local || claude ? null : await signedInAnt();
     if (!this.local && !claude && !ant) throw new Error("Sign in to Claude or add an API key in Settings > Voice first.");
-    if (!livekit || !node || !speech || !voice || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
-    if (!whisperDir || !sidecar) throw new Error("This build carries no speech runtime.");
+    if (!this.ownVoice && !eleven) throw new Error("Add an ElevenLabs API key in Settings > Voice first.");
+    if (!livekit || !node || !speech || (this.ownVoice && !voice) || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
+    if (!whisperDir || (this.ownVoice && !sidecar)) throw new Error("This build carries no speech runtime.");
     if (await listening(port)) throw new Error(`Another program is using port ${port}.`);
     const [apiKey, apiSecret] = this.key();
     mkdirSync(dir, { recursive: true });
@@ -433,10 +477,10 @@ export class VoiceCallService {
           ? { VOICE_LLM_PROVIDER: "claude", ...(claude ? { VOICE_LLM_KEY: claude } : { VOICE_LLM_ANT: ant! }), VOICE_LLM_MODEL: this.settings.claudeModel }
           : { VOICE_LLM_PROVIDER: "local", VOICE_LLM_URL: `http://127.0.0.1:${llamaPort}/v1`, VOICE_LLM_MODEL: voiceCallModel(this.settings.model).id }),
         VOICE_STT_URL: `http://127.0.0.1:${whisperPort}/inference`,
-        VOICE_TTS_BIN: sidecar,
-        VOICE_TTS_ENGINE: voice.engine,
-        VOICE_TTS_MODEL: voice.model,
-        VOICE_TTS_VOICE: voice.voice,
+        // The ElevenLabs key travels as the Claude one does: in the agent's environment only.
+        ...(voice && sidecar
+          ? { VOICE_TTS_PROVIDER: "sidecar", VOICE_TTS_BIN: sidecar, VOICE_TTS_ENGINE: voice.engine, VOICE_TTS_MODEL: voice.model, VOICE_TTS_VOICE: voice.voice }
+          : { VOICE_TTS_PROVIDER: "elevenlabs", VOICE_TTS_KEY: eleven!, VOICE_TTS_VOICE: this.settings.elevenVoice }),
         VOICE_PROMPTS_DIR: agent.prompts,
         VOICE_AGENT_PORT: String(agentPort),
       },
