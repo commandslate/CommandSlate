@@ -33,6 +33,7 @@ phonemizer: no Piper code, espeak-ng or piper-phonemize ships or is fetched.
 - [GitLab Runner](#gitlab-runner)
 - [ripgrep](#ripgrep)
 - [whisper.cpp](#whispercpp)
+- [Voice call components](#voice-call-components)
 - [netcoredbg](#netcoredbg)
 - [Microsoft Visual C++ Runtime](#microsoft-visual-c-runtime)
 - [SQLite and rusqlite (cs-engine)](#sqlite-and-rusqlite-cs-engine)
@@ -585,6 +586,32 @@ SPDX-License-Identifier: OFL-1.1
 
 The MIT, ISC and CC BY 4.0 texts are in
 [Full licence texts](#full-licence-texts).
+
+---
+
+## Voice call components
+
+Nothing here is installed with CommandSlate. Turning on **Settings -> Voice ->
+Voice call** downloads each from its own project, at a pinned version checked
+against a pinned hash, into CommandSlate's data folder:
+
+- **LiveKit server** 1.14.1 (Apache-2.0). Copyright 2023 LiveKit, Inc.
+  Source: https://github.com/livekit/livekit. On macOS the build is
+  Homebrew's bottle of the same release.
+- **llama.cpp** b13792 (MIT). Copyright (c) 2023-2026 The ggml authors.
+  Source: https://github.com/ggml-org/llama.cpp
+- **Node.js** 24.24.0 (MIT, with its dependencies' notices in the `LICENSE`
+  file it installs). Copyright Node.js contributors. Source: https://nodejs.org
+- **LiveKit Agents for Node.js** (`@livekit/agents` 1.12.1,
+  `@livekit/agents-plugin-openai`, `@livekit/rtc-node`) (Apache-2.0), and the
+  packages they depend on, each under the licence in its own folder of the
+  install. Copyright LiveKit, Inc. The voice activity and end-of-turn models
+  inside `@livekit/local-inference` are under the model licence that package
+  carries (`MODEL_LICENSE`).
+- **Qwen3 4B and 8B** (Apache-2.0), as GGUF files. Copyright Alibaba Cloud.
+  Source: https://huggingface.co/Qwen
+
+The call also uses whisper.cpp and a Piper voice, listed above.
 
 ---
 

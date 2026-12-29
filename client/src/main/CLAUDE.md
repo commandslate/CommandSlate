@@ -291,9 +291,17 @@ microphone and takes the skip words out.
   process per take.
 - `paths.ts`, `whisperDirs.ts`: where the runtimes, helpers and models are found.
 - `downloads.ts`: model downloads with progress and size checks.
-- `call.ts`: a voice call's way in: the room token for the local LiveKit
-  server `voice/dev.mjs` runs, minted from the key file that script writes in
-  the data folder. Loopback servers only.
+- `callService.ts`: the voice call (Settings > Voice > Voice call), off by
+  default. It keeps the operator's choices in `<data>/voice/call-settings.json`
+  (not an engine setting), installs on turning on, starts the LiveKit server,
+  llama.cpp's server, a whisper-server and the agent (`voice/`) when a call
+  begins, and kills them five minutes after the last call, on turning off and
+  on quit. Every server binds loopback.
+- `callInstall.ts`: what an install fetches and from where. Every download
+  is pinned to a version and a hash here (the agent's packages by its npm
+  lockfile); add or bump one only with its hash, and never run an install
+  script.
+- `call.ts`: the room token, minted from this computer's own LiveKit key.
 
 ## Tests
 

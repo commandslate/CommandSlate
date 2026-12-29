@@ -8,7 +8,7 @@
 // Voice downloads into the data folder. See README.md for the variables.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -80,7 +80,10 @@ function end() {
   if (ending) return;
   ending = true;
   for (const child of children) child.kill();
+  // The app calls this stack only while its address is there.
+  if (callFile) rmSync(callFile, { force: true });
 }
+let callFile = null;
 process.on("SIGINT", () => (end(), process.exit(0)));
 process.on("SIGTERM", () => (end(), process.exit(0)));
 process.on("exit", end);
@@ -98,7 +101,8 @@ if (!existsSync(keyFile)) {
 chmodSync(keyFile, 0o600);
 const [apiKey, apiSecret] = readFileSync(keyFile, "utf8").trim().split(/:\s*/);
 // The app reads where to call from here.
-writeFileSync(join(voiceDir, "call.json"), `${JSON.stringify({ url }, null, 2)}\n`, { mode: 0o600 });
+callFile = join(voiceDir, "call.json");
+writeFileSync(callFile, `${JSON.stringify({ url }, null, 2)}\n`, { mode: 0o600 });
 
 if (await listening(port)) say(`LiveKit already listens on ${port}; using it`);
 else {

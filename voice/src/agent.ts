@@ -24,7 +24,8 @@ const RPC_TIMEOUT_MS = 45_000;
 /** How long the call must be quiet before a thread's news is spoken. */
 const NEWS_PAUSE_MS = 700;
 
-const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "prompts", "voice-call");
+// The app runs a bundled copy of this file and says where its prompts are.
+const PROMPTS = process.env.VOICE_PROMPTS_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "prompts", "voice-call");
 
 /** A prompt file without its final newline, as the engine reads them. */
 const prompt = (name: string) => readFileSync(join(PROMPTS, `${name}.md`), "utf8").replace(/\r\n/g, "\n").replace(/\n$/, "");
@@ -156,9 +157,12 @@ export default defineAgent({
 
     // The room's audio arrives at whisper's own rate, so nothing resamples it.
     await session.start({ agent, room: ctx.room, inputOptions: { audioSampleRate: 16000 }, record: false });
-    session.generateReply({ instructions: SAYS.greeting });
+    // As a turn, not as instructions: the model then keeps what it has read of the prompt, and the first real reply does not wait on reading it again.
+    session.generateReply({ userInput: SAYS.greeting });
   },
 });
 
 // One operator, one call: a busy computer is no reason to turn it down.
-cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), loadThreshold: Number.POSITIVE_INFINITY }));
+// One operator, one call: a single warm job process, and a health port
+// that is this computer's alone and never a fixed one another program holds.
+cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), loadThreshold: Number.POSITIVE_INFINITY, numIdleProcesses: 1, host: "127.0.0.1", port: 0 }));

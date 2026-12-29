@@ -10,11 +10,12 @@ import { app, BrowserWindow, shell, systemPreferences } from "electron";
 
 import { handle, on, tell } from "../handlers.ts";
 
-import { CHANNEL, type BridgeEvent, type DictationOptions, type ReadAloudEngine, type VoiceDownload, type VoiceProbe, type VoiceSynth } from "../../shared/bridge.ts";
+import { CHANNEL, type BridgeEvent, type DictationOptions, type ReadAloudEngine, type VoiceCallJoin, type VoiceDownload, type VoiceProbe, type VoiceSynth } from "../../shared/bridge.ts";
+import { VOICE_CALL_UNAVAILABLE, type VoiceCallSettings } from "../../shared/voiceCall.ts";
 import { kokoroVoice, kokoroVoiceIsBritish, kokoroVoiceUrl, KOKORO_DEFAULT_VOICE, KOKORO_MODEL, KOKORO_PREFIX, KOKORO_SAMPLE_RATE, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
 import { piperVoice, piperVoiceUrls, PIPER_DEFAULT_VOICE, PIPER_PREFIX } from "../../shared/piperVoices.ts";
 import { appleSpeechStatus, appleSpeechTranscribe } from "./appleSpeech.ts";
-import { joinVoiceCall } from "./call.ts";
+import { VoiceCallService } from "./callService.ts";
 import { cancelDownload, downloadFiles, type DownloadFile } from "./downloads.ts";
 import {
   adoptDevWhisperModel,
@@ -162,8 +163,16 @@ export function serveVoice(dataDir: string): void {
     return systemPreferences.askForMediaAccess("microphone");
   });
 
-  // A browser tab is answered `notSetUp` by the gateway's policy: the call is the app window's.
-  handle(CHANNEL.voiceCallJoin, (caller) => (caller.kind === "window" ? joinVoiceCall(dataDir) : { state: "notSetUp" }));
+  // The call is the app window's: the gateway's policy answers a browser tab before it gets here.
+  const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }));
+  handle(CHANNEL.voiceCallJoin, (caller): Promise<VoiceCallJoin> | VoiceCallJoin => (caller.kind === "window" ? call.join() : { state: "notSetUp" }));
+  on(CHANNEL.voiceCallLeave, (caller) => {
+    if (caller.kind === "window") call.leave();
+  });
+  handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.status() : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallConfigure, (caller, patch: Partial<VoiceCallSettings>) => (caller.kind === "window" ? call.configure(patch) : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallRetry, (caller) => (caller.kind === "window" ? call.retry() : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallRemove, (caller) => (caller.kind === "window" ? call.remove() : VOICE_CALL_UNAVAILABLE));
 
   handle(CHANNEL.openSoundSettings, (_, pane: "sound" | "privacy") => openSoundSettings(pane === "privacy" ? "privacy" : "sound"));
 
@@ -178,6 +187,7 @@ export function serveVoice(dataDir: string): void {
     kokoro.dispose();
     piper.dispose();
     whisper.dispose();
+    call.dispose();
   });
 }
 

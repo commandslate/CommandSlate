@@ -21,12 +21,12 @@ const READ_CHARS = 1500;
 /** The list the agent is read: the busiest threads first, and no more than it can keep in mind. */
 const LISTED = 12;
 
-export type CallProblem = "notSetUp" | "micDenied" | "failed";
+export type CallProblem = "notSetUp" | "installing" | "micDenied" | "failed";
 /** What the agent is doing, as the room says it; `joining` until it is in the call. */
 export type AgentActivity = "joining" | "listening" | "thinking" | "speaking";
-export type CallState = { phase: "idle" | "connecting" | "live"; agent: AgentActivity; muted: boolean; problem: CallProblem | null };
+export type CallState = { phase: "idle" | "connecting" | "live"; agent: AgentActivity; muted: boolean; problem: CallProblem | null; /** Why, in the main process's words, when it said. */ detail: string | null };
 
-const IDLE: CallState = { phase: "idle", agent: "joining", muted: false, problem: null };
+const IDLE: CallState = { phase: "idle", agent: "joining", muted: false, problem: null, detail: null };
 let call: CallState = IDLE;
 const listeners = new Set<() => void>();
 const put = (next: Partial<CallState>) => {
@@ -143,16 +143,19 @@ const ACTIVITY: Record<string, AgentActivity> = { listening: "listening", thinki
 
 export async function startCall(): Promise<void> {
   if (call.phase !== "idle") return;
-  put({ phase: "connecting", agent: "joining", muted: false, problem: null });
-  const fail = (problem: CallProblem) => {
+  put({ phase: "connecting", agent: "joining", muted: false, problem: null, detail: null });
+  const fail = (problem: CallProblem, detail: string | null = null) => {
     endCall();
-    put({ problem });
+    put({ problem, detail });
   };
   try {
     const bridge = window.commandslate;
     if (!(await bridge.micAccess())) return fail("micDenied");
     const join = await bridge.voiceCallJoin();
-    if (join.state !== "ready") return fail("notSetUp");
+    if (join.state === "failed") return fail("failed", join.message || null);
+    if (join.state !== "ready") return fail(join.state);
+    // Ended while the servers were starting: they are told, so they do not wait on a call that is not coming.
+    if ((call as CallState).phase !== "connecting") return bridge.voiceCallLeave();
     // Loaded for a call only, so the window does not carry WebRTC's client until one starts.
     const { Room, RoomEvent, Track } = await import("livekit-client");
     const joined = new Room();
@@ -190,6 +193,7 @@ export async function startCall(): Promise<void> {
       if (event.type === "notice" && event.reply.type === "agentNews") void heard(event.reply);
     });
     hangUp = () => {
+      bridge.voiceCallLeave();
       unhear();
       for (const player of players) player.remove();
       void joined.disconnect();

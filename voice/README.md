@@ -2,93 +2,106 @@
 
 A voice call with CommandSlate: press **Call** in the desktop app's bottom bar
 and talk. It runs on a self-hosted [LiveKit](https://livekit.io) server and
-local models; every address it uses is on this machine's loopback, and no
-speech, text or audio leaves it.
+local models, all free. Every address it uses is on this computer's loopback,
+and no speech, text or audio leaves it.
 
-It is a development stack: nothing here is packaged with the app yet. The app
-shows the Call button always and says "Voice calls are not set up" until this
-stack has run once.
+## Turning it on
 
-## Run it
+It is off until asked for. **Settings > Voice > Voice call > Talk to
+CommandSlate** installs it, with a progress bar per part and the reason and a
+Try again when a part fails. Nothing below is fetched or run before that.
 
-Once:
+| Part | From | Size |
+| --- | --- | --- |
+| LiveKit server 1.14.1 | LiveKit's GitHub release (Linux, Windows); Homebrew's bottle of the same release on macOS, where LiveKit publishes no build | 19 to 21 MB |
+| llama.cpp server b13792 | llama.cpp's GitHub release | 18 to 28 MB |
+| Node 24.24.0, for the agent | nodejs.org | 38 to 59 MB |
+| The voice agent's packages | the npm registry, exactly the ones `package-lock.json` names | about 290 MB unpacked |
+| Language model | Qwen3 4B (or 8B), Q4_K_M, from Qwen's Hugging Face repository | 2.5 GB (5 GB) |
+| Speech models | dictation's whisper model and a Piper voice, when not already there | about 210 MB |
 
-```bash
-brew install livekit
-```
+Each download is pinned to a version and checked against a pinned hash
+(`client/src/main/voice/callInstall.ts`, `client/src/shared/voiceCall.ts`)
+before it is used, and lands under `<data>/voice/`. No install script runs
+and npm is not needed on the computer. The agent gets a Node of its own
+because the app's executable, run as Node, already holds a WebRTC and the
+agent's LiveKit library would load a second into the same process.
 
-```bash
-brew install ollama
-```
+The servers run only around a call. Pressing Call starts them (a few
+seconds), and they stop five minutes after the last call ends, when the call
+is turned off, and when the app quits. The same settings choose the language
+model and the voice, and under Advanced the server's port and **Remove**,
+which turns the call off and deletes what the install fetched.
+`<data>/voice/call.log` holds the last run's output.
 
-(On Linux, `livekit-server` and Ollama come from their own installers.) Node
-23.6 or later is needed, since the worker runs its TypeScript directly. The
-speech models are the app's own: download a Whisper model and a Piper (or
-Kokoro) voice in **Settings > Voice** of an installed CommandSlate first.
+## What it is made of
 
-Then, each time:
+| Stage | What | Why |
+| --- | --- | --- |
+| Transport | `livekit-server`, bound to 127.0.0.1 | Self-hosted WebRTC, with echo cancellation in the window |
+| Voice activity, end of turn | Silero VAD and LiveKit's `v1-mini` turn detector, both run in the agent | Barge-in and not cutting in on a pause |
+| Speech to text | whisper.cpp `whisper-server`, `ggml-base.en.bin` | About 0.12 s a turn on Metal |
+| Language model | llama.cpp `llama-server`, Qwen3 4B with thinking off | First token in about 0.1 s; calls tools as asked; Apache-2.0 |
+| Text to speech | the app's `kokoro-synth` sidecar with a Piper low or medium voice | About 0.07 s to a sentence's first audio; Kokoro takes 0.6 to 0.9 s |
+
+Measured on an Apple M4 with 16 GB, from the end of the caller's speech to the
+first audio back, as the agent logs it in the app: **about 1.0 s** for a plain
+reply (0.93 to 1.06 s, a call's first included), about 1.8 s when the reply
+needs a tool. A call is live about 5 s after pressing Call while the servers
+start, and at once while they are still up. The agent stops
+speaking about 0.3 s after it is talked over. The agent logs each reply's own
+breakdown (`reply latency ...`).
+
+Models tried and left: Qwen2.5 3B is as quick but its licence is
+research-only and it calls tools it should not; `llama3.2:3b` does the same;
+Qwen3 needs llama.cpp's `--reasoning off`, since Ollama's OpenAI endpoint
+cannot turn its thinking off.
+
+## How it reaches threads
+
+The agent has no access to the engine. Its four tools (`list_threads`,
+`start_thread`, `message_thread`, `read_thread`) are LiveKit RPC calls to the
+app window in the same room (`cs.voice.threads`, `.start`, `.tell`, `.read`),
+and the window does the work with the store's own actions, exactly as a click
+would. When a thread the call started or messaged ends its turn, the window
+sends `cs.voice.news` with the agent's last message, and the voice agent
+speaks a short summary once the call has been quiet for a moment. The
+conversation carries on while threads work.
+
+- `src/agent.ts`: the agent: session, tools, news, the latency log.
+- `src/whisper.ts`, `src/synth.ts`: the speech-to-text and text-to-speech
+  adapters. `src/config.ts`: the settings below.
+- `../prompts/voice-call/`: every word the voice model is given.
+- `../client/src/main/voice/callService.ts`: the switch, the install's steps
+  and the servers' lifecycle. `callInstall.ts`: what is fetched and how it is
+  checked. `call.ts`: the room token, minted from
+  `<data>/voice/livekit-keys.yaml`, a random key made on this computer (mode
+  0600). Only a loopback server is ever called.
+- `../client/src/renderer/voice/call.ts`, `CallSegment.tsx`: the call in the
+  window and its bottom-bar segment. `callSetup.ts` and
+  `settings/_components/VoiceCallGroup.tsx`: its settings.
+
+The client's build bundles `src/agent.ts` to `client/dist/voice-call/` with
+this folder's `package-lock.json` and the prompts; a new dependency here is
+installed on operators' computers from that lockfile.
+
+## Working on the agent
+
+`node dev.mjs` runs a stack by hand, for changing the agent without building
+the app: LiveKit from your PATH (`brew install livekit`), Ollama for the
+model, whisper.cpp and the agent straight from `src/` (Node 23.6 or later).
 
 ```bash
 cd voice && npm ci && node dev.mjs
 ```
 
-`dev.mjs` starts the LiveKit server, whisper.cpp's server, Ollama (pulling
-the model on first run, about 2 GB) and the voice worker, and prints `ready`
-when a call can start. Ctrl-C stops what it started. It leaves a LiveKit
-server or an Ollama that was already running alone and uses it. Stopped and
-started again at once, it can find the old LiveKit server still closing and
-exit; wait a few seconds.
+While it runs, the app's Call button (the call must be on in Settings) goes
+to it and starts nothing of its own. A development app with its own data
+folder needs the same folder here: `COMMANDSLATE_DATA_DIR=<folder> node
+dev.mjs`. Stopped and started again at once, it can find the old LiveKit
+server still closing and exit; wait a few seconds.
 
-Then start CommandSlate (`cd client && npm run dev`, or the installed app once
-a release carries the button) and press **Call**. A development app with its
-own data folder needs the same folder here: `COMMANDSLATE_DATA_DIR=<folder>
-node dev.mjs`.
-
-## What it is made of
-
-| Stage | Default | Why |
-| --- | --- | --- |
-| Transport | `livekit-server`, bound to 127.0.0.1 (`livekit.yaml`) | Self-hosted WebRTC, with echo cancellation in the window |
-| Voice activity, end of turn | Silero VAD and LiveKit's `v1-mini` turn detector, both run in the worker | Barge-in and not cutting in on a pause |
-| Speech to text | whisper.cpp `whisper-server`, `ggml-base.en.bin`, on port 7890 | About 0.12 s a turn on Metal |
-| Language model | Ollama, `qwen2.5:3b` | First token in about 0.1 s, and it calls tools correctly |
-| Text to speech | the app's `kokoro-synth` sidecar with a Piper medium voice | About 0.07 s to a sentence's first audio; Kokoro takes 0.6 to 0.9 s |
-
-Measured on an Apple M4 with 16 GB, from the end of the caller's speech to the
-first audio back, at the caller: **0.65 to 0.9 s** for a plain reply, about
-1.1 s for a call's first reply, 1.6 to 2 s when the reply needs a tool. The
-agent stops speaking about 0.3 s after it is talked over. The worker logs each
-reply's own breakdown (`[voice] reply latency ...`).
-
-Models tried and left: `llama3.2:3b` calls tools it should not, `qwen3:4b`
-cannot have its thinking turned off through Ollama's OpenAI endpoint, and
-`qwen2.5:7b` follows instructions better but takes about a second longer on
-tool turns; it is the one to try if the small model misroutes requests.
-
-## How it reaches threads
-
-The worker has no access to the engine. Its four tools (`list_threads`,
-`start_thread`, `message_thread`, `read_thread`) are LiveKit RPC calls to the
-app window in the same room (`cs.voice.threads`, `.start`, `.tell`, `.read`),
-and the window does the work with the store's own actions, exactly as a click
-would. When a thread the call started or messaged ends its turn, the window
-sends `cs.voice.news` with the agent's last message, and the worker speaks a
-short summary once the call has been quiet for a moment. The conversation
-carries on while threads work.
-
-- `src/agent.ts`: the worker: session, tools, news, the latency log.
-- `src/whisper.ts`, `src/synth.ts`: the speech-to-text and text-to-speech
-  adapters. `src/config.ts`: the settings below.
-- `../prompts/voice-call/`: every word the voice model is given.
-- `../client/src/main/voice/call.ts`: mints the room token from
-  `<data>/voice/livekit-keys.yaml`, a random key `dev.mjs` writes (mode 0600,
-  outside the repository). Only a loopback server address is accepted.
-- `../client/src/renderer/voice/call.ts`, `CallSegment.tsx`: the call in the
-  window and its bottom-bar segment.
-
-## Settings
-
-Environment variables for `node dev.mjs`; each stage is swappable.
+Its environment variables, each stage swappable:
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -104,4 +117,4 @@ Environment variables for `node dev.mjs`; each stage is swappable.
 | `LIVEKIT_URL` | `ws://127.0.0.1:7880` | |
 | `VOICE_DEBUG` | off | `1` logs transcripts, tool calls and news |
 
-`npm run check` typechecks the worker.
+`npm run check` typechecks the agent.

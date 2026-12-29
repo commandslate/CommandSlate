@@ -1,13 +1,17 @@
 // Voice payloads: each file fetched into a `.part` with
 // progress, checked against the catalog's pinned size, and renamed into place
 // only once every file of the download passed. A cancel aborts just its key.
+import { createHash } from "node:crypto";
 import { createWriteStream, mkdirSync, rmSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 
-export type DownloadFile = { url: string; dest: string; bytes: number; reportProgress: boolean };
+/** A pinned hash the bytes must match: a release's sha256 in hex, or an npm lockfile's `sha512-<base64>`. */
+export type FileDigest = { algorithm: "sha256" | "sha512"; encoding: "hex" | "base64"; value: string };
+
+export type DownloadFile = { url: string; dest: string; bytes: number; reportProgress: boolean; digest?: FileDigest; headers?: Record<string, string> };
 
 const active = new Map<string, AbortController>();
 
@@ -38,19 +42,22 @@ export async function downloadFiles(key: string, files: DownloadFile[], progress
   }
 }
 
-async function fetchTo(file: DownloadFile, part: string, signal: AbortSignal, progress?: (received: number, total: number | null) => void): Promise<void> {
-  const response = await fetch(file.url, { signal, redirect: "follow" });
+/** Fetches one [file] into [part], checked against its pinned size and hash. */
+export async function fetchTo(file: DownloadFile, part: string, signal: AbortSignal, progress?: (received: number, total: number | null) => void): Promise<void> {
+  const response = await fetch(file.url, { signal, redirect: "follow", headers: file.headers });
   if (response.status !== 200 || !response.body) throw new Error(`HTTP ${response.status} fetching ${file.url}`);
   // The catalog's pinned size first; the server's length is a fallback.
   const length = Number(response.headers.get("content-length"));
   const total = file.bytes > 0 ? file.bytes : Number.isFinite(length) && length > 0 ? length : null;
   let received = 0;
   let told = 0;
+  const hash = file.digest ? createHash(file.digest.algorithm) : null;
   const out = createWriteStream(part);
   const body = Readable.fromWeb(response.body as unknown as WebReadableStream<Uint8Array>);
   try {
     for await (const chunk of body as AsyncIterable<Buffer>) {
       received += chunk.length;
+      hash?.update(chunk);
       if (!out.write(chunk)) await new Promise<void>((r) => out.once("drain", () => r()));
       // At most every 256 KB, so progress does not flood the window.
       if (progress && (received - told > 256 * 1024 || received === total)) {
@@ -63,4 +70,5 @@ async function fetchTo(file: DownloadFile, part: string, signal: AbortSignal, pr
   }
   if (received === 0) throw new Error(`Download for ${file.url} was empty.`);
   if (file.bytes > 0 && received !== file.bytes) throw new Error(`Download size mismatch for ${file.url}: got ${received} bytes, expected ${file.bytes} (catalog).`);
+  if (hash && file.digest && hash.digest(file.digest.encoding) !== file.digest.value) throw new Error(`Download for ${file.url} does not match its pinned ${file.digest.algorithm}.`);
 }

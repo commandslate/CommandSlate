@@ -11,7 +11,7 @@ import { KOKORO_MODEL, KOKORO_MODEL_LICENCE, KOKORO_PREFIX, KOKORO_VOICES, voice
 import { PIPER_PREFIX, PIPER_VOICES } from "../../../shared/piperVoices.ts";
 import { l10n } from "../../l10n.ts";
 import { useSetting } from "../../lib/settings.ts";
-import { setSetting, useStore } from "../../store.ts";
+import { CAPABILITIES, HOST_WINDOW, setSetting, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Checkbox } from "../../ui/Checkbox.tsx";
 import { cx } from "../../ui/cx.ts";
@@ -40,6 +40,7 @@ import { activeNeuralVoice, ENGINES, piperOffered, settingForVoice, upgradeBacke
 import { ShortcutSetting } from "./KeyboardSection.tsx";
 import { useDefaultOf, useSave } from "../_lib/useSave.ts";
 import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
+import { VoiceCallGroup } from "./VoiceCallGroup.tsx";
 import styles from "./VoiceSection.module.scss";
 
 const v = l10n.voice;
@@ -77,6 +78,7 @@ export function VoiceSection() {
     <>
       <ListenGroup />
       <DictationGroups />
+      {HOST_WINDOW && CAPABILITIES.voice && <VoiceCallGroup />}
       {piperOffered() && <EngineAdvanced />}
     </>
   );

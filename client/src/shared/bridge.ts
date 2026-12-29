@@ -5,6 +5,7 @@ import type { Reply, Request, ThreadListRow, ThreadRecord } from "../engine/wire
 import type { BrowserActivity, BrowserControlJob, BrowserControlResult, BrowserPick } from "./browserControl.ts";
 import type { InstalledPlugin, PluginHostCall, PluginToolCall, PluginToolResult, WorkspaceRepo } from "./plugins.ts";
 import type { PhoneAction, PhoneStatus } from "./phone.ts";
+import type { VoiceCallSettings, VoiceCallStatus } from "./voiceCall.ts";
 
 /** A point on the screen, in the OS's points. */
 export type ScreenPoint = { x: number; y: number };
@@ -142,6 +143,8 @@ export type BridgeEvent =
   | { type: "voiceDownload"; key: string; received: number; total: number | null }
   /** How many warm whisper servers are loading their model, across the app. */
   | { type: "whisperLoading"; count: number }
+  /** The voice call's setup moved: installing, ready, running, failed, off. */
+  | { type: "voiceCall"; status: VoiceCallStatus }
   /** CommandVoice asked for speech to stop (`voice/stop-speaking.flag`). */
   | { type: "stopSpeaking" }
   /** The update the title bar's arrow offers, or null once there is none. */
@@ -177,8 +180,12 @@ export type RelayedDiagnostic = {
   suppressed: number;
 };
 
-/** Where a voice call connects, or `notSetUp` while no voice stack runs here (voice/README.md). */
-export type VoiceCallJoin = { state: "ready"; url: string; token: string } | { state: "notSetUp" };
+/**
+ * Where a voice call connects; or `notSetUp` while the call is off in
+ * Settings > Voice, `installing` while it is being fetched, `failed` with
+ * the reason when it could not be installed or started.
+ */
+export type VoiceCallJoin = { state: "ready"; url: string; token: string } | { state: "notSetUp" } | { state: "installing" } | { state: "failed"; message: string };
 
 /** What read-aloud and dictation can use on this machine, as the main process found it. */
 export type VoiceProbe = {
@@ -700,6 +707,16 @@ export interface Bridge {
   micAccess(): Promise<boolean>;
   /** A voice call's room on this computer's LiveKit server and a token for it, or that none is set up. App windows only. */
   voiceCallJoin(): Promise<VoiceCallJoin>;
+  /** The call the window joined ended; its servers stop once none is left for a while. */
+  voiceCallLeave(): void;
+  /** Whether the voice call is on, and where its install or its servers stand. */
+  voiceCallStatus(): Promise<VoiceCallStatus>;
+  /** Saves the operator's choices: turning it on installs it, turning it off stops it. */
+  voiceCallConfigure(patch: Partial<VoiceCallSettings>): Promise<VoiceCallStatus>;
+  /** Tries a failed install again. */
+  voiceCallRetry(): Promise<VoiceCallStatus>;
+  /** Turns the call off and deletes what its install fetched. */
+  voiceCallRemove(): Promise<VoiceCallStatus>;
   /** Opens the OS's sound input settings, or its microphone privacy pane; false when no settings app was found. */
   openSoundSettings(pane: "sound" | "privacy"): Promise<boolean>;
   /** Runs an agent's browser request on this window's Browser page (or answers why not); the main process answers the engine, and the window with the same result. */
@@ -827,6 +844,11 @@ export const CHANNEL = {
   ttsLog: "cs:tts-log",
   micAccess: "cs:mic-access",
   voiceCallJoin: "cs:voice-call-join",
+  voiceCallLeave: "cs:voice-call-leave",
+  voiceCallStatus: "cs:voice-call-status",
+  voiceCallConfigure: "cs:voice-call-configure",
+  voiceCallRetry: "cs:voice-call-retry",
+  voiceCallRemove: "cs:voice-call-remove",
   openSoundSettings: "cs:open-sound-settings",
   browserControl: "cs:browser-control",
   browserAgentStop: "cs:browser-agent-stop",

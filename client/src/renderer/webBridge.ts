@@ -7,6 +7,7 @@
 // a notification is the browser's own, and what only an app window does
 // (`BROWSER_TAB_CAPABILITIES`) is hidden by the UI and answered with a quiet
 // "no" by the gateway.
+import { VOICE_CALL_UNAVAILABLE } from "../shared/voiceCall.ts";
 import { BROWSER_TAB_CAPABILITIES, CHANNEL, type Bridge, type BridgeEvent, type EngineStatus, type ShownRead, type SystemNotice } from "../shared/bridge.ts";
 import {
   decodeMessage,
@@ -273,6 +274,11 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     ttsLog: () => undefined,
     micAccess: async () => false,
     voiceCallJoin: async () => ({ state: "notSetUp" }),
+    voiceCallLeave: () => undefined,
+    voiceCallStatus: async () => VOICE_CALL_UNAVAILABLE,
+    voiceCallConfigure: async () => VOICE_CALL_UNAVAILABLE,
+    voiceCallRetry: async () => VOICE_CALL_UNAVAILABLE,
+    voiceCallRemove: async () => VOICE_CALL_UNAVAILABLE,
     openSoundSettings: async () => false,
     browserControl: (job) => Promise.reject(new Error(`a browser tab does not drive the Browser (${job.request.requestId})`)),
     browserAgentStop: () => undefined,

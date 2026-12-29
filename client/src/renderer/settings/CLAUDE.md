@@ -54,7 +54,9 @@ section.
   (`NotificationsSection`), Chat
   (`ChatSection` with `TurnCardGroup` and `ChatDiffsGroup`), Terminal (font
   and cursor, then the runs agents start), Keyboard, Voice (Kokoro, or the
-  read-aloud engine under Advanced off macOS).
+  read-aloud engine under Advanced off macOS; then `VoiceCallGroup`, the
+  voice call's switch, install progress, model, voice and port, which the
+  main process keeps, so its rows have no Reset).
 - Agents and tools: Agents (`AgentsSection`: how agents work, then
   `ThreadsSection` and `PermissionsSection` as parts, claude.ai connectors
   under Advanced; `PromptSetting` for the prompts), Git (Writing first:

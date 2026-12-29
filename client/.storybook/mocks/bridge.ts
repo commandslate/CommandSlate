@@ -6,6 +6,7 @@ import { action } from "storybook/actions";
 import type { Reply } from "../../src/engine/wire.ts";
 import { APP_WINDOW_CAPABILITIES, type Answer, type Bridge, type BridgeEvent, type EngineStatus, type Machine, type RequestBody, type ShownRead } from "../../src/shared/bridge.ts";
 import { IDLE_ACTIVITY } from "../../src/shared/browserControl.ts";
+import { VOICE_CALL_UNAVAILABLE } from "../../src/shared/voiceCall.ts";
 
 type RequestType = RequestBody["type"];
 type BodyOf<K extends RequestType> = Extract<RequestBody, { type: K }>;
@@ -132,6 +133,11 @@ export const fakeBridge: Bridge = {
   ttsLog: method("ttsLog", () => {}),
   micAccess: method("micAccess", async () => false),
   voiceCallJoin: method("voiceCallJoin", async () => ({ state: "notSetUp" })),
+  voiceCallLeave: method("voiceCallLeave", () => undefined),
+  voiceCallStatus: method("voiceCallStatus", async () => VOICE_CALL_UNAVAILABLE),
+  voiceCallConfigure: method("voiceCallConfigure", async () => VOICE_CALL_UNAVAILABLE),
+  voiceCallRetry: method("voiceCallRetry", async () => VOICE_CALL_UNAVAILABLE),
+  voiceCallRemove: method("voiceCallRemove", async () => VOICE_CALL_UNAVAILABLE),
   openSoundSettings: method("openSoundSettings", async () => true),
   browserControl: method("browserControl", async (job) => ({ requestId: job.request.requestId, status: "unavailable" as const, message: "Storybook has no browser to drive." })),
   browserAgentStop: method("browserAgentStop", () => {}),
