@@ -138,6 +138,7 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.appleSpeechTranscribe, { error: "Dictation is not available in a browser tab." }],
   [CHANNEL.ttsLog, undefined],
   [CHANNEL.micAccess, false],
+  [CHANNEL.voiceCallJoin, { state: "notSetUp" }],
   [CHANNEL.openSoundSettings, false],
   [CHANNEL.browserActivity, IDLE_ACTIVITY],
   [CHANNEL.browserAgentStop, undefined],

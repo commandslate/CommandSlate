@@ -131,6 +131,7 @@ export const fakeBridge: Bridge = {
   appleSpeechTranscribe: method("appleSpeechTranscribe", () => pending()),
   ttsLog: method("ttsLog", () => {}),
   micAccess: method("micAccess", async () => false),
+  voiceCallJoin: method("voiceCallJoin", async () => ({ state: "notSetUp" })),
   openSoundSettings: method("openSoundSettings", async () => true),
   browserControl: method("browserControl", async (job) => ({ requestId: job.request.requestId, status: "unavailable" as const, message: "Storybook has no browser to drive." })),
   browserAgentStop: method("browserAgentStop", () => {}),

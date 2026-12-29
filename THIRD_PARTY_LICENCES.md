@@ -611,6 +611,8 @@ bundled into it, with the copyright lines their licences require:
   Sagalaev. All rights reserved.
 - **qrcode-generator** 2.0.4 (MIT). Copyright (c) 2009 Kazuhiko Arase.
 - **Zod** 3.25.76 (MIT). Copyright (c) 2025 Colin McDonnell.
+- **LiveKit JS Client SDK** (`livekit-client` 2.26.3) (Apache-2.0).
+  Copyright 2023 LiveKit, Inc.
 
 Lucide, Phosphor Icons, Material Icons and Material Icon Theme are listed
 under [Icons and file-type marks](#icons-and-file-type-marks).

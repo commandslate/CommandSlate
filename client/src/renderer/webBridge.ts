@@ -272,6 +272,7 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     appleSpeechTranscribe: async () => ({ error: "Dictation is not available in a browser tab." }),
     ttsLog: () => undefined,
     micAccess: async () => false,
+    voiceCallJoin: async () => ({ state: "notSetUp" }),
     openSoundSettings: async () => false,
     browserControl: (job) => Promise.reject(new Error(`a browser tab does not drive the Browser (${job.request.requestId})`)),
     browserAgentStop: () => undefined,

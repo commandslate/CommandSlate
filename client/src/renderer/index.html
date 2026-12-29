@@ -4,9 +4,10 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: cs-file:; media-src https: cs-file:; font-src 'self' data:; frame-src cs-file:"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: cs-file:; media-src https: cs-file:; font-src 'self' data:; frame-src cs-file:; connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*"
     />
     <!-- https: in img-src and media-src is for a user plugin's Image, Video and AudioPlayer (plugins/_components/Media.tsx); a plain http source stops here. -->
+    <!-- connect-src's loopback addresses are a voice call's LiveKit room on this computer (voice/call.ts); nothing off this computer is listed. -->
     <!-- cs-file: is a file an agent showed in the chat (chat/_components/ShownFileCard.tsx), served from the chat's own folder by the main process, and the backdrop's image, video and page (backdrop/BackdropLayer.tsx) from the backdrops folder. -->
 
     <title>CommandSlate</title>

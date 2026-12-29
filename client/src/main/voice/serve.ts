@@ -14,6 +14,7 @@ import { CHANNEL, type BridgeEvent, type DictationOptions, type ReadAloudEngine,
 import { kokoroVoice, kokoroVoiceIsBritish, kokoroVoiceUrl, KOKORO_DEFAULT_VOICE, KOKORO_MODEL, KOKORO_PREFIX, KOKORO_SAMPLE_RATE, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
 import { piperVoice, piperVoiceUrls, PIPER_DEFAULT_VOICE, PIPER_PREFIX } from "../../shared/piperVoices.ts";
 import { appleSpeechStatus, appleSpeechTranscribe } from "./appleSpeech.ts";
+import { joinVoiceCall } from "./call.ts";
 import { cancelDownload, downloadFiles, type DownloadFile } from "./downloads.ts";
 import {
   adoptDevWhisperModel,
@@ -160,6 +161,9 @@ export function serveVoice(dataDir: string): void {
     if (status !== "not-determined") return false;
     return systemPreferences.askForMediaAccess("microphone");
   });
+
+  // A browser tab is answered `notSetUp` by the gateway's policy: the call is the app window's.
+  handle(CHANNEL.voiceCallJoin, (caller) => (caller.kind === "window" ? joinVoiceCall(dataDir) : { state: "notSetUp" }));
 
   handle(CHANNEL.openSoundSettings, (_, pane: "sound" | "privacy") => openSoundSettings(pane === "privacy" ? "privacy" : "sound"));
 

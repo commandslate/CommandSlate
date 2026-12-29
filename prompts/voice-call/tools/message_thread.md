@@ -1,0 +1,1 @@
+Send a message to an existing thread's agent, such as a follow-up, a correction or a question about its work. Use it only when the operator wants a thread they name to be told something, never for something they ask of you. Name the thread by its title, or the words of it the operator used. It returns once the message is delivered; you are told later when the agent has answered.

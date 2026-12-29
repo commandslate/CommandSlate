@@ -3213,6 +3213,7 @@ export const l10n = {
       runs: "Running dev servers",
       launch: "Launch",
       gap: "Space",
+      call: "Voice call",
       whisper: "Dictation loading",
       resources: "CPU and memory",
       accounts: "Accounts",
@@ -4956,6 +4957,23 @@ export const l10n = {
   },
   // Read-aloud, dictation and Settings > Voice.
   voice: {
+    // The bottom bar's voice call with CommandSlate's own agent.
+    call: {
+      start: "Call",
+      startTip: "Talk to CommandSlate: a voice call that runs on this computer",
+      connecting: "Connecting",
+      end: "End",
+      endTip: "End the call",
+      mute: "Mute the microphone",
+      unmute: "Unmute the microphone",
+      agent: { joining: "Waiting for the voice agent", listening: "Listening", thinking: "Thinking", speaking: "Speaking" },
+      problemShort: { notSetUp: "Call not set up", micDenied: "Microphone blocked", failed: "Call failed" },
+      problems: {
+        notSetUp: "No voice stack is running on this computer. Start it with `node dev.mjs` in the repo's voice folder, then call again.",
+        micDenied: "CommandSlate may not use the microphone. Allow it in your system's privacy settings, then call again.",
+        failed: "The call could not connect. Check that the voice stack is still running, then call again.",
+      },
+    },
     listen: "Listen",
     voice: "Voice",
     noVoices: "No voice installed yet.",

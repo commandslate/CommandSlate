@@ -90,8 +90,10 @@ Stories sit beside their component as `*.stories.tsx`.
   `usage/` (plan usage bars), `resources/` (CPU and memory), `run/` (Run
   Tools).
 - Background: `notices/` (agent notices to the OS and chips),
-  `diagnostics/` (the local failure log), `voice/` (dictation and
-  read-aloud), `onboarding/` (first run).
+  `diagnostics/` (the local failure log), `voice/` (dictation,
+  read-aloud and the voice call: `call.ts` joins the room and answers the
+  voice agent's requests with the store's actions, `CallSegment.tsx` is its
+  bottom-bar segment), `onboarding/` (first run).
 - `lib/`: cross-cutting helpers: settings, themes and decks (`deck.ts`,
   `theme.ts`, `colour.ts`, `customThemes.ts`, `looks.ts`), keybindings,
   `useRead`, `steady` (structural sharing for rereads), paths and time.

@@ -1,7 +1,7 @@
 // The bottom bar's layout as data: which segments it shows, in what order.
 // The gap is a segment too, so moving one past it moves it to the other side.
 
-const BAR_ITEMS = ["search", "terminal", "runs", "launch", "gap", "whisper", "resources", "accounts", "usage", "sessions", "worktrees", "engine"] as const;
+const BAR_ITEMS = ["search", "terminal", "runs", "launch", "gap", "call", "whisper", "resources", "accounts", "usage", "sessions", "worktrees", "engine"] as const;
 export type BarItem = (typeof BAR_ITEMS)[number];
 
 export type BarLayout = {
@@ -14,7 +14,7 @@ export type BarLayout = {
 export const DEFAULT_BAR: BarLayout = { order: [...BAR_ITEMS], hidden: [] };
 
 /** When the window is too narrow for every segment: the first here moves into the overflow menu first. */
-export const OVERFLOW_ORDER: BarItem[] = ["sessions", "worktrees", "usage", "accounts", "resources", "engine", "whisper", "runs", "launch", "terminal", "search"];
+export const OVERFLOW_ORDER: BarItem[] = ["sessions", "worktrees", "usage", "accounts", "resources", "engine", "whisper", "call", "runs", "launch", "terminal", "search"];
 
 const isItem = (x: unknown): x is BarItem => typeof x === "string" && (BAR_ITEMS as readonly string[]).includes(x);
 

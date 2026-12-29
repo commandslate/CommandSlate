@@ -6817,6 +6817,9 @@ async function openThread(start: {
   return thread.id;
 }
 
+/** A thread started for the operator by voice: named from [text], given it as its first turn, and left behind the page on screen. */
+export const startThreadBehind = (text: string, tuning: Tuning | null): Promise<string> => openThread({ title: null, text, repos: [], checkout: "worktree", tuning, behind: true });
+
 /** Rereads [workspaceDir]'s threads after a write to them: the open space's list, or the space list's copy of another's. */
 const rereadSpace = (workspaceDir: string): Promise<void> => (workspaceDir === state.workspaceDir ? loadThreads() : loadWorkingWorkspaces());
 

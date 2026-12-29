@@ -49,6 +49,9 @@ Windows is a real target but does not ship yet.
   engine embeds them with `include_str!`; see its README.
 - `rust/git-probe/` - in-process git reads over gix, a path dependency of the
   engine. `rust/kokoro-synth/` - read-aloud's sidecar.
+- `voice/` - the voice call's development stack: a self-hosted LiveKit server
+  and a LiveKit Agents worker on local models, started with `node dev.mjs`.
+  The app's Call button joins it. Not packaged. Its README is the guide.
 - `rust/slate/` - our own agent, `slate`, and `slate-agent` (Claude Code with a
   smaller prompt), shipped beside the engine. Its README is the guide.
 - `protocol/` - the engine wire schema and the A2UI deck catalog.

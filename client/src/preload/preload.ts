@@ -97,6 +97,7 @@ const bridge: Bridge = {
   appleSpeechTranscribe: (wav) => ipcRenderer.invoke(CHANNEL.appleSpeechTranscribe, wav),
   ttsLog: (message) => ipcRenderer.send(CHANNEL.ttsLog, message),
   micAccess: () => ipcRenderer.invoke(CHANNEL.micAccess),
+  voiceCallJoin: () => ipcRenderer.invoke(CHANNEL.voiceCallJoin),
   openSoundSettings: (pane) => ipcRenderer.invoke(CHANNEL.openSoundSettings, pane),
   browserControl: (job) => ipcRenderer.invoke(CHANNEL.browserControl, job),
   browserAgentStop: (stopped) => ipcRenderer.send(CHANNEL.browserAgentStop, stopped),

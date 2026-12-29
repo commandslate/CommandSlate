@@ -291,6 +291,9 @@ microphone and takes the skip words out.
   process per take.
 - `paths.ts`, `whisperDirs.ts`: where the runtimes, helpers and models are found.
 - `downloads.ts`: model downloads with progress and size checks.
+- `call.ts`: a voice call's way in: the room token for the local LiveKit
+  server `voice/dev.mjs` runs, minted from the key file that script writes in
+  the data folder. Loopback servers only.
 
 ## Tests
 

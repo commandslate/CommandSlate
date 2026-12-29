@@ -1,5 +1,6 @@
-// What the renderer can ask of the main process. The renderer never opens a
-// socket: the engine connection lives in main, and this is its whole door.
+// What the renderer can ask of the main process. The renderer opens no socket
+// to the engine: that connection lives in main, and this is its whole door.
+// (A voice call's LiveKit room is the one socket a window opens itself.)
 import type { Reply, Request, ThreadListRow, ThreadRecord } from "../engine/wire.ts";
 import type { BrowserActivity, BrowserControlJob, BrowserControlResult, BrowserPick } from "./browserControl.ts";
 import type { InstalledPlugin, PluginHostCall, PluginToolCall, PluginToolResult, WorkspaceRepo } from "./plugins.ts";
@@ -175,6 +176,9 @@ export type RelayedDiagnostic = {
   context: Record<string, string>;
   suppressed: number;
 };
+
+/** Where a voice call connects, or `notSetUp` while no voice stack runs here (voice/README.md). */
+export type VoiceCallJoin = { state: "ready"; url: string; token: string } | { state: "notSetUp" };
 
 /** What read-aloud and dictation can use on this machine, as the main process found it. */
 export type VoiceProbe = {
@@ -694,6 +698,8 @@ export interface Bridge {
   ttsLog(message: string): void;
   /** Whether the microphone may be used, asking the OS the first time (macOS). */
   micAccess(): Promise<boolean>;
+  /** A voice call's room on this computer's LiveKit server and a token for it, or that none is set up. App windows only. */
+  voiceCallJoin(): Promise<VoiceCallJoin>;
   /** Opens the OS's sound input settings, or its microphone privacy pane; false when no settings app was found. */
   openSoundSettings(pane: "sound" | "privacy"): Promise<boolean>;
   /** Runs an agent's browser request on this window's Browser page (or answers why not); the main process answers the engine, and the window with the same result. */
@@ -820,6 +826,7 @@ export const CHANNEL = {
   appleSpeechTranscribe: "cs:apple-speech-transcribe",
   ttsLog: "cs:tts-log",
   micAccess: "cs:mic-access",
+  voiceCallJoin: "cs:voice-call-join",
   openSoundSettings: "cs:open-sound-settings",
   browserControl: "cs:browser-control",
   browserAgentStop: "cs:browser-agent-stop",

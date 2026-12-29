@@ -80,7 +80,8 @@ export function tabIndex(html: string, port: number, fileKey: string): string {
   const sockets = [LOOPBACK, "localhost"].map((name) => `ws://${name}:${port}${SOCKET_PATH}`).join(" ");
   return html.replace(/(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]*)(")/, (_all, open: string, policy: string, close: string) => {
     const swapped = filePolicy(policy, port, fileKey);
-    return `${open}${swapped}; connect-src 'self' ${sockets}${close}`;
+    // The tab's own socket replaces the app window's connect-src: a policy's first copy of a directive is the one that counts.
+    return `${open}${swapped.replace(/;\s*connect-src[^;]*/, "")}; connect-src 'self' ${sockets}${close}`;
   });
 }
 

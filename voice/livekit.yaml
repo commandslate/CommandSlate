@@ -1,0 +1,16 @@
+# The voice call's own LiveKit server, for this computer alone. `dev.mjs`
+# starts it with this file and a key file it makes in the data folder, so no
+# key is kept here.
+port: 7880
+# Signalling listens on loopback only; the call never leaves this computer.
+bind_addresses:
+  - 127.0.0.1
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  # No STUN lookup of a public address, and a loopback candidate so a call
+  # connects with no network at all.
+  use_external_ip: false
+  enable_loopback_candidate: true
+logging:
+  level: info

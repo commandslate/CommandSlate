@@ -15,11 +15,12 @@ import { chordLabel, useBindings } from "../lib/keybindings.ts";
 import { ResourceSegment } from "../resources/ResourceSegment.tsx";
 import { allRuns, showRunTools, useRunTools } from "../run/_lib/runTools.ts";
 import { useWorktreeUsage } from "../source-control/worktreeUsage.ts";
-import { askFor, CAPABILITIES, setBottomBar, togglePalette, toggleTerminalPanel, useStore } from "../store.ts";
+import { askFor, CAPABILITIES, HOST_WINDOW, setBottomBar, togglePalette, toggleTerminalPanel, useStore } from "../store.ts";
 import { Dot } from "../ui/Dot.tsx";
 import { ContextMenu, Menu, MenuItem, MenuSeparator } from "../ui/Menu.tsx";
 import { Spacer } from "../ui/Text.tsx";
 import { UsageBars } from "../usage/UsageBars.tsx";
+import { CallSegment } from "../voice/CallSegment.tsx";
 import { BarCustomise } from "./_components/BarCustomise.tsx";
 import { Launch } from "./_components/Launch.tsx";
 import { WhisperLoadingIndicator } from "./_components/WhisperLoadingIndicator.tsx";
@@ -143,6 +144,9 @@ export function BottomBar() {
         return <Launch className={styles.item} />;
       case "gap":
         return <Spacer />;
+      case "call":
+        // The workspace window's alone: a second window would be a second voice in the room, and a tab has no microphone.
+        return ready && HOST_WINDOW && CAPABILITIES.voice && <CallSegment className={styles.item} />;
       case "whisper":
         return <WhisperLoadingIndicator />;
       case "resources":

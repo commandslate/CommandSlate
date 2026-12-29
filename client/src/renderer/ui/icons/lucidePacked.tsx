@@ -247,6 +247,7 @@ export {
   PanelBottom,
   PanelLeft,
   Phone,
+  PhoneOff,
   PinOff,
   Plug,
   Printer,
