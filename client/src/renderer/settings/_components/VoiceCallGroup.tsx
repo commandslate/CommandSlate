@@ -5,8 +5,7 @@
 import { useEffect, useState } from "react";
 
 import { KOKORO_DEFAULT_VOICE, KOKORO_VOICES } from "../../../shared/kokoroVoices.ts";
-import { PIPER_VOICES } from "../../../shared/piperVoices.ts";
-import { VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
+import { VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
 import { l10n } from "../../l10n.ts";
 import { formatBytes } from "../../lib/bytes.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -21,10 +20,10 @@ import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./Setti
 
 const t = l10n.voice.call.setup;
 
-/** Blank is the default Kokoro voice. Of Piper's, a high-quality one starts speaking too late for a call. */
+/** Blank is the default Kokoro voice. */
 const VOICES = [
   ...KOKORO_VOICES.map((voice) => ({ value: voice.id === KOKORO_DEFAULT_VOICE ? "" : voice.id, label: t.voiceNatural(voice.label) })),
-  ...PIPER_VOICES.filter((voice) => /-(low|medium)$/.test(voice.id)).map((voice) => ({ value: voice.id, label: t.voiceQuick(voice.label) })),
+  ...VOICE_CALL_PIPER_VOICES.map((voice) => ({ value: voice.id, label: t.voiceQuick(voice.label) })),
 ];
 
 function Installing(props: { status: VoiceCallStatus }) {

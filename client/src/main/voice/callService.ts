@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { VoiceCallJoin } from "../../shared/bridge.ts";
 import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
 import { piperVoice, piperVoiceUrls } from "../../shared/piperVoices.ts";
-import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, voiceCallModel, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
+import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, voiceCallModel, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
 import type { CallKey } from "./callKey.ts";
 import { anthropicCli, signedInAnt, signIn } from "./claudeSignIn.ts";
 import { loopback, roomToken } from "./call.ts";
@@ -86,7 +86,7 @@ function validSettings(raw: unknown): VoiceCallSettings {
     answer: from.answer === "claude" ? "claude" : "local",
     model: VOICE_CALL_MODELS.some((m) => m.id === from.model) ? (from.model as string) : VOICE_CALL_DEFAULTS.model,
     claudeModel: VOICE_CALL_CLAUDE_MODELS.some((id) => id === from.claudeModel) ? (from.claudeModel as string) : VOICE_CALL_DEFAULTS.claudeModel,
-    voice: typeof from.voice === "string" && (kokoroVoice(from.voice) || piperVoice(from.voice)) ? from.voice : "",
+    voice: typeof from.voice === "string" && (kokoroVoice(from.voice) || VOICE_CALL_PIPER_VOICES.some((voice) => voice.id === from.voice)) ? from.voice : "",
     // The two ports after it carry the audio.
     port: Number.isInteger(port) && port >= 1024 && port <= 65533 ? port : VOICE_CALL_DEFAULTS.port,
   };

@@ -2,6 +2,8 @@
 // it: what the operator chose, the language models on offer, and where an
 // install or a start stands. Everything runs on this computer.
 
+import { PIPER_VOICES } from "./piperVoices.ts";
+
 /** A language model the call can run, as llama.cpp loads it. Both are Apache-2.0. */
 export type VoiceCallModel = { id: string; fileName: string; url: string; bytes: number; sha256: string };
 
@@ -29,6 +31,12 @@ export const voiceCallModel = (id: string): VoiceCallModel => VOICE_CALL_MODELS.
 
 /** Claude models a call can answer with, on the operator's own API key. The first is the default: it answers soonest. */
 export const VOICE_CALL_CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-6"] as const;
+
+/** Piper voices whose recordings carry their room's echo, which a call makes plain. */
+const ECHOEY = new Set(["en_US-reza_ibrahim-medium", "en_US-mike-medium", "en_US-kathleen-low"]);
+
+/** The Piper voices a call offers: a high-quality one starts speaking too late for a call. */
+export const VOICE_CALL_PIPER_VOICES = PIPER_VOICES.filter((voice) => /-(low|medium)$/.test(voice.id) && !ECHOEY.has(voice.id));
 
 export const VOICE_CALL_DEFAULT_PORT = 7880;
 
