@@ -1,1 +1,0 @@
-List the operator's open threads: each one's title, whether its agent is working, waiting for the operator or idle, and what it last reported. Use it when the operator asks what is going on, how the work is doing, or which threads there are.

@@ -17,6 +17,7 @@ import { Confirm } from "../../ui/Confirm.tsx";
 import { cx } from "../../ui/cx.ts";
 import { MentionList, type MentionThread, type MentionTone } from "../../ui/MentionList.tsx";
 import type { StashedPrompt } from "../../../shared/bridge.ts";
+import { CallButton } from "../../voice/CallButton.tsx";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
 import { DictationButton, MicrophoneMenuButton } from "../../voice/DictationButton.tsx";
 import { extensionOf } from "../_lib/attachments.ts";
@@ -141,6 +142,8 @@ export const Composer = memo(function Composer(props: {
   takesCaret?: boolean;
   /** The thread or teammate the chat is on, as plugins name it: their commands and buttons come with it. */
   pluginTarget?: CardTarget;
+  /** The thread a voice call from this box is on. Absent where a chat is no thread's own: a teammate's, a side chat. */
+  callThread?: string;
   /** The chat's chips on the row of controls: the model, the account. */
   foot?: ReactNode;
   /** A quiet line under the box, for what need not crowd it: a thread's repos, its computer and its state. */
@@ -798,6 +801,7 @@ export const Composer = memo(function Composer(props: {
               />
               <DictationButton session={dictation} onTranscript={dictated} />
               <MicrophoneMenuButton />
+              {props.callThread && <CallButton threadId={props.callThread} />}
             </div>
             {props.working && props.onStop && empty ? (
               <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} aria-label={l10n.stopTurn} data-action="stop" onClick={props.onStop}>

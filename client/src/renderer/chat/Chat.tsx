@@ -100,6 +100,8 @@ export function Chat(props: {
   commands?: SlashCommand[];
   /** The thread or teammate the chat is on, as plugins name it (`thread:<id>`, `teammate:<id>`): their menu items, slash commands and composer buttons come with it. */
   pluginTarget?: CardTarget;
+  /** The thread a voice call from the composer is on; a thread's own chat only. */
+  callThread?: string;
   /** The values a command's argument can take, for the composer to offer. */
   argumentOptions?: (command: SlashCommand, index: number) => ArgumentOption[];
   /** The skills a `$` in the composer offers. */
@@ -327,6 +329,7 @@ export function Chat(props: {
         skills={props.skills}
         onTyping={props.onTyping}
         pluginTarget={props.pluginTarget}
+        callThread={props.callThread}
         foot={props.foot}
         under={props.under}
       />

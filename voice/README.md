@@ -1,7 +1,9 @@
 # voice
 
-A voice call with CommandSlate: press **Call** in the desktop app's bottom bar
-and talk. It runs on a self-hosted [LiveKit](https://livekit.io) server and
+A voice call with CommandSlate, started on a thread: press the phone in the
+thread's message box and talk. The voice answers in about a second and stays
+in the conversation; work goes to that thread's agent, and its answer is
+spoken back when it comes. It runs on a self-hosted [LiveKit](https://livekit.io) server and
 local models, all free. Every address it uses is on this computer's loopback,
 and no speech, text or audio leaves it.
 
@@ -27,12 +29,12 @@ and npm is not needed on the computer. The agent gets a Node of its own
 because the app's executable, run as Node, already holds a WebRTC and the
 agent's LiveKit library would load a second into the same process.
 
-The servers run only around a call. Pressing Call starts them (a few
+The servers run only around a call. Pressing the phone starts them (a few
 seconds), and they stop five minutes after the last call ends, when the call
 is turned off, and when the app quits. The same settings choose the language
 model and the voice, and under Advanced the server's port and **Remove**,
 which turns the call off and deletes what the install fetched.
-`<data>/voice/call.log` holds the last run's output.
+`<data>/voice/call.log` holds the last run's output, without what was said.
 
 ## What it is made of
 
@@ -45,9 +47,9 @@ which turns the call off and deletes what the install fetched.
 | Text to speech | the app's `kokoro-synth` sidecar with a Piper low or medium voice | About 0.07 s to a sentence's first audio; Kokoro takes 0.6 to 0.9 s |
 
 Measured on an Apple M4 with 16 GB, from the end of the caller's speech to the
-first audio back, as the agent logs it in the app: **about 1.0 s** for a plain
-reply (0.93 to 1.06 s, a call's first included), about 1.8 s when the reply
-needs a tool. A call is live about 5 s after pressing Call while the servers
+first audio back, as the agent logs it in the app: **0.9 to 1.0 s** for a
+plain reply (a call's first included), 1.6 to 2.2 s when the reply needs a
+tool. A call is live about 5 s after pressing Call while the servers
 start, and at once while they are still up. The agent stops
 speaking about 0.3 s after it is talked over. The agent logs each reply's own
 breakdown (`reply latency ...`).
@@ -57,16 +59,20 @@ research-only and it calls tools it should not; `llama3.2:3b` does the same;
 Qwen3 needs llama.cpp's `--reasoning off`, since Ollama's OpenAI endpoint
 cannot turn its thinking off.
 
-## How it reaches threads
+## How it reaches the thread
 
-The agent has no access to the engine. Its four tools (`list_threads`,
-`start_thread`, `message_thread`, `read_thread`) are LiveKit RPC calls to the
-app window in the same room (`cs.voice.threads`, `.start`, `.tell`, `.read`),
-and the window does the work with the store's own actions, exactly as a click
-would. When a thread the call started or messaged ends its turn, the window
-sends `cs.voice.news` with the agent's last message, and the voice agent
-speaks a short summary once the call has been quiet for a moment. The
-conversation carries on while threads work.
+A call is bound to the thread it was started on, one call at a time. The
+voice agent has no access to the engine. As the call begins it asks the app
+window in the same room, over LiveKit RPC, how the thread stands
+(`cs.voice.thread`: its title, state and its agent's latest message), and its
+two tools go the same way: `read_thread` asks again, and `message_agent`
+(`cs.voice.tell`) has the window send the thread's agent a message through
+the store's own action, exactly as typing it would, so it shows in the chat.
+When the thread's turn ends, fails or stops to ask, the window sends
+`cs.voice.news` with the agent's last message, and the voice agent speaks a
+short summary once the call has been quiet for a moment. While the call is
+up, the bottom bar shows what the voice is doing, with mute and End,
+wherever in the app the operator goes.
 
 - `src/agent.ts`: the agent: session, tools, news, the latency log.
 - `src/whisper.ts`, `src/synth.ts`: the speech-to-text and text-to-speech
@@ -77,8 +83,9 @@ conversation carries on while threads work.
   checked. `call.ts`: the room token, minted from
   `<data>/voice/livekit-keys.yaml`, a random key made on this computer (mode
   0600). Only a loopback server is ever called.
-- `../client/src/renderer/voice/call.ts`, `CallSegment.tsx`: the call in the
-  window and its bottom-bar segment. `callSetup.ts` and
+- `../client/src/renderer/voice/call.ts`: the call in the window.
+  `CallButton.tsx`: the phone in a thread's composer. `CallSegment.tsx`: the
+  bottom bar while a call is up. `callSetup.ts` and
   `settings/_components/VoiceCallGroup.tsx`: its settings.
 
 The client's build bundles `src/agent.ts` to `client/dist/voice-call/` with
@@ -95,7 +102,7 @@ model, whisper.cpp and the agent straight from `src/` (Node 23.6 or later).
 cd voice && npm ci && node dev.mjs
 ```
 
-While it runs, the app's Call button (the call must be on in Settings) goes
+While it runs, a call from the app (the call must be on in Settings) goes
 to it and starts nothing of its own. A development app with its own data
 folder needs the same folder here: `COMMANDSLATE_DATA_DIR=<folder> node
 dev.mjs`. Stopped and started again at once, it can find the old LiveKit

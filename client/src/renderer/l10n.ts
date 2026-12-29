@@ -4959,15 +4959,14 @@ export const l10n = {
   voice: {
     // The bottom bar's voice call with CommandSlate's own agent.
     call: {
-      start: "Call",
-      startTip: "Talk to CommandSlate: a voice call that runs on this computer",
+      startTip: "Start a voice call on this thread. It runs on this computer.",
+      elsewhere: "A voice call is on another thread. End it from the bottom bar to start one here.",
       connecting: "Connecting",
       end: "End",
       endTip: "End the call",
       mute: "Mute the microphone",
       unmute: "Unmute the microphone",
       agent: { joining: "Waiting for the voice agent", listening: "Listening", thinking: "Thinking", speaking: "Speaking" },
-      problemShort: { notSetUp: "Call not set up", installing: "Still installing", micDenied: "Microphone blocked", failed: "Call failed" },
       problems: {
         notSetUp: "Voice calls are off. Turn them on in Settings > Voice, then call again.",
         installing: "The voice call is still being installed. Settings > Voice shows how far it is.",
@@ -4977,7 +4976,7 @@ export const l10n = {
       setup: {
         title: "Voice call",
         enable: "Talk to CommandSlate",
-        enableAbout: "A hands-free call from the bottom bar: ask about your threads, start work and hear how it went. It runs entirely on this computer, on free local models. Turning it on downloads about 3 GB.",
+        enableAbout: "A hands-free call on a thread, started from its message box: talk the work through, hand it to the thread's agent and hear how it went. It runs entirely on this computer, on free local models. Turning it on downloads about 3 GB.",
         unsupported: "Voice calls are not available for this kind of computer yet.",
         steps: {
           server: "Downloading the call server",
@@ -4988,7 +4987,7 @@ export const l10n = {
         },
         bytes: (received: string, total: string) => `${received} of ${total}`,
         state: {
-          ready: "Installed. Press Call in the bottom bar to start; its servers run only around a call.",
+          ready: "Installed. Press the phone in a thread's message box to start; its servers run only around a call.",
           starting: "Starting the call's servers.",
           running: "The call's servers are running. They stop a few minutes after the last call ends.",
         },

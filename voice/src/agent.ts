@@ -1,8 +1,9 @@
 // CommandSlate's voice call: a LiveKit Agents worker whose every model runs on
 // this computer. It hears the operator (VAD, whisper.cpp), thinks with a local
 // LLM and speaks through the app's own TTS sidecar. It does no work itself:
-// its tools ask the CommandSlate window in the call, over LiveKit RPC, to
-// start, message and read threads, and the window tells it when one finishes.
+// a call is on one thread, and its tools ask the CommandSlate window in the
+// call, over LiveKit RPC, to read that thread and to message its agent; the
+// window tells it when the agent has answered.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,9 +17,9 @@ import { SidecarTTS } from "./synth.ts";
 import { WhisperSTT } from "./whisper.ts";
 
 /** The calls between this worker and the window; `client/src/renderer/voice/call.ts` holds the other end. */
-const RPC = { threads: "cs.voice.threads", start: "cs.voice.start", tell: "cs.voice.tell", read: "cs.voice.read", news: "cs.voice.news" } as const;
+const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", news: "cs.voice.news" } as const;
 
-/** Starting a thread can make a worktree first. */
+/** Sending a message can wake a sleeping chat first. */
 const RPC_TIMEOUT_MS = 45_000;
 
 /** How long the call must be quiet before a thread's news is spoken. */
@@ -38,9 +39,7 @@ const SAYS = {
   instructions: prompt("instructions"),
   greeting: prompt("greeting"),
   threadNews: prompt("thread_news"),
-  listThreads: prompt("tools/list_threads"),
-  startThread: prompt("tools/start_thread"),
-  messageThread: prompt("tools/message_thread"),
+  messageAgent: prompt("tools/message_agent"),
   readThread: prompt("tools/read_thread"),
 };
 
@@ -71,28 +70,21 @@ export default defineAgent({
       }
     };
 
+    // What the call is about, read once as it begins: the thread's name, how it stands and what its agent last said.
+    const about = await ask(RPC.thread, {}).then(
+      (reply) => JSON.parse(reply) as { title?: string; state?: string; lastMessage?: string },
+      () => ({}) as { title?: string; state?: string; lastMessage?: string },
+    );
     const agent = voice.Agent.create({
-      instructions: SAYS.instructions,
+      instructions: fill(SAYS.instructions, { title: about.title || "this thread", state: about.state || "idle", message: about.lastMessage || "(nothing yet)" }),
       tools: [
-        llm.tool({ name: "list_threads", description: SAYS.listThreads, execute: () => ask(RPC.threads, {}) }),
         llm.tool({
-          name: "start_thread",
-          description: SAYS.startThread,
-          parameters: z.object({ task: z.string().describe("The task, in the operator's words") }),
-          execute: ({ task }) => ask(RPC.start, { task }),
+          name: "message_agent",
+          description: SAYS.messageAgent,
+          parameters: z.object({ message: z.string().describe("What to tell the thread's agent, in the operator's words") }),
+          execute: ({ message }) => ask(RPC.tell, { message }),
         }),
-        llm.tool({
-          name: "message_thread",
-          description: SAYS.messageThread,
-          parameters: z.object({ thread: z.string().describe("The thread's title, or the words of it the operator used"), message: z.string().describe("What to tell its agent") }),
-          execute: ({ thread, message }) => ask(RPC.tell, { thread, message }),
-        }),
-        llm.tool({
-          name: "read_thread",
-          description: SAYS.readThread,
-          parameters: z.object({ thread: z.string().describe("The thread's title, or the words of it the operator used") }),
-          execute: ({ thread }) => ask(RPC.read, { thread }),
-        }),
+        llm.tool({ name: "read_thread", description: SAYS.readThread, execute: () => ask(RPC.thread, {}) }),
       ],
     });
 
@@ -121,7 +113,7 @@ export default defineAgent({
     });
     session.on(voice.AgentSessionEventTypes.Error, (ev) => console.error("[voice]", ev.error));
 
-    // The window reports a thread this call started or messaged. The news waits
+    // The window reports the thread's turn ending. The news waits
     // for a pause, so it never talks over the operator. Spoken over, it is not
     // said again: it is in the conversation by then, and the next reply has it.
     const news: string[] = [];
@@ -148,9 +140,9 @@ export default defineAgent({
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, settle);
     session.on(voice.AgentSessionEventTypes.UserStateChanged, settle);
     ctx.room.localParticipant!.registerRpcMethod(RPC.news, async (data) => {
-      const said = JSON.parse(data.payload) as { title?: string; kind?: string; text?: string };
+      const said = JSON.parse(data.payload) as { kind?: string; text?: string };
       if (DEBUG) console.log(`[voice] news ${data.payload}`);
-      news.push(fill(SAYS.threadNews, { title: said.title ?? "", outcome: OUTCOMES[said.kind ?? ""] ?? "something new", message: said.text ?? "" }));
+      news.push(fill(SAYS.threadNews, { outcome: OUTCOMES[said.kind ?? ""] ?? "said something new", message: said.text ?? "" }));
       settle();
       return "";
     });

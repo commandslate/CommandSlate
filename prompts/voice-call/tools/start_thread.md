@@ -1,1 +1,0 @@
-Start a new thread: hand a task to a coding agent, which begins at once and works in the background. Use it when the operator asks for something to be built, fixed, changed, looked into or checked in their code. It returns as soon as the thread has started, not when the work is done; you are told later when it finishes.

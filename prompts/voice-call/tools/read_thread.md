@@ -1,1 +1,1 @@
-Read one thread: whether its agent is working, waiting or idle, and its agent's latest message. Name the thread by its title, or the words of it the operator used. Use it when the operator asks what a particular thread did, found or said.
+Read this thread as it stands now: whether its agent is working, waiting for the operator or idle, and its agent's latest message. Use it when the operator asks how the work is going, or what the agent did, found or said.

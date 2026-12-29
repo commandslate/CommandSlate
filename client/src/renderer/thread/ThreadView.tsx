@@ -410,6 +410,7 @@ export function ThreadView() {
         <Chat
           chatKey={thread.id}
           pluginTarget={`thread:${thread.id}`}
+          callThread={thread.id}
           streamFromStore
           recall={recall}
           working={working}

@@ -285,7 +285,9 @@ export class VoiceCallService {
     this.children.push(child);
     const note = (chunk: Buffer) => {
       const text = chunk.toString();
-      this.log?.write(text.replace(/^(?=.)/gm, `[${name}] `));
+      // The agent's routine lines carry what was said on the call; only its warnings and the latency lines are kept.
+      const kept = name === "agent" ? text.split("\n").filter((line) => !/"level":(10|20|30)\b/.test(line)).join("\n") : text;
+      this.log?.write(kept.replace(/^(?=.)/gm, `[${name}] `));
       heard?.(text);
     };
     child.stdout?.on("data", note);

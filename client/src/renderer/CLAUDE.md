@@ -91,9 +91,10 @@ Stories sit beside their component as `*.stories.tsx`.
   Tools).
 - Background: `notices/` (agent notices to the OS and chips),
   `diagnostics/` (the local failure log), `voice/` (dictation,
-  read-aloud and the voice call: `call.ts` joins the room and answers the
-  voice agent's requests with the store's actions, `CallSegment.tsx` is its
-  bottom-bar segment, shown only while the call is on, and `callSetup.ts`
+  read-aloud and the voice call: `call.ts` joins the room on one thread and answers
+  the voice agent's requests with the store's actions, `CallButton.tsx` is
+  the phone in that thread's composer, shown only while the call is on in
+  Settings, `CallSegment.tsx` is the bottom bar while a call is up, and `callSetup.ts`
   is what Settings' `VoiceCallGroup` changes), `onboarding/` (first run).
 - `lib/`: cross-cutting helpers: settings, themes and decks (`deck.ts`,
   `theme.ts`, `colour.ts`, `customThemes.ts`, `looks.ts`), keybindings,
