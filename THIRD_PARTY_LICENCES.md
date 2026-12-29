@@ -603,7 +603,8 @@ against a pinned hash, into CommandSlate's data folder:
 - **Node.js** 24.24.0 (MIT, with its dependencies' notices in the `LICENSE`
   file it installs). Copyright Node.js contributors. Source: https://nodejs.org
 - **LiveKit Agents for Node.js** (`@livekit/agents` 1.12.1,
-  `@livekit/agents-plugin-openai`, `@livekit/rtc-node`) (Apache-2.0), and the
+  `@livekit/agents-plugin-openai`, `@livekit/agents-plugin-anthropic`,
+  `@livekit/rtc-node`) (Apache-2.0), and the
   packages they depend on, each under the licence in its own folder of the
   install. Copyright LiveKit, Inc. The voice activity and end-of-turn models
   inside `@livekit/local-inference` are under the model licence that package
@@ -611,7 +612,9 @@ against a pinned hash, into CommandSlate's data folder:
 - **Qwen3 4B and 8B** (Apache-2.0), as GGUF files. Copyright Alibaba Cloud.
   Source: https://huggingface.co/Qwen
 
-The call also uses whisper.cpp and a Piper voice, listed above.
+The call also uses whisper.cpp and a Kokoro or Piper voice, listed above, and
+the Anthropic TypeScript SDK (`@anthropic-ai/sdk`, MIT) when it answers with
+Claude.
 
 ---
 

@@ -45,7 +45,10 @@ function tts(): SidecarTts | HttpTts {
 }
 
 export const config = () => ({
-  llm: { url: env("VOICE_LLM_URL", "http://127.0.0.1:11434/v1"), model: env("VOICE_LLM_MODEL", "qwen2.5:3b"), apiKey: env("VOICE_LLM_KEY", "local") },
+  llm:
+    env("VOICE_LLM_PROVIDER", "local") === "claude"
+      ? ({ kind: "claude", model: need("VOICE_LLM_MODEL"), apiKey: need("VOICE_LLM_KEY") } as const)
+      : ({ kind: "local", url: env("VOICE_LLM_URL", "http://127.0.0.1:11434/v1"), model: env("VOICE_LLM_MODEL", "qwen2.5:3b"), apiKey: env("VOICE_LLM_KEY", "local") } as const),
   /** whisper.cpp's server, or any server that takes OpenAI's transcription form. */
   stt: { url: env("VOICE_STT_URL", "http://127.0.0.1:7890/inference"), model: env("VOICE_STT_MODEL", "base.en"), apiKey: env("VOICE_STT_KEY") },
   tts: tts(),

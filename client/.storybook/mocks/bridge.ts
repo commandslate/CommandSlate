@@ -136,6 +136,7 @@ export const fakeBridge: Bridge = {
   voiceCallLeave: method("voiceCallLeave", () => undefined),
   voiceCallStatus: method("voiceCallStatus", async () => VOICE_CALL_UNAVAILABLE),
   voiceCallConfigure: method("voiceCallConfigure", async () => VOICE_CALL_UNAVAILABLE),
+  voiceCallKey: method("voiceCallKey", async () => VOICE_CALL_UNAVAILABLE),
   voiceCallRetry: method("voiceCallRetry", async () => VOICE_CALL_UNAVAILABLE),
   voiceCallRemove: method("voiceCallRemove", async () => VOICE_CALL_UNAVAILABLE),
   openSoundSettings: method("openSoundSettings", async () => true),

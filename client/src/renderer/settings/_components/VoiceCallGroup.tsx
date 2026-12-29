@@ -4,8 +4,9 @@
 // settings, so there is no Reset here.
 import { useEffect, useState } from "react";
 
+import { KOKORO_DEFAULT_VOICE, KOKORO_VOICES } from "../../../shared/kokoroVoices.ts";
 import { PIPER_VOICES } from "../../../shared/piperVoices.ts";
-import { VOICE_CALL_MODELS, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
+import { VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
 import { l10n } from "../../l10n.ts";
 import { formatBytes } from "../../lib/bytes.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -15,13 +16,16 @@ import { Progress } from "../../ui/Progress.tsx";
 import { Select } from "../../ui/Select.tsx";
 import { Switch } from "../../ui/Switch.tsx";
 import { Note, Refusal } from "../../ui/Text.tsx";
-import { configureVoiceCall, removeVoiceCall, retryVoiceCall, useVoiceCallSetup } from "../../voice/callSetup.ts";
+import { configureVoiceCall, removeVoiceCall, retryVoiceCall, saveVoiceCallKey, useVoiceCallSetup } from "../../voice/callSetup.ts";
 import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 
 const t = l10n.voice.call.setup;
 
-/** A high-quality voice takes several times longer to start speaking, which a call cannot spare. */
-const VOICES = PIPER_VOICES.filter((voice) => /-(low|medium)$/.test(voice.id));
+/** Blank is the default Kokoro voice. Of Piper's, a high-quality one starts speaking too late for a call. */
+const VOICES = [
+  ...KOKORO_VOICES.map((voice) => ({ value: voice.id === KOKORO_DEFAULT_VOICE ? "" : voice.id, label: t.voiceNatural(voice.label) })),
+  ...PIPER_VOICES.filter((voice) => /-(low|medium)$/.test(voice.id)).map((voice) => ({ value: voice.id, label: t.voiceQuick(voice.label) })),
+];
 
 function Installing(props: { status: VoiceCallStatus }) {
   const { step, received = 0, total = 0 } = props.status;
@@ -46,6 +50,34 @@ function Port(props: { port: number }) {
     else setText(String(props.port));
   };
   return <Field inputMode="numeric" aria-label={t.port} data-setting="voice-call-port" value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+}
+
+/** The key is typed in and saved; a saved one is only ever said to exist. */
+function ClaudeKey(props: { saved: boolean }) {
+  const [text, setText] = useState("");
+  if (props.saved) {
+    return (
+      <>
+        <Note>{t.keySaved}</Note>
+        <Button data-action="voice-call-key-forget" onClick={() => void saveVoiceCallKey(null)}>
+          {t.keyForget}
+        </Button>
+      </>
+    );
+  }
+  const save = () => {
+    if (!text.trim()) return;
+    void saveVoiceCallKey(text.trim());
+    setText("");
+  };
+  return (
+    <>
+      <Field type="password" autoComplete="off" spellCheck={false} aria-label={t.key} placeholder={t.keyPlaceholder} data-setting="voice-call-key" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+      <Button data-action="voice-call-key-save" disabled={!text.trim()} onClick={save}>
+        {t.keySave}
+      </Button>
+    </>
+  );
 }
 
 export function VoiceCallGroup() {
@@ -83,11 +115,33 @@ export function VoiceCallGroup() {
       )}
       {settings.enabled && (
         <>
-          <SettingRow name={t.model} about={t.modelAbout} words="llm qwen llama">
-            <Select label={t.model} value={settings.model} options={VOICE_CALL_MODELS.map((m) => ({ value: m.id, label: t.models[m.id] ?? m.id }))} onChange={(model) => void configureVoiceCall({ model })} />
+          <SettingRow name={t.answer} about={t.answerAbout} words="claude anthropic api key sonnet haiku model llm local">
+            <Select
+              label={t.answer}
+              value={settings.answer}
+              options={[
+                { value: "local", label: t.answers.local },
+                { value: "claude", label: t.answers.claude },
+              ]}
+              onChange={(answer) => void configureVoiceCall({ answer: answer === "claude" ? "claude" : "local" })}
+            />
           </SettingRow>
-          <SettingRow name={t.voice} about={t.voiceAbout} words="piper speak">
-            <Select label={t.voice} value={settings.voice} options={[{ value: "", label: t.voiceDefault }, ...VOICES.map((voice) => ({ value: voice.id, label: voice.label }))]} onChange={(voice) => void configureVoiceCall({ voice })} />
+          {settings.answer === "local" ? (
+            <SettingRow name={t.model} about={t.modelAbout} words="llm qwen llama">
+              <Select label={t.model} value={settings.model} options={VOICE_CALL_MODELS.map((m) => ({ value: m.id, label: t.models[m.id] ?? m.id }))} onChange={(model) => void configureVoiceCall({ model })} />
+            </SettingRow>
+          ) : (
+            <>
+              <SettingRow name={t.claudeModel} about={t.claudeModelAbout} words="claude sonnet haiku anthropic">
+                <Select label={t.claudeModel} value={settings.claudeModel} options={VOICE_CALL_CLAUDE_MODELS.map((id) => ({ value: id, label: t.claudeModels[id] ?? id }))} onChange={(claudeModel) => void configureVoiceCall({ claudeModel })} />
+              </SettingRow>
+              <SettingRow name={t.key} about={t.keyAbout} words="claude anthropic api key secret">
+                <ClaudeKey saved={status.keySet} />
+              </SettingRow>
+            </>
+          )}
+          <SettingRow name={t.voice} about={t.voiceAbout} words="piper kokoro speak natural robotic">
+            <Select label={t.voice} value={settings.voice} options={VOICES} onChange={(voice) => void configureVoiceCall({ voice })} />
           </SettingRow>
         </>
       )}

@@ -27,20 +27,27 @@ export const VOICE_CALL_MODELS: VoiceCallModel[] = [
 
 export const voiceCallModel = (id: string): VoiceCallModel => VOICE_CALL_MODELS.find((m) => m.id === id) ?? VOICE_CALL_MODELS[0]!;
 
+/** Claude models a call can answer with, on the operator's own API key. The first is the default: it answers soonest. */
+export const VOICE_CALL_CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-6"] as const;
+
 export const VOICE_CALL_DEFAULT_PORT = 7880;
 
 /** What the operator chose. Off until they turn it on; nothing is fetched or run before that. */
 export type VoiceCallSettings = {
   enabled: boolean;
+  /** What thinks of the replies: the model on this computer, or Claude on the operator's API key. */
+  answer: "local" | "claude";
   /** A `VOICE_CALL_MODELS` id. */
   model: string;
-  /** A Piper voice id; blank is the default voice. */
+  /** A `VOICE_CALL_CLAUDE_MODELS` id. */
+  claudeModel: string;
+  /** A Kokoro or Piper voice id; blank is the default voice. */
   voice: string;
   /** The LiveKit server's port; the two after it carry the audio. */
   port: number;
 };
 
-export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, model: VOICE_CALL_MODELS[0]!.id, voice: "", port: VOICE_CALL_DEFAULT_PORT };
+export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], voice: "", port: VOICE_CALL_DEFAULT_PORT };
 
 /** The parts an install fetches, in order. */
 export type VoiceCallStep = "server" | "runtime" | "agent" | "model" | "speech";
@@ -59,9 +66,11 @@ export type VoiceCallStatus = {
   received?: number;
   total?: number;
   error?: string;
+  /** Whether a Claude API key is saved. The key itself never reaches a window. */
+  keySet: boolean;
   /** Bytes the install keeps on disk, speech models shared with dictation and read-aloud aside. */
   diskBytes: number;
 };
 
 /** What every caller but the workspace window is told. */
-export const VOICE_CALL_UNAVAILABLE: VoiceCallStatus = { settings: VOICE_CALL_DEFAULTS, supported: false, state: "off", diskBytes: 0 };
+export const VOICE_CALL_UNAVAILABLE: VoiceCallStatus = { settings: VOICE_CALL_DEFAULTS, supported: false, state: "off", keySet: false, diskBytes: 0 };

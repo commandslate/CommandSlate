@@ -296,7 +296,11 @@ microphone and takes the skip words out.
   (not an engine setting), installs on turning on, starts the LiveKit server,
   llama.cpp's server, a whisper-server and the agent (`voice/`) when a call
   begins, and kills them five minutes after the last call, on turning off and
-  on quit. Every server binds loopback.
+  on quit. Every server binds loopback. With Answer with set to Claude it
+  skips llama.cpp and hands the agent the operator's API key instead.
+- `callKey.ts`: that key, encrypted with the OS keychain in
+  `<data>/voice/claude-key`. Never write it to a settings file or a log, and
+  never send it back to a window: a window is only told that one is saved.
 - `callInstall.ts`: what an install fetches and from where. Every download
   is pinned to a version and a hash here (the agent's packages by its npm
   lockfile); add or bump one only with its hash, and never run an install

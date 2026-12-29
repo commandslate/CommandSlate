@@ -277,6 +277,7 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     voiceCallLeave: () => undefined,
     voiceCallStatus: async () => VOICE_CALL_UNAVAILABLE,
     voiceCallConfigure: async () => VOICE_CALL_UNAVAILABLE,
+    voiceCallKey: async () => VOICE_CALL_UNAVAILABLE,
     voiceCallRetry: async () => VOICE_CALL_UNAVAILABLE,
     voiceCallRemove: async () => VOICE_CALL_UNAVAILABLE,
     openSoundSettings: async () => false,

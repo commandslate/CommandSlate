@@ -4,6 +4,7 @@
 // length][s16le mono PCM]` frames out, a zero-length frame ending each
 // utterance, in the order asked. The session feeds it a sentence at a time.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { basename } from "node:path";
 
 import { AudioByteStream, shortuuid, tts } from "@livekit/agents";
 
@@ -59,6 +60,8 @@ export class Sidecar {
     const o = this.#opts;
     const args = o.engine === "piper" ? ["--piper", "--model", o.model] : ["--model", o.model, "--voice", o.voice];
     args.push("--speed", o.speed.toFixed(2));
+    // A British Kokoro voice (`bf_`, `bm_`) reads with the sidecar's en-GB dictionary.
+    if (o.engine === "kokoro" && basename(o.voice).startsWith("b")) args.push("--gb");
     const proc = spawn(o.exe, args, { stdio: "pipe", windowsHide: true });
     this.#proc = proc;
     proc.stdin.on("error", () => undefined);

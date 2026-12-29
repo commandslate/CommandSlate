@@ -10,9 +10,10 @@ import { createConnection, createServer } from "node:net";
 import { join } from "node:path";
 
 import type { VoiceCallJoin } from "../../shared/bridge.ts";
-import { WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
-import { piperVoice, piperVoiceUrls, PIPER_DEFAULT_VOICE } from "../../shared/piperVoices.ts";
-import { VOICE_CALL_DEFAULTS, VOICE_CALL_MODELS, voiceCallModel, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
+import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
+import { piperVoice, piperVoiceUrls } from "../../shared/piperVoices.ts";
+import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, voiceCallModel, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
+import type { CallKey } from "./callKey.ts";
 import { loopback, roomToken } from "./call.ts";
 import {
   agentInstalled,
@@ -32,7 +33,7 @@ import {
   voiceDir,
 } from "./callInstall.ts";
 import { cancelDownload, downloadFiles } from "./downloads.ts";
-import { kokoroSidecar, piperOnDisk, piperVoicesDir, whisperBinDir, whisperModel, whisperModelsDir } from "./paths.ts";
+import { kokoroDataDir, kokoroModel, kokoroOnDisk, kokoroSidecar, kokoroVoicesDir, piperOnDisk, piperVoicesDir, whisperBinDir, whisperModel, whisperModelsDir } from "./paths.ts";
 
 /** The servers outlive a call by this long, so the next one starts at once. */
 const IDLE_MS = 5 * 60 * 1000;
@@ -81,8 +82,10 @@ function validSettings(raw: unknown): VoiceCallSettings {
   const port = Number(from.port);
   return {
     enabled: from.enabled === true,
+    answer: from.answer === "claude" ? "claude" : "local",
     model: VOICE_CALL_MODELS.some((m) => m.id === from.model) ? (from.model as string) : VOICE_CALL_DEFAULTS.model,
-    voice: typeof from.voice === "string" && piperVoice(from.voice) ? from.voice : "",
+    claudeModel: VOICE_CALL_CLAUDE_MODELS.some((id) => id === from.claudeModel) ? (from.claudeModel as string) : VOICE_CALL_DEFAULTS.claudeModel,
+    voice: typeof from.voice === "string" && (kokoroVoice(from.voice) || piperVoice(from.voice)) ? from.voice : "",
     // The two ports after it carry the audio.
     port: Number.isInteger(port) && port >= 1024 && port <= 65533 ? port : VOICE_CALL_DEFAULTS.port,
   };
@@ -110,6 +113,7 @@ export class VoiceCallService {
     /** Waits for a dev run's borrowed speech model, so it is not fetched twice. */
     private readonly speechReady: Promise<void>,
     private readonly tell: (status: VoiceCallStatus) => void,
+    private readonly claudeKey: CallKey,
   ) {
     this.settings = this.read();
     this.diskBytes = installedBytes(dataDir);
@@ -137,6 +141,7 @@ export class VoiceCallService {
       received: this.state === "installing" ? this.received : undefined,
       total: this.state === "installing" ? this.total : undefined,
       error: this.state === "failed" ? this.error : undefined,
+      keySet: this.claudeKey.has(),
       diskBytes: this.diskBytes,
     };
   }
@@ -161,6 +166,17 @@ export class VoiceCallService {
     if (next.enabled) void this.install();
     else this.set("off");
     return this.status();
+  }
+
+  /** Saves the operator's Claude API key, or forgets it. A running call keeps the one it started with. */
+  setKey(key: string | null): VoiceCallStatus {
+    this.claudeKey.set(key?.trim() || null);
+    this.tell(this.status());
+    return this.status();
+  }
+
+  private get local(): boolean {
+    return this.settings.answer === "local";
   }
 
   retry(): VoiceCallStatus {
@@ -192,12 +208,22 @@ export class VoiceCallService {
     };
   }
 
-  /** The voice the call speaks with: the chosen one when it is on disk, else the default, else any quick one. */
-  private voiceModel(): string | null {
-    const voices = piperOnDisk(this.dataDir);
-    const quick = [...voices.keys()].sort().filter((id) => /-(low|medium)$/.test(id));
-    const id = [this.settings.voice, PIPER_DEFAULT_VOICE, ...quick, ...voices.keys()].find((v) => v && voices.has(v));
-    return id ? voices.get(id)! : null;
+  /** The chosen voice: a Piper one when that is what was picked, else a Kokoro one. */
+  private wantedVoice(): { engine: "piper" | "kokoro"; id: string } {
+    const id = this.settings.voice;
+    return id && piperVoice(id) ? { engine: "piper", id } : { engine: "kokoro", id: id || KOKORO_DEFAULT_VOICE };
+  }
+
+  /** What the agent speaks with, once the chosen voice is on disk. */
+  private voiceOnDisk(): { engine: "piper" | "kokoro"; model: string; voice: string } | null {
+    const wanted = this.wantedVoice();
+    if (wanted.engine === "piper") {
+      const model = piperOnDisk(this.dataDir).get(wanted.id);
+      return model ? { engine: "piper", model, voice: "" } : null;
+    }
+    const model = kokoroModel(this.dataDir);
+    const voice = kokoroOnDisk(this.dataDir).get(wanted.id);
+    return model && voice ? { engine: "kokoro", model, voice } : null;
   }
 
   private async installSpeech(signal: AbortSignal, progress: (received: number, total: number) => void): Promise<void> {
@@ -208,20 +234,28 @@ export class VoiceCallService {
     if (!whisperModel(this.dataDir)) {
       await downloadFiles(key, [{ url: WHISPER_MODEL.url, dest: join(whisperModelsDir(this.dataDir), WHISPER_MODEL.fileName), bytes: WHISPER_MODEL.bytes, reportProgress: true }], told);
     }
-    const wanted = this.settings.voice || PIPER_DEFAULT_VOICE;
-    if (!piperOnDisk(this.dataDir).has(wanted)) {
-      const voice = piperVoice(wanted)!;
-      const urls = piperVoiceUrls(voice);
-      const dest = join(piperVoicesDir(this.dataDir), `${voice.id}.onnx`);
-      await downloadFiles(
-        key,
-        [
-          { url: urls.json, dest: `${dest}.json`, bytes: voice.jsonBytes, reportProgress: false },
-          { url: urls.onnx, dest, bytes: voice.onnxBytes, reportProgress: true },
-        ],
-        told,
-      );
+    if (this.voiceOnDisk()) return;
+    const wanted = this.wantedVoice();
+    if (wanted.engine === "kokoro") {
+      const files = [];
+      if (!kokoroModel(this.dataDir)) files.push({ url: KOKORO_MODEL.url, dest: join(kokoroDataDir(this.dataDir), KOKORO_MODEL.fileName), bytes: KOKORO_MODEL.bytes, reportProgress: true });
+      if (!kokoroOnDisk(this.dataDir).has(wanted.id)) {
+        files.push({ url: kokoroVoiceUrl(wanted.id), dest: join(kokoroVoicesDir(this.dataDir), `${wanted.id}.bin`), bytes: kokoroVoice(wanted.id)!.bytes, reportProgress: false });
+      }
+      await downloadFiles(key, files, told);
+      return;
     }
+    const voice = piperVoice(wanted.id)!;
+    const urls = piperVoiceUrls(voice);
+    const dest = join(piperVoicesDir(this.dataDir), `${voice.id}.onnx`);
+    await downloadFiles(
+      key,
+      [
+        { url: urls.json, dest: `${dest}.json`, bytes: voice.jsonBytes, reportProgress: false },
+        { url: urls.onnx, dest, bytes: voice.onnxBytes, reportProgress: true },
+      ],
+      told,
+    );
   }
 
   /** Fetches whatever is missing, a step at a time; each step is skipped when its part is already whole. */
@@ -232,12 +266,12 @@ export class VoiceCallService {
     const { signal } = abort;
     try {
       if (!livekitServer(this.dataDir)) await installLivekit(this.dataDir, signal, this.progress("server"));
-      if (!llamaServer(this.dataDir)) await installLlama(this.dataDir, signal, this.progress("runtime"));
+      if (this.local && !llamaServer(this.dataDir)) await installLlama(this.dataDir, signal, this.progress("runtime"));
       if (!agentNode(this.dataDir)) await installNode(this.dataDir, signal, this.progress("agent"));
       if (!agentInstalled(this.dataDir)) await installAgent(this.dataDir, signal, this.progress("agent"));
       const model = voiceCallModel(this.settings.model);
-      if (!languageModel(this.dataDir, model)) await installLanguageModel(this.dataDir, model, signal, this.progress("model"));
-      if (!whisperModel(this.dataDir) || !piperOnDisk(this.dataDir).has(this.settings.voice || PIPER_DEFAULT_VOICE)) await this.installSpeech(signal, this.progress("speech"));
+      if (this.local && !languageModel(this.dataDir, model)) await installLanguageModel(this.dataDir, model, signal, this.progress("model"));
+      if (!whisperModel(this.dataDir) || !this.voiceOnDisk()) await this.installSpeech(signal, this.progress("speech"));
       if (signal.aborted) return;
       this.installing = null;
       this.diskBytes = installedBytes(this.dataDir);
@@ -322,9 +356,11 @@ export class VoiceCallService {
     const whisperDir = whisperBinDir();
     const speech = whisperModel(this.dataDir);
     const sidecar = kokoroSidecar();
-    const voice = this.voiceModel();
+    const voice = this.voiceOnDisk();
     const node = agentNode(this.dataDir);
-    if (!livekit || !llama || !node || !model || !speech || !voice || !agentInstalled(this.dataDir)) throw new Error("Part of the voice call's install is missing.");
+    const claude = this.local ? null : this.claudeKey.get();
+    if (!this.local && !claude) throw new Error("Add your Claude API key in Settings > Voice first.");
+    if (!livekit || !node || !speech || !voice || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
     if (!whisperDir || !sidecar) throw new Error("This build carries no speech runtime.");
     if (await listening(port)) throw new Error(`Another program is using port ${port}.`);
     const [apiKey, apiSecret] = this.key();
@@ -338,19 +374,21 @@ export class VoiceCallService {
 
     this.child("livekit", livekit, ["--config", config, "--key-file", join(dir, "livekit-keys.yaml")]);
     // Thinking off: a reply starts at once. Every layer on the GPU where there is one.
-    this.child("llama", llama, ["-m", model, "--host", "127.0.0.1", "--port", String(llamaPort), "--jinja", "-c", "4096", "-ngl", "99", "--reasoning", "off"]);
+    if (llama && model && this.local) this.child("llama", llama, ["-m", model, "--host", "127.0.0.1", "--port", String(llamaPort), "--jinja", "-c", "4096", "-ngl", "99", "--reasoning", "off"]);
     // Greedy and without the temperature fallback: the fastest decode, as a call needs.
     this.child("whisper", join(whisperDir, exe("whisper-server")), ["-m", speech, "--host", "127.0.0.1", "--port", String(whisperPort), "-l", "en", "-nt", "-bs", "1", "-nf"]);
     await this.until(() => listening(port), "The LiveKit server");
     await this.until(() => listening(whisperPort), "Speech to text");
-    await this.until(
-      () =>
-        fetch(`http://127.0.0.1:${llamaPort}/health`).then(
-          (r) => r.ok,
-          () => false,
-        ),
-      "The language model",
-    );
+    if (this.local) {
+      await this.until(
+        () =>
+          fetch(`http://127.0.0.1:${llamaPort}/health`).then(
+            (r) => r.ok,
+            () => false,
+          ),
+        "The language model",
+      );
+    }
 
     const agent = placeAgent(this.dataDir);
     let registered = false;
@@ -363,12 +401,15 @@ export class VoiceCallService {
         LIVEKIT_URL: `ws://127.0.0.1:${port}`,
         LIVEKIT_API_KEY: apiKey,
         LIVEKIT_API_SECRET: apiSecret,
-        VOICE_LLM_URL: `http://127.0.0.1:${llamaPort}/v1`,
-        VOICE_LLM_MODEL: voiceCallModel(this.settings.model).id,
+        // The key goes to the agent alone, in its environment: never a file, an argument or the log.
+        ...(claude
+          ? { VOICE_LLM_PROVIDER: "claude", VOICE_LLM_KEY: claude, VOICE_LLM_MODEL: this.settings.claudeModel }
+          : { VOICE_LLM_PROVIDER: "local", VOICE_LLM_URL: `http://127.0.0.1:${llamaPort}/v1`, VOICE_LLM_MODEL: voiceCallModel(this.settings.model).id }),
         VOICE_STT_URL: `http://127.0.0.1:${whisperPort}/inference`,
         VOICE_TTS_BIN: sidecar,
-        VOICE_TTS_ENGINE: "piper",
-        VOICE_TTS_MODEL: voice,
+        VOICE_TTS_ENGINE: voice.engine,
+        VOICE_TTS_MODEL: voice.model,
+        VOICE_TTS_VOICE: voice.voice,
         VOICE_PROMPTS_DIR: agent.prompts,
       },
       (text) => {
@@ -432,7 +473,8 @@ export class VoiceCallService {
   }
 
   private installed(): boolean {
-    return Boolean(livekitServer(this.dataDir) && llamaServer(this.dataDir) && agentNode(this.dataDir) && agentInstalled(this.dataDir) && languageModel(this.dataDir, voiceCallModel(this.settings.model)) && whisperModel(this.dataDir) && this.voiceModel());
+    const brain = !this.local || (llamaServer(this.dataDir) && languageModel(this.dataDir, voiceCallModel(this.settings.model)));
+    return Boolean(livekitServer(this.dataDir) && brain && agentNode(this.dataDir) && agentInstalled(this.dataDir) && whisperModel(this.dataDir) && this.voiceOnDisk());
   }
 
   /** A call ended: with none left, the servers stop after a while, and their memory comes back. */

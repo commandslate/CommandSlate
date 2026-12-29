@@ -5,7 +5,8 @@ thread's message box and talk. The voice answers in about a second and stays
 in the conversation; work goes to that thread's agent, and its answer is
 spoken back when it comes. It runs on a self-hosted [LiveKit](https://livekit.io) server and
 local models, all free. Every address it uses is on this computer's loopback,
-and no speech, text or audio leaves it.
+and no speech, text or audio leaves it, unless the operator chooses to have
+Claude answer (below), which sends the conversation's text to Anthropic.
 
 ## Turning it on
 
@@ -20,7 +21,7 @@ Try again when a part fails. Nothing below is fetched or run before that.
 | Node 24.24.0, for the agent | nodejs.org | 38 to 59 MB |
 | The voice agent's packages | the npm registry, exactly the ones `package-lock.json` names | about 290 MB unpacked |
 | Language model | Qwen3 4B (or 8B), Q4_K_M, from Qwen's Hugging Face repository | 2.5 GB (5 GB) |
-| Speech models | dictation's whisper model and a Piper voice, when not already there | about 210 MB |
+| Speech models | dictation's whisper model, and Kokoro's model with the chosen voice (or a Piper voice), when not already there | about 475 MB |
 
 Each download is pinned to a version and checked against a pinned hash
 (`client/src/main/voice/callInstall.ts`, `client/src/shared/voiceCall.ts`)
@@ -44,7 +45,7 @@ which turns the call off and deletes what the install fetched.
 | Voice activity, end of turn | Silero VAD and LiveKit's `v1-mini` turn detector, both run in the agent | Barge-in and not cutting in on a pause |
 | Speech to text | whisper.cpp `whisper-server`, `ggml-base.en.bin` | About 0.12 s a turn on Metal |
 | Language model | llama.cpp `llama-server`, Qwen3 4B with thinking off | First token in about 0.1 s; calls tools as asked; Apache-2.0 |
-| Text to speech | the app's `kokoro-synth` sidecar with a Piper low or medium voice | About 0.07 s to a sentence's first audio; Kokoro takes 0.6 to 0.9 s |
+| Text to speech | the app's `kokoro-synth` sidecar with a Kokoro voice (Heart by default) | Sounds like a person; 0.4 to 0.8 s to a sentence's first audio. A Piper low or medium voice is offered as the quick choice: about 0.07 s, and flatter |
 
 Measured on an Apple M4 with 16 GB, from the end of the caller's speech to the
 first audio back, as the agent logs it in the app: **0.9 to 1.0 s** for a
@@ -53,6 +54,19 @@ tool. A call is live about 5 s after pressing Call while the servers
 start, and at once while they are still up. The agent stops
 speaking about 0.3 s after it is talked over. The agent logs each reply's own
 breakdown (`reply latency ...`).
+
+### Claude instead of the local model
+
+Settings > Voice > Voice call > Answer with can be set to Claude, on the
+operator's own Anthropic API key (Haiku 5.5 by default, or Sonnet 5.6). Only
+the language model changes: speech to text, the voice and the LiveKit server
+stay on this computer, and llama.cpp and the Qwen model are neither fetched
+nor started. What is said reaches Anthropic as text, never as audio, and each
+call is billed to the key. The key is encrypted with the OS keychain in
+`<data>/voice/claude-key`; it goes to the agent in its environment when a call
+starts, and never into the settings file, the log or a window. The agent
+answers through `@livekit/agents-plugin-anthropic`, with thinking off on Haiku
+and at low effort on Sonnet, which cannot turn it off.
 
 Models tried and left: Qwen2.5 3B is as quick but its licence is
 research-only and it calls tools it should not; `llama3.2:3b` does the same;
@@ -114,6 +128,7 @@ Its environment variables, each stage swappable:
 | --- | --- | --- |
 | `VOICE_LLM_MODEL` | `qwen2.5:3b` | An Ollama model that supports tools |
 | `VOICE_LLM_URL`, `VOICE_LLM_KEY` | Ollama on 11434 | Any OpenAI-compatible chat endpoint |
+| `VOICE_LLM_PROVIDER` | `local` | `claude` answers with `VOICE_LLM_MODEL` (a Claude model id) on the API key in `VOICE_LLM_KEY` |
 | `VOICE_WHISPER_MODEL` | `ggml-base.en.bin` | A model file in the app's `whisper` folder |
 | `VOICE_STT_URL`, `VOICE_STT_MODEL`, `VOICE_STT_KEY` | the whisper-server it starts | An OpenAI-compatible transcription endpoint |
 | `VOICE_TTS_ENGINE` | `piper` | `piper` or `kokoro` |

@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, watch } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import { app, BrowserWindow, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, safeStorage, shell, systemPreferences } from "electron";
 
 import { handle, on, tell } from "../handlers.ts";
 
@@ -15,6 +15,8 @@ import { VOICE_CALL_UNAVAILABLE, type VoiceCallSettings } from "../../shared/voi
 import { kokoroVoice, kokoroVoiceIsBritish, kokoroVoiceUrl, KOKORO_DEFAULT_VOICE, KOKORO_MODEL, KOKORO_PREFIX, KOKORO_SAMPLE_RATE, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
 import { piperVoice, piperVoiceUrls, PIPER_DEFAULT_VOICE, PIPER_PREFIX } from "../../shared/piperVoices.ts";
 import { appleSpeechStatus, appleSpeechTranscribe } from "./appleSpeech.ts";
+import { electronTokenVault } from "../environmentsStore.ts";
+import { callKey } from "./callKey.ts";
 import { VoiceCallService } from "./callService.ts";
 import { cancelDownload, downloadFiles, type DownloadFile } from "./downloads.ts";
 import {
@@ -164,13 +166,14 @@ export function serveVoice(dataDir: string): void {
   });
 
   // The call is the app window's: the gateway's policy answers a browser tab before it gets here.
-  const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }));
+  const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }), callKey(join(dataDir, "voice", "claude-key"), electronTokenVault(safeStorage)));
   handle(CHANNEL.voiceCallJoin, (caller): Promise<VoiceCallJoin> | VoiceCallJoin => (caller.kind === "window" ? call.join() : { state: "notSetUp" }));
   on(CHANNEL.voiceCallLeave, (caller) => {
     if (caller.kind === "window") call.leave();
   });
   handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.status() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallConfigure, (caller, patch: Partial<VoiceCallSettings>) => (caller.kind === "window" ? call.configure(patch) : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallKey, (caller, key: string | null) => (caller.kind === "window" ? call.setKey(typeof key === "string" ? key : null) : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallRetry, (caller) => (caller.kind === "window" ? call.retry() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallRemove, (caller) => (caller.kind === "window" ? call.remove() : VOICE_CALL_UNAVAILABLE));
 

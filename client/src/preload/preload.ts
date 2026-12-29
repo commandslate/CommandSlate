@@ -101,6 +101,7 @@ const bridge: Bridge = {
   voiceCallLeave: () => ipcRenderer.send(CHANNEL.voiceCallLeave),
   voiceCallStatus: () => ipcRenderer.invoke(CHANNEL.voiceCallStatus),
   voiceCallConfigure: (patch) => ipcRenderer.invoke(CHANNEL.voiceCallConfigure, patch),
+  voiceCallKey: (key) => ipcRenderer.invoke(CHANNEL.voiceCallKey, key),
   voiceCallRetry: () => ipcRenderer.invoke(CHANNEL.voiceCallRetry),
   voiceCallRemove: () => ipcRenderer.invoke(CHANNEL.voiceCallRemove),
   openSoundSettings: (pane) => ipcRenderer.invoke(CHANNEL.openSoundSettings, pane),

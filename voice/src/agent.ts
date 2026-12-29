@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type JobContext, ServerOptions, cli, defineAgent, inference, llm, voice } from "@livekit/agents";
+import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as openai from "@livekit/agents-plugin-openai";
 import { z } from "zod";
 
@@ -38,6 +39,7 @@ const fill = (text: string, values: Record<string, string>) => text.replace(/\{\
 const SAYS = {
   instructions: prompt("instructions"),
   greeting: prompt("greeting"),
+  noModel: prompt("no_model"),
   threadNews: prompt("thread_news"),
   messageAgent: prompt("tools/message_agent"),
   readThread: prompt("tools/read_thread"),
@@ -49,6 +51,24 @@ const OUTCOMES: Record<string, string> = { finished: "finished its turn", failed
 const DEBUG = process.env.VOICE_DEBUG === "1";
 
 const ms = (seconds: number | undefined) => (seconds === undefined ? "-" : `${Math.round(seconds * 1000)}ms`);
+
+/**
+ * Claude on the operator's own key. A call wants the first word at once, so
+ * thinking is off where the model allows it (Haiku) and at its lowest
+ * elsewhere; a reply is a sentence or two, so the cap is small.
+ */
+class ClaudeLLM extends anthropic.LLM {
+  readonly #quick: Record<string, unknown>;
+
+  constructor(model: string, apiKey: string) {
+    super({ model, apiKey, maxTokens: 1024 });
+    this.#quick = model.includes("haiku") ? { thinking: { type: "disabled" } } : { output_config: { effort: "low" } };
+  }
+
+  override chat(args: Parameters<anthropic.LLM["chat"]>[0]) {
+    return super.chat({ ...args, extraKwargs: { ...this.#quick, ...args.extraKwargs } });
+  }
+}
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
@@ -90,7 +110,7 @@ export default defineAgent({
 
     const session = new voice.AgentSession({
       stt: new WhisperSTT(cfg.stt),
-      llm: new openai.LLM({ baseURL: cfg.llm.url, model: cfg.llm.model, apiKey: cfg.llm.apiKey }),
+      llm: cfg.llm.kind === "claude" ? new ClaudeLLM(cfg.llm.model, cfg.llm.apiKey) : new openai.LLM({ baseURL: cfg.llm.url, model: cfg.llm.model, apiKey: cfg.llm.apiKey }),
       tts: speech,
       turnHandling: {
         // Both are pinned to the models in this process: left to choose, a dev run tries LiveKit's hosted ones first.
@@ -111,7 +131,15 @@ export default defineAgent({
       if (item.role !== "assistant" || m?.e2eLatency === undefined) return;
       console.log(`[voice] reply latency ${ms(m.e2eLatency)} (turn end ${ms(heard?.endOfTurnDelay)}, of it transcript ${ms(heard?.transcriptionDelay)}; llm first token ${ms(m.llmNodeTtft)}; speech first audio ${ms(m.ttsNodeTtfb)})`);
     });
-    session.on(voice.AgentSessionEventTypes.Error, (ev) => console.error("[voice]", ev.error));
+    // A refused key or an unreachable model would leave the call silent: say so, once.
+    let warned = false;
+    session.on(voice.AgentSessionEventTypes.Error, (ev) => {
+      // Only the error's own words: the whole object carries what was said on the call.
+      console.error("[voice]", (ev.error as { type?: string }).type ?? "error", String((ev.error as { error?: unknown }).error ?? ev.error).slice(0, 300));
+      if ((ev.error as { type?: string }).type !== "llm_error" || warned) return;
+      warned = true;
+      session.say(SAYS.noModel);
+    });
 
     // The window reports the thread's turn ending. The news waits
     // for a pause, so it never talks over the operator. Spoken over, it is not

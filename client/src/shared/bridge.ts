@@ -714,6 +714,8 @@ export interface Bridge {
   /** Saves the operator's choices: turning it on installs it, turning it off stops it. */
   voiceCallConfigure(patch: Partial<VoiceCallSettings>): Promise<VoiceCallStatus>;
   /** Tries a failed install again. */
+  /** Saves the Claude API key the call answers with, or forgets it with null. It is never read back. */
+  voiceCallKey(key: string | null): Promise<VoiceCallStatus>;
   voiceCallRetry(): Promise<VoiceCallStatus>;
   /** Turns the call off and deletes what its install fetched. */
   voiceCallRemove(): Promise<VoiceCallStatus>;
@@ -847,6 +849,7 @@ export const CHANNEL = {
   voiceCallLeave: "cs:voice-call-leave",
   voiceCallStatus: "cs:voice-call-status",
   voiceCallConfigure: "cs:voice-call-configure",
+  voiceCallKey: "cs:voice-call-key",
   voiceCallRetry: "cs:voice-call-retry",
   voiceCallRemove: "cs:voice-call-remove",
   openSoundSettings: "cs:open-sound-settings",
