@@ -144,6 +144,7 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.voiceCallStatus, VOICE_CALL_UNAVAILABLE],
   [CHANNEL.voiceCallConfigure, VOICE_CALL_UNAVAILABLE],
   [CHANNEL.voiceCallKey, VOICE_CALL_UNAVAILABLE],
+  [CHANNEL.voiceCallSignIn, VOICE_CALL_UNAVAILABLE],
   [CHANNEL.voiceCallRetry, VOICE_CALL_UNAVAILABLE],
   [CHANNEL.voiceCallRemove, VOICE_CALL_UNAVAILABLE],
   [CHANNEL.openSoundSettings, false],

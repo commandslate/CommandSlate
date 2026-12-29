@@ -301,6 +301,9 @@ microphone and takes the skip words out.
 - `callKey.ts`: that key, encrypted with the OS keychain in
   `<data>/voice/claude-key`. Never write it to a settings file or a log, and
   never send it back to a window: a window is only told that one is saved.
+- `claudeSignIn.ts`: the other way to authorise that, Anthropic's `ant` CLI:
+  it starts `ant auth login` and asks whether a sign-in is there. The token
+  stays with `ant`; only the voice agent asks for it.
 - `callInstall.ts`: what an install fetches and from where. Every download
   is pinned to a version and a hash here (the agent's packages by its npm
   lockfile); add or bump one only with its hash, and never run an install

@@ -4,11 +4,13 @@
 // a call is on one thread, and its tools ask the CommandSlate window in the
 // call, over LiveKit RPC, to read that thread and to message its agent; the
 // window tells it when the agent has answered.
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type JobContext, ServerOptions, cli, defineAgent, inference, llm, voice } from "@livekit/agents";
+import Anthropic from "@anthropic-ai/sdk";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as openai from "@livekit/agents-plugin-openai";
 import { z } from "zod";
@@ -62,14 +64,31 @@ const ms = (seconds: number | undefined) => (seconds === undefined ? "-" : `${Ma
 class ClaudeLLM extends anthropic.LLM {
   readonly #quick: Record<string, unknown>;
 
-  constructor(model: string, apiKey: string) {
-    super({ model, apiKey, maxTokens: 1024 });
+  constructor(model: string, client: Anthropic) {
+    super({ model, client, maxTokens: 1024 });
     this.#quick = model.includes("haiku") ? { thinking: { type: "disabled" } } : { output_config: { effort: "low" } };
   }
 
   override chat(args: Parameters<anthropic.LLM["chat"]>[0]) {
     return super.chat({ ...args, extraKwargs: { ...this.#quick, ...args.extraKwargs } });
   }
+}
+
+const antToken = (ant: string) =>
+  new Promise<string>((resolve, reject) => {
+    execFile(ant, ["auth", "print-credentials", "--access-token"], { timeout: 15_000, windowsHide: true }, (error, stdout) => (error || !stdout.trim() ? reject(new Error("The Claude sign-in has ended.")) : resolve(stdout.trim())));
+  });
+
+/**
+ * Claude's client on the operator's key, or on the sign-in Anthropic's `ant`
+ * CLI holds. That sign-in's token is short-lived and `ant` renews it, so it
+ * is asked for again every few minutes while the call is up.
+ */
+async function claudeClient(cfg: { apiKey: string; ant: string }): Promise<Anthropic> {
+  if (cfg.apiKey) return new Anthropic({ apiKey: cfg.apiKey, maxRetries: 0 });
+  const client = new Anthropic({ apiKey: null, authToken: await antToken(cfg.ant).catch(() => "signed-out"), maxRetries: 0 });
+  setInterval(() => void antToken(cfg.ant).then((token) => (client.authToken = token)).catch(() => undefined), 4 * 60_000).unref();
+  return client;
 }
 
 export default defineAgent({
@@ -126,7 +145,7 @@ export default defineAgent({
 
     const session = new voice.AgentSession({
       stt: new WhisperSTT(cfg.stt),
-      llm: cfg.llm.kind === "claude" ? new ClaudeLLM(cfg.llm.model, cfg.llm.apiKey) : new openai.LLM({ baseURL: cfg.llm.url, model: cfg.llm.model, apiKey: cfg.llm.apiKey }),
+      llm: cfg.llm.kind === "claude" ? new ClaudeLLM(cfg.llm.model, await claudeClient(cfg.llm)) : new openai.LLM({ baseURL: cfg.llm.url, model: cfg.llm.model, apiKey: cfg.llm.apiKey }),
       tts: speech,
       turnHandling: {
         // Both are pinned to the models in this process: left to choose, a dev run tries LiveKit's hosted ones first.

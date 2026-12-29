@@ -174,6 +174,7 @@ export function serveVoice(dataDir: string): void {
   handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.status() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallConfigure, (caller, patch: Partial<VoiceCallSettings>) => (caller.kind === "window" ? call.configure(patch) : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallKey, (caller, key: string | null) => (caller.kind === "window" ? call.setKey(typeof key === "string" ? key : null) : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallSignIn, (caller, start: boolean) => (caller.kind === "window" ? (start ? call.signIn() : call.checkSignIn()) : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallRetry, (caller) => (caller.kind === "window" ? call.retry() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallRemove, (caller) => (caller.kind === "window" ? call.remove() : VOICE_CALL_UNAVAILABLE));
 

@@ -16,7 +16,7 @@ import { Progress } from "../../ui/Progress.tsx";
 import { Select } from "../../ui/Select.tsx";
 import { Switch } from "../../ui/Switch.tsx";
 import { Note, Refusal } from "../../ui/Text.tsx";
-import { configureVoiceCall, removeVoiceCall, retryVoiceCall, saveVoiceCallKey, useVoiceCallSetup } from "../../voice/callSetup.ts";
+import { configureVoiceCall, removeVoiceCall, retryVoiceCall, saveVoiceCallKey, signInVoiceCall, useVoiceCallSetup } from "../../voice/callSetup.ts";
 import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 
 const t = l10n.voice.call.setup;
@@ -50,6 +50,23 @@ function Port(props: { port: number }) {
     else setText(String(props.port));
   };
   return <Field inputMode="numeric" aria-label={t.port} data-setting="voice-call-port" value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+}
+
+/** The sign-in belongs to Anthropic's CLI, so it is looked at afresh each time the row is shown. */
+function ClaudeSignIn(props: { state: VoiceCallStatus["signIn"] }) {
+  useEffect(() => void signInVoiceCall(false), []);
+  if (props.state === "signedOut") {
+    return (
+      <Button data-action="voice-call-sign-in" onClick={() => void signInVoiceCall(true)}>
+        {t.signInButton}
+      </Button>
+    );
+  }
+  return (
+    <div data-part="voice-call-sign-in" data-state={props.state}>
+      <Note>{props.state === "signedIn" ? t.signedIn : props.state === "signingIn" ? t.signInWaiting : t.signInUnavailable}</Note>
+    </div>
+  );
 }
 
 /** The key is typed in and saved; a saved one is only ever said to exist. */
@@ -134,6 +151,9 @@ export function VoiceCallGroup() {
             <>
               <SettingRow name={t.claudeModel} about={t.claudeModelAbout} words="claude sonnet haiku anthropic">
                 <Select label={t.claudeModel} value={settings.claudeModel} options={VOICE_CALL_CLAUDE_MODELS.map((id) => ({ value: id, label: t.claudeModels[id] ?? id }))} onChange={(claudeModel) => void configureVoiceCall({ claudeModel })} />
+              </SettingRow>
+              <SettingRow name={t.signIn} about={t.signInAbout} words="claude anthropic sign in login account oauth">
+                <ClaudeSignIn state={status.signIn} />
               </SettingRow>
               <SettingRow name={t.key} about={t.keyAbout} words="claude anthropic api key secret">
                 <ClaudeKey saved={status.keySet} />

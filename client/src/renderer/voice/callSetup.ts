@@ -37,5 +37,6 @@ export const useVoiceCallSetup = (): VoiceCallStatus | null =>
 
 export const configureVoiceCall = (patch: Partial<VoiceCallSettings>) => window.commandslate.voiceCallConfigure(patch).then(take);
 export const saveVoiceCallKey = (key: string | null) => window.commandslate.voiceCallKey(key).then(take);
+export const signInVoiceCall = (start: boolean) => window.commandslate.voiceCallSignIn(start).then(take);
 export const retryVoiceCall = () => window.commandslate.voiceCallRetry().then(take);
 export const removeVoiceCall = () => window.commandslate.voiceCallRemove().then(take);

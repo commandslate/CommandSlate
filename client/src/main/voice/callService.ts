@@ -14,6 +14,7 @@ import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPE
 import { piperVoice, piperVoiceUrls } from "../../shared/piperVoices.ts";
 import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, voiceCallModel, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
 import type { CallKey } from "./callKey.ts";
+import { anthropicCli, signedInAnt, signIn } from "./claudeSignIn.ts";
 import { loopback, roomToken } from "./call.ts";
 import {
   agentInstalled,
@@ -118,6 +119,7 @@ export class VoiceCallService {
     this.settings = this.read();
     this.diskBytes = installedBytes(dataDir);
     if (this.settings.enabled) void this.install();
+    void this.checkSignIn();
   }
 
   private get file() {
@@ -142,6 +144,7 @@ export class VoiceCallService {
       total: this.state === "installing" ? this.total : undefined,
       error: this.state === "failed" ? this.error : undefined,
       keySet: this.claudeKey.has(),
+      signIn: this.signInState,
       diskBytes: this.diskBytes,
     };
   }
@@ -173,6 +176,28 @@ export class VoiceCallService {
     this.claudeKey.set(key?.trim() || null);
     this.tell(this.status());
     return this.status();
+  }
+
+  private signInState: VoiceCallStatus["signIn"] = "unavailable";
+
+  /** Looks again at whether Anthropic's CLI is here and signed in. */
+  async checkSignIn(): Promise<VoiceCallStatus> {
+    if (this.signInState !== "signingIn") {
+      this.signInState = (await signedInAnt()) ? "signedIn" : (await anthropicCli()) ? "signedOut" : "unavailable";
+      this.tell(this.status());
+    }
+    return this.status();
+  }
+
+  /** Opens Anthropic's browser sign-in through its CLI, and reports how it ended. */
+  async signIn(): Promise<VoiceCallStatus> {
+    const cli = await anthropicCli();
+    if (!cli || this.signInState === "signingIn") return this.checkSignIn();
+    this.signInState = "signingIn";
+    this.tell(this.status());
+    await signIn(cli);
+    this.signInState = "signedOut";
+    return this.checkSignIn();
   }
 
   private get local(): boolean {
@@ -358,8 +383,10 @@ export class VoiceCallService {
     const sidecar = kokoroSidecar();
     const voice = this.voiceOnDisk();
     const node = agentNode(this.dataDir);
+    // A saved key comes first; without one, the sign-in Anthropic's CLI holds.
     const claude = this.local ? null : this.claudeKey.get();
-    if (!this.local && !claude) throw new Error("Add your Claude API key in Settings > Voice first.");
+    const ant = this.local || claude ? null : await signedInAnt();
+    if (!this.local && !claude && !ant) throw new Error("Sign in to Claude or add an API key in Settings > Voice first.");
     if (!livekit || !node || !speech || !voice || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
     if (!whisperDir || !sidecar) throw new Error("This build carries no speech runtime.");
     if (await listening(port)) throw new Error(`Another program is using port ${port}.`);
@@ -402,8 +429,8 @@ export class VoiceCallService {
         LIVEKIT_API_KEY: apiKey,
         LIVEKIT_API_SECRET: apiSecret,
         // The key goes to the agent alone, in its environment: never a file, an argument or the log.
-        ...(claude
-          ? { VOICE_LLM_PROVIDER: "claude", VOICE_LLM_KEY: claude, VOICE_LLM_MODEL: this.settings.claudeModel }
+        ...(claude || ant
+          ? { VOICE_LLM_PROVIDER: "claude", ...(claude ? { VOICE_LLM_KEY: claude } : { VOICE_LLM_ANT: ant! }), VOICE_LLM_MODEL: this.settings.claudeModel }
           : { VOICE_LLM_PROVIDER: "local", VOICE_LLM_URL: `http://127.0.0.1:${llamaPort}/v1`, VOICE_LLM_MODEL: voiceCallModel(this.settings.model).id }),
         VOICE_STT_URL: `http://127.0.0.1:${whisperPort}/inference`,
         VOICE_TTS_BIN: sidecar,

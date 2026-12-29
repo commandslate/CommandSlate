@@ -716,6 +716,8 @@ export interface Bridge {
   /** Tries a failed install again. */
   /** Saves the Claude API key the call answers with, or forgets it with null. It is never read back. */
   voiceCallKey(key: string | null): Promise<VoiceCallStatus>;
+  /** Signs in to Claude through Anthropic's CLI in the browser when [start], else only looks again at whether one is signed in. */
+  voiceCallSignIn(start: boolean): Promise<VoiceCallStatus>;
   voiceCallRetry(): Promise<VoiceCallStatus>;
   /** Turns the call off and deletes what its install fetched. */
   voiceCallRemove(): Promise<VoiceCallStatus>;
@@ -850,6 +852,7 @@ export const CHANNEL = {
   voiceCallStatus: "cs:voice-call-status",
   voiceCallConfigure: "cs:voice-call-configure",
   voiceCallKey: "cs:voice-call-key",
+  voiceCallSignIn: "cs:voice-call-sign-in",
   voiceCallRetry: "cs:voice-call-retry",
   voiceCallRemove: "cs:voice-call-remove",
   openSoundSettings: "cs:open-sound-settings",

@@ -63,7 +63,11 @@ operator's own Anthropic API key (Haiku 5.5 by default, or Sonnet 5.6). Only
 the language model changes: speech to text, the voice and the LiveKit server
 stay on this computer, and llama.cpp and the Qwen model are neither fetched
 nor started. What is said reaches Anthropic as text, never as audio, and each
-call is billed to the key. The key is encrypted with the OS keychain in
+call is billed to the key. There are two ways to authorise it. Sign in with Claude starts the browser
+sign-in of Anthropic's own `ant` CLI, which must be installed; the app never
+reads that sign-in's token, and the agent asks `ant` for it when a call
+begins and every few minutes after, since it is short-lived. Or paste an API
+key, which is used first when both are there. The key is encrypted with the OS keychain in
 `<data>/voice/claude-key`; it goes to the agent in its environment when a call
 starts, and never into the settings file, the log or a window. The agent
 answers through `@livekit/agents-plugin-anthropic`, with thinking off on Haiku

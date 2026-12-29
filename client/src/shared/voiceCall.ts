@@ -68,9 +68,14 @@ export type VoiceCallStatus = {
   error?: string;
   /** Whether a Claude API key is saved. The key itself never reaches a window. */
   keySet: boolean;
+  /**
+   * The sign-in that stands in for a key: `unavailable` without Anthropic's
+   * `ant` CLI on this computer, else `signedOut`, `signingIn` or `signedIn`.
+   */
+  signIn: "unavailable" | "signedOut" | "signingIn" | "signedIn";
   /** Bytes the install keeps on disk, speech models shared with dictation and read-aloud aside. */
   diskBytes: number;
 };
 
 /** What every caller but the workspace window is told. */
-export const VOICE_CALL_UNAVAILABLE: VoiceCallStatus = { settings: VOICE_CALL_DEFAULTS, supported: false, state: "off", keySet: false, diskBytes: 0 };
+export const VOICE_CALL_UNAVAILABLE: VoiceCallStatus = { settings: VOICE_CALL_DEFAULTS, supported: false, state: "off", keySet: false, signIn: "unavailable", diskBytes: 0 };
