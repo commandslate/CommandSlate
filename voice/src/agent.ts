@@ -48,6 +48,7 @@ const SAYS = {
   messageAgent: prompt("tools/message_agent"),
   readThread: prompt("tools/read_thread"),
   getWeather: prompt("tools/get_weather"),
+  vocabulary: prompt("vocabulary"),
 };
 
 const OUTCOMES: Record<string, string> = { finished: "finished its turn", failed: "failed", needsYou: "stopped to ask the operator something" };
@@ -150,8 +151,13 @@ export default defineAgent({
       ],
     });
 
+    // The words a call is full of, and the thread's name, so they are heard as they are spelt.
+    const terms = [...SAYS.vocabulary.split(",").map((term) => term.trim()), about.title ?? ""].filter((term) => term && term.length <= 50);
     const session = new voice.AgentSession({
-      stt: new WhisperSTT(cfg.stt),
+      stt:
+        cfg.stt.kind === "elevenlabs"
+          ? new elevenlabs.STT({ apiKey: cfg.stt.apiKey, model: "scribe_v2_realtime", languageCode: "en", keyterms: terms, ...(cfg.stt.url ? { baseURL: cfg.stt.url } : {}) })
+          : new WhisperSTT(cfg.stt, `${terms.join(", ")}.`),
       llm: cfg.llm.kind === "claude" ? new ClaudeLLM(cfg.llm.model, await claudeClient(cfg.llm)) : new openai.LLM({ baseURL: cfg.llm.url, model: cfg.llm.model, apiKey: cfg.llm.apiKey }),
       tts: speech,
       turnHandling: {

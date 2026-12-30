@@ -38,6 +38,19 @@ const ECHOEY = new Set(["en_US-reza_ibrahim-medium", "en_US-mike-medium", "en_US
 /** The Piper voices a call offers: a high-quality one starts speaking too late for a call. */
 export const VOICE_CALL_PIPER_VOICES = PIPER_VOICES.filter((voice) => /-(low|medium)$/.test(voice.id) && !ECHOEY.has(voice.id));
 
+/**
+ * The whisper.cpp model a call hears with, kept beside the language model:
+ * dictation's smaller one garbles names and coding words over a noisy line,
+ * and this one answers in about 0.3 s a turn. MIT.
+ */
+export const VOICE_CALL_WHISPER: VoiceCallModel = {
+  id: "whisper-small-en",
+  fileName: "ggml-small.en-q5_1.bin",
+  url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en-q5_1.bin?download=true",
+  bytes: 190098681,
+  sha256: "bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30",
+};
+
 export const VOICE_CALL_DEFAULT_PORT = 7880;
 
 /** What the operator chose. Off until they turn it on; nothing is fetched or run before that. */
@@ -49,6 +62,8 @@ export type VoiceCallSettings = {
   model: string;
   /** A `VOICE_CALL_CLAUDE_MODELS` id. */
   claudeModel: string;
+  /** What turns the operator's speech into words: a model on this computer, or ElevenLabs on the operator's API key. */
+  hear: "local" | "elevenlabs";
   /** What speaks the replies: a voice on this computer, or ElevenLabs on the operator's API key. */
   speak: "local" | "elevenlabs";
   /** A Kokoro or Piper voice id; blank is the default voice. */
@@ -59,7 +74,7 @@ export type VoiceCallSettings = {
   port: number;
 };
 
-export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], speak: "local", voice: "", elevenVoice: "", port: VOICE_CALL_DEFAULT_PORT };
+export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], hear: "local", speak: "local", voice: "", elevenVoice: "", port: VOICE_CALL_DEFAULT_PORT };
 
 /** A voice on the operator's ElevenLabs account. */
 export type ElevenVoice = { id: string; name: string };

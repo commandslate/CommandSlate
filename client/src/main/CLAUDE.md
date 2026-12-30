@@ -305,7 +305,7 @@ microphone and takes the skip words out.
 - `claudeSignIn.ts`: the other way to authorise Claude, Anthropic's `ant` CLI:
   it starts `ant auth login` and asks whether a sign-in is there. The token
   stays with `ant`; only the voice agent asks for it.
-- `elevenLabs.ts`: with Speak with set to ElevenLabs, the voices on the
+- `elevenLabs.ts`: with Speak with set to ElevenLabs (Hear with can be too, on the same key), the voices on the
   operator's account, asked for with their key. The speech itself is asked
   for by the voice agent.
 - `callInstall.ts`: what an install fetches and from where. Every download

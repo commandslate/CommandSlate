@@ -13,7 +13,7 @@ import type { VoiceCallJoin } from "../../shared/bridge.ts";
 import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
 import { elevenVoices } from "./elevenLabs.ts";
 import { piperVoice, piperVoiceUrls } from "../../shared/piperVoices.ts";
-import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, voiceCallModel, type ElevenVoice, type VoiceCallKeyService, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
+import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, VOICE_CALL_WHISPER, voiceCallModel, type ElevenVoice, type VoiceCallKeyService, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
 import type { CallKey } from "./callKey.ts";
 import { anthropicCli, signedInAnt, signIn } from "./claudeSignIn.ts";
 import { loopback, roomToken } from "./call.ts";
@@ -87,6 +87,7 @@ function validSettings(raw: unknown): VoiceCallSettings {
     answer: from.answer === "claude" ? "claude" : "local",
     model: VOICE_CALL_MODELS.some((m) => m.id === from.model) ? (from.model as string) : VOICE_CALL_DEFAULTS.model,
     claudeModel: VOICE_CALL_CLAUDE_MODELS.some((id) => id === from.claudeModel) ? (from.claudeModel as string) : VOICE_CALL_DEFAULTS.claudeModel,
+    hear: from.hear === "elevenlabs" ? "elevenlabs" : "local",
     speak: from.speak === "elevenlabs" ? "elevenlabs" : "local",
     // ElevenLabs' ids are letters and digits; anything else never reaches its address.
     elevenVoice: typeof from.elevenVoice === "string" && /^[A-Za-z0-9]{1,64}$/.test(from.elevenVoice) ? from.elevenVoice : "",
@@ -246,6 +247,16 @@ export class VoiceCallService {
     return this.settings.speak === "local";
   }
 
+  /** Whether the call hears with the model on this computer. */
+  private get ownEars(): boolean {
+    return this.settings.hear === "local";
+  }
+
+  /** The call's own hearing model, once whole on disk. */
+  private callWhisper(): string | null {
+    return languageModel(this.dataDir, VOICE_CALL_WHISPER);
+  }
+
   retry(): VoiceCallStatus {
     if (this.settings.enabled && this.state === "failed") void this.install();
     return this.status();
@@ -301,6 +312,7 @@ export class VoiceCallService {
     if (!whisperModel(this.dataDir)) {
       await downloadFiles(key, [{ url: WHISPER_MODEL.url, dest: join(whisperModelsDir(this.dataDir), WHISPER_MODEL.fileName), bytes: WHISPER_MODEL.bytes, reportProgress: true }], told);
     }
+    if (this.ownEars) await installLanguageModel(this.dataDir, VOICE_CALL_WHISPER, signal, progress);
     if (!this.ownVoice || this.voiceOnDisk()) return;
     const wanted = this.wantedVoice();
     if (wanted.engine === "kokoro") {
@@ -338,7 +350,7 @@ export class VoiceCallService {
       if (!agentInstalled(this.dataDir)) await installAgent(this.dataDir, signal, this.progress("agent"));
       const model = voiceCallModel(this.settings.model);
       if (this.local && !languageModel(this.dataDir, model)) await installLanguageModel(this.dataDir, model, signal, this.progress("model"));
-      if (!whisperModel(this.dataDir) || (this.ownVoice && !this.voiceOnDisk())) await this.installSpeech(signal, this.progress("speech"));
+      if (!whisperModel(this.dataDir) || (this.ownEars && !this.callWhisper()) || (this.ownVoice && !this.voiceOnDisk())) await this.installSpeech(signal, this.progress("speech"));
       if (signal.aborted) return;
       this.installing = null;
       this.diskBytes = installedBytes(this.dataDir);
@@ -421,17 +433,17 @@ export class VoiceCallService {
     const llama = llamaServer(this.dataDir);
     const model = languageModel(this.dataDir, voiceCallModel(this.settings.model));
     const whisperDir = whisperBinDir();
-    const speech = whisperModel(this.dataDir);
+    const speech = this.ownEars ? this.callWhisper() : null;
     const sidecar = kokoroSidecar();
     const voice = this.ownVoice ? this.voiceOnDisk() : null;
-    const eleven = this.ownVoice ? null : this.elevenKey.get();
+    const eleven = this.ownVoice && this.ownEars ? null : this.elevenKey.get();
     const node = agentNode(this.dataDir);
     // A saved key comes first; without one, the sign-in Anthropic's CLI holds.
     const claude = this.local ? null : this.claudeKey.get();
     const ant = this.local || claude ? null : await signedInAnt();
     if (!this.local && !claude && !ant) throw new Error("Sign in to Claude or add an API key in Settings > Voice first.");
-    if (!this.ownVoice && !eleven) throw new Error("Add an ElevenLabs API key in Settings > Voice first.");
-    if (!livekit || !node || !speech || (this.ownVoice && !voice) || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
+    if (!(this.ownVoice && this.ownEars) && !eleven) throw new Error("Add an ElevenLabs API key in Settings > Voice first.");
+    if (!livekit || !node || (this.ownEars && !speech) || (this.ownVoice && !voice) || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
     if (!whisperDir || (this.ownVoice && !sidecar)) throw new Error("This build carries no speech runtime.");
     if (await listening(port)) throw new Error(`Another program is using port ${port}.`);
     const [apiKey, apiSecret] = this.key();
@@ -447,9 +459,9 @@ export class VoiceCallService {
     // Thinking off: a reply starts at once. Every layer on the GPU where there is one.
     if (llama && model && this.local) this.child("llama", llama, ["-m", model, "--host", "127.0.0.1", "--port", String(llamaPort), "--jinja", "-c", "4096", "-ngl", "99", "--reasoning", "off"]);
     // Greedy and without the temperature fallback: the fastest decode, as a call needs.
-    this.child("whisper", join(whisperDir, exe("whisper-server")), ["-m", speech, "--host", "127.0.0.1", "--port", String(whisperPort), "-l", "en", "-nt", "-bs", "1", "-nf"]);
+    if (speech) this.child("whisper", join(whisperDir, exe("whisper-server")), ["-m", speech, "--host", "127.0.0.1", "--port", String(whisperPort), "-l", "en", "-nt", "-bs", "1", "-nf"]);
     await this.until(() => listening(port), "The LiveKit server");
-    await this.until(() => listening(whisperPort), "Speech to text");
+    if (speech) await this.until(() => listening(whisperPort), "Speech to text");
     if (this.local) {
       await this.until(
         () =>
@@ -476,7 +488,7 @@ export class VoiceCallService {
         ...(claude || ant
           ? { VOICE_LLM_PROVIDER: "claude", ...(claude ? { VOICE_LLM_KEY: claude } : { VOICE_LLM_ANT: ant! }), VOICE_LLM_MODEL: this.settings.claudeModel }
           : { VOICE_LLM_PROVIDER: "local", VOICE_LLM_URL: `http://127.0.0.1:${llamaPort}/v1`, VOICE_LLM_MODEL: voiceCallModel(this.settings.model).id }),
-        VOICE_STT_URL: `http://127.0.0.1:${whisperPort}/inference`,
+        ...(speech ? { VOICE_STT_PROVIDER: "local", VOICE_STT_URL: `http://127.0.0.1:${whisperPort}/inference` } : { VOICE_STT_PROVIDER: "elevenlabs", VOICE_STT_KEY: eleven! }),
         // The ElevenLabs key travels as the Claude one does: in the agent's environment only.
         ...(voice && sidecar
           ? { VOICE_TTS_PROVIDER: "sidecar", VOICE_TTS_BIN: sidecar, VOICE_TTS_ENGINE: voice.engine, VOICE_TTS_MODEL: voice.model, VOICE_TTS_VOICE: voice.voice }
@@ -546,7 +558,7 @@ export class VoiceCallService {
 
   private installed(): boolean {
     const brain = !this.local || (llamaServer(this.dataDir) && languageModel(this.dataDir, voiceCallModel(this.settings.model)));
-    return Boolean(livekitServer(this.dataDir) && brain && agentNode(this.dataDir) && agentInstalled(this.dataDir) && whisperModel(this.dataDir) && this.voiceOnDisk());
+    return Boolean(livekitServer(this.dataDir) && brain && agentNode(this.dataDir) && agentInstalled(this.dataDir) && whisperModel(this.dataDir) && (!this.ownEars || this.callWhisper()) && this.voiceOnDisk());
   }
 
   /** A call ended: with none left, the servers stop after a while, and their memory comes back. */

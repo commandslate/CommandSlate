@@ -22,7 +22,7 @@ Try again when a part fails. Nothing below is fetched or run before that.
 | Node 24.24.0, for the agent | nodejs.org | 38 to 59 MB |
 | The voice agent's packages | the npm registry, exactly the ones `package-lock.json` names | about 290 MB unpacked |
 | Language model | Qwen3 4B (or 8B), Q4_K_M, from Qwen's Hugging Face repository | 2.5 GB (5 GB) |
-| Speech models | dictation's whisper model, and Kokoro's model with the chosen voice (or a Piper voice), when not already there | about 475 MB |
+| Speech models | the call's whisper model (small.en, from whisper.cpp's Hugging Face repository), dictation's, and Kokoro's model with the chosen voice (or a Piper voice), when not already there | about 665 MB |
 
 Each download is pinned to a version and checked against a pinned hash
 (`client/src/main/voice/callInstall.ts`, `client/src/shared/voiceCall.ts`)
@@ -44,7 +44,7 @@ which turns the call off and deletes what the install fetched.
 | --- | --- | --- |
 | Transport | `livekit-server`, bound to 127.0.0.1 | Self-hosted WebRTC, with echo cancellation in the window |
 | Voice activity, end of turn | Silero VAD and LiveKit's `v1-mini` turn detector, both run in the agent | Barge-in and not cutting in on a pause |
-| Speech to text | whisper.cpp `whisper-server`, `ggml-base.en.bin` | About 0.12 s a turn on Metal |
+| Speech to text | whisper.cpp `whisper-server`, `ggml-small.en-q5_1.bin`, given the call's vocabulary (`prompts/voice-call/vocabulary.md`) and the thread's name as a hint | About 0.3 s a turn on Metal. base.en took 0.12 s and garbled names and coding words on a noisy line; large-v3-turbo took 1.3 to 1.9 s |
 | Language model | llama.cpp `llama-server`, Qwen3 4B with thinking off | First token in about 0.1 s; calls tools as asked; Apache-2.0 |
 | Text to speech | the app's `kokoro-synth` sidecar with a Kokoro voice (Heart by default) | Sounds like a person; 0.15 to 0.9 s to a reply's first audio, growing with the length of its opening clause. The model pads each utterance with about 0.3 s of silence before and 0.45 s after and makes all of it before any is heard, so `src/synth.ts` trims the padding to a short pause and speaks a long opening sentence as its first clause and the rest. A Piper low or medium voice is offered as the quick choice: about 0.07 s, and flatter |
 
@@ -73,7 +73,7 @@ starts, and never into the settings file, the log or a window. The agent
 answers through `@livekit/agents-plugin-anthropic`, with thinking off on Haiku
 and at low effort on Sonnet, which cannot turn it off.
 
-### ElevenLabs instead of the local voice
+### ElevenLabs instead of the local voice or hearing
 
 Settings > Voice > Voice call > Speak with can be set to ElevenLabs, on the
 operator's own ElevenLabs API key. Only the voice changes: no Kokoro or Piper
@@ -85,6 +85,11 @@ voices and lists them; with none chosen, ElevenLabs' default voice speaks. The
 agent speaks through `@livekit/agents-plugin-elevenlabs` on its default model.
 `VOICE_ELEVEN_URL` points the app and the agent at another address, for a
 stand-in server.
+
+Hear with, beside it, can be set to ElevenLabs on the same key: the
+operator's speech then reaches ElevenLabs as audio, transcribed as it is
+spoken by `scribe_v2_realtime` with the call's vocabulary as key terms, and
+no whisper-server is started.
 
 Models tried and left: Qwen2.5 3B is as quick but its licence is
 research-only and it calls tools it should not; `llama3.2:3b` does the same;

@@ -6,6 +6,8 @@ import type { AudioFrame } from "@livekit/rtc-node";
 
 import type { Config } from "./config.ts";
 
+type LocalStt = Extract<Config["stt"], { kind: "local" }>;
+
 function wav(frame: AudioFrame): Buffer {
   const pcm = Buffer.from(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength);
   const header = Buffer.alloc(44);
@@ -33,11 +35,14 @@ export const spoken = (raw: string) =>
 
 export class WhisperSTT extends stt.STT {
   label = "commandslate.WhisperSTT";
-  readonly #opts: Config["stt"];
+  readonly #opts: LocalStt;
+  readonly #hint: string;
 
-  constructor(opts: Config["stt"]) {
+  /** [hint] is text the model reads as what came before, which leans it towards those spellings. */
+  constructor(opts: LocalStt, hint = "") {
     super({ streaming: false, interimResults: false });
     this.#opts = opts;
+    this.#hint = hint;
   }
 
   override get model(): string {
@@ -54,6 +59,7 @@ export class WhisperSTT extends stt.STT {
     form.append("model", this.#opts.model);
     form.append("response_format", "json");
     form.append("temperature", "0");
+    if (this.#hint) form.append("prompt", this.#hint);
     const response = await fetch(this.#opts.url, { method: "POST", body: form, signal: abortSignal, headers: this.#opts.apiKey ? { authorization: `Bearer ${this.#opts.apiKey}` } : undefined });
     if (!response.ok) throw new Error(`speech to text answered ${response.status} at ${this.#opts.url}`);
     const body = (await response.json()) as { text?: unknown };

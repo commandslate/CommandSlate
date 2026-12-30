@@ -165,6 +165,17 @@ export function VoiceCallGroup() {
               </SettingRow>
             </>
           )}
+          <SettingRow name={t.hear} about={t.hearAbout} words="elevenlabs eleven labs hear listen transcribe accuracy speech to text stt whisper">
+            <Select
+              label={t.hear}
+              value={settings.hear}
+              options={[
+                { value: "local", label: t.hears.local },
+                { value: "elevenlabs", label: t.hears.elevenlabs },
+              ]}
+              onChange={(hear) => void configureVoiceCall({ hear: hear === "elevenlabs" ? "elevenlabs" : "local" })}
+            />
+          </SettingRow>
           <SettingRow name={t.speak} about={t.speakAbout} words="elevenlabs eleven labs voice expressive api key speech tts">
             <Select
               label={t.speak}
@@ -176,15 +187,17 @@ export function VoiceCallGroup() {
               onChange={(speak) => void configureVoiceCall({ speak: speak === "elevenlabs" ? "elevenlabs" : "local" })}
             />
           </SettingRow>
+          {(settings.speak === "elevenlabs" || settings.hear === "elevenlabs") && (
+            <SettingRow name={t.elevenKey} about={t.elevenKeyAbout} words="elevenlabs eleven labs api key secret">
+              <ApiKey service="elevenlabs" saved={status.speakKeySet} label={t.elevenKey} placeholder={t.elevenKeyPlaceholder} />
+            </SettingRow>
+          )}
           {settings.speak === "local" ? (
             <SettingRow name={t.voice} about={t.voiceAbout} words="piper kokoro speak natural robotic">
               <Select label={t.voice} value={settings.voice} options={VOICES} onChange={(voice) => void configureVoiceCall({ voice })} />
             </SettingRow>
           ) : (
             <>
-              <SettingRow name={t.elevenKey} about={t.elevenKeyAbout} words="elevenlabs eleven labs api key secret">
-                <ApiKey service="elevenlabs" saved={status.speakKeySet} label={t.elevenKey} placeholder={t.elevenKeyPlaceholder} />
-              </SettingRow>
               <SettingRow name={t.elevenVoice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
                 <Select
                   label={t.elevenVoice}
