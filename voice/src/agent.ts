@@ -16,6 +16,7 @@ import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
 import * as openai from "@livekit/agents-plugin-openai";
 import { z } from "zod";
 
+import { paired } from "./pairing.ts";
 import { config } from "./config.ts";
 import { SidecarTTS } from "./synth.ts";
 import { weather } from "./weather.ts";
@@ -100,7 +101,7 @@ class ClaudeLLM extends anthropic.LLM {
   }
 
   override chat(args: Parameters<anthropic.LLM["chat"]>[0]) {
-    return super.chat({ ...args, extraKwargs: { ...this.#quick, ...args.extraKwargs } });
+    return super.chat({ ...args, chatCtx: paired(args.chatCtx), extraKwargs: { ...this.#quick, ...args.extraKwargs } });
   }
 }
 
