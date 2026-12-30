@@ -149,7 +149,7 @@ export default defineAgent({
         llm.tool({
           name: "message_agent",
           description: SAYS.messageAgent,
-          parameters: z.object({ message: z.string().describe("What to tell the thread's agent, in the operator's words") }),
+          parameters: z.object({ message: z.string().describe("What to tell the thread's agent, complete enough for someone who did not hear the call") }),
           execute: ({ message }) => ask(RPC.tell, { message }),
         }),
         llm.tool({
