@@ -4959,8 +4959,7 @@ export const l10n = {
   voice: {
     // The bottom bar's voice call with CommandSlate's own agent.
     call: {
-      startTip: "Start a voice call on this thread. It runs on this computer.",
-      elsewhere: "A voice call is on another thread. End it from the bottom bar to start one here.",
+      startTip: "Talk to this thread",
       barLabel: "Voice call",
       untitled: "Untitled thread",
       muted: "Muted",
@@ -4968,6 +4967,7 @@ export const l10n = {
       connecting: "Connecting",
       end: "End",
       endTip: "End the call",
+      endCall: "End call",
       mute: "Mute the microphone",
       unmute: "Unmute the microphone",
       agent: { joining: "Waiting for the voice agent", listening: "Listening", thinking: "Thinking", speaking: "Speaking" },
@@ -4980,7 +4980,7 @@ export const l10n = {
       setup: {
         title: "Voice call",
         enable: "Talk to CommandSlate",
-        enableAbout: "A hands-free call on a thread, started from the phone in its message box: talk the work through, hand it to the thread's agent and hear how it went. Asking it for the weather sends the place's name to Open-Meteo. Turning it on downloads up to 3 GB.",
+        enableAbout: "A hands-free call on a thread, started from the Talk button in its message box: talk the work through, hand it to the thread's agent and hear how it went. Asking it for the weather sends the place's name to Open-Meteo. Turning it on downloads up to 3 GB.",
         unsupported: "Voice calls are not available for this kind of computer yet.",
         steps: {
           server: "Downloading the call server",
@@ -4991,7 +4991,7 @@ export const l10n = {
         },
         bytes: (received: string, total: string) => `${received} of ${total}`,
         state: {
-          ready: "Installed. Press the phone in a thread's message box to start; its servers run only around a call.",
+          ready: "Installed. Press the Talk button in a thread's message box to start; its servers run only around a call.",
           starting: "Starting the call's servers.",
           running: "The call's servers are running. They stop a few minutes after the last call ends.",
         },

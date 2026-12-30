@@ -673,6 +673,11 @@ export const Composer = memo(function Composer(props: {
     }
   };
 
+  const sendButton = (
+    <button className={styles.send} title={sendTitle} aria-label={l10n.send} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
+      <ArrowUp size={16} />
+    </button>
+  );
   return (
     <div className={styles.band}>
       <div className={styles.column}>
@@ -801,16 +806,16 @@ export const Composer = memo(function Composer(props: {
               />
               <DictationButton session={dictation} onTranscript={dictated} />
               <MicrophoneMenuButton />
-              {props.callThread && <CallButton threadId={props.callThread} />}
             </div>
             {props.working && props.onStop && empty ? (
               <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} aria-label={l10n.stopTurn} data-action="stop" onClick={props.onStop}>
                 <Square size={12} fill="currentColor" />
               </button>
+            ) : empty && props.callThread && !sending && asking === null ? (
+              // With nothing to send, the slot is the way into a voice call.
+              <CallButton threadId={props.callThread} fallback={sendButton} />
             ) : (
-              <button className={styles.send} title={sendTitle} aria-label={l10n.send} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
-                <ArrowUp size={16} />
-              </button>
+              sendButton
             )}
           </div>
         </div>

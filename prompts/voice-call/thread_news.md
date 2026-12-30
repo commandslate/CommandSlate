@@ -2,4 +2,4 @@ This is news from the thread, sent by Command Slate, not something the operator 
 ----------
 {{message}}
 ----------
-Tell the operator now, in one or two short spoken sentences, what came of it. Offer the detail only if there is more worth hearing. Put it in plain words: never read out a branch name, file name, commit id, command or link from it.
+Tell the operator now what came of it, in one short spoken sentence, or two when one cannot hold it. Leave the detail out: they will ask if they want it. Put it in plain words: never read out a branch name, file name, commit id, command or link from it.

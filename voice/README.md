@@ -1,7 +1,7 @@
 # voice
 
-A voice call with CommandSlate, started on a thread: press the phone in the
-thread's message box and talk. The voice answers in about a second and stays
+A voice call with CommandSlate, started on a thread: press the Talk button, which
+stands where Send does while the thread's message box is empty, and talk. The voice answers in about a second and stays
 in the conversation; work goes to that thread's agent, and its answer is
 spoken back when it comes. It runs on a self-hosted [LiveKit](https://livekit.io) server and
 local models, all free. Every address it uses is on this computer's loopback,
@@ -31,7 +31,7 @@ and npm is not needed on the computer. The agent gets a Node of its own
 because the app's executable, run as Node, already holds a WebRTC and the
 agent's LiveKit library would load a second into the same process.
 
-The servers run only around a call. Pressing the phone starts them (a few
+The servers run only around a call. Pressing Talk starts them (a few
 seconds), and they stop five minutes after the last call ends, when the call
 is turned off, and when the app quits. The same settings choose the language
 model and the voice, and under Advanced the server's port and **Remove**,
@@ -140,7 +140,7 @@ wherever in the app the operator goes.
   `<data>/voice/livekit-keys.yaml`, a random key made on this computer (mode
   0600). Only a loopback server is ever called.
 - `../client/src/renderer/voice/call.ts`: the call in the window.
-  `CallButton.tsx`: the phone in a thread's composer. `CallBar.tsx`: the bar
+  `CallButton.tsx`: the Talk button in a thread's composer, in Send's place while the box is empty. `CallBar.tsx`: the bar
   floating over the window while the operator is on another thread or page,
   with the call's thread and the way back to it. `CallSegment.tsx`: the
   bottom bar while a call is up. `callSetup.ts` and
