@@ -15,7 +15,7 @@ import { Progress } from "../../ui/Progress.tsx";
 import { Select } from "../../ui/Select.tsx";
 import { Switch } from "../../ui/Switch.tsx";
 import { Note, Refusal } from "../../ui/Text.tsx";
-import { configureVoiceCall, removeVoiceCall, retryVoiceCall, saveVoiceCallKey, signInVoiceCall, useVoiceCallSetup } from "../../voice/callSetup.ts";
+import { configureVoiceCall, refreshVoiceCall, removeVoiceCall, retryVoiceCall, saveVoiceCallKey, signInVoiceCall, useVoiceCallSetup } from "../../voice/callSetup.ts";
 import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./SettingRow.tsx";
 
 const t = l10n.voice.call.setup;
@@ -199,12 +199,15 @@ export function VoiceCallGroup() {
           ) : (
             <>
               <SettingRow name={t.elevenVoice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
-                <Select
-                  label={t.elevenVoice}
-                  value={settings.elevenVoice}
-                  options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}
-                  onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
-                />
+                {/* Opening the list reads the account's voices again, so one just added there is in it. */}
+                <span style={{ display: "contents" }} onPointerDownCapture={refreshVoiceCall} onFocusCapture={refreshVoiceCall}>
+                  <Select
+                    label={t.elevenVoice}
+                    value={settings.elevenVoice}
+                    options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}
+                    onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
+                  />
+                </span>
               </SettingRow>
               <SettingRow name={t.elevenDelivery} about={t.elevenDeliveryAbout} words="elevenlabs eleven labs emotion expressive feeling tone stability style">
                 <Select

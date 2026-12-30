@@ -38,5 +38,7 @@ export const useVoiceCallSetup = (): VoiceCallStatus | null =>
 export const configureVoiceCall = (patch: Partial<VoiceCallSettings>) => window.commandslate.voiceCallConfigure(patch).then(take);
 export const saveVoiceCallKey = (key: string | null, service: VoiceCallKeyService) => window.commandslate.voiceCallKey(key, service).then(take);
 export const signInVoiceCall = (start: boolean) => window.commandslate.voiceCallSignIn(start).then(take);
+/** Reads the status again; the main process then asks ElevenLabs for the account's voices afresh and tells of them. */
+export const refreshVoiceCall = () => void window.commandslate.voiceCallStatus().then(take, () => undefined);
 export const retryVoiceCall = () => window.commandslate.voiceCallRetry().then(take);
 export const removeVoiceCall = () => window.commandslate.voiceCallRemove().then(take);

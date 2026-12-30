@@ -192,14 +192,14 @@ export class VoiceCallService {
   private elevenVoices: ElevenVoice[] = [];
   private voicesAsked = 0;
 
-  /** Asks ElevenLabs for the account's voices, at most once a minute unless something changed. */
+  /** Asks ElevenLabs for the account's voices again, unless it was just asked and nothing changed: Settings asks each time its list is opened. */
   private askVoices(changed = false): void {
     const key = this.settings.speak === "elevenlabs" ? this.elevenKey.get() : null;
     if (!key) {
       this.elevenVoices = [];
       return;
     }
-    if (!changed && Date.now() - this.voicesAsked < 60_000) return;
+    if (!changed && Date.now() - this.voicesAsked < 3_000) return;
     this.voicesAsked = Date.now();
     void elevenVoices(key).then(
       (voices) => {
