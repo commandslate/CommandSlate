@@ -466,8 +466,8 @@ export class VoiceCallService {
     this.child("livekit", livekit, ["--config", config, "--key-file", join(dir, "livekit-keys.yaml")]);
     // Thinking off: a reply starts at once. Every layer on the GPU where there is one.
     if (llama && model && this.local) this.child("llama", llama, ["-m", model, "--host", "127.0.0.1", "--port", String(llamaPort), "--jinja", "-c", "4096", "-ngl", "99", "--reasoning", "off"]);
-    // Greedy and without the temperature fallback: the fastest decode, as a call needs.
-    if (speech) this.child("whisper", join(whisperDir, exe("whisper-server")), ["-m", speech, "--host", "127.0.0.1", "--port", String(whisperPort), "-l", "en", "-nt", "-bs", "1", "-nf"]);
+    // A beam of five hears names and unusual words better for about a tenth of a second; no temperature fallback, which a call cannot wait for.
+    if (speech) this.child("whisper", join(whisperDir, exe("whisper-server")), ["-m", speech, "--host", "127.0.0.1", "--port", String(whisperPort), "-l", "en", "-nt", "-bs", "5", "-nf"]);
     await this.until(() => listening(port), "The LiveKit server");
     if (speech) await this.until(() => listening(whisperPort), "Speech to text");
     if (this.local) {

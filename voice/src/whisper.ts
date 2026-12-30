@@ -41,6 +41,28 @@ export const spoken = (raw: string) =>
  */
 const ECHO_CONFIDENCE = -0.4;
 
+/**
+ * What the model writes for a stretch with no words in it, when it does not
+ * mark it blank: a breath or a room's hum comes back as one of these, at a
+ * confidence of about -0.5, where the same word really said is above -0.25.
+ */
+const STRAY = new Set(["you", "thank you", "thanks", "thanks for watching", "bye", "okay", "so", "oh", "hmm", "uh", "um"]);
+const STRAY_CONFIDENCE = -0.4;
+/** Below this the model is guessing at noise, whatever it wrote. */
+const NOISE_CONFIDENCE = -1;
+
+type Segment = { text?: string; avg_logprob?: number };
+
+/** The words of the segments worth keeping: not blank marks, not noise, not a stray word the model put on a quiet stretch. */
+export function kept(segments: Segment[]): Segment[] {
+  return segments.flatMap((segment) => {
+    const text = spoken(segment.text ?? "");
+    const sure = segment.avg_logprob ?? 0;
+    const bare = text.toLowerCase().replace(/[^a-z ]/g, "").trim();
+    return text === "" || sure < NOISE_CONFIDENCE || (sure < STRAY_CONFIDENCE && STRAY.has(bare)) ? [] : [{ text, avg_logprob: sure }];
+  });
+}
+
 /** The mean of the segments' log probabilities; nothing to go on reads as sure. */
 function confidence(segments: { avg_logprob?: number }[] | undefined): number {
   const each = (segments ?? []).map((s) => s.avg_logprob).filter((p): p is number => typeof p === "number");
@@ -82,9 +104,11 @@ export class WhisperSTT extends stt.STT {
     if (this.#hint) form.append("prompt", this.#hint);
     const response = await fetch(this.#opts.url, { method: "POST", body: form, signal: abortSignal, headers: this.#opts.apiKey ? { authorization: `Bearer ${this.#opts.apiKey}` } : undefined });
     if (!response.ok) throw new Error(`speech to text answered ${response.status} at ${this.#opts.url}`);
-    const body = (await response.json()) as { text?: unknown; segments?: { avg_logprob?: number }[] };
-    const heard = typeof body.text === "string" ? spoken(body.text) : "";
-    const sure = confidence(body.segments);
+    const body = (await response.json()) as { text?: unknown; segments?: Segment[] };
+    // A server that gives no segments is taken at its word.
+    const segments = Array.isArray(body.segments) && body.segments.length > 0 ? kept(body.segments) : undefined;
+    const heard = segments ? segments.map((s) => s.text).join(" ") : typeof body.text === "string" ? spoken(body.text) : "";
+    const sure = confidence(segments ?? body.segments);
     const frame = mergeFrames(buffer);
     const echo = heard !== "" && sure < ECHO_CONFIDENCE && this.overAgent(Date.now() - (frame.samplesPerChannel / frame.sampleRate) * 1000);
     // Never the words: how sure the model was, for telling an echo from a quiet voice.

@@ -142,7 +142,7 @@ if (!sttUrl) {
     const model = first([env.VOICE_WHISPER_MODEL, ...modelRoots.map((root) => join(root, "whisper", "ggml-base.en.bin"))]);
     if (!model) stop("No whisper model. Download dictation's in Settings > Voice, or point VOICE_WHISPER_MODEL at a ggml model.");
     // Greedy and without the temperature fallback: the fastest decode, as a call needs.
-    start("whisper-server", server, ["-m", model, "--host", "127.0.0.1", "--port", String(sttPort), "-l", "en", "-nt", "-bs", "1", "-nf"], { stdio: "ignore" });
+    start("whisper-server", server, ["-m", model, "--host", "127.0.0.1", "--port", String(sttPort), "-l", "en", "-nt", "-bs", "5", "-nf"], { stdio: "ignore" });
     await waitFor(sttPort, "whisper-server");
   }
 }
