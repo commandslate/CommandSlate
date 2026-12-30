@@ -83,22 +83,6 @@ $height: 30px;
   margin-top: var(--cs-space-xs);
 }
 
-.micMenu {
-  @include no-drag;
-  height: $height;
-  padding: 0 2px;
-  border-radius: var(--cs-radius-sm);
-  display: flex;
-  align-items: center;
-  color: var(--cs-text-tertiary);
-
-  &:hover,
-  &[aria-expanded="true"] {
-    background: var(--cs-hover);
-    color: var(--cs-text-primary);
-  }
-}
-
 .waiting {
   width: $height;
   height: $height;
@@ -143,8 +127,8 @@ $height: 30px;
 .bars {
   display: flex;
   align-items: center;
-  gap: var(--cs-space-xs);
-  height: 12px;
+  gap: 2px;
+  height: 16px;
 }
 
 .bar {
@@ -152,12 +136,6 @@ $height: 30px;
   border-radius: var(--cs-radius-xs);
   background: currentColor;
   transition: height 90ms linear;
-}
-
-.label {
-  margin-left: var(--cs-space-xs);
-  font-size: var(--cs-text-small);
-  font-weight: 600;
 }
 
 @keyframes spin {

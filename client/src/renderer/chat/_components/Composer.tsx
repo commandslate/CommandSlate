@@ -19,7 +19,7 @@ import { MentionList, type MentionThread, type MentionTone } from "../../ui/Ment
 import type { StashedPrompt } from "../../../shared/bridge.ts";
 import { CallButton, EndCallButton } from "../../voice/CallButton.tsx";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
-import { DictationButton, MicrophoneMenuButton } from "../../voice/DictationButton.tsx";
+import { DictationButton } from "../../voice/DictationButton.tsx";
 import { extensionOf } from "../_lib/attachments.ts";
 import { draftFor, keepDraft, keepQuotes, quotesFor, useQuotes } from "../_lib/drafts.ts";
 import { parseQuoted, withQuotes, type Quote } from "../_lib/quotes.ts";
@@ -805,7 +805,6 @@ export const Composer = memo(function Composer(props: {
                 openRequests={stashRequests}
               />
               <DictationButton session={dictation} onTranscript={dictated} />
-              <MicrophoneMenuButton />
               {props.callThread && <EndCallButton threadId={props.callThread} />}
             </div>
             {props.working && props.onStop && empty ? (

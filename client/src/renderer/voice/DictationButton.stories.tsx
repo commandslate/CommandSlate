@@ -4,8 +4,7 @@ import { fn, userEvent } from "storybook/test";
 
 import { mocked } from "../../../.storybook/mocks/index.ts";
 import { l10n } from "../l10n.ts";
-import { getState } from "../store.ts";
-import { DictationButton, MicrophoneMenuButton } from "./DictationButton.tsx";
+import { DictationButton } from "./DictationButton.tsx";
 import { dictation, DictationSession, type DictationState } from "./dictation.ts";
 import type { DictationFix } from "./problems.ts";
 
@@ -185,60 +184,3 @@ export const LiveMicRefused: Story = {
     },
   }),
 };
-
-// --- The microphone menu ------------------------------------------------------
-
-type Device = { id: string; label: string };
-
-/** Puts [devices] where the browser lists capture devices, for one story; put back after. */
-const withDevices = (devices: Device[]) => () => {
-  const media = navigator.mediaDevices as MediaDevices | undefined;
-  if (!media) return;
-  const listed = devices.map((d) => ({ deviceId: d.id, label: d.label, kind: "audioinput" as const, groupId: "", toJSON: () => d }));
-  Object.defineProperty(media, "enumerateDevices", { configurable: true, value: async () => listed });
-  return () => void delete (media as { enumerateDevices?: unknown }).enumerateDevices;
-};
-
-const DEVICES: Device[] = [
-  { id: "mic-builtin", label: "MacBook Pro Microphone" },
-  { id: "mic-usb", label: "USB Audio Interface" },
-  { id: "mic-headset", label: "Wireless Headset" },
-];
-
-/** The engine keeps the choice, and answers with every setting. */
-const savesSettings = mocked({
-  bridge: { ask: { setSettings: (body) => ({ type: "settings", values: { ...getState().settings, ...body.values } }) } },
-});
-
-const openMicMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  const trigger = canvasElement.querySelector<HTMLButtonElement>('[data-action="mic-menu"]');
-  if (trigger) await userEvent.click(trigger);
-};
-
-/** The arrow beside the mic, as the composer has it: the microphone list, read fresh on each open. */
-export const MicrophoneMenu: Story = {
-  parameters: { controls: { disable: true }, ...savesSettings },
-  beforeEach: withDevices(DEVICES),
-  render: (args) => (
-    <>
-      <Dictation {...args} />
-      <MicrophoneMenuButton />
-    </>
-  ),
-  play: openMicMenu,
-};
-
-/** A mic picked in Settings: it is ticked, and the arrow's tooltip names it. */
-export const MicrophoneMenuChosen: Story = {
-  ...MicrophoneMenu,
-  parameters: { controls: { disable: true }, ...mocked({ store: { settings: { dictation: { inputDeviceId: "mic-usb", inputDeviceLabel: "USB Audio Interface" } } }, bridge: savesSettings.bridge }) },
-};
-
-/** A saved mic that is not plugged in: System default is ticked, the take's fallback. */
-export const MicrophoneMenuMissing: Story = {
-  ...MicrophoneMenu,
-  parameters: { controls: { disable: true }, ...mocked({ store: { settings: { dictation: { inputDeviceId: "mic-old", inputDeviceLabel: "Old Desk Microphone" } } }, bridge: savesSettings.bridge }) },
-};
-
-/** No capture device: System default alone. */
-export const MicrophoneMenuNoDevices: Story = { ...MicrophoneMenu, beforeEach: withDevices([]) };

@@ -3,25 +3,20 @@
 // a take failed the mic stays clickable and opens a small popover saying why,
 // with the fix. The transcript goes to [onTranscript]; the owner decides
 // where it lands.
-import { ChevronDown, ChevronUp, Download, Mic, MicOff, RotateCw } from "lucide-react";
+import { Download, Mic, MicOff, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { l10n } from "../l10n.ts";
 import { chordLabel, useBindings } from "../lib/keybindings.ts";
 import { Button } from "../ui/Button.tsx";
 import { CopyButton } from "../ui/CopyButton.tsx";
-import { Menu, MenuItem, MenuSeparator } from "../ui/Menu.tsx";
+import { Menu } from "../ui/Menu.tsx";
 import {
-  attachedDevice,
   dictation,
-  listInputDevices,
   osPlatform,
   registerDictationMic,
-  saveDictationOptions,
   useDictationEngine,
-  useDictationOptions,
   type DictationSession,
-  type InputDevice,
 } from "./dictation.ts";
 import styles from "./DictationButton.module.scss";
 import { installSteps } from "./problems.ts";
@@ -194,86 +189,37 @@ function DictationProblemPanel(props: { session: DictationSession; close: () => 
   );
 }
 
-/** The four bars' share of the level, so they never move as one. */
-const BAR_WEIGHTS = [0.55, 1, 0.75, 0.9];
+/** How many bars the waveform holds: about a second and a half of speech. */
+const WAVE_BARS = 14;
+/** How often the waveform takes a bar, in milliseconds. */
+const WAVE_STEP = 110;
 
-/** The recording state: a filled pill with a live level meter, so a hot mic is never mistaken for the idle glyph. */
+/** The recording state: a filled pill with the take's waveform moving through it, so a hot mic is never mistaken for the idle glyph. */
 function ListeningPill(props: { tooltip: string; onClick?: () => void }) {
-  const [level, setLevel] = useState(0);
+  const [wave, setWave] = useState<number[]>(() => Array.from({ length: WAVE_BARS }, () => 0));
   useEffect(() => {
-    let shown = 0;
-    const heard = (next: number) => {
-      // Fast attack, slow release, so speech reads as movement, not flicker.
-      const eased = next > shown ? next : shown * 0.6 + next * 0.4;
-      if (Math.abs(eased - shown) > 0.01) setLevel((shown = eased));
-    };
+    // The loudest moment of each step is its bar, so a short word still shows.
+    let peak = 0;
+    const heard = (next: number) => void (peak = Math.max(peak, next));
     dictation.levels.add(heard);
-    return () => void dictation.levels.delete(heard);
+    const timer = setInterval(() => {
+      const bar = Math.min(1, Math.max(0, peak));
+      peak = 0;
+      setWave((bars) => [...bars.slice(1), bar]);
+    }, WAVE_STEP);
+    return () => {
+      dictation.levels.delete(heard);
+      clearInterval(timer);
+    };
   }, []);
   return (
     <button className={styles.pill} title={props.tooltip} aria-label={props.tooltip} aria-live="polite" data-action="dictate" data-state="recording" onClick={props.onClick}>
       <Mic size={14} fill="currentColor" />
       <span className={styles.bars}>
-        {BAR_WEIGHTS.map((w, i) => (
-          <span key={i} className={styles.bar} style={{ height: 3 + 9 * Math.min(1, Math.max(0, level * w)) }} />
+        {wave.map((level, i) => (
+          <span key={i} className={styles.bar} style={{ height: 2 + 14 * level }} />
         ))}
       </span>
-      <span className={styles.label}>{v.listening}</span>
     </button>
-  );
-}
-
-/** The small arrow beside the mic: the same choice as Settings' picker, the list read fresh on each open. */
-export function MicrophoneMenuButton() {
-  if (useDictationEngine() === "off") return null;
-  return <MicrophoneMenu />;
-}
-
-function MicrophoneMenu() {
-  const options = useDictationOptions();
-  const [devices, setDevices] = useState<InputDevice[] | null>(null);
-  // Before the first open the list is unread, so trust the setting.
-  const attached = devices === null ? (options.inputDeviceId ? { id: options.inputDeviceId, label: options.inputDeviceLabel ?? options.inputDeviceId } : null) : attachedDevice(options, devices);
-  const current = attached ? options.inputDeviceLabel || attached.label || attached.id : v.micSystemDefault;
-  const choose = (device: InputDevice | null) =>
-    void saveDictationOptions({ ...options, inputDeviceId: device?.id, inputDeviceLabel: device ? device.label || device.id : undefined });
-  return (
-    <Menu
-      up
-      right
-      trigger={(open, toggle) => (
-        <button
-          className={styles.micMenu}
-          title={v.micMenu(current)}
-          aria-label={v.micMenu(current)}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          data-action="mic-menu"
-          onClick={() => {
-            if (open) return toggle();
-            void listInputDevices().then((list) => {
-              setDevices(list);
-              toggle();
-            });
-          }}
-        >
-          {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
-      )}
-    >
-      {(close) => (
-        <>
-          <MenuItem checked={!attached} onClick={() => (close(), choose(null))}>
-            {v.micSystemDefault}
-          </MenuItem>
-          {devices && devices.length > 0 && <MenuSeparator />}
-          {devices?.map((device) => (
-            <MenuItem key={device.id} checked={attached?.id === device.id} onClick={() => (close(), choose(device))}>
-              {device.label || device.id}
-            </MenuItem>
-          ))}
-        </>
-      )}
-    </Menu>
   );
 }
