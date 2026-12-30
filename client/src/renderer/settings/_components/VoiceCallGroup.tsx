@@ -196,6 +196,13 @@ export function VoiceCallGroup() {
               </span>
             </SettingRow>
           )}
+          {settings.speak === "elevenlabs" && status.elevenRefusal && (
+            <SettingBlock>
+              <div data-part="voice-call-eleven-refusal" data-why={status.elevenRefusal}>
+                <Refusal>{t.elevenRefusals[status.elevenRefusal]}</Refusal>
+              </div>
+            </SettingBlock>
+          )}
         </>
       )}
       {(settings.enabled || status.diskBytes > 0) && (

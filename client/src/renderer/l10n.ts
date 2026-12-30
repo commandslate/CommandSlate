@@ -5040,6 +5040,11 @@ export const l10n = {
         elevenKeyPlaceholder: "sk_…",
         elevenVoice: "ElevenLabs voice",
         elevenVoiceAbout: "The voices on your ElevenLabs account, listed once a key is saved.",
+        elevenRefusals: {
+          key: "ElevenLabs does not accept this API key, so your voices cannot be listed. Forget the key and save a new one from your ElevenLabs account.",
+          permission: "This ElevenLabs API key may not read your voices, so only the default is listed. In your ElevenLabs account, edit the key and give it access to Voices, or create one with full access.",
+          unreachable: "ElevenLabs could not be reached to list your voices. Open the list again to retry.",
+        },
         elevenDelivery: "Delivery",
         elevenDeliveryAbout: "How much feeling the ElevenLabs voice speaks with. Expressive lets its tone move with what it says, and CommandSlate words its replies with more feeling to match.",
         elevenDeliveries: { expressive: "Expressive", natural: "As the voice is set", steady: "Steady" },

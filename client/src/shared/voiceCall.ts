@@ -80,6 +80,8 @@ export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: 
 
 /** A voice on the operator's ElevenLabs account. */
 export type ElevenVoice = { id: string; name: string };
+/** Why ElevenLabs would not list the account's voices: a key it does not know, one not allowed to read voices, or no answer. */
+export type ElevenRefusal = "key" | "permission" | "unreachable";
 
 /** Whose key a window hands over. */
 export type VoiceCallKeyService = "claude" | "elevenlabs";
@@ -112,6 +114,8 @@ export type VoiceCallStatus = {
   speakKeySet: boolean;
   /** The voices on that key's account; empty until ElevenLabs has answered. */
   elevenVoices: ElevenVoice[];
+  /** Set while the last ask for the voices was refused. */
+  elevenRefusal?: ElevenRefusal;
   /** Bytes the install keeps on disk, speech models shared with dictation and read-aloud aside. */
   diskBytes: number;
 };

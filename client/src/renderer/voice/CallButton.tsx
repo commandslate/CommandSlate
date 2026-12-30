@@ -5,7 +5,6 @@
 // second voice in the room and a tab has no microphone.
 import { type ReactNode, useEffect, useState } from "react";
 
-import { AudioLines } from "lucide-react";
 
 import { l10n } from "../l10n.ts";
 import { CAPABILITIES, HOST_WINDOW } from "../store.ts";
@@ -24,7 +23,13 @@ export function CallButton(props: { threadId: string; fallback: ReactNode }) {
   const tip = problem ? (call.detail ?? t.problems[problem]) : t.startTip;
   return (
     <button className={`${styles.mic} ${styles.talk}`} title={tip} aria-label={tip} data-action="voice-call" data-problem={problem ?? undefined} onClick={() => void startCall(props.threadId)}>
-      <AudioLines size={18} />
+      <span className={styles.talkWave} aria-hidden>
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
     </button>
   );
 }

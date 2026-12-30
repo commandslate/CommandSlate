@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import type { VoiceCallJoin } from "../../shared/bridge.ts";
 import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
-import { elevenVoices } from "./elevenLabs.ts";
+import { ElevenRefused, elevenVoices } from "./elevenLabs.ts";
 import { piperVoice, piperVoiceUrls } from "../../shared/piperVoices.ts";
 import { VOICE_CALL_DEFAULTS, VOICE_CALL_CLAUDE_MODELS, VOICE_CALL_MODELS, VOICE_CALL_PIPER_VOICES, VOICE_CALL_WHISPER, voiceCallModel, type ElevenVoice, type VoiceCallKeyService, type VoiceCallSettings, type VoiceCallStatus, type VoiceCallStep } from "../../shared/voiceCall.ts";
 import type { CallKey } from "./callKey.ts";
@@ -154,6 +154,7 @@ export class VoiceCallService {
       signIn: this.signInState,
       speakKeySet: this.elevenKey.has(),
       elevenVoices: this.elevenVoices,
+      elevenRefusal: this.elevenRefusal,
       diskBytes: this.diskBytes,
     };
   }
@@ -190,6 +191,7 @@ export class VoiceCallService {
   }
 
   private elevenVoices: ElevenVoice[] = [];
+  private elevenRefusal: VoiceCallStatus["elevenRefusal"];
   private voicesAsked = 0;
 
   /** Asks ElevenLabs for the account's voices again, unless it was just asked and nothing changed: Settings asks each time its list is opened. */
@@ -197,6 +199,7 @@ export class VoiceCallService {
     const key = this.settings.speak === "elevenlabs" ? this.elevenKey.get() : null;
     if (!key) {
       this.elevenVoices = [];
+      this.elevenRefusal = undefined;
       return;
     }
     if (!changed && Date.now() - this.voicesAsked < 3_000) return;
@@ -204,10 +207,14 @@ export class VoiceCallService {
     void elevenVoices(key).then(
       (voices) => {
         this.elevenVoices = voices;
+        this.elevenRefusal = undefined;
         this.tell(this.status());
       },
-      // A refused key or no network: the list stays as it was, and the default voice still speaks.
-      () => undefined,
+      // The list stays as it was and the default voice still speaks; Settings says why the rest are missing.
+      (e) => {
+        this.elevenRefusal = e instanceof ElevenRefused ? e.why : "unreachable";
+        this.tell(this.status());
+      },
     );
   }
 
