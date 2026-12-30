@@ -110,7 +110,7 @@ the agent stopped speaking, never the words.
 ## How it reaches the thread
 
 A call is bound to the thread it was started on, one call at a time. The
-voice agent has no access to the engine. The voice says nothing until the operator speaks. As the call begins it asks the app
+voice agent has no access to the engine. The voice says nothing until the operator speaks. What it says is also written into the thread's chat as it is said, marked with a waveform, for as long as the window is open; the thread's own record does not hold it. A room holds one voice: an agent that finds another there leaves, and the window plays the first agent's audio only. As the call begins it asks the app
 window in the same room, over LiveKit RPC, how the thread stands
 (`cs.voice.thread`: its title, state, checkouts, last few turns and its
 agent's latest message), and its tools go the same way: `read_thread` asks again, and `message_agent`

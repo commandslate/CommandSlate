@@ -804,6 +804,8 @@ export const Composer = memo(function Composer(props: {
                 onRemove={(prompt) => window.commandslate.unstashPrompt(prompt.id, true)}
                 openRequests={stashRequests}
               />
+              {/* Stop holds Send's place while the agent works, so Talk stands before the mic. */}
+              {props.callThread && props.working && props.onStop && empty && <CallButton threadId={props.callThread} fallback={null} />}
               <DictationButton session={dictation} onTranscript={dictated} />
               {props.callThread && <EndCallButton threadId={props.callThread} />}
             </div>

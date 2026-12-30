@@ -16,7 +16,7 @@ import { ask, askThreadOnTheSide, getState, messageThread } from "../store.ts";
 import { dictationOptions } from "./dictation.ts";
 
 /** The calls between this window and the worker; `voice/src/agent.ts` holds the other end. */
-const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news" } as const;
+const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news", said: "cs.voice.said" } as const;
 
 /** An RPC payload is 15 KiB at most; an agent's last message is cut well inside it. */
 const NEWS_CHARS = 4000;
@@ -108,6 +108,27 @@ async function recent(workspaceDir: string, threadId: string): Promise<{ from: "
   return chat.messages.filter((m) => (m.kind === "user" || m.kind === "assistant") && m.text?.trim()).map((m) => ({ from: m.kind === "user" ? ("operator" as const) : ("agent" as const), text: cut(m.text!.trim(), RECENT_CHARS) }));
 }
 
+/** One thing the voice said on a thread's call, and when. */
+export type VoiceLine = { key: string; at: number; text: string };
+
+/** How many of a thread's lines are kept: a long call does not grow the chat without end. */
+const LINES_KEPT = 200;
+const NO_LINES: readonly VoiceLine[] = [];
+// Kept for as long as the window lives, and nowhere else: the lines are the call's, not the thread's record.
+const lines = new Map<string, readonly VoiceLine[]>();
+const lineListeners = new Set<() => void>();
+let lineCount = 0;
+
+/** What the voice has said on [threadId]'s calls since the window opened, oldest first. */
+export const useVoiceLines = (threadId: string | undefined): readonly VoiceLine[] =>
+  useSyncExternalStore(
+    (listener) => {
+      lineListeners.add(listener);
+      return () => lineListeners.delete(listener);
+    },
+    () => (threadId && lines.get(threadId)) || NO_LINES,
+  );
+
 /** Side questions still being answered, each by what stops it; a call that ends stops them. */
 const asides = new Set<() => void>();
 
@@ -148,6 +169,13 @@ const handlers: Record<string, (payload: Record<string, unknown>) => Promise<str
     });
     asides.add(stop);
     return answer({ asked: true, note: "the answer comes as news in a little while; the agent's own work is not interrupted" });
+  },
+  [RPC.said]: async ({ text }) => {
+    const threadId = call.threadId;
+    if (!threadId || typeof text !== "string" || !text.trim()) return answer({});
+    lines.set(threadId, [...(lines.get(threadId) ?? NO_LINES), { key: `voice-line-${++lineCount}`, at: Date.now(), text: text.trim() }].slice(-LINES_KEPT));
+    for (const listener of lineListeners) listener();
+    return answer({});
   },
   [RPC.tell]: async ({ message }) => {
     const thread = bound();
@@ -201,18 +229,27 @@ export async function startCall(threadId: string): Promise<void> {
     const players: HTMLMediaElement[] = [];
     const levels = meter();
     const follow = () => {
-      const agent = [...joined.remoteParticipants.values()].find((p) => p.isAgent);
+      const agents = [...joined.remoteParticipants.values()].filter((p) => p.isAgent);
+      const agent = agents.find((p) => p.identity === voice) ?? agents[0];
       put({ agent: ACTIVITY[agent?.attributes["lk.agent.state"] ?? ""] ?? "joining" });
     };
-    joined.on(RoomEvent.TrackSubscribed, (track) => {
+    // One voice is ever played: the first agent's. Anything else in the room stays silent.
+    let voice: string | null = null;
+    joined.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (track.kind !== Track.Kind.Audio) return;
+      if (!participant.isAgent || (voice !== null && voice !== participant.identity) || players.length > 0) return;
+      voice = participant.identity;
       const player = track.attach();
       levels.hear(track.mediaStreamTrack);
       players.push(player);
       document.body.append(player);
     });
     joined.on(RoomEvent.TrackUnsubscribed, (track) => {
-      for (const player of track.detach()) player.remove();
+      for (const player of track.detach()) {
+        player.remove();
+        const at = players.indexOf(player);
+        if (at >= 0) players.splice(at, 1);
+      }
     });
     joined.on(RoomEvent.ParticipantAttributesChanged, follow);
     joined.on(RoomEvent.ParticipantConnected, follow);

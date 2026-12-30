@@ -15,7 +15,7 @@ draws what it sends.
 - `_lib/chatSync.ts`: the open chat as the engine pushes it; `chatViews.ts`
   keeps recent chats' last view so reopening is instant.
 - `_components/Composer.tsx`: the input (`callThread` puts the voice call's
-  phone on a thread's own box), with `PlusMenu`, `SlashList`,
+  Talk and End call buttons on a thread's own box), with `PlusMenu`, `SlashList`,
   `FileChips`, `PlusChips`, `ThreadChips` and `QueuedMessages` around it.
   An `@` lists, on an engine with `tref1`, other threads to refer the
   message to, then repos to add (`lib/mention.ts`, `ui/MentionList.tsx`);
@@ -76,6 +76,9 @@ draws what it sends.
   reads a selection as one. Something pointed at on a Browser page comes in
   as one too, with its picture attached (`browser/_lib/pick.ts`).
 - Pictures: `ChatImageGallery`, `ChatImageLightbox`.
+- The voice call: `VoiceLine` (something the call's assistant said aloud, a
+  row where it was said; `voice/call.ts` keeps the lines, `Chat.tsx` hands
+  them to the timeline as settled rows).
 - Chrome: `FindBar`, `GoalBar`, `JumpToLatest`, `Divider`, `Shimmer`,
   `WakeWord`, `CompactionCard`, `ModelSwitchMarker` (under the first
   message that went out on a new model or reasoning level, from the

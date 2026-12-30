@@ -41,6 +41,8 @@ import { FindBar, type Revealed } from "./_components/FindBar.tsx";
 import type { FindHit } from "./_lib/find.ts";
 import { BackgroundWorkStrip } from "./_components/BackgroundWorkStrip.tsx";
 import { Timeline, type TimelineHandle } from "./_components/Timeline.tsx";
+import { VoiceLine } from "./_components/VoiceLine.tsx";
+import { useVoiceLines } from "../voice/call.ts";
 import { ChatExtrasContext, NO_EXTRAS, type ChatExtras } from "./_lib/chatExtras.ts";
 import styles from "./Chat.module.scss";
 
@@ -166,12 +168,14 @@ export function Chat(props: {
 }) {
   const extras = props.extras ?? NO_EXTRAS;
   const { subThreads, landed } = props;
+  // What the voice said on this thread's calls, each where it was said.
+  const voiceLines = useVoiceLines(props.callThread);
   const settled = useMemo(() => {
-    const out: { key: string; at: number; node: ReactNode }[] = [];
+    const out: { key: string; at: number; node: ReactNode }[] = voiceLines.map((line) => ({ key: line.key, at: line.at, node: <VoiceLine text={line.text} /> }));
     if (subThreads && !subThreads.pinned) out.push({ key: "sub-threads", at: subThreads.settledAt, node: subThreads.node });
     if (landed) out.push({ key: "landed", at: landed.at, node: landed.node });
     return out.length ? out : undefined;
-  }, [subThreads, landed]);
+  }, [subThreads, landed, voiceLines]);
   const chat = useRef<HTMLDivElement>(null);
   const timeline = useRef<TimelineHandle>(null);
   const { onLoadTo } = props;

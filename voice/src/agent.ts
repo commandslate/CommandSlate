@@ -22,9 +22,11 @@ import { weather } from "./weather.ts";
 import { WhisperSTT } from "./whisper.ts";
 
 /** The calls between this worker and the window; `client/src/renderer/voice/call.ts` holds the other end. */
-const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news" } as const;
+const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news", said: "cs.voice.said" } as const;
 
 /** Sending a message can wake a sleeping chat first. */
+/** LiveKit's participant kind for an agent (`ParticipantKind.AGENT`). */
+const AGENT_KIND = 4;
 const RPC_TIMEOUT_MS = 45_000;
 
 /**
@@ -132,6 +134,12 @@ export default defineAgent({
     speech.prewarm();
 
     await ctx.connect();
+    // One voice to a room: an agent that finds another already here leaves before it can speak.
+    if ([...ctx.room.remoteParticipants.values()].some((p) => p.kind === AGENT_KIND)) {
+      console.warn("[voice] another voice agent is already in this room; leaving");
+      ctx.shutdown("another voice agent is in the room");
+      return;
+    }
     const operator = await ctx.waitForParticipant();
 
     /** Asks the window to act on the engine; its refusals come back as words the model can say. */
@@ -222,6 +230,9 @@ export default defineAgent({
       if (item.type !== "message") return;
       if (DEBUG) console.log(`[voice] ${item.role}: ${item.textContent ?? ""}`);
       if (item.role === "user") heard = item.metrics;
+      // The window keeps the voice's own lines beside the thread's chat. What was cut short is told as far as it was spoken.
+      const spoken = item.role === "assistant" ? (item.textContent ?? "").trim() : "";
+      if (spoken) void ctx.room.localParticipant!.performRpc({ destinationIdentity: operator.identity, method: RPC.said, payload: JSON.stringify({ text: spoken }) }).catch(() => undefined);
       const m = item.metrics;
       if (item.role !== "assistant" || m?.e2eLatency === undefined) return;
       console.log(`[voice] reply latency ${ms(m.e2eLatency)} (turn end ${ms(heard?.endOfTurnDelay)}, of it transcript ${ms(heard?.transcriptionDelay)}; llm first token ${ms(m.llmNodeTtft)}; speech first audio ${ms(m.ttsNodeTtfb)})`);

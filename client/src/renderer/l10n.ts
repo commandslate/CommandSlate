@@ -4968,6 +4968,7 @@ export const l10n = {
       end: "End",
       endTip: "End the call",
       endCall: "End call",
+      saidTip: "Said aloud by the voice assistant on a call. The thread's agent did not write this.",
       mute: "Mute the microphone",
       unmute: "Unmute the microphone",
       agent: { joining: "Waiting for the voice agent", listening: "Listening", thinking: "Thinking", speaking: "Speaking" },
