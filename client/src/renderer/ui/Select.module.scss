@@ -32,3 +32,29 @@
   flex: 1;
   text-align: left;
 }
+
+/* A long list: the search field stays put and the choices scroll under it. */
+.searchList {
+  inline-size: 280px;
+  max-inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.search {
+  flex: none;
+  padding: var(--cs-space-sm);
+  border-block-end: 1px solid var(--cs-border);
+}
+
+.choices {
+  max-block-size: 300px;
+  overflow-y: auto;
+  padding: var(--cs-space-xs);
+}
+
+.none {
+  padding: var(--cs-space-md);
+  font-size: var(--cs-text-small);
+  color: var(--cs-text-tertiary);
+}

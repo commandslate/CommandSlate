@@ -1460,6 +1460,8 @@ export const l10n = {
   paletteQuietOn: "Turn on Quiet mode",
   paletteQuietOff: "Turn off Quiet mode",
   search: "Search",
+  selectSearch: (list: string) => `Search ${list}`,
+  selectNoMatch: "Nothing matches.",
   searchWithShortcut: (shortcut: string) => `Search (${shortcut})`,
   searchPlaceholder: "Search files and contents",
   searchHint: "Type to search. Files you open appear here.",

@@ -188,6 +188,7 @@ export function VoiceCallGroup() {
               {/* Opening the list reads the account's voices again, so one just added there is in it. */}
               <span style={{ display: "contents" }} onPointerDownCapture={refreshVoiceCall} onFocusCapture={refreshVoiceCall}>
                 <Select
+                  search
                   label={t.elevenVoice}
                   value={settings.elevenVoice}
                   options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}

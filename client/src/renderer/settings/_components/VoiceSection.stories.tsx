@@ -183,5 +183,5 @@ export const VoiceCallBestNeedsKeys: Story = { parameters: withCall(callStatus({
 
 /** Best quality, ready: both keys saved and the account's voices listed. */
 export const VoiceCallBestReady: Story = {
-  parameters: withCall(callStatus({ answer: "claude", speak: "elevenlabs", elevenVoice: "sampleVoiceOne1" }, { keySet: true, speakKeySet: true, elevenVoices: [{ id: "sampleVoiceOne1", name: "Sample Voice One" }, { id: "sampleVoiceTwo2", name: "Sample Voice Two" }] })),
+  parameters: withCall(callStatus({ answer: "claude", speak: "elevenlabs", elevenVoice: "sampleVoiceOne1" }, { keySet: true, speakKeySet: true, elevenVoices: Array.from({ length: 40 }, (_, i) => ({ id: i === 0 ? "sampleVoiceOne1" : `sampleVoice${i + 1}`, name: `Sample Voice ${i + 1}` })) })),
 };
