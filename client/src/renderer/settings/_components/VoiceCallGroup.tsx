@@ -1,5 +1,7 @@
 // Settings > Voice > Voice call: the switch that installs the call and turns
-// it off again, where the install stands, and what it runs on. The main
+// it off again, where the install stands, and what it runs on: one choice
+// of setup, what that still needs from the operator and the voice, with each
+// part's own choice under Advanced. The main
 // process keeps these choices (`main/voice/callService.ts`), not the engine's
 // settings, so there is no Reset here.
 import { useEffect, useState } from "react";
@@ -107,6 +109,20 @@ export function VoiceCallGroup() {
   const [removing, setRemoving] = useState(false);
   if (!status) return null;
   const { settings, state } = status;
+  const claude = settings.answer === "claude";
+  const eleven = settings.speak === "elevenlabs" || settings.hear === "elevenlabs";
+  // One choice stands for the three: everything here, or Claude answering and ElevenLabs speaking. Any other mix is made under Advanced.
+  const setup = !claude && !eleven ? "free" : claude && settings.speak === "elevenlabs" ? "best" : "custom";
+  // Signing in is offered where Anthropic's CLI is; the key stands in its place where it is not, or once one is saved.
+  const canSignIn = status.signIn !== "unavailable";
+  const keyUpFront = !canSignIn || status.keySet;
+  const needsClaude = claude && !status.keySet && status.signIn !== "signedIn";
+  const needsEleven = eleven && !status.speakKeySet;
+  const claudeKey = (
+    <SettingRow name={t.key} about={canSignIn ? t.keyAbout : t.keyOnlyAbout} words="claude anthropic api key secret">
+      <ApiKey service="claude" saved={status.keySet} label={t.key} placeholder={t.keyPlaceholder} />
+    </SettingRow>
+  );
   return (
     <SettingGroup title={t.title}>
       <SettingRow name={t.enable} about={t.enableAbout} words="voice call talk livekit hands free speak conversation local model">
@@ -137,57 +153,28 @@ export function VoiceCallGroup() {
       )}
       {settings.enabled && (
         <>
-          <SettingRow name={t.answer} about={t.answerAbout} words="claude anthropic api key sonnet haiku model llm local">
+          <SettingRow name={t.setup} about={t.setupAbout} words="free local private best quality claude anthropic elevenlabs eleven labs preset">
             <Select
-              label={t.answer}
-              value={settings.answer}
-              options={[
-                { value: "local", label: t.answers.local },
-                { value: "claude", label: t.answers.claude },
-              ]}
-              onChange={(answer) => void configureVoiceCall({ answer: answer === "claude" ? "claude" : "local" })}
+              label={t.setup}
+              value={setup}
+              options={[{ value: "free", label: t.setups.free }, { value: "best", label: t.setups.best }, ...(setup === "custom" ? [{ value: "custom", label: t.setups.custom }] : [])]}
+              onChange={(next) => next !== "custom" && void configureVoiceCall(next === "best" ? { answer: "claude", speak: "elevenlabs" } : { answer: "local", hear: "local", speak: "local" })}
             />
           </SettingRow>
-          {settings.answer === "local" ? (
-            <SettingRow name={t.model} about={t.modelAbout} words="llm qwen llama">
-              <Select label={t.model} value={settings.model} options={VOICE_CALL_MODELS.map((m) => ({ value: m.id, label: t.models[m.id] ?? m.id }))} onChange={(model) => void configureVoiceCall({ model })} />
-            </SettingRow>
-          ) : (
-            <>
-              <SettingRow name={t.claudeModel} about={t.claudeModelAbout} words="claude sonnet haiku anthropic">
-                <Select label={t.claudeModel} value={settings.claudeModel} options={VOICE_CALL_CLAUDE_MODELS.map((id) => ({ value: id, label: t.claudeModels[id] ?? id }))} onChange={(claudeModel) => void configureVoiceCall({ claudeModel })} />
-              </SettingRow>
-              <SettingRow name={t.signIn} about={t.signInAbout} words="claude anthropic sign in login account oauth">
-                <ClaudeSignIn state={status.signIn} />
-              </SettingRow>
-              <SettingRow name={t.key} about={t.keyAbout} words="claude anthropic api key secret">
-                <ApiKey service="claude" saved={status.keySet} label={t.key} placeholder={t.keyPlaceholder} />
-              </SettingRow>
-            </>
+          {(needsClaude || needsEleven) && (
+            <SettingBlock>
+              <div data-part="voice-call-needs">
+                <Note>{needsClaude && needsEleven ? (canSignIn ? t.needs.both : t.needs.bothKeys) : needsClaude ? (canSignIn ? t.needs.claude : t.needs.claudeKey) : t.needs.eleven}</Note>
+              </div>
+            </SettingBlock>
           )}
-          <SettingRow name={t.hear} about={t.hearAbout} words="elevenlabs eleven labs hear listen transcribe accuracy speech to text stt whisper">
-            <Select
-              label={t.hear}
-              value={settings.hear}
-              options={[
-                { value: "local", label: t.hears.local },
-                { value: "elevenlabs", label: t.hears.elevenlabs },
-              ]}
-              onChange={(hear) => void configureVoiceCall({ hear: hear === "elevenlabs" ? "elevenlabs" : "local" })}
-            />
-          </SettingRow>
-          <SettingRow name={t.speak} about={t.speakAbout} words="elevenlabs eleven labs voice expressive api key speech tts">
-            <Select
-              label={t.speak}
-              value={settings.speak}
-              options={[
-                { value: "local", label: t.speaks.local },
-                { value: "elevenlabs", label: t.speaks.elevenlabs },
-              ]}
-              onChange={(speak) => void configureVoiceCall({ speak: speak === "elevenlabs" ? "elevenlabs" : "local" })}
-            />
-          </SettingRow>
-          {(settings.speak === "elevenlabs" || settings.hear === "elevenlabs") && (
+          {claude && canSignIn && (
+            <SettingRow name={t.signIn} about={t.signInAbout} words="claude anthropic sign in login account oauth">
+              <ClaudeSignIn state={status.signIn} />
+            </SettingRow>
+          )}
+          {claude && keyUpFront && claudeKey}
+          {eleven && (
             <SettingRow name={t.elevenKey} about={t.elevenKeyAbout} words="elevenlabs eleven labs api key secret">
               <ApiKey service="elevenlabs" saved={status.speakKeySet} label={t.elevenKey} placeholder={t.elevenKeyPlaceholder} />
             </SettingRow>
@@ -197,40 +184,87 @@ export function VoiceCallGroup() {
               <Select label={t.voice} value={settings.voice} options={VOICES} onChange={(voice) => void configureVoiceCall({ voice })} />
             </SettingRow>
           ) : (
-            <>
-              <SettingRow name={t.elevenVoice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
-                {/* Opening the list reads the account's voices again, so one just added there is in it. */}
-                <span style={{ display: "contents" }} onPointerDownCapture={refreshVoiceCall} onFocusCapture={refreshVoiceCall}>
-                  <Select
-                    label={t.elevenVoice}
-                    value={settings.elevenVoice}
-                    options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}
-                    onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
-                  />
-                </span>
-              </SettingRow>
-              <SettingRow name={t.elevenDelivery} about={t.elevenDeliveryAbout} words="elevenlabs eleven labs emotion expressive feeling tone stability style">
+            <SettingRow name={t.elevenVoice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
+              {/* Opening the list reads the account's voices again, so one just added there is in it. */}
+              <span style={{ display: "contents" }} onPointerDownCapture={refreshVoiceCall} onFocusCapture={refreshVoiceCall}>
                 <Select
-                  label={t.elevenDelivery}
-                  value={settings.elevenDelivery}
-                  options={[
-                    { value: "expressive", label: t.elevenDeliveries.expressive },
-                    { value: "natural", label: t.elevenDeliveries.natural },
-                    { value: "steady", label: t.elevenDeliveries.steady },
-                  ]}
-                  onChange={(delivery) => void configureVoiceCall({ elevenDelivery: delivery === "natural" || delivery === "steady" ? delivery : "expressive" })}
+                  label={t.elevenVoice}
+                  value={settings.elevenVoice}
+                  options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}
+                  onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
                 />
-              </SettingRow>
-            </>
+              </span>
+            </SettingRow>
           )}
         </>
       )}
       {(settings.enabled || status.diskBytes > 0) && (
         <SettingAdvanced title={t.title}>
           {settings.enabled && (
-            <SettingRow name={t.port} about={t.portAbout} words="livekit">
-              <Port port={settings.port} />
-            </SettingRow>
+            <>
+              <SettingRow name={t.answer} about={t.answerAbout} words="claude anthropic api key sonnet haiku model llm local">
+                <Select
+                  label={t.answer}
+                  value={settings.answer}
+                  options={[
+                    { value: "local", label: t.answers.local },
+                    { value: "claude", label: t.answers.claude },
+                  ]}
+                  onChange={(answer) => void configureVoiceCall({ answer: answer === "claude" ? "claude" : "local" })}
+                />
+              </SettingRow>
+              {claude ? (
+                <>
+                  <SettingRow name={t.claudeModel} about={t.claudeModelAbout} words="claude sonnet haiku anthropic">
+                    <Select label={t.claudeModel} value={settings.claudeModel} options={VOICE_CALL_CLAUDE_MODELS.map((id) => ({ value: id, label: t.claudeModels[id] ?? id }))} onChange={(claudeModel) => void configureVoiceCall({ claudeModel })} />
+                  </SettingRow>
+                  {!keyUpFront && claudeKey}
+                </>
+              ) : (
+                <SettingRow name={t.model} about={t.modelAbout} words="llm qwen llama">
+                  <Select label={t.model} value={settings.model} options={VOICE_CALL_MODELS.map((m) => ({ value: m.id, label: t.models[m.id] ?? m.id }))} onChange={(model) => void configureVoiceCall({ model })} />
+                </SettingRow>
+              )}
+              <SettingRow name={t.hear} about={t.hearAbout} words="elevenlabs eleven labs hear listen transcribe accuracy speech to text stt whisper">
+                <Select
+                  label={t.hear}
+                  value={settings.hear}
+                  options={[
+                    { value: "local", label: t.hears.local },
+                    { value: "elevenlabs", label: t.hears.elevenlabs },
+                  ]}
+                  onChange={(hear) => void configureVoiceCall({ hear: hear === "elevenlabs" ? "elevenlabs" : "local" })}
+                />
+              </SettingRow>
+              <SettingRow name={t.speak} about={t.speakAbout} words="elevenlabs eleven labs voice expressive api key speech tts">
+                <Select
+                  label={t.speak}
+                  value={settings.speak}
+                  options={[
+                    { value: "local", label: t.speaks.local },
+                    { value: "elevenlabs", label: t.speaks.elevenlabs },
+                  ]}
+                  onChange={(speak) => void configureVoiceCall({ speak: speak === "elevenlabs" ? "elevenlabs" : "local" })}
+                />
+              </SettingRow>
+              {settings.speak === "elevenlabs" && (
+                <SettingRow name={t.elevenDelivery} about={t.elevenDeliveryAbout} words="elevenlabs eleven labs emotion expressive feeling tone stability style">
+                  <Select
+                    label={t.elevenDelivery}
+                    value={settings.elevenDelivery}
+                    options={[
+                      { value: "expressive", label: t.elevenDeliveries.expressive },
+                      { value: "natural", label: t.elevenDeliveries.natural },
+                      { value: "steady", label: t.elevenDeliveries.steady },
+                    ]}
+                    onChange={(delivery) => void configureVoiceCall({ elevenDelivery: delivery === "natural" || delivery === "steady" ? delivery : "expressive" })}
+                  />
+                </SettingRow>
+              )}
+              <SettingRow name={t.port} about={t.portAbout} words="livekit">
+                <Port port={settings.port} />
+              </SettingRow>
+            </>
           )}
           {status.diskBytes > 0 && (
             <SettingRow name={t.removeName} about={t.removeAbout(formatBytes(status.diskBytes))}>

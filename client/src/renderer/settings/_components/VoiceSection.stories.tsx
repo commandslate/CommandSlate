@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { VOICE_CALL_DEFAULTS, VOICE_CALL_UNAVAILABLE, type VoiceCallStatus } from "../../../shared/voiceCall.ts";
 import { userEvent, waitFor, within } from "storybook/test";
 
 import { emitBridgeEvent, mocked, SAMPLE_MACHINE } from "../../../../.storybook/mocks/index.ts";
@@ -163,3 +164,24 @@ export const WindowsNoRuntime: Story = {
 
 /** No workspace open: the page waits for one, as the board's voice panel does. */
 export const NoWorkspace: Story = { parameters: mocked({ store: { workspaceDir: null } }) };
+
+const callStatus = (settings: Partial<VoiceCallStatus["settings"]>, more: Partial<VoiceCallStatus> = {}): VoiceCallStatus => ({
+  ...VOICE_CALL_UNAVAILABLE,
+  supported: true,
+  state: "ready",
+  diskBytes: 3_200_000_000,
+  ...more,
+  settings: { ...VOICE_CALL_DEFAULTS, enabled: true, ...settings },
+});
+const withCall = (status: VoiceCallStatus) => mocked({ bridge: { methods: { voiceCallStatus: async () => status, voiceCallSignIn: async () => status } } });
+
+/** The voice call on its free setup: one choice and the voice, the rest under Advanced. */
+export const VoiceCallFree: Story = { parameters: withCall(callStatus({})) };
+
+/** Best quality chosen with nothing authorised yet: what is left to do, and where. */
+export const VoiceCallBestNeedsKeys: Story = { parameters: withCall(callStatus({ answer: "claude", speak: "elevenlabs" })) };
+
+/** Best quality, ready: both keys saved and the account's voices listed. */
+export const VoiceCallBestReady: Story = {
+  parameters: withCall(callStatus({ answer: "claude", speak: "elevenlabs", elevenVoice: "sampleVoiceOne1" }, { keySet: true, speakKeySet: true, elevenVoices: [{ id: "sampleVoiceOne1", name: "Sample Voice One" }, { id: "sampleVoiceTwo2", name: "Sample Voice Two" }] })),
+};

@@ -4980,7 +4980,7 @@ export const l10n = {
       setup: {
         title: "Voice call",
         enable: "Talk to CommandSlate",
-        enableAbout: "A hands-free call on a thread, started from its message box: talk the work through, hand it to the thread's agent and hear how it went. It runs on this computer, on free local models, unless you choose Claude or ElevenLabs below; asking it for the weather sends the place's name to Open-Meteo. Turning it on downloads about 3 GB.",
+        enableAbout: "A hands-free call on a thread, started from the phone in its message box: talk the work through, hand it to the thread's agent and hear how it went. Asking it for the weather sends the place's name to Open-Meteo. Turning it on downloads up to 3 GB.",
         unsupported: "Voice calls are not available for this kind of computer yet.",
         steps: {
           server: "Downloading the call server",
@@ -4997,6 +4997,17 @@ export const l10n = {
         },
         failed: (reason: string) => `The voice call could not be set up: ${reason}`,
         retry: "Try again",
+        setup: "Set up as",
+        setupAbout: "Free runs everything on this computer: private, with nothing to pay. Best quality answers with Claude and speaks with ElevenLabs, each on your own account and billed to it. Each part can be changed by itself under Advanced.",
+        setups: { free: "Free, on this computer", best: "Best quality, with Claude and ElevenLabs", custom: "Your own mix" },
+        needs: {
+          claude: "One thing left before a call can start: sign in to Claude, or add a Claude API key.",
+          eleven: "One thing left before a call can start: add your ElevenLabs API key.",
+          both: "Two things left before a call can start: sign in to Claude or add a Claude API key, and add your ElevenLabs API key.",
+          claudeKey: "One thing left before a call can start: add your Claude API key.",
+          bothKeys: "Two things left before a call can start: add your Claude API key and your ElevenLabs API key.",
+        },
+        keyOnlyAbout: "Kept encrypted on this computer and never shown again. Create one in the Claude Console.",
         answer: "Answer with",
         answerAbout: "What thinks of the replies. This computer is free and private. Claude is sharper and needs your own Anthropic API key, which is billed for each call; what you say reaches Anthropic as text, never as audio.",
         answers: { local: "This computer", claude: "Claude, on your API key" },
