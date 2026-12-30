@@ -101,11 +101,15 @@ cannot turn its thinking off.
 A call is bound to the thread it was started on, one call at a time. The
 voice agent has no access to the engine. As the call begins it asks the app
 window in the same room, over LiveKit RPC, how the thread stands
-(`cs.voice.thread`: its title, state and its agent's latest message), and its
-two tools go the same way: `read_thread` asks again, and `message_agent`
+(`cs.voice.thread`: its title, state, checkouts, last few turns and its
+agent's latest message), and its tools go the same way: `read_thread` asks again, and `message_agent`
 (`cs.voice.tell`) has the window send the thread's agent a message through
 the store's own action, exactly as typing it would, so it shows in the chat.
-A third tool, `get_weather` (`src/weather.ts`), is the agent's own: it asks
+`ask_agent` (`cs.voice.ask`) is how the voice knows the code: the window puts
+the question to the thread's agent on the side, a fork of its session that a
+running turn neither holds up nor notices, and sends the answer back as
+`cs.voice.news`. Only a thread on Claude Code can be asked this way.
+Another tool, `get_weather` (`src/weather.ts`), is the agent's own: it asks
 Open-Meteo's geocoder and forecast, which need no key, for a place the
 operator names. The agent has no web search; for anything else that needs
 looking up it offers to ask the thread's agent.

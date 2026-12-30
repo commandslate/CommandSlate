@@ -22,7 +22,7 @@ import { weather } from "./weather.ts";
 import { WhisperSTT } from "./whisper.ts";
 
 /** The calls between this worker and the window; `client/src/renderer/voice/call.ts` holds the other end. */
-const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", news: "cs.voice.news" } as const;
+const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news" } as const;
 
 /** Sending a message can wake a sleeping chat first. */
 const RPC_TIMEOUT_MS = 45_000;
@@ -46,12 +46,25 @@ const SAYS = {
   noModel: prompt("no_model"),
   threadNews: prompt("thread_news"),
   messageAgent: prompt("tools/message_agent"),
+  askAgent: prompt("tools/ask_agent"),
+  sideQuestion: prompt("side_question"),
   readThread: prompt("tools/read_thread"),
   getWeather: prompt("tools/get_weather"),
   vocabulary: prompt("vocabulary"),
 };
 
-const OUTCOMES: Record<string, string> = { finished: "finished its turn", failed: "failed", needsYou: "stopped to ask the operator something" };
+const OUTCOMES: Record<string, string> = {
+  finished: "finished its turn",
+  failed: "failed",
+  needsYou: "stopped to ask the operator something",
+  answer: "answered the question you asked it on the side",
+  noAnswer: "not been able to answer the question you asked it on the side",
+};
+
+type About = { title?: string; state?: string; lastMessage?: string; recent?: { from?: string; text?: string }[]; checkouts?: { repo?: string; branch?: string; base?: string }[] };
+
+/** The thread's last turns and its checkouts as lines of the prompt; a part with nothing in it says so. */
+const lines = (rows: string[]) => (rows.length > 0 ? rows.join("\n") : "(none)");
 
 /** `VOICE_DEBUG=1` prints what was heard, said and asked of the window. Off by default: it is the operator's conversation. */
 const DEBUG = process.env.VOICE_DEBUG === "1";
@@ -121,17 +134,29 @@ export default defineAgent({
 
     // What the call is about, read once as it begins: the thread's name, how it stands and what its agent last said.
     const about = await ask(RPC.thread, {}).then(
-      (reply) => JSON.parse(reply) as { title?: string; state?: string; lastMessage?: string },
-      () => ({}) as { title?: string; state?: string; lastMessage?: string },
+      (reply) => JSON.parse(reply) as About,
+      () => ({}) as About,
     );
     const agent = voice.Agent.create({
-      instructions: fill(SAYS.instructions, { title: about.title || "this thread", state: about.state || "idle", message: about.lastMessage || "(nothing yet)" }),
+      instructions: fill(SAYS.instructions, {
+        title: about.title || "this thread",
+        state: about.state || "idle",
+        message: about.lastMessage || "(nothing yet)",
+        recent: lines((about.recent ?? []).map((said) => `${said.from === "operator" ? "Operator" : "Agent"}: ${said.text ?? ""}`)),
+        checkouts: lines((about.checkouts ?? []).map((c) => `${c.repo ?? ""}, on branch ${c.branch ?? ""}${c.base ? `, based on ${c.base}` : ""}`)),
+      }),
       tools: [
         llm.tool({
           name: "message_agent",
           description: SAYS.messageAgent,
           parameters: z.object({ message: z.string().describe("What to tell the thread's agent, in the operator's words") }),
           execute: ({ message }) => ask(RPC.tell, { message }),
+        }),
+        llm.tool({
+          name: "ask_agent",
+          description: SAYS.askAgent,
+          parameters: z.object({ question: z.string().describe("The question, whole, as someone who had not heard the call would need it") }),
+          execute: ({ question }) => ask(RPC.ask, { question: fill(SAYS.sideQuestion, { question }) }),
         }),
         llm.tool({ name: "read_thread", description: SAYS.readThread, execute: () => ask(RPC.thread, {}) }),
         llm.tool({

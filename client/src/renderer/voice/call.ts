@@ -4,21 +4,26 @@
 // does no work; the window is its hands. Over the room's RPC it asks this
 // window how the thread stands and to send the thread's agent a message,
 // which goes through the store as typing it would, and the window tells it
-// when the thread's turn ends so it can say what came of it. The one socket
-// the renderer opens itself.
+// when the thread's turn ends so it can say what came of it. A question about
+// the code goes to the thread's agent on the side, which a running turn does
+// not hold up, and its answer comes back the same way. The one socket the
+// renderer opens itself.
 import type { Room } from "livekit-client";
 import { useSyncExternalStore } from "react";
 
 import type { ThreadListRow, ThreadRecord } from "../../engine/wire.ts";
-import { ask, getState, messageThread } from "../store.ts";
+import { ask, askThreadOnTheSide, getState, messageThread } from "../store.ts";
 import { dictationOptions } from "./dictation.ts";
 
 /** The calls between this window and the worker; `voice/src/agent.ts` holds the other end. */
-const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", news: "cs.voice.news" } as const;
+const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news" } as const;
 
 /** An RPC payload is 15 KiB at most; an agent's last message is cut well inside it. */
 const NEWS_CHARS = 4000;
 const READ_CHARS = 1500;
+/** What was said lately, as the call begins: this many turns, each message cut to this. */
+const RECENT_TURNS = 4;
+const RECENT_CHARS = 500;
 
 export type CallProblem = "notSetUp" | "installing" | "micDenied" | "failed";
 /** What the agent is doing, as the room says it; `joining` until it is in the call. */
@@ -67,6 +72,24 @@ async function latest(workspaceDir: string, threadId: string, chars: number): Pr
   return text.length > chars ? `${text.slice(0, chars)}…` : text;
 }
 
+const cut = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars)}…` : text);
+
+/** The thread's last few turns, as who said what: the operator's messages and the agent's replies, not its steps. */
+async function recent(workspaceDir: string, threadId: string): Promise<{ from: "operator" | "agent"; text: string }[]> {
+  const chat = await ask({ type: "readThreadChat", workspaceDir, threadId, turns: RECENT_TURNS }, "threadChat");
+  return chat.messages.filter((m) => (m.kind === "user" || m.kind === "assistant") && m.text?.trim()).map((m) => ({ from: m.kind === "user" ? ("operator" as const) : ("agent" as const), text: cut(m.text!.trim(), RECENT_CHARS) }));
+}
+
+/** Side questions still being answered, each by what stops it; a call that ends stops them. */
+const asides = new Set<() => void>();
+
+/** Tells the voice agent something came of the thread, for it to say. */
+async function tellAgent(kind: string, text: string): Promise<void> {
+  const agent = room && [...room.remoteParticipants.values()].find((p) => p.isAgent);
+  if (!room || !agent) return;
+  await room.localParticipant.performRpc({ destinationIdentity: agent.identity, method: RPC.news, payload: answer({ kind, text }) }).catch(() => undefined);
+}
+
 /** Answers are data for the agent to put into words, never sentences of ours. */
 const answer = (value: unknown) => JSON.stringify(value);
 
@@ -78,7 +101,25 @@ const handlers: Record<string, (payload: Record<string, unknown>) => Promise<str
     const thread = bound();
     if (!thread || !s.workspaceDir) return answer({ error: "the thread is no longer open" });
     const lastMessage = await latest(s.workspaceDir, thread.id, READ_CHARS).catch(() => "");
-    return answer({ title: thread.title ?? "", state: standing(s.threadRows[thread.id], thread), lastMessage });
+    const said = await recent(s.workspaceDir, thread.id).catch(() => []);
+    const checkouts = (thread.worktrees ?? []).map((w) => ({ repo: w.folder, branch: w.branch, ...(w.baseBranch ? { base: w.baseBranch } : {}) }));
+    return answer({ title: thread.title ?? "", state: standing(s.threadRows[thread.id], thread), lastMessage, recent: said, checkouts });
+  },
+  [RPC.ask]: async ({ question }) => {
+    const thread = bound();
+    if (!thread) return answer({ error: "the thread is no longer open" });
+    if (typeof question !== "string" || !question.trim()) return answer({ error: "no question was given" });
+    const joined = room;
+    let stop: (() => void) | undefined;
+    // A fork of the agent's session answers, so a turn at work is neither waited for nor disturbed.
+    stop = await askThreadOnTheSide(thread.id, question.trim(), [], (side) => {
+      if (side.state === "running") return;
+      if (stop) asides.delete(stop);
+      if (room !== joined) return;
+      void tellAgent(side.state === "answered" ? "answer" : "noAnswer", cut(side.answer.trim() || side.error || "", NEWS_CHARS));
+    });
+    asides.add(stop);
+    return answer({ asked: true, note: "the answer comes as news in a little while; the agent's own work is not interrupted" });
   },
   [RPC.tell]: async ({ message }) => {
     const thread = bound();
@@ -103,10 +144,7 @@ async function heard(news: { workspaceDir: string; threadId: string; teammate?: 
   }
   // A thread that asks is still at work: its end is still to come.
   if (news.kind !== "needsYou") ahead = 0;
-  const agent = [...room.remoteParticipants.values()].find((p) => p.isAgent);
-  if (!agent) return;
-  const text = await latest(news.workspaceDir, news.threadId, NEWS_CHARS).catch(() => "");
-  await room.localParticipant.performRpc({ destinationIdentity: agent.identity, method: RPC.news, payload: answer({ kind: news.kind, text }) }).catch(() => undefined);
+  await tellAgent(news.kind, await latest(news.workspaceDir, news.threadId, NEWS_CHARS).catch(() => ""));
 }
 
 const ACTIVITY: Record<string, AgentActivity> = { listening: "listening", thinking: "thinking", speaking: "speaking" };
@@ -188,6 +226,8 @@ export function endCall(): void {
   const end = hangUp;
   hangUp = null;
   room = null;
+  for (const stop of asides) stop();
+  asides.clear();
   end?.();
   put(IDLE);
 }
