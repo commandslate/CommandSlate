@@ -46,7 +46,7 @@ which turns the call off and deletes what the install fetched.
 | Voice activity, end of turn | Silero VAD and LiveKit's `v1-mini` turn detector, both run in the agent | Barge-in and not cutting in on a pause |
 | Speech to text | whisper.cpp `whisper-server`, `ggml-base.en.bin` | About 0.12 s a turn on Metal |
 | Language model | llama.cpp `llama-server`, Qwen3 4B with thinking off | First token in about 0.1 s; calls tools as asked; Apache-2.0 |
-| Text to speech | the app's `kokoro-synth` sidecar with a Kokoro voice (Heart by default) | Sounds like a person; 0.4 to 0.8 s to a sentence's first audio. A Piper low or medium voice is offered as the quick choice: about 0.07 s, and flatter |
+| Text to speech | the app's `kokoro-synth` sidecar with a Kokoro voice (Heart by default) | Sounds like a person; 0.15 to 0.9 s to a reply's first audio, growing with the length of its opening clause. The model pads each utterance with about 0.3 s of silence before and 0.45 s after and makes all of it before any is heard, so `src/synth.ts` trims the padding to a short pause and speaks a long opening sentence as its first clause and the rest. A Piper low or medium voice is offered as the quick choice: about 0.07 s, and flatter |
 
 Measured on an Apple M4 with 16 GB, from the end of the caller's speech to the
 first audio back, as the agent logs it in the app: **0.9 to 1.0 s** for a

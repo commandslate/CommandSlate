@@ -52,6 +52,11 @@ export class Sidecar {
     });
   }
 
+  /** Whether a sentence is being made now, so the next one is not what the caller is waiting to hear. */
+  get busy(): boolean {
+    return this.#open.length > 0;
+  }
+
   close(): void {
     this.#stop(new Error("the speech sidecar was closed"));
   }
@@ -161,6 +166,46 @@ export class SidecarTTS extends tts.TTS {
   }
 }
 
+/** Quieter than this, of 32768, is silence. */
+const SILENCE = 200;
+
+/**
+ * An utterance without the silence the model pads it with (about 0.3 s
+ * before and 0.45 s after), which makes a reply start late and halt between
+ * sentences. A little is kept ahead of the first sound, for a soft
+ * consonant, and [tailMs] of quiet follows the last.
+ */
+export function trimmed(pcm: Buffer, rate: number, tailMs: number): Buffer {
+  const samples = pcm.length >> 1;
+  let first = 0;
+  while (first < samples && Math.abs(pcm.readInt16LE(first * 2)) < SILENCE) first++;
+  if (first === samples) return pcm;
+  let last = samples - 1;
+  while (last > first && Math.abs(pcm.readInt16LE(last * 2)) < SILENCE) last--;
+  const from = Math.max(0, first - Math.round(rate * 0.03));
+  const tail = Math.round((rate * tailMs) / 1000);
+  const to = Math.min(samples, last + 1 + tail);
+  // A voice that ends sooner than the pause is given the rest of it.
+  return Buffer.concat([pcm.subarray(from * 2, to * 2), Buffer.alloc((last + 1 + tail - to) * 2)]);
+}
+
+/** The pause kept after a sentence, and after a clause cut from one. */
+const SENTENCE_PAUSE_MS = 280;
+const CLAUSE_PAUSE_MS = 120;
+
+/**
+ * A long sentence as its opening clause and the rest. The model makes a whole
+ * utterance before any of it is heard, in time that grows with its length, so
+ * a reply's first sound comes sooner from a clause.
+ */
+export function clauses(text: string): string[] {
+  if (text.length < 60) return [text];
+  const cut = /[,;:\u2014]\s/.exec(text.slice(20));
+  if (!cut) return [text];
+  const at = 20 + cut.index + 1;
+  return text.length - at < 15 ? [text] : [text.slice(0, at), text.slice(at).trim()];
+}
+
 class SidecarStream extends tts.ChunkedStream {
   label = "commandslate.SidecarStream";
   readonly #tts: SidecarTTS;
@@ -177,7 +222,8 @@ class SidecarStream extends tts.ChunkedStream {
 
   protected async run(): Promise<void> {
     const requestId = shortuuid();
-    const frames = new AudioByteStream(this.#tts.sampleRate, 1);
+    const rate = this.#tts.sampleRate;
+    const frames = new AudioByteStream(rate, 1);
     // One frame is held back so the last can be marked final.
     let held: ReturnType<AudioByteStream["flush"]>[number] | undefined;
     const put = (next: typeof held, final: boolean) => {
@@ -185,13 +231,17 @@ class SidecarStream extends tts.ChunkedStream {
       held = next;
     };
     try {
-      await this.#tts.sidecar.speak(
-        this.#text,
-        (pcm) => {
-          for (const frame of frames.write(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer)) put(frame, false);
-        },
-        this.#signal,
-      );
+      // Only the sentence a reply opens with is waited for; the rest are made while it plays.
+      const parts = this.#tts.sidecar.busy ? [this.#text] : clauses(this.#text);
+      // All asked for at once, so the second is being made while the first is heard.
+      const made = parts.map((part) => {
+        const pcm: Buffer[] = [];
+        return this.#tts.sidecar.speak(part, (bytes) => pcm.push(bytes), this.#signal).then(() => Buffer.concat(pcm));
+      });
+      for (const [i, one] of made.entries()) {
+        const pcm = trimmed(await one, rate, i < made.length - 1 ? CLAUSE_PAUSE_MS : SENTENCE_PAUSE_MS);
+        for (const frame of frames.write(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer)) put(frame, false);
+      }
       for (const frame of frames.flush()) put(frame, false);
       put(undefined, true);
     } finally {
