@@ -17,7 +17,7 @@ import { Confirm } from "../../ui/Confirm.tsx";
 import { cx } from "../../ui/cx.ts";
 import { MentionList, type MentionThread, type MentionTone } from "../../ui/MentionList.tsx";
 import type { StashedPrompt } from "../../../shared/bridge.ts";
-import { CallButton } from "../../voice/CallButton.tsx";
+import { CallButton, EndCallButton } from "../../voice/CallButton.tsx";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
 import { DictationButton, MicrophoneMenuButton } from "../../voice/DictationButton.tsx";
 import { extensionOf } from "../_lib/attachments.ts";
@@ -806,6 +806,7 @@ export const Composer = memo(function Composer(props: {
               />
               <DictationButton session={dictation} onTranscript={dictated} />
               <MicrophoneMenuButton />
+              {props.callThread && <EndCallButton threadId={props.callThread} />}
             </div>
             {props.working && props.onStop && empty ? (
               <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} aria-label={l10n.stopTurn} data-action="stop" onClick={props.onStop}>

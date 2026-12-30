@@ -56,6 +56,34 @@ export const useCall = (): CallState =>
     () => call,
   );
 
+/** Told how loud the call is, 0 to 1, many times a second: the operator's microphone and the voice together. */
+export const callLevels = new Set<(level: number) => void>();
+
+/** Measures the tracks it is given until stopped. Drawing only: nothing it reads is kept or sent. */
+function meter(): { hear: (track: MediaStreamTrack) => void; stop: () => void } {
+  const audio = new AudioContext();
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 512;
+  const samples = new Float32Array(analyser.fftSize);
+  let frame = requestAnimationFrame(function tick() {
+    analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const sample of samples) sum += sample * sample;
+    // Speech sits well under full scale, so the root is stretched to fill the meter.
+    const level = Math.min(1, Math.sqrt(sum / samples.length) * 6);
+    for (const told of callLevels) told(level);
+    frame = requestAnimationFrame(tick);
+  });
+  return {
+    hear: (track) => audio.createMediaStreamSource(new MediaStream([track])).connect(analyser),
+    stop: () => {
+      cancelAnimationFrame(frame);
+      void audio.close();
+      for (const told of callLevels) told(0);
+    },
+  };
+}
+
 let room: Room | null = null;
 let hangUp: (() => void) | null = null;
 /** The thread's turn ends still to come before one is the answer to what the call last sent. */
@@ -171,6 +199,7 @@ export async function startCall(threadId: string): Promise<void> {
     const joined = new Room();
     room = joined;
     const players: HTMLMediaElement[] = [];
+    const levels = meter();
     const follow = () => {
       const agent = [...joined.remoteParticipants.values()].find((p) => p.isAgent);
       put({ agent: ACTIVITY[agent?.attributes["lk.agent.state"] ?? ""] ?? "joining" });
@@ -178,6 +207,7 @@ export async function startCall(threadId: string): Promise<void> {
     joined.on(RoomEvent.TrackSubscribed, (track) => {
       if (track.kind !== Track.Kind.Audio) return;
       const player = track.attach();
+      levels.hear(track.mediaStreamTrack);
       players.push(player);
       document.body.append(player);
     });
@@ -205,6 +235,7 @@ export async function startCall(threadId: string): Promise<void> {
     hangUp = () => {
       bridge.voiceCallLeave();
       unhear();
+      levels.stop();
       for (const player of players) player.remove();
       void joined.disconnect();
     };
@@ -213,6 +244,7 @@ export async function startCall(threadId: string): Promise<void> {
     const deviceId = dictationOptions().inputDeviceId;
     await joined.localParticipant.setMicrophoneEnabled(true, { ...(deviceId ? { deviceId } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true });
     if (room !== joined) return;
+    for (const mic of joined.localParticipant.audioTrackPublications.values()) if (mic.track) levels.hear(mic.track.mediaStreamTrack);
     put({ phase: "live" });
     follow();
   } catch (e) {
