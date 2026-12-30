@@ -70,11 +70,13 @@ export type VoiceCallSettings = {
   voice: string;
   /** An ElevenLabs voice id; blank is ElevenLabs' default voice. */
   elevenVoice: string;
+  /** How the ElevenLabs voice delivers: as the voice is set, held even, or with feeling. */
+  elevenDelivery: "natural" | "steady" | "expressive";
   /** The LiveKit server's port; the two after it carry the audio. */
   port: number;
 };
 
-export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], hear: "local", speak: "local", voice: "", elevenVoice: "", port: VOICE_CALL_DEFAULT_PORT };
+export const VOICE_CALL_DEFAULTS: VoiceCallSettings = { enabled: false, answer: "local", model: VOICE_CALL_MODELS[0]!.id, claudeModel: VOICE_CALL_CLAUDE_MODELS[0], hear: "local", speak: "local", voice: "", elevenVoice: "", elevenDelivery: "expressive", port: VOICE_CALL_DEFAULT_PORT };
 
 /** A voice on the operator's ElevenLabs account. */
 export type ElevenVoice = { id: string; name: string };

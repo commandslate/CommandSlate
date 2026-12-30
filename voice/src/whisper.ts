@@ -33,10 +33,30 @@ export const spoken = (raw: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/**
+ * Below this, words heard while the agent speaks are taken for its own voice
+ * coming back through the microphone: the model writes a faint copy of
+ * speech as words at about -0.5, and a voice at the microphone at -0.05 to
+ * -0.25.
+ */
+const ECHO_CONFIDENCE = -0.4;
+
+/** The mean of the segments' log probabilities; nothing to go on reads as sure. */
+function confidence(segments: { avg_logprob?: number }[] | undefined): number {
+  const each = (segments ?? []).map((s) => s.avg_logprob).filter((p): p is number => typeof p === "number");
+  return each.length > 0 ? each.reduce((a, b) => a + b, 0) / each.length : 0;
+}
+
 export class WhisperSTT extends stt.STT {
   label = "commandslate.WhisperSTT";
   readonly #opts: LocalStt;
   readonly #hint: string;
+  /**
+   * Set by the call: whether audio that began [startedAt] was heard while the
+   * agent itself was speaking. What is heard then may be the agent's own
+   * voice coming back through the microphone.
+   */
+  overAgent: (startedAt: number) => boolean = () => false;
 
   /** [hint] is text the model reads as what came before, which leans it towards those spellings. */
   constructor(opts: LocalStt, hint = "") {
@@ -57,13 +77,19 @@ export class WhisperSTT extends stt.STT {
     const form = new FormData();
     form.append("file", new Blob([new Uint8Array(wav(mergeFrames(buffer)))], { type: "audio/wav" }), "audio.wav");
     form.append("model", this.#opts.model);
-    form.append("response_format", "json");
+    form.append("response_format", "verbose_json");
     form.append("temperature", "0");
     if (this.#hint) form.append("prompt", this.#hint);
     const response = await fetch(this.#opts.url, { method: "POST", body: form, signal: abortSignal, headers: this.#opts.apiKey ? { authorization: `Bearer ${this.#opts.apiKey}` } : undefined });
     if (!response.ok) throw new Error(`speech to text answered ${response.status} at ${this.#opts.url}`);
-    const body = (await response.json()) as { text?: unknown };
-    const text = typeof body.text === "string" ? spoken(body.text) : "";
+    const body = (await response.json()) as { text?: unknown; segments?: { avg_logprob?: number }[] };
+    const heard = typeof body.text === "string" ? spoken(body.text) : "";
+    const sure = confidence(body.segments);
+    const frame = mergeFrames(buffer);
+    const echo = heard !== "" && sure < ECHO_CONFIDENCE && this.overAgent(Date.now() - (frame.samplesPerChannel / frame.sampleRate) * 1000);
+    // Never the words: how sure the model was, for telling an echo from a quiet voice.
+    if (echo) console.log(`[voice] dropped ${heard.split(" ").length} faint words heard over the agent's own voice (confidence ${sure.toFixed(2)})`);
+    const text = echo ? "" : heard;
     return { type: stt.SpeechEventType.FINAL_TRANSCRIPT, alternatives: [{ text, language: normalizeLanguage("en"), startTime: 0, endTime: 0, confidence: 0 }] };
   }
 

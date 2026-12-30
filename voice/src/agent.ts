@@ -27,6 +27,19 @@ const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.a
 /** Sending a message can wake a sleeping chat first. */
 const RPC_TIMEOUT_MS = 45_000;
 
+/**
+ * How an ElevenLabs voice is asked to deliver: lower stability lets its tone
+ * move with the words, and style leans into the feeling in them. `natural`
+ * is the voice as its owner set it.
+ */
+const DELIVERY: Record<string, { stability: number; similarity_boost: number; style: number; use_speaker_boost: boolean } | undefined> = {
+  steady: { stability: 0.75, similarity_boost: 0.75, style: 0, use_speaker_boost: true },
+  expressive: { stability: 0.3, similarity_boost: 0.75, style: 0.5, use_speaker_boost: true },
+};
+
+/** A room's echo of the agent's voice can outlast its speech by this long. */
+const ECHO_TAIL_MS = 400;
+
 /** How long the call must be quiet before a thread's news is spoken. */
 const NEWS_PAUSE_MS = 700;
 
@@ -51,6 +64,7 @@ const SAYS = {
   readThread: prompt("tools/read_thread"),
   getWeather: prompt("tools/get_weather"),
   vocabulary: prompt("vocabulary"),
+  expressive: prompt("expressive"),
 };
 
 const OUTCOMES: Record<string, string> = {
@@ -114,7 +128,7 @@ export default defineAgent({
       tts.kind === "sidecar"
         ? new SidecarTTS(tts)
         : tts.kind === "elevenlabs"
-          ? new elevenlabs.TTS({ apiKey: tts.apiKey, ...(tts.voice ? { voiceId: tts.voice } : {}), ...(tts.url ? { baseURL: tts.url } : {}) })
+          ? new elevenlabs.TTS({ apiKey: tts.apiKey, ...(tts.voice ? { voiceId: tts.voice } : {}), ...(tts.url ? { baseURL: tts.url } : {}), ...(DELIVERY[tts.delivery] ? { voiceSettings: DELIVERY[tts.delivery] } : {}) })
           : new openai.TTS({ baseURL: tts.url, model: tts.model, voice: tts.voice as never, apiKey: tts.apiKey, sampleRate: tts.sampleRate });
     speech.prewarm();
 
@@ -138,7 +152,8 @@ export default defineAgent({
       () => ({}) as About,
     );
     const agent = voice.Agent.create({
-      instructions: fill(SAYS.instructions, {
+      // A voice that carries feeling is given words with feeling in them.
+      instructions: fill(tts.kind === "elevenlabs" && tts.delivery === "expressive" ? `${SAYS.instructions}\n\n${SAYS.expressive}` : SAYS.instructions, {
         title: about.title || "this thread",
         state: about.state || "idle",
         message: about.lastMessage || "(nothing yet)",
@@ -178,20 +193,28 @@ export default defineAgent({
 
     // The words a call is full of, and the thread's name, so they are heard as they are spelt.
     const terms = [...SAYS.vocabulary.split(",").map((term) => term.trim()), about.title ?? ""].filter((term) => term && term.length <= 50);
+    const whisper = cfg.stt.kind === "local" ? new WhisperSTT(cfg.stt, `${terms.join(", ")}.`) : null;
+    const ears = cfg.stt.kind === "elevenlabs" ? new elevenlabs.STT({ apiKey: cfg.stt.apiKey, model: "scribe_v2_realtime", languageCode: "en", keyterms: terms, ...(cfg.stt.url ? { baseURL: cfg.stt.url } : {}) }) : null;
     const session = new voice.AgentSession({
-      stt:
-        cfg.stt.kind === "elevenlabs"
-          ? new elevenlabs.STT({ apiKey: cfg.stt.apiKey, model: "scribe_v2_realtime", languageCode: "en", keyterms: terms, ...(cfg.stt.url ? { baseURL: cfg.stt.url } : {}) })
-          : new WhisperSTT(cfg.stt, `${terms.join(", ")}.`),
+      stt: whisper ?? ears!,
       llm: cfg.llm.kind === "claude" ? new ClaudeLLM(cfg.llm.model, await claudeClient(cfg.llm)) : new openai.LLM({ baseURL: cfg.llm.url, model: cfg.llm.model, apiKey: cfg.llm.apiKey }),
       tts: speech,
       turnHandling: {
         // Both are pinned to the models in this process: left to choose, a dev run tries LiveKit's hosted ones first.
         turnDetection: new inference.TurnDetector({ version: "v1-mini" }),
-        interruption: { mode: "vad", minDuration: 300 },
+        // Half a second of voice before the agent stops, so a cough or its own echo does not cut it off; cut off by nothing, it carries on after a second.
+        interruption: { mode: "vad", minDuration: 500, falseInterruptionTimeout: 1000, resumeFalseInterruption: true },
         endpointing: { minDelay: cfg.endpointingMs },
       },
     });
+
+    // When the agent last spoke, for telling its own voice in the microphone from the operator's.
+    let spokeUntil = 0;
+    session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
+      if (ev.oldState === "speaking" || ev.newState === "speaking") spokeUntil = Date.now();
+      if (ev.oldState === "speaking" && ev.newState !== "speaking") console.log(`[voice] agent stopped speaking (${session.userState === "speaking" ? "talked over" : "done"})`);
+    });
+    if (whisper) whisper.overAgent = (startedAt) => session.agentState === "speaking" || spokeUntil >= startedAt - ECHO_TAIL_MS;
 
     // End of the operator's speech to the first audio sent back, per reply, with where it went.
     let heard: llm.MetricsReport | undefined;

@@ -25,7 +25,7 @@ export type SidecarTts = {
 };
 
 /** ElevenLabs on the operator's key; a blank voice is ElevenLabs' default. */
-export type ElevenTts = { kind: "elevenlabs"; apiKey: string; voice: string; url: string };
+export type ElevenTts = { kind: "elevenlabs"; apiKey: string; voice: string; url: string; delivery: string };
 
 export type HttpTts = { kind: "http"; url: string; model: string; voice: string; apiKey: string; sampleRate: number };
 
@@ -37,7 +37,7 @@ function sidecarRate(engine: "piper" | "kokoro", model: string): number {
 }
 
 function tts(): SidecarTts | HttpTts | ElevenTts {
-  if (env("VOICE_TTS_PROVIDER") === "elevenlabs") return { kind: "elevenlabs", apiKey: need("VOICE_TTS_KEY"), voice: env("VOICE_TTS_VOICE"), url: env("VOICE_ELEVEN_URL") };
+  if (env("VOICE_TTS_PROVIDER") === "elevenlabs") return { kind: "elevenlabs", apiKey: need("VOICE_TTS_KEY"), voice: env("VOICE_TTS_VOICE"), url: env("VOICE_ELEVEN_URL"), delivery: env("VOICE_TTS_DELIVERY", "natural") };
   // An OpenAI-compatible speech server, when one is named, replaces the sidecar.
   const url = env("VOICE_TTS_URL");
   if (url) {

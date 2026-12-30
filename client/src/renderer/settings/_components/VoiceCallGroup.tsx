@@ -206,6 +206,18 @@ export function VoiceCallGroup() {
                   onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
                 />
               </SettingRow>
+              <SettingRow name={t.elevenDelivery} about={t.elevenDeliveryAbout} words="elevenlabs eleven labs emotion expressive feeling tone stability style">
+                <Select
+                  label={t.elevenDelivery}
+                  value={settings.elevenDelivery}
+                  options={[
+                    { value: "expressive", label: t.elevenDeliveries.expressive },
+                    { value: "natural", label: t.elevenDeliveries.natural },
+                    { value: "steady", label: t.elevenDeliveries.steady },
+                  ]}
+                  onChange={(delivery) => void configureVoiceCall({ elevenDelivery: delivery === "natural" || delivery === "steady" ? delivery : "expressive" })}
+                />
+              </SettingRow>
             </>
           )}
         </>

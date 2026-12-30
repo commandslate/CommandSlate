@@ -91,6 +91,7 @@ function validSettings(raw: unknown): VoiceCallSettings {
     speak: from.speak === "elevenlabs" ? "elevenlabs" : "local",
     // ElevenLabs' ids are letters and digits; anything else never reaches its address.
     elevenVoice: typeof from.elevenVoice === "string" && /^[A-Za-z0-9]{1,64}$/.test(from.elevenVoice) ? from.elevenVoice : "",
+    elevenDelivery: from.elevenDelivery === "natural" || from.elevenDelivery === "steady" ? from.elevenDelivery : "expressive",
     voice: typeof from.voice === "string" && (kokoroVoice(from.voice) || VOICE_CALL_PIPER_VOICES.some((voice) => voice.id === from.voice)) ? from.voice : "",
     // The two ports after it carry the audio.
     port: Number.isInteger(port) && port >= 1024 && port <= 65533 ? port : VOICE_CALL_DEFAULTS.port,
@@ -492,7 +493,7 @@ export class VoiceCallService {
         // The ElevenLabs key travels as the Claude one does: in the agent's environment only.
         ...(voice && sidecar
           ? { VOICE_TTS_PROVIDER: "sidecar", VOICE_TTS_BIN: sidecar, VOICE_TTS_ENGINE: voice.engine, VOICE_TTS_MODEL: voice.model, VOICE_TTS_VOICE: voice.voice }
-          : { VOICE_TTS_PROVIDER: "elevenlabs", VOICE_TTS_KEY: eleven!, VOICE_TTS_VOICE: this.settings.elevenVoice }),
+          : { VOICE_TTS_PROVIDER: "elevenlabs", VOICE_TTS_KEY: eleven!, VOICE_TTS_VOICE: this.settings.elevenVoice, VOICE_TTS_DELIVERY: this.settings.elevenDelivery }),
         VOICE_PROMPTS_DIR: agent.prompts,
         VOICE_AGENT_PORT: String(agentPort),
       },

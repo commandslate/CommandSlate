@@ -83,6 +83,10 @@ Claude one is, in `<data>/voice/elevenlabs-key`, and goes to the agent in its
 environment. Once a key is saved the app asks ElevenLabs for the account's
 voices and lists them; with none chosen, ElevenLabs' default voice speaks. The
 agent speaks through `@livekit/agents-plugin-elevenlabs` on its default model.
+Delivery sets how much feeling the voice speaks with: Expressive (the
+default) lowers the voice's stability and raises its style, and adds
+`prompts/voice-call/expressive.md` to the instructions so the words carry
+feeling for it to speak; Steady holds it even.
 `VOICE_ELEVEN_URL` points the app and the agent at another address, for a
 stand-in server.
 
@@ -95,6 +99,13 @@ Models tried and left: Qwen2.5 3B is as quick but its licence is
 research-only and it calls tools it should not; `llama3.2:3b` does the same;
 Qwen3 needs llama.cpp's `--reasoning off`, since Ollama's OpenAI endpoint
 cannot turn its thinking off.
+
+The agent's own voice can come back through the microphone and be heard as
+the operator, which makes it cut in on itself. Words whisper is unsure of
+(`src/whisper.ts`) that were heard while the agent spoke are dropped, the
+agent stops only for half a second of voice, and stopped for nothing it
+carries on after a second. The call log says when words were dropped and why
+the agent stopped speaking, never the words.
 
 ## How it reaches the thread
 
