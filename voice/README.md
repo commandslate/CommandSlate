@@ -110,7 +110,7 @@ the agent stopped speaking, never the words.
 ## How it reaches the thread
 
 A call is bound to the thread it was started on, one call at a time. The
-voice agent has no access to the engine. As the call begins it asks the app
+voice agent has no access to the engine. The voice says nothing until the operator speaks. As the call begins it asks the app
 window in the same room, over LiveKit RPC, how the thread stands
 (`cs.voice.thread`: its title, state, checkouts, last few turns and its
 agent's latest message), and its tools go the same way: `read_thread` asks again, and `message_agent`
@@ -140,7 +140,9 @@ wherever in the app the operator goes.
   `<data>/voice/livekit-keys.yaml`, a random key made on this computer (mode
   0600). Only a loopback server is ever called.
 - `../client/src/renderer/voice/call.ts`: the call in the window.
-  `CallButton.tsx`: the phone in a thread's composer. `CallSegment.tsx`: the
+  `CallButton.tsx`: the phone in a thread's composer. `CallBar.tsx`: the bar
+  floating over the window while the operator is on another thread or page,
+  with the call's thread and the way back to it. `CallSegment.tsx`: the
   bottom bar while a call is up. `callSetup.ts` and
   `settings/_components/VoiceCallGroup.tsx`: its settings.
 

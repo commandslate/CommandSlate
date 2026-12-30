@@ -4961,6 +4961,10 @@ export const l10n = {
     call: {
       startTip: "Start a voice call on this thread. It runs on this computer.",
       elsewhere: "A voice call is on another thread. End it from the bottom bar to start one here.",
+      barLabel: "Voice call",
+      untitled: "Untitled thread",
+      muted: "Muted",
+      backTip: (thread: string) => `Go to the thread this call is on: ${thread}`,
       connecting: "Connecting",
       end: "End",
       endTip: "End the call",

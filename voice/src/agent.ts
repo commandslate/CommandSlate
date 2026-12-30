@@ -55,7 +55,6 @@ const fill = (text: string, values: Record<string, string>) => text.replace(/\{\
 // Read as the worker starts, so a missing prompt stops it there and not in the middle of a call.
 const SAYS = {
   instructions: prompt("instructions"),
-  greeting: prompt("greeting"),
   noModel: prompt("no_model"),
   threadNews: prompt("thread_news"),
   messageAgent: prompt("tools/message_agent"),
@@ -273,8 +272,7 @@ export default defineAgent({
 
     // The room's audio arrives at whisper's own rate, so nothing resamples it.
     await session.start({ agent, room: ctx.room, inputOptions: { audioSampleRate: 16000 }, record: false });
-    // As a turn, not as instructions: the model then keeps what it has read of the prompt, and the first real reply does not wait on reading it again.
-    session.generateReply({ userInput: SAYS.greeting });
+    // Nothing is said until the operator speaks: the call opens listening.
   },
 });
 
