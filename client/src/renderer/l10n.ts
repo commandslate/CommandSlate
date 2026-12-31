@@ -4983,7 +4983,7 @@ export const l10n = {
       setup: {
         title: "Voice call",
         enable: "Talk to CommandSlate",
-        enableAbout: "A hands-free call on a thread, started from the Talk button in its message box: talk the work through, hand it to the thread's agent and hear how it went. Asking it for the weather sends the place's name to Open-Meteo. Turning it on downloads up to 3 GB.",
+        enableAbout: "A hands-free call on a thread, started from the Talk button in its message box: talk the work through, hand it to the thread's agent and hear how it went. Turning it on downloads up to 3 GB.",
         unsupported: "Voice calls are not available for this kind of computer yet.",
         steps: {
           server: "Downloading the call server",
