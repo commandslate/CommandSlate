@@ -24,6 +24,7 @@ import { NoticeToast } from "./shell/_components/NoticeToast.tsx";
 import { StarPrompt } from "./shell/_components/StarPrompt.tsx";
 import { ScreenBoundary } from "./shell/_components/ScreenBoundary.tsx";
 import { BottomBar } from "./shell/BottomBar.tsx";
+import { CallBar } from "./voice/CallBar.tsx";
 import { Sized } from "./shell/Sized.tsx";
 import { ThreadPanel } from "./shell/ThreadPanel.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
@@ -34,6 +35,8 @@ import {
   closeFlyout,
   hasThreadsHome,
   panelRoom,
+  CAPABILITIES,
+  HOST_WINDOW,
   POPPED_WINDOW,
   showView,
   SIDEBAR_SQUEEZED,
@@ -174,6 +177,7 @@ function Screen(props: { firstRun: ReturnType<typeof pendingSteps>; welcome: boo
         </Sized>
       )}
       <BottomBar />
+      {HOST_WINDOW && CAPABILITIES.voice && <CallBar />}
       <AppMenu />
       <NoticeToast />
       <StarPrompt />

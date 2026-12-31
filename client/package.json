@@ -42,6 +42,7 @@
     "electron-updater": "6.8.11",
     "hast-util-to-jsx-runtime": "^2.3.7",
     "katex": "^0.19.1",
+    "livekit-client": "2.26.3",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.96.0",
     "mermaid": "12.4.1",

@@ -5006,8 +5006,14 @@ const sideHosts = new Map<string, string>();
  * Answers what stops it. Throws the engine's refusal.
  */
 export async function askOnTheSide(question: string, earlier: { question: string; answer: string }[], heard: (answer: SideAnswer) => void): Promise<() => void> {
-  const { workspaceDir, threadId } = state;
-  if (!workspaceDir || !threadId) throw new Error(l10n.slashBtwNoSessionNote);
+  if (!state.threadId) throw new Error(l10n.slashBtwNoSessionNote);
+  return askThreadOnTheSide(state.threadId, question, earlier, heard);
+}
+
+/** The same of any thread of the open space: the voice call's thread need not be the one on show. */
+export async function askThreadOnTheSide(threadId: string, question: string, earlier: { question: string; answer: string }[], heard: (answer: SideAnswer) => void): Promise<() => void> {
+  const { workspaceDir } = state;
+  if (!workspaceDir) throw new Error(l10n.slashBtwNoSessionNote);
   const { sideId } = await ask({ type: "askOnTheSide", workspaceDir, threadId, question, earlier }, "sideQuestion");
   sideListeners.set(sideId, heard);
   sideHosts.set(sideId, hostOfThread(threadId) ?? "local");

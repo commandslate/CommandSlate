@@ -13,6 +13,7 @@
 import type { Answer, BridgeEvent, VoiceProbe } from "../../shared/bridge.ts";
 import { CHANNEL } from "../../shared/bridge.ts";
 import { IDLE_ACTIVITY } from "../../shared/browserControl.ts";
+import { VOICE_CALL_UNAVAILABLE } from "../../shared/voiceCall.ts";
 
 type Channel = (typeof CHANNEL)[keyof typeof CHANNEL];
 
@@ -141,6 +142,14 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.appleSpeechTranscribe, { error: "Dictation is not available in a browser tab." }],
   [CHANNEL.ttsLog, undefined],
   [CHANNEL.micAccess, false],
+  [CHANNEL.voiceCallJoin, { state: "notSetUp" }],
+  [CHANNEL.voiceCallLeave, undefined],
+  [CHANNEL.voiceCallStatus, VOICE_CALL_UNAVAILABLE],
+  [CHANNEL.voiceCallConfigure, VOICE_CALL_UNAVAILABLE],
+  [CHANNEL.voiceCallKey, VOICE_CALL_UNAVAILABLE],
+  [CHANNEL.voiceCallSignIn, VOICE_CALL_UNAVAILABLE],
+  [CHANNEL.voiceCallRetry, VOICE_CALL_UNAVAILABLE],
+  [CHANNEL.voiceCallRemove, VOICE_CALL_UNAVAILABLE],
   [CHANNEL.openSoundSettings, false],
   [CHANNEL.browserActivity, IDLE_ACTIVITY],
   [CHANNEL.browserAgentStop, undefined],

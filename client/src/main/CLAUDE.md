@@ -294,6 +294,28 @@ microphone and takes the skip words out.
   process per take.
 - `paths.ts`, `whisperDirs.ts`: where the runtimes, helpers and models are found.
 - `downloads.ts`: model downloads with progress and size checks.
+- `callService.ts`: the voice call (Settings > Voice > Voice call), off by
+  default. It keeps the operator's choices in `<data>/voice/call-settings.json`
+  (not an engine setting), installs on turning on, starts the LiveKit server,
+  llama.cpp's server, a whisper-server and the agent (`voice/`) when a call
+  begins, and kills them five minutes after the last call, on turning off and
+  on quit. Every server binds loopback. With Answer with set to Claude it
+  skips llama.cpp and hands the agent the operator's API key instead.
+- `callKey.ts`: that key, encrypted with the OS keychain in
+  `<data>/voice/claude-key`, and the ElevenLabs one beside it in
+  `elevenlabs-key`. Never write either to a settings file or a log, and
+  never send one back to a window: a window is only told that one is saved.
+- `claudeSignIn.ts`: the other way to authorise Claude, Anthropic's `ant` CLI:
+  it starts `ant auth login` and asks whether a sign-in is there. The token
+  stays with `ant`; only the voice agent asks for it.
+- `elevenLabs.ts`: with Speak with set to ElevenLabs (Hear with can be too, on the same key), the voices on the
+  operator's account, asked for with their key. The speech itself is asked
+  for by the voice agent.
+- `callInstall.ts`: what an install fetches and from where. Every download
+  is pinned to a version and a hash here (the agent's packages by its npm
+  lockfile); add or bump one only with its hash, and never run an install
+  script.
+- `call.ts`: the room token, minted from this computer's own LiveKit key.
 
 ## Tests
 

@@ -147,3 +147,18 @@
   background: var(--cs-accent-solid);
   transition: width 60ms linear;
 }
+
+/* Listen beside Dictation while there is room for both; one under the other in a narrow window. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: start;
+  gap: 20px var(--cs-space-xl);
+}
+
+.column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}

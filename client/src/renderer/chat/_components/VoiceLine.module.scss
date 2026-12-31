@@ -1,0 +1,24 @@
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-space-md);
+  font-size: var(--cs-text-base);
+  line-height: 1.5;
+  color: var(--cs-text-secondary);
+}
+
+/* Sits on the text's first line, however many lines the text runs to. */
+.mark {
+  flex: none;
+  align-self: flex-start;
+  block-size: 1.5em;
+  display: flex;
+  align-items: center;
+  color: var(--cs-text-tertiary);
+}
+
+.text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

@@ -33,6 +33,7 @@ phonemizer: no Piper code, espeak-ng or piper-phonemize ships or is fetched.
 - [GitLab Runner](#gitlab-runner)
 - [ripgrep](#ripgrep)
 - [whisper.cpp](#whispercpp)
+- [Voice call components](#voice-call-components)
 - [netcoredbg](#netcoredbg)
 - [Microsoft Visual C++ Runtime](#microsoft-visual-c-runtime)
 - [SQLite and rusqlite (cs-engine)](#sqlite-and-rusqlite-cs-engine)
@@ -588,6 +589,39 @@ The MIT, ISC and CC BY 4.0 texts are in
 
 ---
 
+## Voice call components
+
+Nothing here is installed with CommandSlate. Turning on **Settings -> Voice ->
+Voice call** downloads each from its own project, at a pinned version checked
+against a pinned hash, into CommandSlate's data folder:
+
+- **LiveKit server** 1.14.1 (Apache-2.0). Copyright 2023 LiveKit, Inc.
+  Source: https://github.com/livekit/livekit. On macOS the build is
+  Homebrew's bottle of the same release.
+- **llama.cpp** b13792 (MIT). Copyright (c) 2023-2026 The ggml authors.
+  Source: https://github.com/ggml-org/llama.cpp
+- **Node.js** 24.24.0 (MIT, with its dependencies' notices in the `LICENSE`
+  file it installs). Copyright Node.js contributors. Source: https://nodejs.org
+- **LiveKit Agents for Node.js** (`@livekit/agents` 1.12.1,
+  `@livekit/agents-plugin-openai`, `@livekit/agents-plugin-anthropic`,
+  `@livekit/agents-plugin-elevenlabs`,
+  `@livekit/rtc-node`) (Apache-2.0), and the
+  packages they depend on, each under the licence in its own folder of the
+  install. Copyright LiveKit, Inc. The voice activity and end-of-turn models
+  inside `@livekit/local-inference` are under the model licence that package
+  carries (`MODEL_LICENSE`).
+- **Qwen3 4B and 8B** (Apache-2.0), as GGUF files. Copyright Alibaba Cloud.
+  Source: https://huggingface.co/Qwen
+
+The call's weather comes from [Open-Meteo](https://open-meteo.com) (data under
+CC BY 4.0; its free service is for non-commercial use).
+
+The call also uses whisper.cpp and a Kokoro or Piper voice, listed above, and
+the Anthropic TypeScript SDK (`@anthropic-ai/sdk`, MIT) when it answers with
+Claude.
+
+---
+
 ## Desktop client components
 
 The desktop client (`client`) is an Electron app. The packages
@@ -611,6 +645,8 @@ bundled into it, with the copyright lines their licences require:
   Sagalaev. All rights reserved.
 - **qrcode-generator** 2.0.4 (MIT). Copyright (c) 2009 Kazuhiko Arase.
 - **Zod** 3.25.76 (MIT). Copyright (c) 2025 Colin McDonnell.
+- **LiveKit JS Client SDK** (`livekit-client` 2.26.3) (Apache-2.0).
+  Copyright 2023 LiveKit, Inc.
 
 Lucide, Phosphor Icons, Material Icons and Material Icon Theme are listed
 under [Icons and file-type marks](#icons-and-file-type-marks).

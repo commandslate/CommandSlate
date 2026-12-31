@@ -167,7 +167,7 @@ const ALL_CATEGORIES: Category[] = [
     group: r.workbench,
     icon: AudioLines,
     section: VoiceSection,
-    words: [l10n.voice.listen, l10n.voice.voice, l10n.voice.speakWith, l10n.voice.dictation, l10n.voice.microphone, "voice read aloud speech kokoro piper whisper dictation microphone mic tts rate speed engine"],
+    words: [l10n.voice.listen, l10n.voice.voice, l10n.voice.speakWith, l10n.voice.dictation, l10n.voice.microphone, l10n.voice.call.setup.title, l10n.voice.call.setup.enable, l10n.voice.call.setup.model, l10n.voice.call.setup.port, l10n.voice.call.setup.removeName, "voice call talk read aloud speech kokoro piper whisper dictation microphone mic tts rate speed engine"],
     appKeys: ["voiceEngine", "voiceId", "piperVoiceId", "voiceRate"],
     workspaceKeys: [],
   },

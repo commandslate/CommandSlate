@@ -6,14 +6,18 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, watch } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import { app, BrowserWindow, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, safeStorage, shell, systemPreferences } from "electron";
 
 import { handle, on, tell } from "../handlers.ts";
 
-import { CHANNEL, type BridgeEvent, type DictationOptions, type ReadAloudEngine, type VoiceDownload, type VoiceProbe, type VoiceSynth } from "../../shared/bridge.ts";
+import { CHANNEL, type BridgeEvent, type DictationOptions, type ReadAloudEngine, type VoiceCallJoin, type VoiceDownload, type VoiceProbe, type VoiceSynth } from "../../shared/bridge.ts";
+import { VOICE_CALL_UNAVAILABLE, type VoiceCallSettings } from "../../shared/voiceCall.ts";
 import { kokoroVoice, kokoroVoiceIsBritish, kokoroVoiceUrl, KOKORO_DEFAULT_VOICE, KOKORO_MODEL, KOKORO_PREFIX, KOKORO_SAMPLE_RATE, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
 import { piperVoice, piperVoiceUrls, PIPER_DEFAULT_VOICE, PIPER_PREFIX } from "../../shared/piperVoices.ts";
 import { appleSpeechStatus, appleSpeechTranscribe } from "./appleSpeech.ts";
+import { electronTokenVault } from "../environmentsStore.ts";
+import { callKey } from "./callKey.ts";
+import { VoiceCallService } from "./callService.ts";
 import { cancelDownload, downloadFiles, type DownloadFile } from "./downloads.ts";
 import {
   adoptDevWhisperModel,
@@ -161,6 +165,54 @@ export function serveVoice(dataDir: string): void {
     return systemPreferences.askForMediaAccess("microphone");
   });
 
+  // The call is the app window's: the gateway's policy answers a browser tab before it gets here.
+  const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }), callKey(join(dataDir, "voice", "claude-key"), electronTokenVault(safeStorage)), callKey(join(dataDir, "voice", "elevenlabs-key"), electronTokenVault(safeStorage)));
+  // The calls each window has up. A window that closes, reloads or crashes cannot say it left, so its calls are left for it,
+  // and the servers stop when nobody is on one.
+  const inCall = new Map<number, number>();
+  const watched = new Set<number>();
+  const leftBy = (id: number) => {
+    const calls = inCall.get(id) ?? 0;
+    inCall.delete(id);
+    for (let i = 0; i < calls; i++) call.leave();
+  };
+  handle(CHANNEL.voiceCallJoin, async (caller): Promise<VoiceCallJoin> => {
+    if (caller.kind !== "window") return { state: "notSetUp" };
+    const joined = await call.join();
+    if (joined.state !== "ready") return joined;
+    const { sender } = caller;
+    if (sender.isDestroyed()) {
+      call.leave();
+      return { state: "failed", message: "" };
+    }
+    const id = sender.id;
+    if (!watched.has(id)) {
+      watched.add(id);
+      sender.once("destroyed", () => (watched.delete(id), leftBy(id)));
+      sender.on("render-process-gone", () => leftBy(id));
+      sender.on("did-start-navigation", (details) => {
+        if (details.isMainFrame && !details.isSameDocument) leftBy(id);
+      });
+    }
+    inCall.set(id, (inCall.get(id) ?? 0) + 1);
+    return joined;
+  });
+  on(CHANNEL.voiceCallLeave, (caller) => {
+    if (caller.kind !== "window") return;
+    const id = caller.sender.id;
+    const calls = inCall.get(id) ?? 0;
+    // A leave with no call behind it (the window's were already left for it) is not counted twice.
+    if (calls === 0) return;
+    inCall.set(id, calls - 1);
+    call.leave();
+  });
+  handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.look() : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallConfigure, (caller, patch: Partial<VoiceCallSettings>) => (caller.kind === "window" ? call.configure(patch) : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallKey, (caller, key: string | null, service: unknown) => (caller.kind === "window" ? call.setKey(typeof key === "string" ? key : null, service === "elevenlabs" ? "elevenlabs" : "claude") : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallSignIn, (caller, start: boolean) => (caller.kind === "window" ? (start ? call.signIn() : call.checkSignIn()) : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallRetry, (caller) => (caller.kind === "window" ? call.retry() : VOICE_CALL_UNAVAILABLE));
+  handle(CHANNEL.voiceCallRemove, (caller) => (caller.kind === "window" ? call.remove() : VOICE_CALL_UNAVAILABLE));
+
   handle(CHANNEL.openSoundSettings, (_, pane: "sound" | "privacy") => openSoundSettings(pane === "privacy" ? "privacy" : "sound"));
 
   watchStopFlag(join(dataDir, "voice"), () => {
@@ -174,6 +226,7 @@ export function serveVoice(dataDir: string): void {
     kokoro.dispose();
     piper.dispose();
     whisper.dispose();
+    call.dispose();
   });
 }
 

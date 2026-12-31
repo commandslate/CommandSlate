@@ -2,7 +2,7 @@
 // Effect engine client in src/engine), the preload bridge, and the renderer's
 // Vite settings.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import react from "@vitejs/plugin-react";
@@ -91,6 +91,22 @@ export async function buildMainAndPreload() {
   });
   // A sandboxed preload is CommonJS.
   await build({ ...node, entryPoints: [resolve(here, "src/preload/preload.ts")], format: "cjs", outfile: resolve(here, "dist/preload.cjs") });
+  await buildVoiceAgent();
+}
+
+/**
+ * The voice call's agent (`voice/`), as the app runs it once the call is
+ * turned on: its own code in one file, the lockfile that names the packages
+ * an install fetches, and its prompts (`src/main/voice/callInstall.ts`).
+ */
+async function buildVoiceAgent() {
+  const repo = resolve(here, "..");
+  const voice = resolve(repo, "voice");
+  const out = resolve(here, "dist/voice-call");
+  rmSync(out, { recursive: true, force: true });
+  await build({ entryPoints: [resolve(voice, "src/agent.ts")], bundle: true, packages: "external", platform: "node", format: "esm", target: "node24", logLevel: "warning", outfile: resolve(out, "agent.mjs") });
+  cpSync(resolve(voice, "package-lock.json"), resolve(out, "package-lock.json"));
+  cpSync(resolve(repo, "prompts/voice-call"), resolve(out, "prompts"), { recursive: true });
 }
 
 /** The file-type marks (Material Icon Theme, MIT). */

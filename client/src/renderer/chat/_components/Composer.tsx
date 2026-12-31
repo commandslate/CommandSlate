@@ -17,8 +17,9 @@ import { Confirm } from "../../ui/Confirm.tsx";
 import { cx } from "../../ui/cx.ts";
 import { MentionList, type MentionThread, type MentionTone } from "../../ui/MentionList.tsx";
 import type { StashedPrompt } from "../../../shared/bridge.ts";
+import { CallButton, EndCallButton } from "../../voice/CallButton.tsx";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
-import { DictationButton, MicrophoneMenuButton } from "../../voice/DictationButton.tsx";
+import { DictationButton } from "../../voice/DictationButton.tsx";
 import { extensionOf } from "../_lib/attachments.ts";
 import { draftFor, keepDraft, keepQuotes, quotesFor, useQuotes } from "../_lib/drafts.ts";
 import { parseQuoted, withQuotes, type Quote } from "../_lib/quotes.ts";
@@ -141,6 +142,8 @@ export const Composer = memo(function Composer(props: {
   takesCaret?: boolean;
   /** The thread or teammate the chat is on, as plugins name it: their commands and buttons come with it. */
   pluginTarget?: CardTarget;
+  /** The thread a voice call from this box is on. Absent where a chat is no thread's own: a teammate's, a side chat. */
+  callThread?: string;
   /** The chat's chips on the row of controls: the model, the account. */
   foot?: ReactNode;
   /** A quiet line under the box, for what need not crowd it: a thread's repos, its computer and its state. */
@@ -670,6 +673,11 @@ export const Composer = memo(function Composer(props: {
     }
   };
 
+  const sendButton = (
+    <button className={styles.send} title={sendTitle} aria-label={l10n.send} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
+      <ArrowUp size={16} />
+    </button>
+  );
   return (
     <div className={styles.band}>
       <div className={styles.column}>
@@ -796,17 +804,20 @@ export const Composer = memo(function Composer(props: {
                 onRemove={(prompt) => window.commandslate.unstashPrompt(prompt.id, true)}
                 openRequests={stashRequests}
               />
+              {/* Stop holds Send's place while the agent works, so Talk stands before the mic. */}
+              {props.callThread && props.working && props.onStop && empty && <CallButton threadId={props.callThread} fallback={null} />}
               <DictationButton session={dictation} onTranscript={dictated} />
-              <MicrophoneMenuButton />
+              {props.callThread && <EndCallButton threadId={props.callThread} />}
             </div>
             {props.working && props.onStop && empty ? (
               <button className={cx(styles.send, styles.stop)} title={l10n.stopTurn} aria-label={l10n.stopTurn} data-action="stop" onClick={props.onStop}>
                 <Square size={12} fill="currentColor" />
               </button>
+            ) : empty && props.callThread && !sending && asking === null ? (
+              // With nothing to send, the slot is the way into a voice call.
+              <CallButton threadId={props.callThread} fallback={sendButton} />
             ) : (
-              <button className={styles.send} title={sendTitle} aria-label={l10n.send} disabled={empty || sending || asking !== null} data-action="send" onClick={() => void send()}>
-                <ArrowUp size={16} />
-              </button>
+              sendButton
             )}
           </div>
         </div>
