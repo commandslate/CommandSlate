@@ -105,7 +105,8 @@ async function buildVoiceAgent() {
   const out = resolve(here, "dist/voice-call");
   rmSync(out, { recursive: true, force: true });
   await build({ entryPoints: [resolve(voice, "src/agent.ts")], bundle: true, packages: "external", platform: "node", format: "esm", target: "node24", logLevel: "warning", outfile: resolve(out, "agent.mjs") });
-  cpSync(resolve(voice, "package-lock.json"), resolve(out, "package-lock.json"));
+  // Not under its own name: electron-builder leaves every package-lock.json out of the app.
+  cpSync(resolve(voice, "package-lock.json"), resolve(out, "agent.lock.json"));
   cpSync(resolve(repo, "prompts/voice-call"), resolve(out, "prompts"), { recursive: true });
 }
 

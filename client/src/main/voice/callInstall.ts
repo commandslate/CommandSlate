@@ -224,7 +224,7 @@ const AT_ONCE = 8;
  */
 export async function installAgent(dataDir: string, signal: AbortSignal, progress: Progress): Promise<void> {
   const dir = agentDir(dataDir);
-  const lock = readFileSync(join(shippedAgent(), "package-lock.json"), "utf8");
+  const lock = readFileSync(join(shippedAgent(), "agent.lock.json"), "utf8");
   const stamp = createHash("sha256").update(`${platform}\n${lock}`).digest("hex");
   const stampFile = join(dir, "node_modules", ".commandslate-installed");
   const installed = existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp;
@@ -277,7 +277,7 @@ export function placeAgent(dataDir: string): { script: string; prompts: string }
 /** Whether the agent's packages are the ones this app's lockfile names. */
 export function agentInstalled(dataDir: string): boolean {
   try {
-    const lock = readFileSync(join(shippedAgent(), "package-lock.json"), "utf8");
+    const lock = readFileSync(join(shippedAgent(), "agent.lock.json"), "utf8");
     const stamp = createHash("sha256").update(`${platform}\n${lock}`).digest("hex");
     return readFileSync(join(agentDir(dataDir), "node_modules", ".commandslate-installed"), "utf8") === stamp;
   } catch {
