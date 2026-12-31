@@ -9,9 +9,20 @@ let status: VoiceCallStatus | null = null;
 let watching = false;
 const listeners = new Set<() => void>();
 
+let told = 0;
+
 const take = (next: VoiceCallStatus) => {
+  told += 1;
   status = next;
   for (const listener of listeners) listener();
+};
+
+/** An ask's answer, dropped when the main process has told of a newer status since the ask was made. */
+const answered = (ask: Promise<VoiceCallStatus>): Promise<void> => {
+  const at = told;
+  return ask.then((next) => {
+    if (told === at) take(next);
+  });
 };
 
 function watch(): void {
@@ -35,10 +46,10 @@ export const useVoiceCallSetup = (): VoiceCallStatus | null =>
     () => status,
   );
 
-export const configureVoiceCall = (patch: Partial<VoiceCallSettings>) => window.commandslate.voiceCallConfigure(patch).then(take);
-export const saveVoiceCallKey = (key: string | null, service: VoiceCallKeyService) => window.commandslate.voiceCallKey(key, service).then(take);
-export const signInVoiceCall = (start: boolean) => window.commandslate.voiceCallSignIn(start).then(take);
+export const configureVoiceCall = (patch: Partial<VoiceCallSettings>) => answered(window.commandslate.voiceCallConfigure(patch));
+export const saveVoiceCallKey = (key: string | null, service: VoiceCallKeyService) => answered(window.commandslate.voiceCallKey(key, service));
+export const signInVoiceCall = (start: boolean) => answered(window.commandslate.voiceCallSignIn(start));
 /** Reads the status again; the main process then asks ElevenLabs for the account's voices afresh and tells of them. */
-export const refreshVoiceCall = () => void window.commandslate.voiceCallStatus().then(take, () => undefined);
-export const retryVoiceCall = () => window.commandslate.voiceCallRetry().then(take);
-export const removeVoiceCall = () => window.commandslate.voiceCallRemove().then(take);
+export const refreshVoiceCall = () => void answered(window.commandslate.voiceCallStatus()).catch(() => undefined);
+export const retryVoiceCall = () => answered(window.commandslate.voiceCallRetry());
+export const removeVoiceCall = () => answered(window.commandslate.voiceCallRemove());

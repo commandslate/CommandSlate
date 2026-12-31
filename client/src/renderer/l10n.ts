@@ -4992,6 +4992,7 @@ export const l10n = {
           model: "Downloading the language model",
           speech: "Downloading the speech models",
         },
+        preparing: "Getting the voice call ready",
         bytes: (received: string, total: string) => `${received} of ${total}`,
         state: {
           ready: "Installed. Press the Talk button in a thread's message box to start; its servers run only around a call.",

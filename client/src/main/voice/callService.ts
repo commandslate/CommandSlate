@@ -391,8 +391,14 @@ export class VoiceCallService {
   private installs: Promise<void> = Promise.resolve();
 
   private install(): Promise<void> {
+    // Nothing to fetch: ready at once, so whoever asked is never answered "installing" after the install has ended.
+    if (this.installed()) {
+      this.set("ready");
+      return this.installs;
+    }
     const abort = new AbortController();
     this.installing = abort;
+    this.step = undefined;
     this.set("installing");
     this.installs = this.installs.then(() => (abort.signal.aborted ? undefined : this.runInstall(abort)));
     return this.installs;

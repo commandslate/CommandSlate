@@ -34,7 +34,7 @@ function elevenOptions(voices: VoiceCallStatus["elevenVoices"], chosen: string) 
 
 function Installing(props: { status: VoiceCallStatus }) {
   const { step, received = 0, total = 0 } = props.status;
-  const label = step ? t.steps[step] : "";
+  const label = step ? t.steps[step] : t.preparing;
   // The agent's packages are counted, not weighed.
   const amount = step && step !== "agent" && total > 0 ? t.bytes(formatBytes(received), formatBytes(total)) : null;
   return (
