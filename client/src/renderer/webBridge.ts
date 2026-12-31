@@ -256,6 +256,9 @@ export function createWebBridge(host: WebBridgeHost): Bridge {
     windowControls: () => undefined,
     // A tab's theme is the browser's business; the app's menus follow its own windows.
     nativeAppearance: () => undefined,
+    // A tab is scaled by its browser's own zoom, and has no window buttons.
+    interfaceScale: async () => null,
+    windowButton: () => undefined,
     // A tab keeps the page's own menus (capabilities.nativeMenus is off), so this is never asked.
     showContextMenu: async () => null,
     popupMenu: () => undefined,

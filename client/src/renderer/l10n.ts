@@ -790,6 +790,9 @@ export const l10n = {
     deckTerminal: "Terminal Tab",
     worktrees: "Worktrees…",
     captureScreenshot: "Capture screenshot",
+    scaleReset: "Actual Size",
+    scaleUp: "Zoom In",
+    scaleDown: "Zoom Out",
     // Opens the whole UI in the default browser, beside this window (`main/gateway/`).
     openInBrowser: "Open in Browser",
     terminal: "Terminal",
@@ -813,6 +816,8 @@ export const l10n = {
     // The Linux title bar's button that opens these menus, the bar itself being hidden.
     button: "Menu",
   },
+  /** The macOS traffic lights, where the page draws them (`shell/TrafficLights.tsx`). */
+  windowButtons: { group: "Window", close: "Close window", minimize: "Minimize window", fullScreen: "Enter full screen" },
   // The native right-click menu on text, links and images (`main/editContextMenu.ts`).
   // Undo, Cut, Copy, Paste and Select All are the platform's own words.
   editMenu: {
@@ -4100,6 +4105,10 @@ export const l10n = {
     languageSubtitle: "System uses your computer's language when CommandSlate has it, else English.",
     languageSystem: "System",
     languageEnglish: "English",
+    scaleGroup: "Size",
+    interfaceScale: "Interface scale",
+    interfaceScaleSubtitle: "Makes everything in the app larger or smaller, window buttons included.",
+    scalePercent: (percent: number) => `${percent}%`,
     theme: "Theme",
     themeDefault: "Default",
     themeLightDark: "Light / Dark",

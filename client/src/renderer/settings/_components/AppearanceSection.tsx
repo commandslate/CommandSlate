@@ -6,9 +6,9 @@ import { endPreview, previewKnob, useGlassKnobs } from "../../backdrop/_lib/knob
 import { l10n } from "../../l10n.ts";
 import { BACKDROP_OFF, SCENE_LOOKS } from "../../lib/backdrops.ts";
 import { importBackdrop, pickBackdrop, pickTheme, removeBackdrop, useLooks, useShownLook } from "../../lib/looks.ts";
-import { useSetting } from "../../lib/settings.ts";
+import { INTERFACE_SCALES, useSetting } from "../../lib/settings.ts";
 import { defaultIsDark, holdsRetiredTheme, pinnedTheme, SCENE_THEMES, sideOf, THEME_PAIRS, VISIONS, wornBuiltIn, type ThemePair as Pair, type ThemeSide, type Vision } from "../../lib/theme.ts";
-import { pickFiles, setSetting, setSettings, useStore } from "../../store.ts";
+import { CAPABILITIES, pickFiles, setSetting, setSettings, useStore } from "../../store.ts";
 import { Button } from "../../ui/Button.tsx";
 import { nativeMenusAvailable } from "../../ui/Menu.tsx";
 import { Select } from "../../ui/Select.tsx";
@@ -54,6 +54,7 @@ export function AppearanceSection() {
   const pack = useSetting("iconPack") as Pack;
   const menuStyle = useSetting("menuStyle") === "system" ? "system" : "themed";
   const language = useSetting("language");
+  const scale = useSetting("interfaceScale");
   const { refused, save } = useSave();
   const defaultOf = useDefaultOf(save);
 
@@ -72,6 +73,21 @@ export function AppearanceSection() {
           />
         </SettingRow>
       </SettingGroup>
+
+      {/* A browser tab has its browser's own zoom. */}
+      {CAPABILITIES.windows && (
+        <SettingGroup title={l10n.prefs.scaleGroup}>
+          <SettingRow name={l10n.prefs.interfaceScale} about={l10n.prefs.interfaceScaleSubtitle} words="scale zoom size bigger larger smaller text font ui" {...defaultOf("interfaceScale")}>
+            <Select
+              label={l10n.prefs.interfaceScale}
+              value={String(scale)}
+              // A hand-edited scale between two offered ones shows as itself.
+              options={[...new Set([...INTERFACE_SCALES, scale])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: l10n.prefs.scalePercent(Math.round(s * 100)) }))}
+              onChange={(picked) => save("interfaceScale", picked === "1" ? null : Number(picked))}
+            />
+          </SettingRow>
+        </SettingGroup>
+      )}
 
       <SettingGroup title={l10n.prefs.theme}>
         <SettingBlock>

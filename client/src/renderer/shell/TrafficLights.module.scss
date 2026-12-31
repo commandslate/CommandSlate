@@ -1,0 +1,71 @@
+@use "../styles/mixins" as *;
+
+/* Where `trafficLightPosition` (main/titleBar.ts) puts the native ones at
+   100%: 14px lamps, 23px apart, centred on the title bar. The page's zoom
+   scales them with everything else. */
+.lights {
+  @include no-drag;
+  position: fixed;
+  left: 20px;
+  top: 0;
+  height: $title-bar;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  /* Over every dialog and the splash, as the native ones are. */
+  z-index: var(--cs-layer-window-buttons);
+}
+
+/* The system's own colours, the same in every theme. */
+.light {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 18%);
+
+  &:active {
+    filter: brightness(0.8);
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: rgb(0 0 0 / 60%);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+}
+
+.close {
+  --lamp: #ff5f57;
+}
+
+.minimize {
+  --lamp: #febc2e;
+}
+
+.fullScreen {
+  --lamp: #28c840;
+}
+
+.light .solid {
+  fill: rgb(0 0 0 / 60%);
+  stroke: none;
+}
+
+/* Every mark shows with the pointer over any of them. */
+.lights:hover svg {
+  opacity: 1;
+}
+
+/* Grey in a window behind, until pointed at. */
+.behind:not(:hover) .light {
+  background: rgb(128 128 128 / 45%);
+}

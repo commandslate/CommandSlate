@@ -78,6 +78,7 @@ import { serveScratchPages } from "./scratchPages.ts";
 import { serveVoice } from "./voice/serve.ts";
 import { channelInfo, dataDirFor } from "./release_channel.ts";
 import { adoptOldData } from "./dataMove.ts";
+import { serveInterfaceScale, WINDOW_FLOOR } from "./interfaceScale.ts";
 import { serveWindowControls, titleBarOptions } from "./titleBar.ts";
 import { startUpdates } from "./updates.ts";
 import { buildIdOf, buildIdOfSync, engineFolder, keepEngineCurrent, stableEngine } from "./engineUpgrade.ts";
@@ -854,6 +855,7 @@ serveNotices(() => (live(mainWindow) ? mainWindow : null));
 serveStarRepo();
 serveDiagnostics(dataDir);
 serveWindowControls();
+serveInterfaceScale();
 serveMenuButton();
 serveContextMenu();
 serveAppearance();
@@ -998,23 +1000,6 @@ handle(CHANNEL.pinWindow, (caller, on?: boolean) => {
   if (!live(window) || !(([...poppedWindows.values()] as BrowserWindow[]).includes(window))) return false;
   if (typeof on === "boolean") pin(window, on);
   return window.isAlwaysOnTop();
-});
-
-/** The least a window may be: room for the chat alone, about a phone's width. */
-const WINDOW_FLOOR = 360;
-
-// The page asks for the width its docked panels and the chat need, so the
-// window cannot be made so narrow that a panel runs off its edge. Never more
-// than the screen it is on; a window already narrower grows to it.
-on(CHANNEL.setMinWidth, (caller, width: unknown) => {
-  const window = windowOf(caller);
-  if (!live(window) || typeof width !== "number" || !Number.isFinite(width)) return;
-  const bounds = window.getBounds();
-  const screenWidth = screen.getDisplayMatching(bounds).workArea.width;
-  const least = Math.min(screenWidth, Math.max(WINDOW_FLOOR, Math.round(width * window.webContents.getZoomFactor())));
-  const [, minHeight] = window.getMinimumSize();
-  window.setMinimumSize(least, minHeight);
-  if (bounds.width < least && !window.isFullScreen() && !window.isMaximized()) window.setBounds({ ...bounds, width: least });
 });
 
 /** Keeps [window] above other apps' windows, as a floating panel does, or stops. */

@@ -53,6 +53,7 @@
   --cs-layer-hover-card: 90;
   --cs-layer-menu: 100;
   --cs-layer-tooltip: 110;
+  --cs-layer-window-buttons: 2147483647;
   /* A chart's series, in this fixed order (never cycled): the order keeps
      neighbours apart for colour-blind readers. Each hue is stepped for the
      light and the dark surfaces, picked by the theme's own color-scheme, so
