@@ -55,6 +55,15 @@ export class PageSession {
     return this.raw(method, params);
   }
 
+  /**
+   * [box], in the page's CSS pixels, as the `clip` of a screenshot drawn at [scale]. A clip is measured
+   * before the page's zoom, which follows the interface scale, where input events are in CSS pixels.
+   */
+  clipOf(box: { x: number; y: number; width: number; height: number }, scale: number) {
+    const zoom = this.contents.getZoomFactor();
+    return { x: box.x * zoom, y: box.y * zoom, width: box.width * zoom, height: box.height * zoom, scale: scale / zoom };
+  }
+
   /** Runs [source] in the driver's isolated world; its value, or null when the page has none to give. */
   async inWorld(source: string): Promise<unknown> {
     await this.ready();

@@ -248,7 +248,9 @@ export class Driver {
       // Drawn smaller when the Browser is smaller than the size, so all of it shows.
       const natural = await this.viewportSize();
       scale = Math.min(1, natural.x / chosen.width, natural.y / chosen.height);
-      await this.page.send("Emulation.setDeviceMetricsOverride", { width: Math.round(chosen.width), height: Math.round(chosen.height), deviceScaleFactor: 0, mobile: false, scale });
+      // The override is measured before the page's zoom, which follows the interface scale.
+      const zoom = this.contents.getZoomFactor();
+      await this.page.send("Emulation.setDeviceMetricsOverride", { width: Math.round(chosen.width * zoom), height: Math.round(chosen.height * zoom), deviceScaleFactor: 0, mobile: false, scale });
     }
     this.activity.setViewport(chosen?.name ?? null, scale);
     // The page relayouts on the next frame; a snapshot right after this must see the new width.
@@ -332,7 +334,7 @@ export class Driver {
   private async zoomed(request: BrowserControlRequest, clip: { x: number; y: number; width: number; height: number }): Promise<BrowserControlResult> {
     // Magnified to about 1200px wide, clamped to 1x-4x.
     const zoom = Math.min(4, Math.max(1, 1200 / clip.width));
-    const shot = await this.page.send("Page.captureScreenshot", { format: "png", clip: { ...clip, scale: zoom } });
+    const shot = await this.page.send("Page.captureScreenshot", { format: "png", clip: this.page.clipOf(clip, zoom) });
     if (typeof shot?.data !== "string") throw new ActionFailure("This browser cannot take a screenshot here. Use browser_read snapshot to read the page instead.");
     let image = nativeImage.createFromBuffer(Buffer.from(shot.data, "base64"));
     const want = Math.round(clip.width * zoom);
