@@ -46,7 +46,7 @@ async function loaded(page: PageSession, deadline: number, known?: string): Prom
 async function shoot(page: PageSession, cssWidth: number, cssHeight: number): Promise<string> {
   const scroll = (await page.send("Runtime.evaluate", { expression: "[scrollX, scrollY]", returnByValue: true }))?.result?.value;
   const [x, y] = Array.isArray(scroll) ? scroll.map(Number) : [0, 0];
-  const clip = { x: x || 0, y: y || 0, width: cssWidth, height: cssHeight, scale: 1 };
+  const clip = page.clipOf({ x: x || 0, y: y || 0, width: cssWidth, height: cssHeight }, 1);
   const shot = await page.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip });
   if (typeof shot?.data !== "string") throw new Error("this frame cannot take a screenshot.");
   let image = nativeImage.createFromBuffer(Buffer.from(shot.data, "base64"));

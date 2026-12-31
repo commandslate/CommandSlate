@@ -8,11 +8,13 @@ import "./styles/global.scss";
 
 import { App } from "./App.tsx";
 import { diagnostics } from "./diagnostics/diagnostics.ts";
+import { startInterfaceScale } from "./lib/interfaceScale.ts";
 import { preloadLazyWhenIdle } from "./lib/lazy.tsx";
 import { dismissSplash } from "./lib/splash.ts";
 import { trackWindowActivity } from "./lib/windowActivity.ts";
 import { startUserPlugins } from "./plugins/_lib/userPlugins.ts";
 import { startRunTools } from "./run/_lib/runTools.ts";
+import { TrafficLights } from "./shell/TrafficLights.tsx";
 import { boot, POPPED_WINDOW } from "./store.ts";
 
 /** A reload sooner than this after the last is a loop, and the page is left as it is. */
@@ -30,11 +32,16 @@ function uncaught(error: unknown, info: { componentStack?: string }): void {
 }
 
 trackWindowActivity();
+startInterfaceScale();
 createRoot(document.getElementById("root")!, { onUncaughtError: uncaught }).render(
   <StrictMode>
     <App />
   </StrictMode>,
 );
+// A root of their own, so a window whose app failed to draw can still be closed.
+const lights = document.createElement("div");
+document.body.append(lights);
+createRoot(lights).render(<TrafficLights />);
 if (!POPPED_WINDOW) {
   startUserPlugins();
   startRunTools();

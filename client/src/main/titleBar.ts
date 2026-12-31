@@ -4,7 +4,7 @@
 // app's theme never reaches, over a File/Edit menu bar, over the app's own top
 // row, so the top row becomes the title bar and the buttons are drawn on it in
 // the theme's ink.
-import type { BrowserWindowConstructorOptions } from "electron";
+import type { BrowserWindow, BrowserWindowConstructorOptions } from "electron";
 
 import { CHANNEL } from "../shared/bridge.ts";
 import { on, windowOf } from "./handlers.ts";
@@ -36,16 +36,27 @@ export function titleBarOptions(): BrowserWindowConstructorOptions {
   return { titleBarStyle: "default" };
 }
 
+/** What each window's buttons were last drawn with; the ink and the scale are told apart, by different asks. */
+const drawn = new WeakMap<BrowserWindow, { symbolColor: string; scale: number }>();
+
+function redraw(window: BrowserWindow, change: { symbolColor?: string; scale?: number }): void {
+  if (!overlaid) return;
+  const next = { symbolColor: FIRST_INK, scale: 1, ...drawn.get(window), ...change };
+  try {
+    window.setTitleBarOverlay({ color: SEE_THROUGH, symbolColor: next.symbolColor, height: Math.round(BAR_HEIGHT * next.scale) });
+    drawn.set(window, next);
+  } catch {
+    // A colour Electron cannot read keeps the ink it had.
+  }
+}
+
+/** Keeps the buttons centred on the top row when the page is drawn at [scale]. */
+export const scaleTitleBar = (window: BrowserWindow, scale: number): void => redraw(window, { scale });
+
 /** Re-inks a window's buttons when its page changes theme. */
 export function serveWindowControls(): void {
   on(CHANNEL.windowControls, (caller, symbolColor: unknown) => {
-    if (!overlaid || typeof symbolColor !== "string") return;
     const window = windowOf(caller);
-    if (!window) return;
-    try {
-      window.setTitleBarOverlay({ color: SEE_THROUGH, symbolColor, height: BAR_HEIGHT });
-    } catch {
-      // A colour Electron cannot read keeps the ink it had.
-    }
+    if (window && typeof symbolColor === "string") redraw(window, { symbolColor });
   });
 }

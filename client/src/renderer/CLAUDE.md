@@ -38,7 +38,8 @@ Stories sit beside their component as `*.stories.tsx`.
   Select, Switch, Splitter, EmptyState, ...). Use one before writing a new
   one. Its CLAUDE.md lists them.
 - `shell/`: the window's frame: the centre `View`, the bottom bar, the menu
-  bar, a resizable panel's box, the thread and deck panel, popped windows.
+  bar, a resizable panel's box, the thread and deck panel, popped windows,
+  and macOS's traffic lights while the interface is scaled.
 - `sidebar/`: the thread list, its rows, multi-select and drag-out. The
   operator's own thread groups in a space's list (`tgrp1`) are laid out by
   `listGroups.ts` (pinned, then the groups in order, then the ungrouped

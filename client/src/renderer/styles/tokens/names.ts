@@ -25,6 +25,8 @@ export const LAYER_TOKENS = [
   "layer-menu",
   // A tooltip (ui/Tooltip), over whatever it names, menus included.
   "layer-tooltip",
+  // macOS's traffic lights where the page draws them (shell/TrafficLights), over all of it and level with index.html's splash.
+  "layer-window-buttons",
 ] as const;
 export type LayerToken = (typeof LAYER_TOKENS)[number];
 

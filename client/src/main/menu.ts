@@ -65,6 +65,12 @@ export function setAppMenu(state: MenuState, run: (command: MenuCommand) => void
       RULE,
       item(text.captureScreenshot, "capture", { accelerator: state.keys.capture }),
       RULE,
+      item(text.scaleReset, "scaleReset", { accelerator: "CmdOrCtrl+0" }),
+      item(text.scaleUp, "scaleUp", { accelerator: "CmdOrCtrl+Plus" }),
+      // The same key without Shift, which is what most people press.
+      item(text.scaleUp, "scaleUp", { accelerator: "CmdOrCtrl+=", visible: false }),
+      item(text.scaleDown, "scaleDown", { accelerator: "CmdOrCtrl+-" }),
+      RULE,
       { label: text.openInBrowser, click: () => openInBrowser() },
     ],
   };

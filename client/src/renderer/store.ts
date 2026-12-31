@@ -108,7 +108,7 @@ import { goneTabs } from "./deck/_lib/terminalTab.ts";
 import { deckShellNumber, deckShellPane, panelShellPane, readLayout, restoreLayout, signInPane, type TerminalLayout } from "./terminal/_lib/restore.ts";
 import { saveBar, savedBar, type BarLayout } from "./shell/_lib/bottomBar.ts";
 import { accelerator, bindingsOf, type KeyAction } from "./lib/keybindings.ts";
-import { AUTO_SUSPEND_GRACE_DEFAULT, settingOf } from "./lib/settings.ts";
+import { AUTO_SUSPEND_GRACE_DEFAULT, scaleStep, settingOf } from "./lib/settings.ts";
 import { gridIn } from "./terminal/_lib/grid.ts";
 import { NoticeCenter, noticeSettingsOf, routeNotice, TEAMMATE_PREFIX, type NoticeKind } from "./notices/agentNotices.ts";
 import { formatBytes } from "./lib/bytes.ts";
@@ -3665,6 +3665,17 @@ export function forWorkspace(command: WorkspaceCommand): void {
   else runMenu(command);
 }
 
+/** The View menu's scale items; Settings > Interface keeps the same value. */
+function scaleInterface(scale: number): void {
+  if (scale === settingOf(state.settings, "interfaceScale")) return;
+  // Shown before it is saved, so a second quick press steps on from this one.
+  set({ settings: { ...state.settings, interfaceScale: scale } });
+  setSetting("interfaceScale", scale === 1 ? null : scale).catch((e: unknown) => {
+    recordQuiet("settings", "Could not save the interface scale", e);
+    void loadSettings();
+  });
+}
+
 function runMenu(command: WorkspaceCommand): void {
   switch (command.kind) {
     case "thread":
@@ -3691,6 +3702,11 @@ function runMenu(command: WorkspaceCommand): void {
       return togglePalette();
     case "capture":
       return void captureApp();
+    case "scaleUp":
+    case "scaleDown":
+      return scaleInterface(scaleStep(settingOf(state.settings, "interfaceScale"), command.kind === "scaleUp"));
+    case "scaleReset":
+      return scaleInterface(1);
     case "projects":
       return showView("projects");
     case "sourceControl":

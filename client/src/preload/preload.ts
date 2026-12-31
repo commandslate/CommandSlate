@@ -1,10 +1,6 @@
-import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 import { APP_WINDOW_CAPABILITIES, CHANNEL, nativeMenusOn, type Bridge, type BridgeEvent } from "../shared/bridge.ts";
-
-// The interface scale setting is gone, but Chromium keeps a page's zoom
-// between runs, so a window that was scaled is put back to its own size.
-webFrame.setZoomFactor(1);
 
 const bridge: Bridge = {
   // A sandboxed preload still has `process.platform` and `process.env`.
@@ -82,6 +78,8 @@ const bridge: Bridge = {
   windowDrags: () => ipcRenderer.invoke(CHANNEL.windowDrags),
   windowControls: (symbolColor) => ipcRenderer.send(CHANNEL.windowControls, symbolColor),
   nativeAppearance: (dark) => ipcRenderer.send(CHANNEL.nativeAppearance, dark),
+  interfaceScale: (scale) => ipcRenderer.invoke(CHANNEL.interfaceScale, scale),
+  windowButton: (button) => ipcRenderer.send(CHANNEL.windowButton, button),
   popupMenu: (x, y) => ipcRenderer.send(CHANNEL.popupMenu, x, y),
   showContextMenu: (items, x, y) => ipcRenderer.invoke(CHANNEL.showContextMenu, items, x, y),
   pendingUpdate: () => ipcRenderer.invoke(CHANNEL.pendingUpdate),

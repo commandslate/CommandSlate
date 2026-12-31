@@ -131,6 +131,8 @@ export type BridgeEvent =
   | { type: "noticeClicked"; target: string }
   /** The app came to the front, or went behind another one. */
   | { type: "appFocus"; focused: boolean }
+  /** This window's focus or full screen moved, on macOS once it has asked for a scale. */
+  | { type: "windowFrame"; frame: WindowFrame }
   /** The OS opened a `commandslate://pair?code=...` link: its code, for Settings > Environments to show and the operator to pair or not. */
   | { type: "pairLink"; code: string }
   /** Adding a target over SSH moved on to [step]. */
@@ -259,6 +261,19 @@ export type SystemNotice = {
   clearAfterMs: number;
 };
 
+/** How small and how large the interface may be drawn; 1 is its own size. */
+export const INTERFACE_SCALE = { min: 0.8, max: 1.5 };
+
+/** What the page needs to know of its window's frame to draw the macOS traffic lights itself. */
+export type WindowFrame = {
+  /** The native lights are hidden and the page draws its own: on macOS, scaled, out of full screen. */
+  drawsLights: boolean;
+  focused: boolean;
+};
+
+/** What a traffic light does; "zoom" is the green one's with Option held. */
+export type WindowButton = "close" | "minimize" | "fullScreen" | "zoom";
+
 /** What the menu bar is drawn from; the window says it again whenever it moves. */
 export type MenuState = {
   /** The View items' accelerators, from Settings > Keyboard; none for a chord a menu cannot carry. */
@@ -278,7 +293,7 @@ export type DeckToggle = "sourceControl" | "explorer" | "turnDiffs" | "browser" 
 
 /** A menu item the window carries out. */
 export type MenuCommand =
-  | { kind: "settings" | "newWorkspace" | "projects" | "search" | "palette" | DeckToggle | "worktrees" | "newTerminal" | "toggleTerminal" | "capture" }
+  | { kind: "settings" | "newWorkspace" | "projects" | "search" | "palette" | DeckToggle | "worktrees" | "newTerminal" | "toggleTerminal" | "capture" | "scaleUp" | "scaleDown" | "scaleReset" }
   | { kind: "workspace"; dir: string }
   /** Repositories > repo > surface: the Projects hub, on that repo, its deck on that tab. */
   | { kind: "repoSurface"; folder: string; surface: RepoSurface };
@@ -657,6 +672,10 @@ export interface Bridge {
    * system's (`nativeTheme.themeSource`). An app window's only; a tab is ignored.
    */
   nativeAppearance(dark: boolean): void;
+  /** Draws this window at [scale] (within `INTERFACE_SCALE`), its frame included, and says what the page now draws of it; null in a tab. */
+  interfaceScale(scale: number): Promise<WindowFrame | null>;
+  /** Does what a traffic light the page drew was clicked for. */
+  windowButton(button: WindowButton): void;
   /** Opens the menu bar's menus as one popup at [x], [y] in the page's pixels; Linux only, where the bar is hidden. */
   popupMenu(x: number, y: number): void;
   /**
@@ -805,6 +824,8 @@ export const CHANNEL = {
   windowDrags: "cs:window-drags",
   windowControls: "cs:window-controls",
   nativeAppearance: "cs:native-appearance",
+  interfaceScale: "cs:interface-scale",
+  windowButton: "cs:window-button",
   popupMenu: "cs:popup-menu",
   showContextMenu: "cs:show-context-menu",
   pendingUpdate: "cs:pending-update",

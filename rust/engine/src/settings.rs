@@ -29,7 +29,9 @@ enum Kind {
 /// value is. Keys the app does not offer stay listed so a settings.json
 /// that holds them still loads and saves; each one nothing reads is marked
 /// Unread.
-const KEYS: [(&str, Kind); 61] = [
+const KEYS: [(&str, Kind); 62] = [
+    // How large the app's windows draw, 1 being their own size.
+    ("interfaceScale", Kind::Number),
     ("themeMode", Kind::Text),
     ("themeId", Kind::Text),
     ("colorVision", Kind::Text),

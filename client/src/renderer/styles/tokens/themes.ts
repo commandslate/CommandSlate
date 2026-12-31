@@ -52,6 +52,7 @@ export const ROOT: Readonly<Record<RootToken, string>> = {
   "layer-hover-card": "90",
   "layer-menu": "100",
   "layer-tooltip": "110",
+  "layer-window-buttons": "2147483647",
   "chart-1": "light-dark(#2a78d6, #3987e5)",
   "chart-2": "light-dark(#eb6834, #d95926)",
   "chart-3": "light-dark(#1baf7a, #199e70)",

@@ -70,6 +70,8 @@ const ALL_CATEGORIES: Category[] = [
       l10n.theme,
       p.language,
       p.languageTitle,
+      p.interfaceScale,
+      "scale zoom size bigger larger smaller text font ui",
       p.themeScenesTitle,
       p.icons,
       p.iconPack,
@@ -83,7 +85,7 @@ const ALL_CATEGORIES: Category[] = [
       "menu menus native system macos themed right click context dropdown popup",
       "scene motion transparency opacity see-through frost clear blur tint dim dark shade scrim overlay backdrop",
     ],
-    appKeys: ["language", "themeId", "themeMode", "colorVision", "iconPack", "menuStyle", "backdropClarity", "backdropTint"],
+    appKeys: ["language", "interfaceScale", "themeId", "themeMode", "colorVision", "iconPack", "menuStyle", "backdropClarity", "backdropTint"],
     workspaceKeys: [],
   },
   {

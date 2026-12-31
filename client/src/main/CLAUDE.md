@@ -55,6 +55,9 @@ agents, the Browser, the menu bar, operator prompts) must refuse a tab.
   every page, the Browser's included.
 - `menu.ts`, `titleBar.ts`, `tray.ts`: the menus, the per-OS title bar, the
   tray icon (the menu bar's on macOS, a template image from the design repo).
+- `interfaceScale.ts`: Settings > Interface > Interface scale: the page's
+  zoom, the window's least width at it, and whether macOS's traffic lights are
+  the native ones (100%, full screen) or the page's (`shell/TrafficLights.tsx`).
 - `notices.ts`: OS notifications, Dock badge and bounce for agent notices.
 - `capture.ts`: the window screenshot (View > Capture screenshot).
 - `diagnostics.ts`: the Settings > Diagnostics log file and its rotation.

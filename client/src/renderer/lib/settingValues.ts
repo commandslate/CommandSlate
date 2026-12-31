@@ -1,6 +1,7 @@
 // The app's settings this client reads, each with the value it has when it
 // is not set, and how a stored value is read: no React and no store, so a
 // test can load it. lib/settings.ts adds the hooks that read the store.
+import { INTERFACE_SCALE } from "../../shared/bridge.ts";
 
 export const TERMINAL_FONT_SIZES = { min: 8, max: 20, default: 12 };
 
@@ -20,7 +21,18 @@ export type SidebarRow = (typeof SIDEBAR_ROWS)[number];
 /** Each shows until turned off in Settings. */
 export const DEFAULT_SIDEBAR_ROWS: readonly SidebarRow[] = SIDEBAR_ROWS;
 
+/** The scales Settings > Interface offers and the View menu steps through. */
+export const INTERFACE_SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const;
+
+/** The offered scale one step [up] or down from [scale], which may be a hand-edited one between two. */
+export function scaleStep(scale: number, up: boolean): number {
+  const next = up ? INTERFACE_SCALES.find((s) => s > scale) : INTERFACE_SCALES.findLast((s) => s < scale);
+  return next ?? scale;
+}
+
 const DEFAULTS = {
+  /** How large the window draws, within `INTERFACE_SCALE`; 1 is its own size. */
+  interfaceScale: 1,
   /** "light" or "dark"; read only while no named theme is pinned. */
   themeMode: "dark",
   /** A named theme's key; blank is Default, which follows themeMode. */
@@ -134,6 +146,7 @@ export type WorktreesLayout = (typeof WORKTREES_LAYOUTS)[number];
 export const worktreesLayoutOf = (value: unknown): WorktreesLayout => WORKTREES_LAYOUTS.find((layout) => layout === value) ?? "comfortable";
 
 const RANGES:Partial<Record<keyof Settings, { min: number; max: number; whole?: boolean }>> = {
+  interfaceScale: INTERFACE_SCALE,
   terminalFontSize: { min: TERMINAL_FONT_SIZES.min, max: TERMINAL_FONT_SIZES.max, whole: true },
   backdropClarity: { min: 0, max: 1 },
   backdropTint: { min: 0, max: 1 },

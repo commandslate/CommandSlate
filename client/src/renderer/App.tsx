@@ -4,6 +4,7 @@ import styles from "./App.module.scss";
 import { BackdropLayer } from "./backdrop/BackdropLayer.tsx";
 import { l10n } from "./l10n.ts";
 import { useMenuChords } from "./lib/keybindings.ts";
+import { applyInterfaceScale } from "./lib/interfaceScale.ts";
 import { useAppLanguage } from "./lib/language.ts";
 import { lazyNamed } from "./lib/lazy.tsx";
 import { useLooksSync } from "./lib/looks.ts";
@@ -94,6 +95,12 @@ export function App() {
   useEffect(() => setIconPack(iconPack), [iconPack]);
   const menuStyle = useSetting("menuStyle");
   useEffect(() => setMenuStyle(menuStyle), [menuStyle]);
+  // Not before the engine has said the settings: until then the window keeps the scale it opened at.
+  const settingsLoaded = useStore((s) => s.settingsLoaded);
+  const interfaceScale = useSetting("interfaceScale");
+  useEffect(() => {
+    if (settingsLoaded) applyInterfaceScale(interfaceScale);
+  }, [settingsLoaded, interfaceScale]);
   // Once the board is there, so the first sweep reads the workspace's folders.
   useEffect(() => {
     if (board) startRemoteSync();

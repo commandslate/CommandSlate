@@ -124,6 +124,9 @@ const ANSWERED: ReadonlyMap<Channel, unknown> = new Map<Channel, unknown>([
   [CHANNEL.toWorkspace, undefined],
   [CHANNEL.windowControls, undefined],
   [CHANNEL.nativeAppearance, undefined],
+  // A tab is scaled by its browser's own zoom, and has no window buttons.
+  [CHANNEL.interfaceScale, null],
+  [CHANNEL.windowButton, undefined],
   [CHANNEL.popupMenu, undefined],
   [CHANNEL.pendingUpdate, null],
   [CHANNEL.installUpdate, undefined],
