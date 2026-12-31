@@ -76,8 +76,14 @@ export function VoiceSection() {
   }
   return (
     <>
-      <ListenGroup />
-      <DictationGroups />
+      <div className={styles.columns}>
+        <div className={styles.column}>
+          <ListenGroup />
+        </div>
+        <div className={styles.column}>
+          <DictationGroups />
+        </div>
+      </div>
       {HOST_WINDOW && CAPABILITIES.voice && <VoiceCallGroup />}
       {piperOffered() && <EngineAdvanced />}
     </>
