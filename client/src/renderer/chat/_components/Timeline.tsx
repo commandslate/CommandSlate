@@ -9,7 +9,7 @@ import type { Turn } from "../../turn-diffs/_lib/turns.ts";
 import type { CommandCard } from "../_lib/cards.ts";
 import { verbOf } from "../_lib/steps.ts";
 import { itemAt, liveActivity, opensTurn, TimelineCache, turnStartedAt, waitingOn, type FoldState, type LiveActivity, type TimelineItem } from "../_lib/timeline.ts";
-import { anchorOf, offsets, range, restore, type Anchor } from "../_lib/virtual.ts";
+import { anchorOf, carry, offsets, restore, steadyRange, type Anchor, type Seen } from "../_lib/virtual.ts";
 import { AssistantMessage } from "./AssistantMessage.tsx";
 import { BroughtCard } from "./BroughtCard.tsx";
 import { CancelledRow } from "./CancelledRow.tsx";
@@ -466,11 +466,20 @@ export function Timeline(props: {
 
   // The view, as far down the list as it starts and as tall as it is.
   const [view, setView] = useState({ top: 0, height: 0 });
+  // The view as last looked at, whether or not that drew anything, and the rows drawn then.
+  const seen = useRef<Seen | null>(null);
+  const drawn = useRef<{ keys: readonly string[]; start: number; end: number } | null>(null);
   const { start, end } = useMemo(() => {
     // Until the list is laid out, the newest rows: a chat opens at its foot.
-    if (view.height === 0) return { start: Math.max(0, keys.length - 30), end: keys.length };
-    return range(tops, view.top, view.height);
-  }, [tops, view, keys.length]);
+    if (view.height === 0 || !seen.current) return { start: Math.max(0, keys.length - 30), end: keys.length };
+    let held = drawn.current;
+    if (held && held.keys !== keys) {
+      const from = keys.indexOf(held.keys[held.start]!);
+      const to = keys.indexOf(held.keys[held.end - 1]!);
+      held = from < 0 || to < from ? null : { keys, start: from, end: to + 1 };
+    }
+    return steadyRange(tops, carry(seen.current, keys, tops, following.current), view.height, held);
+  }, [tops, view, keys]);
 
   // Cached offset of the list container inside the scroller (recomputed on layout/resize, never on scroll).
   const listTopRef = useRef(0);
@@ -491,6 +500,7 @@ export function Timeline(props: {
   viewRef.current = view;
   const sliceRef = useRef({ start, end });
   sliceRef.current = { start, end };
+  drawn.current = { keys, start, end };
   const topsRef = useRef(tops);
   topsRef.current = tops;
   const keysRef = useRef(keys);
@@ -530,16 +540,18 @@ export function Timeline(props: {
       }
       anchor.current = found;
     }
+    seen.current = { top, height, keys: keysRef.current, tops: topsRef.current };
     const prev = viewRef.current;
     if (prev.height === height && prev.height > 0) {
-      const nextRange = range(topsRef.current, top, height);
+      const nextRange = steadyRange(topsRef.current, top, height, sliceRef.current);
       const prevNearTop = prev.top < prev.height * 1.5;
       const nextNearTop = top < height * 1.5;
       if (nextRange.start === sliceRef.current.start && nextRange.end === sliceRef.current.end && prevNearTop === nextNearTop) {
         return;
       }
     }
-    setView((v) => (Math.abs(v.top - top) < 1 && v.height === height ? v : { top, height }));
+    // Other rows are to be drawn, however little the view itself moved since it last drew.
+    setView((v) => (height === 0 && v.height === 0 && Math.abs(v.top - top) < 1 ? v : { top, height }));
   }, []);
 
   const scrollRaf = useRef<number | null>(null);
@@ -575,6 +587,9 @@ export function Timeline(props: {
     following.current = true;
     jumping.current = false;
     anchor.current = null;
+    // Where the last chat was scrolled: against it a shorter chat reads as one the operator scrolled up.
+    lastTop.current = 0;
+    placed.current = null;
     setSlack(0);
     // Heights are by row, and rows are another chat's now: a long session would keep every chat's.
     heights.current = new Map();
@@ -630,19 +645,19 @@ export function Timeline(props: {
         jumping.current = false;
         // Not following now, so the way back down shows.
         setAtFoot(false);
-        const drawn = elements.current.get(key);
         // A third of the way down: where the eye looks for it.
-        if (!drawn) {
+        if (!elements.current.has(key)) {
           const top = Math.max(0, tops[i]! - el.clientHeight / 3);
           anchor.current = { key, into: top - tops[i]! };
           el.scrollTop = top + measureListTop();
+          seen.current = { top, height: el.clientHeight, keys, tops };
           flushSync(() => setView({ top, height: el.clientHeight }));
         }
         const shown = elements.current.get(key);
         return shown ? { el: shown, ids: rows[i]!.ids } : null;
       },
     }),
-    [rows, tops, measureListTop],
+    [rows, keys, tops, measureListTop],
   );
 
   // Near the top of what is held, the page before it.
