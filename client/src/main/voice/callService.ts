@@ -150,6 +150,8 @@ export class VoiceCallService {
   private starting: Promise<void> | null = null;
   private log: WriteStream | null = null;
   private calls = 0;
+  /** A key was saved or forgotten since the servers started: they stop with the call, so the next starts on the new one. */
+  private keysMoved = false;
   private idle: NodeJS.Timeout | null = null;
   private told = 0;
 
@@ -221,10 +223,15 @@ export class VoiceCallService {
     return this.status();
   }
 
-  /** Saves one of the operator's API keys, or forgets it. A running call keeps the one it started with. */
+  /** Saves one of the operator's API keys, or forgets it. A call under way keeps the one it started with; the next has this one. */
   setKey(key: string | null, service: VoiceCallKeyService): VoiceCallStatus {
     (service === "elevenlabs" ? this.elevenKey : this.claudeKey).set(key?.trim() || null);
     if (service === "elevenlabs") this.askVoices(true);
+    if (this.state === "starting") this.keysMoved = true;
+    else if (this.state === "running") {
+      if (this.calls > 0) this.keysMoved = true;
+      else this.rest();
+    }
     // A start that failed for want of this key is tried again by the next call.
     if (this.state === "failed" && !this.installing && this.installed()) this.state = "ready";
     this.tell(this.status());
@@ -386,10 +393,10 @@ export class VoiceCallService {
     );
   }
 
-  /** Fetches whatever is missing, a step at a time; each step is skipped when its part is already whole. */
   /** Installs run one after another: one that was replaced finishes clearing its half-fetched files before the next makes its own. */
   private installs: Promise<void> = Promise.resolve();
 
+  /** Fetches whatever is missing, a step at a time; each step is skipped when its part is already whole. */
   private install(): Promise<void> {
     // Nothing to fetch: ready at once, so whoever asked is never answered "installing" after the install has ended.
     if (this.installed()) {
@@ -456,6 +463,8 @@ export class VoiceCallService {
   }
 
   private child(name: string, command: string, args: string[], env?: NodeJS.ProcessEnv, heard?: (text: string) => void): ChildProcess {
+    // Turned off or changed while the start was waiting on something: a server started now would have nobody to stop it.
+    if (this.state !== "starting") throw new Error(this.error ?? "The voice call was turned off.");
     // A group of its own off Windows, so stopping it takes the processes it started too (the agent's job processes).
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], env: env ?? process.env, windowsHide: true, detached: process.platform !== "win32" });
     this.children.push(child);
@@ -610,6 +619,13 @@ export class VoiceCallService {
     this.started = [];
     this.keepStarted();
     this.calls = 0;
+    this.keysMoved = false;
+  }
+
+  /** Stops the servers with nobody on a call; the next one starts them again. */
+  private rest(): void {
+    this.stop();
+    this.set("ready");
   }
 
   /** Starts the servers when they are not up, and answers once a call can connect. */
@@ -666,17 +682,19 @@ export class VoiceCallService {
   /** A call ended: with none left, the servers stop after a while, and their memory comes back. */
   leave(): void {
     this.calls = Math.max(0, this.calls - 1);
-    if (this.calls > 0 || this.state !== "running" || this.idle) return;
+    if (this.calls > 0 || this.state !== "running") return;
+    if (this.keysMoved) return this.rest();
+    if (this.idle) return;
     this.idle = setTimeout(() => {
       this.idle = null;
-      if (this.calls > 0 || this.state !== "running") return;
-      this.stop();
-      this.set("ready");
+      if (this.calls === 0 && this.state === "running") this.rest();
     }, IDLE_MS);
   }
 
   dispose(): void {
     this.installing?.abort();
+    // A start under way ends here too.
+    this.state = "off";
     this.stop();
     this.log?.end();
   }

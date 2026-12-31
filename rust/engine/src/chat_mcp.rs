@@ -586,11 +586,11 @@ mod tests {
 
     #[cfg(unix)]
     fn fake_server(dir: &Path, body: &str) -> ServerLaunch {
-        use std::os::unix::fs::PermissionsExt;
         let file = dir.join("fake-mcp.sh");
-        fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
-        ServerLaunch { command: file.to_string_lossy().into_owned(), args: Vec::new() }
+        fs::write(&file, format!("{body}\n")).unwrap();
+        // Read by sh, never run itself: a test forking beside this one can still hold the
+        // file open for writing, and Linux refuses to run a file somebody is writing.
+        ServerLaunch { command: "/bin/sh".into(), args: vec![file.to_string_lossy().into_owned()] }
     }
 
     #[cfg(unix)]

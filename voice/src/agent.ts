@@ -25,9 +25,9 @@ import { WhisperSTT } from "./whisper.ts";
 /** The calls between this worker and the window; `client/src/renderer/voice/call.ts` holds the other end. */
 const RPC = { thread: "cs.voice.thread", tell: "cs.voice.tell", ask: "cs.voice.ask", news: "cs.voice.news", said: "cs.voice.said" } as const;
 
-/** Sending a message can wake a sleeping chat first. */
 /** LiveKit's participant kind for an agent (`ParticipantKind.AGENT`). */
 const AGENT_KIND = 4;
+/** Sending a message can wake a sleeping chat first. */
 const RPC_TIMEOUT_MS = 45_000;
 
 /**

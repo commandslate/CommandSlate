@@ -713,11 +713,11 @@ export interface Bridge {
   voiceCallStatus(): Promise<VoiceCallStatus>;
   /** Saves the operator's choices: turning it on installs it, turning it off stops it. */
   voiceCallConfigure(patch: Partial<VoiceCallSettings>): Promise<VoiceCallStatus>;
-  /** Tries a failed install again. */
   /** Saves the API key the call answers with (Claude's) or speaks with (ElevenLabs'), or forgets it with null. It is never read back. */
   voiceCallKey(key: string | null, service: VoiceCallKeyService): Promise<VoiceCallStatus>;
   /** Signs in to Claude through Anthropic's CLI in the browser when [start], else only looks again at whether one is signed in. */
   voiceCallSignIn(start: boolean): Promise<VoiceCallStatus>;
+  /** Tries a failed install again. */
   voiceCallRetry(): Promise<VoiceCallStatus>;
   /** Turns the call off and deletes what its install fetched. */
   voiceCallRemove(): Promise<VoiceCallStatus>;
