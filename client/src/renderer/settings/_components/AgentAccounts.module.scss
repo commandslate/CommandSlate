@@ -69,61 +69,66 @@
   color: var(--cs-text-secondary);
 }
 
-/* The first read's stand-ins: soft bars the size of the words that replace them, pulsing together. */
-.bone {
-  display: block;
-  border-radius: var(--cs-radius-sm);
-  background: color-mix(in oklab, var(--cs-text-tertiary) 22%, transparent);
-  animation: bone 1.4s ease-in-out infinite;
+/* Unified grouped list container */
+.list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-surface);
+  overflow: hidden;
 }
 
-/* The avatar's own fill comes later in the file; the stand-in wins over it. */
-.avatar.bone {
-  background: color-mix(in oklab, var(--cs-text-tertiary) 22%, transparent);
-  border-color: transparent;
+/* 2px top-edge indeterminate progress bar during initial load */
+.topProgress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  z-index: 2;
+  pointer-events: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -40%;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, var(--cs-accent), transparent);
+    animation: topProgressSweep 1.2s ease-in-out infinite;
+  }
 }
 
-.logo .bone {
-  inline-size: 18px;
-  block-size: 18px;
-}
-
-.boneName {
-  inline-size: 112px;
-  block-size: 0.9em;
-}
-
-.boneLine {
-  inline-size: 168px;
-  block-size: 0.75em;
-  margin-block-start: 4px;
-}
-
-@keyframes bone {
-  50% {
-    opacity: 0.45;
+@keyframes topProgressSweep {
+  0% {
+    left: -40%;
+  }
+  100% {
+    left: 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bone {
+  .topProgress::after {
     animation: none;
+    left: 0;
+    width: 100%;
+    opacity: 0.4;
   }
 }
 
-.cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cs-space-md);
-}
-
-/* ── An agent's card ── */
+/* ── An agent's section inside the unified list ── */
 
 .card {
-  border: 1px solid var(--cs-border);
-  border-radius: var(--cs-radius-lg);
-  background: var(--cs-surface);
-  overflow: hidden;
+  border-bottom: 1px solid var(--cs-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
 }
 
 .cardMuted {
@@ -136,44 +141,43 @@
   display: flex;
   align-items: center;
   gap: var(--cs-space-md);
-  padding: var(--cs-space-md) var(--cs-space-md) var(--cs-space-md) var(--cs-space-lg);
+  padding: 7px var(--cs-space-lg);
+  background: color-mix(in srgb, var(--cs-surface-raised) 55%, transparent);
 }
 
 .logo {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--cs-radius-md);
-  border: 1px solid var(--cs-border);
-  background: var(--cs-surface-raised);
 }
 
 .titles {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--cs-space-md);
 }
 
 .agentName {
   margin: 0;
-  font-size: var(--cs-text-reading);
+  font-size: var(--cs-text-small);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   color: var(--cs-text-primary);
 }
 
 .subline {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
   font-size: var(--cs-text-tiny);
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--cs-text-tertiary);
 
   > span:last-child {
@@ -196,16 +200,25 @@
   color: var(--cs-text-tertiary);
 }
 
+.addHeaderBtn {
+  height: 22px;
+  padding: 0 7px;
+  font-size: var(--cs-text-tiny);
+  font-weight: 500;
+  gap: 4px;
+}
+
 .headButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--cs-radius-sm);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--cs-radius-xs);
   color: var(--cs-text-tertiary);
 
   &:hover {
+    background: var(--cs-hover-strong);
     color: var(--cs-text-primary);
   }
 
@@ -216,7 +229,7 @@
 }
 
 .cardNote {
-  padding: 0 var(--cs-space-lg) var(--cs-space-md) calc(var(--cs-space-lg) + 34px + var(--cs-space-md));
+  padding: 0 var(--cs-space-lg) var(--cs-space-sm) 38px;
   font-size: var(--cs-text-tiny);
   line-height: 1.45;
   color: var(--cs-text-secondary);
@@ -226,15 +239,16 @@
   display: flex;
   align-items: center;
   gap: var(--cs-space-sm);
-  padding: var(--cs-space-sm) var(--cs-space-lg);
-  border-top: 1px solid var(--cs-border);
+  padding: 6px var(--cs-space-lg) 6px 38px;
+  border-top: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent);
   font-size: var(--cs-text-small);
   font-weight: 500;
 }
 
 .statusDot {
-  width: 8px;
-  height: 8px;
+  flex: none;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: currentColor;
 }
@@ -245,11 +259,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--cs-border);
+  border-top: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent);
 }
 
 .account {
-  border-bottom: 1px solid var(--cs-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-border) 55%, transparent);
 
   &:last-child {
     border-bottom: 0;
@@ -260,8 +274,8 @@
   display: flex;
   align-items: center;
   gap: var(--cs-space-md);
-  min-height: 56px;
-  padding: var(--cs-space-sm) var(--cs-space-md) var(--cs-space-sm) var(--cs-space-lg);
+  min-height: 34px;
+  padding: 5px var(--cs-space-lg) 5px 38px;
   transition: background-color var(--cs-motion-fast) ease;
 
   &:hover {
@@ -273,64 +287,31 @@
   }
 }
 
-.avatar {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--cs-surface-raised);
-  border: 1px solid var(--cs-border);
-  font-size: var(--cs-text-large);
-  font-weight: 600;
-  color: var(--cs-text-secondary);
-}
-
-.avatarDefault {
-  background: var(--cs-accent-subtle);
-  border-color: color-mix(in srgb, var(--cs-accent) 35%, transparent);
-  color: var(--cs-accent-text);
-}
-
-/* The sign-in state, as a light on the avatar's corner; the words sit under the name. */
-.avatarDot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 2px var(--cs-surface);
-}
-
 .who {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .accountName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--cs-text-base);
+  font-size: var(--cs-text-small);
   font-weight: 500;
   color: var(--cs-text-primary);
 }
 
 .detail {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
   font-size: var(--cs-text-tiny);
-  line-height: 1.4;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
@@ -346,7 +327,7 @@
   border: 1px solid var(--cs-border);
   border-radius: var(--cs-radius-pill);
   font-size: var(--cs-text-micro);
-  line-height: 18px;
+  line-height: 17px;
   white-space: nowrap;
   color: var(--cs-text-tertiary);
 }
@@ -361,13 +342,13 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 10px 0 8px;
+  gap: 3px;
+  height: 20px;
+  padding: 0 8px 0 6px;
   border-radius: var(--cs-radius-pill);
   background: var(--cs-accent-subtle);
   color: var(--cs-accent-text);
-  font-size: var(--cs-text-tiny);
+  font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;
   cursor: default;
@@ -379,7 +360,7 @@
 
 .rowWarning {
   margin: 0;
-  padding: 0 var(--cs-space-lg) var(--cs-space-sm) calc(var(--cs-space-lg) + 34px + var(--cs-space-md));
+  padding: 0 var(--cs-space-lg) var(--cs-space-sm) 38px;
   font-size: var(--cs-text-tiny);
   line-height: 1.45;
   color: var(--cs-warning-text);
@@ -391,7 +372,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--cs-space-sm);
-  margin: 0 var(--cs-space-md) var(--cs-space-md) calc(var(--cs-space-lg) + 34px + var(--cs-space-md));
+  margin: 0 var(--cs-space-md) var(--cs-space-sm) 38px;
   padding: var(--cs-space-md);
   border-radius: var(--cs-radius-md);
   background: var(--cs-accent-subtle);
@@ -497,17 +478,6 @@
     @include selectable;
     @include mono;
     color: var(--cs-text-primary);
-  }
-}
-
-.cardFoot {
-  padding: var(--cs-space-xs) var(--cs-space-sm);
-  border-top: 1px solid var(--cs-border);
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--cs-space-xs);
   }
 }
 

@@ -14,7 +14,6 @@ import {
   ExternalLink,
   GitMerge,
   Info,
-  Laptop,
   LoaderCircle,
   LogIn,
   MoreHorizontal,
@@ -214,7 +213,8 @@ function AgentAccountsView(props: {
         {accounts.available ? t.intro : t.introReadOnly}{" "}
         <HowItWorks />
       </p>
-      <div className={styles.cards} aria-busy={reading || undefined}>
+      <div className={styles.list} aria-busy={reading || undefined}>
+        {reading && <div className={styles.topProgress} aria-hidden />}
         {reading && <ReadingCards />}
         {harnesses.map(({ id, row, provider }) => (
           <AgentCard
@@ -247,35 +247,28 @@ function AgentAccountsView(props: {
 }
 
 /**
- * The first read, before anything is known: a card per agent the app knows of,
- * its logo and name already in place and one quiet account line pulsing, the
- * shape the cards then fill.
+ * The first read, before anything is known: compact provider headers with
+ * inline spinners instead of chunky pulsing skeleton cards.
  */
 function ReadingCards() {
   const providers = useStore((s) => s.providers);
-  const known = providers.length > 0 ? providers.map((p) => ({ id: p.id, name: p.name })) : [{ id: "" }, { id: "" }, { id: "" }];
+  const known = providers.length > 0 ? providers.map((p) => ({ id: p.id, name: p.name })) : [{ id: "claude", name: "Claude Code" }, { id: "codex", name: "OpenAI Codex" }, { id: "grok", name: "xAI Grok" }];
   return (
     <>
       {known.map((p, i) => (
         <section key={p.id || i} className={styles.card} data-part="accounts-reading" title={t.checking}>
           <header className={styles.cardHead}>
-            <span className={styles.logo}>{p.id ? <ProviderLogo id={p.id} size={18} /> : <span className={styles.bone} />}</span>
+            <span className={styles.logo}>
+              <ProviderLogo id={p.id} size={16} />
+            </span>
             <div className={styles.titles}>
-              {"name" in p ? <h4 className={styles.agentName}>{p.name}</h4> : <span className={cx(styles.bone, styles.boneName)} />}
-              <span className={cx(styles.bone, styles.boneLine)} />
+              <h4 className={styles.agentName}>{p.name}</h4>
+              <span className={styles.subline}>
+                <Spinner size={11} />
+                <span>{t.checking}</span>
+              </span>
             </div>
           </header>
-          <ul className={styles.accounts}>
-            <li className={styles.account}>
-              <div className={styles.accountLine}>
-                <span className={cx(styles.avatar, styles.bone)} aria-hidden />
-                <div className={styles.who}>
-                  <span className={cx(styles.bone, styles.boneName)} />
-                  <span className={cx(styles.bone, styles.boneLine)} />
-                </div>
-              </div>
-            </li>
-          </ul>
         </section>
       ))}
     </>
@@ -322,7 +315,7 @@ function AgentCard(props: {
     <section className={cx(styles.card, notInstalled && styles.cardMuted)} data-harness={id} data-provider={p?.id} data-search={mark}>
       <header className={styles.cardHead}>
         <span className={styles.logo}>
-          <ProviderLogo id={id} size={18} />
+          <ProviderLogo id={id} size={16} />
         </span>
         <div className={styles.titles}>
           <h4 className={styles.agentName}>{name}</h4>
@@ -334,6 +327,19 @@ function AgentCard(props: {
         </div>
         <div className={styles.headEnd}>
           {p?.probing && <Spinner />}
+          {p && !notInstalled && canAddTo(p) && (
+            <Button
+              variant="quiet"
+              className={styles.addHeaderBtn}
+              disabled={accounts.view.signingIn !== null}
+              data-action="accounts-add"
+              title={l.addAccount(p.displayName)}
+              onClick={() => void accounts.act("add", p.id)}
+            >
+              <Plus size={12} />
+              {t.addAccount}
+            </Button>
+          )}
           {row && <AboutHarness row={row} />}
           {status && !notInstalled && status.phase !== "notInstalled" && <UpdateButton status={status} onUpdateNow={props.onUpdateNow} />}
         </div>
@@ -483,11 +489,10 @@ function ReadState(props: { row: HarnessRow }) {
   );
 }
 
-/** A harness's accounts, then the chats still on another account, its notice, and Add account. */
+/** A harness's accounts, then the chats still on another account and any notice. */
 function AccountList(props: { accounts: Accounts; provider: AccountProvider; ui: Ui }) {
   const { accounts, provider: p, ui } = props;
   const resolved = resolvedOf(p);
-  const busyHere = accounts.view.signingIn !== null;
   return (
     <>
       <ul className={styles.accounts}>
@@ -500,14 +505,6 @@ function AccountList(props: { accounts: Accounts; provider: AccountProvider; ui:
         <div className={cx(styles.banner, p.notice.error ? styles.bannerDanger : styles.bannerInfo)} data-part="accounts-notice">
           {p.notice.error ? <CircleAlert size={14} className={styles.bannerIcon} /> : <Info size={14} className={styles.bannerIcon} />}
           <p className={cx(styles.bannerBody, styles.selectable)}>{noticeText(p, p.notice)}</p>
-        </div>
-      )}
-      {canAddTo(p) && (
-        <div className={styles.cardFoot}>
-          <Button variant="quiet" disabled={busyHere} data-action="accounts-add" title={l.addAccount(p.displayName)} onClick={() => void accounts.act("add", p.id)}>
-            <Plus size={14} />
-            {t.addAccount}
-          </Button>
         </div>
       )}
     </>
@@ -581,13 +578,11 @@ function AccountRow(props: { accounts: Accounts; provider: AccountProvider; slot
   return (
     <li className={styles.account} data-slot={slot.id}>
       <div className={styles.accountLine}>
-        <span className={cx(styles.avatar, isDefault && styles.avatarDefault)} aria-hidden>
-          {slot.isAmbient ? <Laptop size={15} /> : initialOf(name)}
-          <span className={cx(styles.avatarDot, statusTone)} />
-        </span>
+        <span className={cx(styles.statusDot, statusTone)} aria-hidden />
         <div className={styles.who}>
           <AccountName accounts={accounts} provider={p} slot={slot} renaming={renaming} onRenamed={() => setRenaming(false)} className={styles.accountName} />
           <span className={styles.detail}>
+            <span className={styles.sep}>·</span>
             <span className={statusTone} data-part="accounts-state" data-state={signingInHere ? "signingIn" : (state ?? "checking")}>
               {statusLabel}
             </span>
@@ -682,9 +677,6 @@ function AccountRow(props: { accounts: Accounts; provider: AccountProvider; slot
     </li>
   );
 }
-
-/** The first letter of an account's name, for its avatar. */
-const initialOf = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
 /** A sign-in on its way: the CLI's device code or the browser hint, its page, Cancel, and the code field. */
 function SignIn(props: { accounts: Accounts; status: Accounts["view"]["loginStatus"] }) {
