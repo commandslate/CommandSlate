@@ -44,7 +44,8 @@ const DELIVERY: Record<string, { stability: number; similarity_boost: number; st
 const ECHO_TAIL_MS = 400;
 
 /** How long the call must be quiet before a thread's news is spoken. */
-const NEWS_PAUSE_MS = 700;
+// Longer than the second a talked-over reply waits before it carries on, so news never queues behind a paused reply.
+const NEWS_PAUSE_MS = 1300;
 
 // The app runs a bundled copy of this file and says where its prompts are.
 const PROMPTS = process.env.VOICE_PROMPTS_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..", "prompts", "voice-call");
@@ -117,8 +118,19 @@ const antToken = (ant: string) =>
  */
 async function claudeClient(cfg: { apiKey: string; ant: string }): Promise<Anthropic> {
   if (cfg.apiKey) return new Anthropic({ apiKey: cfg.apiKey, maxRetries: 0 });
-  const client = new Anthropic({ apiKey: null, authToken: await antToken(cfg.ant).catch(() => "signed-out"), maxRetries: 0 });
-  setInterval(() => void antToken(cfg.ant).then((token) => (client.authToken = token)).catch(() => undefined), 4 * 60_000).unref();
+  const client = new Anthropic({ apiKey: null, authToken: "signed-out", maxRetries: 0 });
+  // A slow or failed answer is asked for again soon, so one bad start does not cost the call its first minutes.
+  const renew = (): Promise<void> =>
+    antToken(cfg.ant).then(
+      (token) => {
+        client.authToken = token;
+        setTimeout(() => void renew(), 4 * 60_000).unref();
+      },
+      () => {
+        setTimeout(() => void renew(), 15_000).unref();
+      },
+    );
+  await renew();
   return client;
 }
 
@@ -216,10 +228,15 @@ export default defineAgent({
       },
     });
 
+    // Whether the operator has been told the model cannot be reached, and whether that is being said now.
+    let warned = false;
+    let warning = false;
     // When the agent last spoke, for telling its own voice in the microphone from the operator's.
     let spokeUntil = 0;
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
       if (ev.oldState === "speaking" || ev.newState === "speaking") spokeUntil = Date.now();
+      // A reply got through: the next failure is news again.
+      if (ev.newState === "speaking" && !warning) warned = false;
       if (ev.oldState === "speaking" && ev.newState !== "speaking") console.log(`[voice] agent stopped speaking (${session.userState === "speaking" ? "talked over" : "done"})`);
     });
     if (whisper) whisper.overAgent = (startedAt) => session.agentState === "speaking" || spokeUntil >= startedAt - ECHO_TAIL_MS;
@@ -239,14 +256,21 @@ export default defineAgent({
       console.log(`[voice] reply latency ${ms(m.e2eLatency)} (turn end ${ms(heard?.endOfTurnDelay)}, of it transcript ${ms(heard?.transcriptionDelay)}; llm first token ${ms(m.llmNodeTtft)}; speech first audio ${ms(m.ttsNodeTtfb)})`);
     });
     // A refused key or an unreachable model would leave the call silent: say so, once.
-    let warned = false;
     session.on(voice.AgentSessionEventTypes.Error, (ev) => {
       // Only the error's own words: the whole object carries what was said on the call.
       console.error("[voice]", (ev.error as { type?: string }).type ?? "error", String((ev.error as { error?: unknown }).error ?? ev.error).slice(0, 300));
       if ((ev.error as { type?: string }).type !== "llm_error" || warned) return;
       warned = true;
-      session.say(SAYS.noModel);
+      warning = true;
+      void session
+        .say(SAYS.noModel)
+        .waitForPlayout()
+        .catch(() => undefined)
+        .finally(() => (warning = false));
     });
+    // A session that gave up after repeated failures hears and says nothing: the agent leaves, so the window ends the call
+    // and does not show one that is dead.
+    session.on(voice.AgentSessionEventTypes.Close, () => ctx.shutdown("the voice session closed"));
 
     // The window reports the thread's turn ending. The news waits
     // for a pause, so it never talks over the operator. Spoken over, it is not

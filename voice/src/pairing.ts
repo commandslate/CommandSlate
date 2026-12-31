@@ -7,6 +7,8 @@
 import { llm } from "@livekit/agents";
 
 const UNFINISHED = "This call was interrupted before it finished. Nothing is known of its result.";
+// A message already on its way is not stopped by the operator speaking, so it is not to be sent twice.
+const UNFINISHED_SEND = "This call was interrupted before it answered. The message was most likely sent all the same. Do not send it again unless the operator asks.";
 
 export function paired(chat: llm.ChatContext): llm.ChatContext {
   const items = chat.items;
@@ -26,7 +28,7 @@ export function paired(chat: llm.ChatContext): llm.ChatContext {
     for (; i < items.length && items[i]!.type === "function_call"; i++) calls.push(items[i] as llm.FunctionCall);
     i--;
     out.push(...calls);
-    for (const call of calls) out.push(results.get(call.callId) ?? llm.FunctionCallOutput.create({ callId: call.callId, name: call.name, output: UNFINISHED, isError: true }));
+    for (const call of calls) out.push(results.get(call.callId) ?? llm.FunctionCallOutput.create({ callId: call.callId, name: call.name, output: call.name === "message_agent" ? UNFINISHED_SEND : UNFINISHED, isError: true }));
   }
   return new llm.ChatContext(out);
 }

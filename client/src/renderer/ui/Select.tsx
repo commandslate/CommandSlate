@@ -70,7 +70,7 @@ function SearchList<T extends string>(props: { options: { value: T; label: strin
   return (
     <div className={styles.searchList}>
       <div className={styles.search} ref={box}>
-        <Field aria-label={l10n.selectSearch(props.label)} placeholder={l10n.search} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && shown[0] && pick(shown[0].value)} />
+        <Field aria-label={l10n.selectSearch(props.label)} placeholder={l10n.search} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && wanted && !e.nativeEvent.isComposing && shown[0] && pick(shown[0].value)} />
       </div>
       <div className={styles.choices}>
         {shown.map((option) => (

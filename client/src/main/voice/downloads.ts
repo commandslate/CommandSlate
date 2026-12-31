@@ -53,12 +53,23 @@ export async function fetchTo(file: DownloadFile, part: string, signal: AbortSig
   let told = 0;
   const hash = file.digest ? createHash(file.digest.algorithm) : null;
   const out = createWriteStream(part);
+  // A full disk or a folder taken away mid-write: caught here, so it fails this download and nothing else.
+  let broke: Error | null = null;
+  out.on("error", (e) => (broke ??= e));
   const body = Readable.fromWeb(response.body as unknown as WebReadableStream<Uint8Array>);
   try {
     for await (const chunk of body as AsyncIterable<Buffer>) {
+      if (broke) throw broke;
       received += chunk.length;
       hash?.update(chunk);
-      if (!out.write(chunk)) await new Promise<void>((r) => out.once("drain", () => r()));
+      if (!out.write(chunk)) {
+        await new Promise<void>((resolve, reject) => {
+          const done = () => (out.off("drain", done), out.off("error", failed), resolve());
+          const failed = (e: Error) => (out.off("drain", done), out.off("error", failed), reject(e));
+          out.once("drain", done);
+          out.once("error", failed);
+        });
+      }
       // At most every 256 KB, so progress does not flood the window.
       if (progress && (received - told > 256 * 1024 || received === total)) {
         told = received;
@@ -66,8 +77,9 @@ export async function fetchTo(file: DownloadFile, part: string, signal: AbortSig
       }
     }
   } finally {
-    await new Promise<void>((resolve) => out.end(resolve));
+    await new Promise<void>((resolve) => (out.destroyed ? resolve() : (out.once("error", () => resolve()), out.end(resolve))));
   }
+  if (broke) throw broke;
   if (received === 0) throw new Error(`Download for ${file.url} was empty.`);
   if (file.bytes > 0 && received !== file.bytes) throw new Error(`Download size mismatch for ${file.url}: got ${received} bytes, expected ${file.bytes} (catalog).`);
   if (hash && file.digest && hash.digest(file.digest.encoding) !== file.digest.value) throw new Error(`Download for ${file.url} does not match its pinned ${file.digest.algorithm}.`);

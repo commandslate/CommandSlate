@@ -70,9 +70,14 @@ export class Sidecar {
     const proc = spawn(o.exe, args, { stdio: "pipe", windowsHide: true });
     this.#proc = proc;
     proc.stdin.on("error", () => undefined);
-    proc.stdout.on("data", (bytes: Buffer) => this.#read(bytes));
+    // Only the running sidecar's audio: a late chunk from one that ended would break the framing of the next.
+    proc.stdout.on("data", (bytes: Buffer) => this.#proc === proc && this.#read(bytes));
     return new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("the speech sidecar did not load its model in time")), READY_TIMEOUT_MS);
+      // Stopped as well as failed, so the next sentence starts a fresh one instead of waiting on this one for good.
+      const timer = setTimeout(() => {
+        gone(new Error("the speech sidecar did not load its model in time"));
+        proc.kill();
+      }, READY_TIMEOUT_MS);
       let line = "";
       proc.stderr.setEncoding("utf8");
       proc.stderr.on("data", (text: string) => {

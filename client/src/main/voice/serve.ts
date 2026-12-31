@@ -167,9 +167,44 @@ export function serveVoice(dataDir: string): void {
 
   // The call is the app window's: the gateway's policy answers a browser tab before it gets here.
   const call = new VoiceCallService(dataDir, adopted, (status) => tellAll({ type: "voiceCall", status }), callKey(join(dataDir, "voice", "claude-key"), electronTokenVault(safeStorage)), callKey(join(dataDir, "voice", "elevenlabs-key"), electronTokenVault(safeStorage)));
-  handle(CHANNEL.voiceCallJoin, (caller): Promise<VoiceCallJoin> | VoiceCallJoin => (caller.kind === "window" ? call.join() : { state: "notSetUp" }));
+  // The calls each window has up. A window that closes, reloads or crashes cannot say it left, so its calls are left for it,
+  // and the servers stop when nobody is on one.
+  const inCall = new Map<number, number>();
+  const watched = new Set<number>();
+  const leftBy = (id: number) => {
+    const calls = inCall.get(id) ?? 0;
+    inCall.delete(id);
+    for (let i = 0; i < calls; i++) call.leave();
+  };
+  handle(CHANNEL.voiceCallJoin, async (caller): Promise<VoiceCallJoin> => {
+    if (caller.kind !== "window") return { state: "notSetUp" };
+    const joined = await call.join();
+    if (joined.state !== "ready") return joined;
+    const { sender } = caller;
+    if (sender.isDestroyed()) {
+      call.leave();
+      return { state: "failed", message: "" };
+    }
+    const id = sender.id;
+    if (!watched.has(id)) {
+      watched.add(id);
+      sender.once("destroyed", () => (watched.delete(id), leftBy(id)));
+      sender.on("render-process-gone", () => leftBy(id));
+      sender.on("did-start-navigation", (details) => {
+        if (details.isMainFrame && !details.isSameDocument) leftBy(id);
+      });
+    }
+    inCall.set(id, (inCall.get(id) ?? 0) + 1);
+    return joined;
+  });
   on(CHANNEL.voiceCallLeave, (caller) => {
-    if (caller.kind === "window") call.leave();
+    if (caller.kind !== "window") return;
+    const id = caller.sender.id;
+    const calls = inCall.get(id) ?? 0;
+    // A leave with no call behind it (the window's were already left for it) is not counted twice.
+    if (calls === 0) return;
+    inCall.set(id, calls - 1);
+    call.leave();
   });
   handle(CHANNEL.voiceCallStatus, (caller) => (caller.kind === "window" ? call.look() : VOICE_CALL_UNAVAILABLE));
   handle(CHANNEL.voiceCallConfigure, (caller, patch: Partial<VoiceCallSettings>) => (caller.kind === "window" ? call.configure(patch) : VOICE_CALL_UNAVAILABLE));

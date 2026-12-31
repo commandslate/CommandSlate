@@ -3,11 +3,11 @@
 // the LiveKit server, llama.cpp's server on the chosen model, whisper.cpp's
 // server and the voice agent, all bound to this computer; they stop a few
 // minutes after the last call ends, on turning it off, and on quit.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, type WriteStream } from "node:fs";
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, type WriteStream } from "node:fs";
 import { createConnection, createServer } from "node:net";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import type { VoiceCallJoin } from "../../shared/bridge.ts";
 import { KOKORO_DEFAULT_VOICE, KOKORO_MODEL, kokoroVoice, kokoroVoiceUrl, WHISPER_MODEL } from "../../shared/kokoroVoices.ts";
@@ -75,6 +75,44 @@ function end(child: ChildProcess): void {
   }
 }
 
+type Stray = { pid: number; name: string };
+
+/** Whether [pid] is still the program started from [name]: a number is handed to another program once its own has gone. */
+function stillRuns({ pid, name }: Stray): boolean {
+  // Windows names only the program's file; elsewhere the whole path it was started from is matched.
+  if (process.platform === "win32") {
+    const asked = spawnSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", windowsHide: true });
+    return asked.status === 0 && (asked.stdout ?? "").toLowerCase().includes(basename(name).toLowerCase());
+  }
+  const asked = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" });
+  return asked.status === 0 && (asked.stdout ?? "").trim().startsWith(name);
+}
+
+/**
+ * Stops the servers a run of the app that crashed or was killed left behind,
+ * from the list it kept. Left alone they hold the call's port, and every
+ * later call fails.
+ */
+function endStrays(file: string): void {
+  let strays: Stray[] = [];
+  try {
+    const read: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (Array.isArray(read)) strays = read.filter((s): s is Stray => Number.isInteger(s?.pid) && s.pid > 1 && typeof s?.name === "string" && s.name !== "");
+  } catch {
+    return;
+  }
+  for (const stray of strays) {
+    if (!stillRuns(stray)) continue;
+    try {
+      if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(stray.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+      else process.kill(-stray.pid, "SIGKILL");
+    } catch {
+      // Gone between the look and the kill.
+    }
+  }
+  rmSync(file, { force: true });
+}
+
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -126,7 +164,8 @@ export class VoiceCallService {
     this.settings = this.read();
     this.diskBytes = installedBytes(dataDir);
     if (this.settings.enabled) void this.install();
-    void this.checkSignIn();
+    // Anthropic's CLI is run only for a call that would use it: nothing of the call runs before it is turned on.
+    if (this.settings.enabled && this.settings.answer === "claude") void this.checkSignIn();
   }
 
   private get file() {
@@ -186,6 +225,8 @@ export class VoiceCallService {
   setKey(key: string | null, service: VoiceCallKeyService): VoiceCallStatus {
     (service === "elevenlabs" ? this.elevenKey : this.claudeKey).set(key?.trim() || null);
     if (service === "elevenlabs") this.askVoices(true);
+    // A start that failed for want of this key is tried again by the next call.
+    if (this.state === "failed" && !this.installing && this.installed()) this.state = "ready";
     this.tell(this.status());
     return this.status();
   }
@@ -266,7 +307,7 @@ export class VoiceCallService {
   }
 
   retry(): VoiceCallStatus {
-    if (this.settings.enabled && this.state === "failed") void this.install();
+    if (this.settings.enabled && this.state === "failed" && !this.installing) void this.install();
     return this.status();
   }
 
@@ -346,10 +387,18 @@ export class VoiceCallService {
   }
 
   /** Fetches whatever is missing, a step at a time; each step is skipped when its part is already whole. */
-  private async install(): Promise<void> {
+  /** Installs run one after another: one that was replaced finishes clearing its half-fetched files before the next makes its own. */
+  private installs: Promise<void> = Promise.resolve();
+
+  private install(): Promise<void> {
     const abort = new AbortController();
     this.installing = abort;
     this.set("installing");
+    this.installs = this.installs.then(() => (abort.signal.aborted ? undefined : this.runInstall(abort)));
+    return this.installs;
+  }
+
+  private async runInstall(abort: AbortController): Promise<void> {
     const { signal } = abort;
     try {
       if (!livekitServer(this.dataDir)) await installLivekit(this.dataDir, signal, this.progress("server"));
@@ -404,15 +453,27 @@ export class VoiceCallService {
     // A group of its own off Windows, so stopping it takes the processes it started too (the agent's job processes).
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], env: env ?? process.env, windowsHide: true, detached: process.platform !== "win32" });
     this.children.push(child);
-    const note = (chunk: Buffer) => {
-      const text = chunk.toString();
-      // The agent's routine lines carry what was said on the call; only its warnings and the latency lines are kept.
-      const kept = name === "agent" ? text.split("\n").filter((line) => !/"level":(10|20|30)\b/.test(line)).join("\n") : text;
-      this.log?.write(kept.replace(/^(?=.)/gm, `[${name}] `));
-      heard?.(text);
+    this.started.push({ pid: child.pid ?? 0, name: command });
+    this.keepStarted();
+    // Whole lines only: a line cut across two chunks would slip its second half past the filter.
+    const lines = (told: (line: string) => void) => {
+      let rest = "";
+      return (chunk: Buffer) => {
+        const parts = (rest + chunk.toString()).split("\n");
+        rest = parts.pop() ?? "";
+        for (const line of parts) told(line);
+      };
     };
-    child.stdout?.on("data", note);
-    child.stderr?.on("data", note);
+    const note = (line: string) => {
+      heard?.(line);
+      // What was said on the call never reaches the log: the agent's routine lines carry it, so only its warnings and
+      // the latency lines are kept, and the hearing server prints what it heard, so only its failures are.
+      if (name === "agent" && (/"level":(10|20|30)\b/.test(line) || line.includes('"lk.pii.'))) return;
+      if (name === "whisper" && !/error|fail|cannot|unable/i.test(line)) return;
+      if (line.trim()) this.log?.write(`[${name}] ${line}\n`);
+    };
+    child.stdout?.on("data", lines(note));
+    child.stderr?.on("data", lines(note));
     const ended = (why: string) => {
       if (!this.children.includes(child)) return;
       // One part gone, the call cannot go on: the rest stop with it.
@@ -453,14 +514,20 @@ export class VoiceCallService {
     if (!(this.ownVoice && this.ownEars) && !eleven) throw new Error("Add an ElevenLabs API key in Settings > Voice first.");
     if (!livekit || !node || (this.ownEars && !speech) || (this.ownVoice && !voice) || !agentInstalled(this.dataDir) || (this.local && (!llama || !model))) throw new Error("Part of the voice call's install is missing.");
     if (!whisperDir || (this.ownVoice && !sidecar)) throw new Error("This build carries no speech runtime.");
+    endStrays(this.pidFile);
+    if (await listening(port)) {
+      // A stray just stopped lets go of the port a moment later.
+      await pause(400);
+    }
     if (await listening(port)) throw new Error(`Another program is using port ${port}.`);
     const [apiKey, apiSecret] = this.key();
     mkdirSync(dir, { recursive: true });
     this.log?.end();
     this.log = createWriteStream(join(dir, "call.log"));
-    // Loopback only: the server answers this computer and nothing else.
+    // Loopback only: the server answers this computer and nothing else. Its media goes over the one UDP port, on the
+    // loopback address alone, and the TCP fallback, which listens on every interface, is off.
     const config = join(dir, "livekit.yaml");
-    writeFileSync(config, [`port: ${port}`, "bind_addresses:", "  - 127.0.0.1", "rtc:", `  tcp_port: ${port + 1}`, `  udp_port: ${port + 2}`, "  use_external_ip: false", "  enable_loopback_candidate: true", "logging:", "  level: warn", ""].join("\n"));
+    writeFileSync(config, [`port: ${port}`, "bind_addresses:", "  - 127.0.0.1", "rtc:", "  tcp_port: 0", `  udp_port: ${port + 2}`, "  use_external_ip: false", "  enable_loopback_candidate: true", "  ips:", "    includes:", "      - 127.0.0.1/32", "logging:", "  level: warn", ""].join("\n"));
     const [llamaPort, whisperPort, agentPort] = [await freePort(), await freePort(), await freePort()];
 
     this.child("livekit", livekit, ["--config", config, "--key-file", join(dir, "livekit-keys.yaml")]);
@@ -512,12 +579,30 @@ export class VoiceCallService {
     await this.until(async () => registered, "The voice agent");
   }
 
+  /** What is running, by process id and program, kept on disk so the next run can stop what this one could not. */
+  private started: Stray[] = [];
+
+  private get pidFile() {
+    return join(voiceDir(this.dataDir), "call.pids");
+  }
+
+  private keepStarted(): void {
+    try {
+      if (this.started.length === 0) rmSync(this.pidFile, { force: true });
+      else writeFileSync(this.pidFile, JSON.stringify(this.started));
+    } catch {
+      // Unwritable: a crash would leave its servers, as before.
+    }
+  }
+
   private stop(): void {
     if (this.idle) clearTimeout(this.idle);
     this.idle = null;
     const children = this.children;
     this.children = [];
     for (const child of children) end(child);
+    this.started = [];
+    this.keepStarted();
     this.calls = 0;
   }
 
@@ -531,8 +616,11 @@ export class VoiceCallService {
         this.set("running");
       } catch (e) {
         const why = this.error ?? words(e);
-        this.stop();
-        this.set("failed", why);
+        // Turned off or changed while it was starting: whoever did that set the state, and it is left as they set it.
+        if (this.state === "starting") {
+          this.stop();
+          this.set("failed", why);
+        }
         throw new Error(why);
       } finally {
         this.starting = null;
@@ -566,7 +654,7 @@ export class VoiceCallService {
 
   private installed(): boolean {
     const brain = !this.local || (llamaServer(this.dataDir) && languageModel(this.dataDir, voiceCallModel(this.settings.model)));
-    return Boolean(livekitServer(this.dataDir) && brain && agentNode(this.dataDir) && agentInstalled(this.dataDir) && whisperModel(this.dataDir) && (!this.ownEars || this.callWhisper()) && this.voiceOnDisk());
+    return Boolean(livekitServer(this.dataDir) && brain && agentNode(this.dataDir) && agentInstalled(this.dataDir) && whisperModel(this.dataDir) && (!this.ownEars || this.callWhisper()) && (!this.ownVoice || this.voiceOnDisk()));
   }
 
   /** A call ended: with none left, the servers stop after a while, and their memory comes back. */

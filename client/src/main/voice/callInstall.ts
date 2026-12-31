@@ -152,7 +152,9 @@ function run(command: string, args: string[], signal: AbortSignal): Promise<void
 }
 
 /** macOS, Linux and Windows 10 on all carry a `tar` that reads these archives; Windows' also reads a zip. */
-const unpack = (archive: string, into: string, signal: AbortSignal, strip = 0) => run("tar", ["-xf", archive, "-C", into, ...(strip ? [`--strip-components=${strip}`] : [])], signal);
+// Windows' own tar by its path: another tar ahead of it on PATH reads a drive letter as a remote host.
+const TAR = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+const unpack = (archive: string, into: string, signal: AbortSignal, strip = 0) => run(TAR, ["-xf", archive, "-C", into, ...(strip ? [`--strip-components=${strip}`] : [])], signal);
 
 async function fetchOne(file: DownloadFile, signal: AbortSignal, progress?: Progress): Promise<void> {
   mkdirSync(dirname(file.dest), { recursive: true });

@@ -51,6 +51,16 @@ const STRAY_CONFIDENCE = -0.4;
 /** Below this the model is guessing at noise, whatever it wrote. */
 const NOISE_CONFIDENCE = -1;
 
+const RECOGNISE_TIMEOUT_MS = 15_000;
+
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+
+/** Whether [text] is a run of three or more words lifted from [hint], which nobody says in a call. */
+export function hinted(text: string, hint: string): boolean {
+  const said = plain(text);
+  return said.split(" ").length >= 3 && plain(hint).includes(said);
+}
+
 type Segment = { text?: string; avg_logprob?: number };
 
 /** The words of the segments worth keeping: not blank marks, not noise, not a stray word the model put on a quiet stretch. */
@@ -96,21 +106,27 @@ export class WhisperSTT extends stt.STT {
   }
 
   protected async _recognize(buffer: AudioBuffer, abortSignal?: AbortSignal): Promise<stt.SpeechEvent> {
+    // Before the model is asked: the time it takes is not part of when this was said.
+    const heardAt = Date.now();
+    // Utterances are recognised one after another, so one that hangs would deafen the rest of the call.
+    const limit = AbortSignal.timeout(RECOGNISE_TIMEOUT_MS);
     const form = new FormData();
     form.append("file", new Blob([new Uint8Array(wav(mergeFrames(buffer)))], { type: "audio/wav" }), "audio.wav");
     form.append("model", this.#opts.model);
     form.append("response_format", "verbose_json");
     form.append("temperature", "0");
     if (this.#hint) form.append("prompt", this.#hint);
-    const response = await fetch(this.#opts.url, { method: "POST", body: form, signal: abortSignal, headers: this.#opts.apiKey ? { authorization: `Bearer ${this.#opts.apiKey}` } : undefined });
+    const response = await fetch(this.#opts.url, { method: "POST", body: form, signal: abortSignal ? AbortSignal.any([abortSignal, limit]) : limit, headers: this.#opts.apiKey ? { authorization: `Bearer ${this.#opts.apiKey}` } : undefined });
     if (!response.ok) throw new Error(`speech to text answered ${response.status} at ${this.#opts.url}`);
     const body = (await response.json()) as { text?: unknown; segments?: Segment[] };
     // A server that gives no segments is taken at its word.
     const segments = Array.isArray(body.segments) && body.segments.length > 0 ? kept(body.segments) : undefined;
-    const heard = segments ? segments.map((s) => s.text).join(" ") : typeof body.text === "string" ? spoken(body.text) : "";
+    const said = segments ? segments.map((s) => s.text).join(" ") : typeof body.text === "string" ? spoken(body.text) : "";
+    // Given only noise, the model can write its hint back as if it were speech.
+    const heard = hinted(said, this.#hint) ? "" : said;
     const sure = confidence(segments ?? body.segments);
     const frame = mergeFrames(buffer);
-    const echo = heard !== "" && sure < ECHO_CONFIDENCE && this.overAgent(Date.now() - (frame.samplesPerChannel / frame.sampleRate) * 1000);
+    const echo = heard !== "" && sure < ECHO_CONFIDENCE && this.overAgent(heardAt - (frame.samplesPerChannel / frame.sampleRate) * 1000);
     // Never the words: how sure the model was, for telling an echo from a quiet voice.
     if (echo) console.log(`[voice] dropped ${heard.split(" ").length} faint words heard over the agent's own voice (confidence ${sure.toFixed(2)})`);
     const text = echo ? "" : heard;

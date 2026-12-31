@@ -167,7 +167,9 @@ const handlers: Record<string, (payload: Record<string, unknown>) => Promise<str
       if (room !== joined) return;
       void tellAgent(side.state === "answered" ? "answer" : "noAnswer", cut(side.answer.trim() || side.error || "", NEWS_CHARS));
     });
-    asides.add(stop);
+    // The call ended while the question was being put: it is stopped here, since End has already been through the list.
+    if (room !== joined) stop();
+    else asides.add(stop);
     return answer({ asked: true, note: "the answer comes as news in a little while; the agent's own work is not interrupted" });
   },
   [RPC.said]: async ({ text }) => {
@@ -205,36 +207,66 @@ async function heard(news: { workspaceDir: string; threadId: string; teammate?: 
 
 const ACTIVITY: Record<string, AgentActivity> = { listening: "listening", thinking: "thinking", speaking: "speaking" };
 
+/** Counts starts and ends: a start that finds the count moved on was ended, and takes back what it took. */
+let attempt = 0;
+
 /** Starts a call on [threadId]; one call at a time, so it does nothing while another is up. */
 export async function startCall(threadId: string): Promise<void> {
   if (call.phase !== "idle") return;
+  const mine = ++attempt;
+  const current = () => mine === attempt;
   ahead = 0;
   put({ phase: "connecting", threadId, agent: "joining", muted: false, problem: null, detail: null });
+  // What this start has taken, given back once and in reverse: by End, by a failure, or by this start finding itself ended.
+  const taken: (() => void)[] = [];
+  const release = () => {
+    for (const undo of taken.splice(0).reverse()) {
+      try {
+        undo();
+      } catch (e) {
+        console.warn("[voice call]", e);
+      }
+    }
+  };
   const fail = (problem: CallProblem, detail: string | null = null) => {
+    release();
+    // An ended start says nothing: the button is no longer its to mark.
+    if (!current()) return;
     endCall();
     put({ threadId, problem, detail });
   };
   try {
     const bridge = window.commandslate;
     if (!(await bridge.micAccess())) return fail("micDenied");
+    if (!current()) return;
     const join = await bridge.voiceCallJoin();
     if (join.state === "failed") return fail("failed", join.message || null);
     if (join.state !== "ready") return fail(join.state);
-    // Ended while the servers were starting: they are told, so they do not wait on a call that is not coming.
-    if ((call as CallState).phase !== "connecting") return bridge.voiceCallLeave();
+    // The servers are told of every call that leaves, so they never wait on one that is not coming.
+    taken.push(() => bridge.voiceCallLeave());
+    if (!current()) return release();
+    hangUp = release;
     // Loaded for a call only, so the window does not carry WebRTC's client until one starts.
     const { Room, RoomEvent, Track } = await import("livekit-client");
+    if (!current()) return release();
     const joined = new Room();
     room = joined;
+    taken.push(() => void joined.disconnect());
     const players: HTMLMediaElement[] = [];
+    taken.push(() => {
+      for (const player of players.splice(0)) player.remove();
+    });
     const levels = meter();
+    taken.push(levels.stop);
+    // One voice is ever played: one agent's. Anything else in the room stays silent.
+    let voice: string | null = null;
     const follow = () => {
       const agents = [...joined.remoteParticipants.values()].filter((p) => p.isAgent);
+      // The agent that spoke has left: the next one to send audio is the voice.
+      if (voice !== null && !agents.some((p) => p.identity === voice)) voice = null;
       const agent = agents.find((p) => p.identity === voice) ?? agents[0];
       put({ agent: ACTIVITY[agent?.attributes["lk.agent.state"] ?? ""] ?? "joining" });
     };
-    // One voice is ever played: the first agent's. Anything else in the room stays silent.
-    let voice: string | null = null;
     joined.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (track.kind !== Track.Kind.Audio) return;
       if (!participant.isAgent || (voice !== null && voice !== participant.identity) || players.length > 0) return;
@@ -253,7 +285,11 @@ export async function startCall(threadId: string): Promise<void> {
     });
     joined.on(RoomEvent.ParticipantAttributesChanged, follow);
     joined.on(RoomEvent.ParticipantConnected, follow);
-    joined.on(RoomEvent.ParticipantDisconnected, follow);
+    joined.on(RoomEvent.ParticipantDisconnected, (participant) => {
+      // The voice gave up (its model or its speech failed for good): the call ends here and says so, not left open and silent.
+      if (participant.isAgent && current() && ![...joined.remoteParticipants.values()].some((p) => p.isAgent)) return fail("failed");
+      follow();
+    });
     joined.on(RoomEvent.Disconnected, () => {
       if (room === joined) endCall();
     });
@@ -266,21 +302,17 @@ export async function startCall(threadId: string): Promise<void> {
         }
       });
     }
-    const unhear = bridge.onEvent((event) => {
-      if (event.type === "notice" && event.reply.type === "agentNews") void heard(event.reply);
-    });
-    hangUp = () => {
-      bridge.voiceCallLeave();
-      unhear();
-      levels.stop();
-      for (const player of players) player.remove();
-      void joined.disconnect();
-    };
+    taken.push(
+      bridge.onEvent((event) => {
+        if (event.type === "notice" && event.reply.type === "agentNews") void heard(event.reply);
+      }),
+    );
     await joined.connect(join.url, join.token);
+    if (!current()) return release();
     // A call's microphone is cleaned up, where dictation's is left raw: the agent's own voice must not come back to it.
     const deviceId = dictationOptions().inputDeviceId;
     await joined.localParticipant.setMicrophoneEnabled(true, { ...(deviceId ? { deviceId } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true });
-    if (room !== joined) return;
+    if (!current()) return release();
     for (const mic of joined.localParticipant.audioTrackPublications.values()) if (mic.track) levels.hear(mic.track.mediaStreamTrack);
     put({ phase: "live" });
     follow();
@@ -292,6 +324,7 @@ export async function startCall(threadId: string): Promise<void> {
 }
 
 export function endCall(): void {
+  attempt++;
   const end = hangUp;
   hangUp = null;
   room = null;
