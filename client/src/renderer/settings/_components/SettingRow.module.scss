@@ -3,7 +3,7 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--cs-space-md);
+  gap: 6px;
 }
 
 .titleLine {
@@ -22,9 +22,9 @@
 
 /* What the whole group is for: part of the heading, so close under it. */
 .note {
-  margin-top: calc(var(--cs-space-xs) - var(--cs-space-md));
+  margin-top: calc(var(--cs-space-xs) - 6px);
   font-size: var(--cs-text-small);
-  color: var(--cs-text-secondary);
+  color: var(--cs-text-tertiary);
 }
 
 /* A heading with an action for the whole group: the action at the right. */
@@ -42,11 +42,11 @@
   gap: var(--cs-space-md);
 }
 
-/* The group's card: flat, a soft rule round it and between its rows. */
+/* The group's card: a lighter surface than the page under it, a soft rule round it and between its rows. */
 .rows {
   border: 1px solid $soft-rule;
   border-radius: var(--cs-radius-md);
-  background: none;
+  background: var(--cs-surface);
 }
 
 /* A group in a dialog: no box, a hairline under the heading and between rows, every row on the heading's left edge. */
@@ -82,8 +82,8 @@
   row-gap: var(--cs-space-md);
   align-items: center;
   gap: var(--cs-space-xl);
-  min-height: 36px;
-  padding: var(--cs-space-lg);
+  min-height: 44px;
+  padding: var(--cs-space-md) var(--cs-space-lg);
   border-bottom: 1px solid $soft-rule;
 
   &:last-child {
@@ -95,8 +95,8 @@
 .block {
   display: flex;
   flex-direction: column;
-  gap: var(--cs-space-lg);
-  padding: var(--cs-space-lg);
+  gap: var(--cs-space-md);
+  padding: 10px var(--cs-space-lg);
   border-bottom: 1px solid $soft-rule;
 
   &:last-child {
@@ -122,6 +122,7 @@
 /* Short rows, for a list of simple controls: a setting's words run on after its name. */
 .compact {
   .row {
+    min-height: 32px;
     padding-block: var(--cs-space-sm);
   }
 
@@ -135,7 +136,6 @@
 
   .about {
     margin-top: 0;
-    color: var(--cs-text-tertiary);
   }
 }
 
@@ -255,9 +255,12 @@
 }
 
 .about {
-  margin-top: 2px;
+  /* A long description stays a readable column, not the card's whole width. */
+  max-inline-size: 68ch;
+  margin-top: 1px;
   font-size: var(--cs-text-small);
-  color: var(--cs-text-secondary);
+  line-height: 1.4;
+  color: var(--cs-text-tertiary);
   /* A summary of several lines, such as a worktree move's, keeps its breaks. */
   white-space: pre-line;
 }
