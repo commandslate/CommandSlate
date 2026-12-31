@@ -23,10 +23,8 @@ import { SettingAdvanced, SettingBlock, SettingGroup, SettingRow } from "./Setti
 const t = l10n.voice.call.setup;
 
 /** Blank is the default Kokoro voice. */
-const VOICES = [
-  ...KOKORO_VOICES.map((voice) => ({ value: voice.id === KOKORO_DEFAULT_VOICE ? "" : voice.id, label: t.voiceNatural(voice.label) })),
-  ...VOICE_CALL_PIPER_VOICES.map((voice) => ({ value: voice.id, label: t.voiceQuick(voice.label) })),
-];
+const KOKORO = KOKORO_VOICES.map((voice) => ({ value: voice.id === KOKORO_DEFAULT_VOICE ? "" : voice.id, label: voice.label }));
+const PIPER = VOICE_CALL_PIPER_VOICES.map((voice) => ({ value: voice.id, label: voice.label }));
 
 /** The account's voices, and the chosen one even before ElevenLabs has listed it. */
 function elevenOptions(voices: VoiceCallStatus["elevenVoices"], chosen: string) {
@@ -111,8 +109,8 @@ export function VoiceCallGroup() {
   const { settings, state } = status;
   const claude = settings.answer === "claude";
   const eleven = settings.speak === "elevenlabs" || settings.hear === "elevenlabs";
-  // One choice stands for the three: everything here, or Claude answering and ElevenLabs speaking. Any other mix is made under Advanced.
-  const setup = !claude && !eleven ? "free" : claude && settings.speak === "elevenlabs" ? "best" : "custom";
+  // What speaks is one choice of three; the saved voice says which of the two on this computer.
+  const speak = settings.speak === "elevenlabs" ? "elevenlabs" : PIPER.some((voice) => voice.value === settings.voice) ? "piper" : "kokoro";
   // Signing in is offered where Anthropic's CLI is; the key stands in its place where it is not, or once one is saved.
   const canSignIn = status.signIn !== "unavailable";
   const keyUpFront = !canSignIn || status.keySet;
@@ -153,12 +151,15 @@ export function VoiceCallGroup() {
       )}
       {settings.enabled && (
         <>
-          <SettingRow name={t.setup} about={t.setupAbout} words="free local private best quality claude anthropic elevenlabs eleven labs preset">
+          <SettingRow name={t.answer} about={t.answerAbout} words="claude anthropic api key sonnet haiku model llm local free private">
             <Select
-              label={t.setup}
-              value={setup}
-              options={[{ value: "free", label: t.setups.free }, { value: "best", label: t.setups.best }, ...(setup === "custom" ? [{ value: "custom", label: t.setups.custom }] : [])]}
-              onChange={(next) => next !== "custom" && void configureVoiceCall(next === "best" ? { answer: "claude", speak: "elevenlabs" } : { answer: "local", hear: "local", speak: "local" })}
+              label={t.answer}
+              value={settings.answer}
+              options={[
+                { value: "local", label: t.answers.local },
+                { value: "claude", label: t.answers.claude },
+              ]}
+              onChange={(answer) => void configureVoiceCall({ answer: answer === "claude" ? "claude" : "local" })}
             />
           </SettingRow>
           {(needsClaude || needsEleven) && (
@@ -174,22 +175,34 @@ export function VoiceCallGroup() {
             </SettingRow>
           )}
           {claude && keyUpFront && claudeKey}
+          <SettingRow name={t.speak} about={t.speakAbout} words="kokoro piper elevenlabs eleven labs voice natural quick robotic expressive speech tts">
+            <Select
+              label={t.speak}
+              value={speak}
+              options={[
+                { value: "kokoro", label: t.speaks.kokoro },
+                { value: "piper", label: t.speaks.piper },
+                { value: "elevenlabs", label: t.speaks.elevenlabs },
+              ]}
+              onChange={(next) => void configureVoiceCall(next === "elevenlabs" ? { speak: "elevenlabs" } : { speak: "local", voice: next === "piper" ? PIPER[0]!.value : "" })}
+            />
+          </SettingRow>
           {eleven && (
             <SettingRow name={t.elevenKey} about={t.elevenKeyAbout} words="elevenlabs eleven labs api key secret">
               <ApiKey service="elevenlabs" saved={status.speakKeySet} label={t.elevenKey} placeholder={t.elevenKeyPlaceholder} />
             </SettingRow>
           )}
           {settings.speak === "local" ? (
-            <SettingRow name={t.voice} about={t.voiceAbout} words="piper kokoro speak natural robotic">
-              <Select label={t.voice} value={settings.voice} options={VOICES} onChange={(voice) => void configureVoiceCall({ voice })} />
+            <SettingRow name={t.voice} about={t.voiceAbout} words="piper kokoro voice">
+              <Select search label={t.voice} value={settings.voice} options={speak === "piper" ? PIPER : KOKORO} onChange={(voice) => void configureVoiceCall({ voice })} />
             </SettingRow>
           ) : (
-            <SettingRow name={t.elevenVoice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
+            <SettingRow name={t.voice} about={t.elevenVoiceAbout} words="elevenlabs eleven labs voice">
               {/* Opening the list reads the account's voices again, so one just added there is in it. */}
               <span style={{ display: "contents" }} onPointerDownCapture={refreshVoiceCall} onFocusCapture={refreshVoiceCall}>
                 <Select
                   search
-                  label={t.elevenVoice}
+                  label={t.voice}
                   value={settings.elevenVoice}
                   options={[{ value: "", label: t.elevenVoiceDefault }, ...elevenOptions(status.elevenVoices, settings.elevenVoice)]}
                   onChange={(elevenVoice) => void configureVoiceCall({ elevenVoice })}
@@ -210,17 +223,6 @@ export function VoiceCallGroup() {
         <SettingAdvanced title={t.title}>
           {settings.enabled && (
             <>
-              <SettingRow name={t.answer} about={t.answerAbout} words="claude anthropic api key sonnet haiku model llm local">
-                <Select
-                  label={t.answer}
-                  value={settings.answer}
-                  options={[
-                    { value: "local", label: t.answers.local },
-                    { value: "claude", label: t.answers.claude },
-                  ]}
-                  onChange={(answer) => void configureVoiceCall({ answer: answer === "claude" ? "claude" : "local" })}
-                />
-              </SettingRow>
               {claude ? (
                 <>
                   <SettingRow name={t.claudeModel} about={t.claudeModelAbout} words="claude sonnet haiku anthropic">
@@ -242,17 +244,6 @@ export function VoiceCallGroup() {
                     { value: "elevenlabs", label: t.hears.elevenlabs },
                   ]}
                   onChange={(hear) => void configureVoiceCall({ hear: hear === "elevenlabs" ? "elevenlabs" : "local" })}
-                />
-              </SettingRow>
-              <SettingRow name={t.speak} about={t.speakAbout} words="elevenlabs eleven labs voice expressive api key speech tts">
-                <Select
-                  label={t.speak}
-                  value={settings.speak}
-                  options={[
-                    { value: "local", label: t.speaks.local },
-                    { value: "elevenlabs", label: t.speaks.elevenlabs },
-                  ]}
-                  onChange={(speak) => void configureVoiceCall({ speak: speak === "elevenlabs" ? "elevenlabs" : "local" })}
                 />
               </SettingRow>
               {settings.speak === "elevenlabs" && (
