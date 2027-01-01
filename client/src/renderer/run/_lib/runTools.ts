@@ -70,6 +70,9 @@ export const targetKey = (checkout: RunCheckout, target: RunTarget) => `${checko
 /** Every run in the list, the groups flattened. */
 export const allRuns = (groups: readonly RunGroup[]): RunRow[] => groups.flatMap((g) => g.sessions);
 
+/** The runs of [threadId]'s thread; with none, the workspace's own, started off any thread. */
+export const runsOf = (groups: readonly RunGroup[], threadId?: string): RunRow[] => allRuns(groups.filter((g) => (g.threadId || undefined) === threadId));
+
 /** The live run of [target] in [checkout], if one is going. */
 export function liveRunOf(groups: readonly RunGroup[], target: RunTarget): RunRow | undefined {
   const title = `${target.project}:${target.action}`;
@@ -180,8 +183,12 @@ function openAwaited(): void {
   }
 }
 
-/** Starts [target] in [checkout] and opens its output, or with [onUrl] only the address it prints. */
-export async function startTarget(checkout: RunCheckout, target: RunTarget, onUrl?: (url: string) => void): Promise<void> {
+/**
+ * Starts [target] in [checkout] and opens its output, or with [onUrl] only
+ * the address it prints. [threadId] is whose run it is when the checkout is
+ * no thread's own.
+ */
+export async function startTarget(checkout: RunCheckout, target: RunTarget, onUrl?: (url: string) => void, threadId?: string): Promise<void> {
   const workspaceDir = getState().workspaceDir;
   if (!workspaceDir) return;
   const key = targetKey(checkout, target);
@@ -190,7 +197,7 @@ export async function startTarget(checkout: RunCheckout, target: RunTarget, onUr
     // A checkout on another computer starts there, under that computer's folder for the space.
     const host = hostCheckouts.get(checkout.path);
     const reply = await ask(
-      { type: "runStart", workspaceDir: host?.workspaceDir ?? workspaceDir, checkout: checkout.path, stack: target.stack, project: target.project, action: target.action },
+      { type: "runStart", workspaceDir: host?.workspaceDir ?? workspaceDir, checkout: checkout.path, stack: target.stack, project: target.project, action: target.action, ...(threadId && { threadId }) },
       "runSession",
       host?.environmentId,
     );

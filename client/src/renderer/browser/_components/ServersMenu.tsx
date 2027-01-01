@@ -1,7 +1,7 @@
 import { Play, Plus, Server, Square } from "lucide-react";
 
 import { l10n } from "../../l10n.ts";
-import { allRuns, liveRunOf, loadRunTargets, openRunUrl, showRunOutput, startTarget, stopRun, targetKey, useRunTools } from "../../run/_lib/runTools.ts";
+import { liveRunOf, loadRunTargets, openRunUrl, runsOf, showRunOutput, startTarget, stopRun, targetKey, useRunTools } from "../../run/_lib/runTools.ts";
 import { IconButton } from "../../ui/IconButton.tsx";
 import { Menu, MenuItem, MenuSeparator } from "../../ui/Menu.tsx";
 import styles from "./ServersMenu.module.scss";
@@ -10,24 +10,25 @@ import styles from "./ServersMenu.module.scss";
 const SERVES = /^(dev|start|serve|server|preview|storybook|watch|run)\b/i;
 
 /**
- * The workspace's dev servers from the address bar: each one going, with its
- * stop; a click opens the address it printed in this page, or its output
- * while it has printed none. Under them, the servers the engine found in the
- * thread's checkouts (the workspace's, with no thread) that are not going,
- * started by a click, which opens the page once it prints its address. Add
- * server is the caller's, for what the engine did not find: a thread asks its
- * agent to work it out and start it.
+ * The thread's dev servers from the address bar (the workspace's own, with no
+ * thread): each one going, with its stop; a click opens the address it
+ * printed in this page, or its output while it has printed none. Under them,
+ * the servers the engine found in the thread's checkouts (the workspace's,
+ * with no thread) that it has not got going, started by a click, which opens
+ * the page once it prints its address. Add server is the caller's, for what
+ * the engine did not find: a thread asks its agent to work it out and start it.
  */
 export function ServersMenu(props: { threadId?: string; onOpen: (url: string) => void; onAdd: () => void }) {
   const groups = useRunTools((s) => s.groups);
   const busy = useRunTools((s) => s.busy);
-  const live = allRuns(groups).filter((run) => run.running);
+  const runs = runsOf(groups, props.threadId);
+  const live = runs.filter((run) => run.running);
   const w = l10n.browserServers;
   // What can be started here: a thread's own worktrees, else the main checkouts.
   const checkouts = useRunTools((s) => s.checkouts) ?? [];
   const mine = checkouts.filter((c) => c.threadId === props.threadId);
   const found = (mine.length > 0 ? mine : checkouts.filter((c) => !c.threadId))
-    .flatMap((checkout) => checkout.targets.filter((target) => SERVES.test(target.action) && !liveRunOf(groups, target)).map((target) => ({ checkout, target })))
+    .flatMap((checkout) => checkout.targets.filter((target) => SERVES.test(target.action) && !liveRunOf([{ sessions: runs }], target)).map((target) => ({ checkout, target })))
     .slice(0, 6);
   return (
     <Menu
@@ -76,7 +77,7 @@ export function ServersMenu(props: { threadId?: string; onOpen: (url: string) =>
                   disabled={busy.includes(targetKey(checkout, target))}
                   data-action="start-server"
                   // By its thread, so the page still opens there if the operator has gone to another meanwhile.
-                  onClick={() => (void startTarget(checkout, target, (url) => (props.threadId ? openRunUrl(url, props.threadId) : props.onOpen(url))), close())}
+                  onClick={() => (void startTarget(checkout, target, (url) => (props.threadId ? openRunUrl(url, props.threadId) : props.onOpen(url)), props.threadId), close())}
                 >
                   {target.id}
                 </MenuItem>

@@ -1593,7 +1593,7 @@ export const l10n = {
   /** The address bar's dev servers menu. */
   browserServers: {
     title: "Servers",
-    none: "No dev server is running.",
+    none: "No dev server is running here.",
     running: "Running dev servers",
     found: "Found in this project",
     stopAll: "Stop all servers",
