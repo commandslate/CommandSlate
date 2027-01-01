@@ -746,14 +746,24 @@ fn update_plan(plan: Option<&Value>) -> String {
 /// transcript (`chat_work::Work::wait`), so it costs no request and a
 /// restarted engine reads it again.
 fn wait_for_background(args: &Map<String, Value>) -> String {
-    let tasks: Vec<&str> =
-        args.get("tasks").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).collect();
+    let tasks: Vec<&str> = args
+        .get("tasks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .collect();
     if tasks.is_empty() {
         return error_json("tasks must list at least one background task id. Nothing was changed.");
     }
     let waiting = args.get("waiting").and_then(Value::as_bool).unwrap_or(true);
     let summary = if waiting {
-        format!("Waiting on {}: the thread shows as working while any of them runs. An id that is not one of your running background tasks does nothing.", tasks.join(", "))
+        format!(
+            "Waiting on {}: the thread shows as working while any of them runs. An id that is not one of your running background tasks does nothing.",
+            tasks.join(", ")
+        )
     } else {
         format!("No longer waiting on {}.", tasks.join(", "))
     };
