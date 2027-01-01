@@ -25,6 +25,8 @@ pub const MUSE: Provider = Provider {
     turns: Turns::PerTurn,
     models: &[
         Model::main("muse-wonder-1.0", "Muse Wonder 1.0", "Muse Code's default"),
+        // On the Power and Maximum Usage plans only, so not in every answer.
+        Model::more("muse-wonder-full-1.0", "Muse Wonder Full 1.0", "Needs a Power or Maximum Usage plan"),
         Model::main("muse-ember-1.1", "Muse Ember 1.1", "The newer Ember"),
         Model::plain("muse-ember-1.0", "Muse Ember 1.0", false),
         Model::main("muse-spark-1.3", "Muse Spark 1.3", "The newer Spark"),

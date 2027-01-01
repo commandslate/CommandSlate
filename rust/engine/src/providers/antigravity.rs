@@ -18,12 +18,13 @@ pub const ANTIGRAVITY: Provider = Provider {
     steer: Steer::Join,
     turns: Turns::PerTurn,
     models: &[
-        // Checked 2026-12-18 against the Antigravity models docs and `agy
-        // models` from 1.6.0 (which dropped the Argon orchestrator). Neon is
-        // the default for new conversations; Hydrogen stays first as the one
-        // on every plan. Hydrogen and Neon think up to xhigh, Carbon and the
-        // Claude pair to high.
+        // Checked 2027-01-01 against the Antigravity models docs and
+        // `session/new` from 1.6.7. Neon is the default for new conversations
+        // on paid plans, Helium on the free ones; Hydrogen stays first, on
+        // every plan too. Hydrogen, Helium and Neon think up to xhigh, Carbon
+        // and the Claude pair to high.
         Model::main("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Available on every plan, built for agent work"),
+        Model::main("gemini-helium", "Gemini Helium", "The newest Gemini, available on every plan"),
         Model::main("gemini-4-neon", "Gemini 4 Neon", "The default for new conversations on paid plans"),
         Model::plain("gemini-4-carbon", "Gemini 4 Carbon", true),
         Model::more("claude-opus-5-5", "Claude Opus 5.5", "Anthropic's, through Antigravity"),
