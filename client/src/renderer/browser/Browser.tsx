@@ -28,7 +28,7 @@ import {
   stopBrowserAgent,
   useStore,
 } from "../store.ts";
-import { allRuns, showRunOutput, showRunTools, useRunTools } from "../run/_lib/runTools.ts";
+import { runsOf, showRunOutput, showRunTools, useRunTools } from "../run/_lib/runTools.ts";
 import { EmptyState } from "../ui/EmptyState.tsx";
 import { AddressBar } from "./_components/AddressBar.tsx";
 import { AgentOverlay } from "./_components/AgentOverlay.tsx";
@@ -179,11 +179,14 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
     }
   };
 
+  // A thread's Browser knows its own thread's servers; any other, those started off any thread.
+  const threadId = isThreadOwner(owner) ? (browserChat(owner) ?? undefined) : undefined;
+  const groups = useRunTools((s) => s.groups);
+  const runs = runsOf(groups, threadId);
   // The dev server behind this page, by the address it printed.
-  const runs = useRunTools((s) => s.groups);
-  const server = allRuns(runs).find((run) => run.url && url && sameServer(run.url, url));
+  const server = runs.find((run) => run.url && url && sameServer(run.url, url));
   // What an empty page offers: the servers up now that have printed an address.
-  const reachable = allRuns(runs).filter((run) => run.running && run.url);
+  const reachable = runs.filter((run) => run.running && run.url);
   // A thread's Browser asks its agent, in the chat beside it; any other has no agent, so Run Tools opens.
   const addServer = () => {
     if (isThreadOwner(owner) && getState().threadId === browserChat(owner)) void sendToThread(ADD_SERVER_ASK);
@@ -287,7 +290,7 @@ function BrowserPage({ owner, tab, front }: { owner: string; tab: BrowserTab; fr
         }
         sizes={{ on: false, onToggle: () => toggleBrowserSizes(owner) }}
         pick={chat ? { on: picking, onToggle: () => void pick(chat) } : undefined}
-        servers={<ServersMenu threadId={isThreadOwner(owner) ? (chat ?? undefined) : undefined} onOpen={go} onAdd={addServer} />}
+        servers={<ServersMenu threadId={threadId} onOpen={go} onAdd={addServer} />}
         onOpenFile={() => void openFile()}
         onServerLogs={server ? () => showRunOutput(server.sessionId) : undefined}
         onImportCookies={() => void importBrowserCookies()}
