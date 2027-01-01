@@ -1324,12 +1324,19 @@ export type ThreadListRow = {
    */
   asleep?: boolean;
   /**
-   * watch1. Its chat is on no turn and has background work running (a monitor,
-   * a backgrounded command, a sub-agent, a workflow's run). The watch counts as
-   * working: the row is working and in the working group for it, its status
-   * kept as it would be, and this says what it watches. Older engines sent it
-   * without working, with a watching status; a client reads that as working
-   * too.
+   * watch1. The background commands and monitors its live chat left running
+   * that its agent does not wait on (a server, a watcher). Never working: the
+   * row only notes them.
+   */
+  leftUp?: Watching;
+  /**
+   * watch1. Its chat is on no turn and waits on background work: a monitor or
+   * backgrounded command its agent said it waits on (wait_for_background), a
+   * sub-agent, a workflow's run. Before that tool, every running one counted.
+   * The watch counts as working: the row is working and in the working group
+   * for it, its status kept as it would be, and this says what it watches.
+   * Older engines sent it without working, with a watching status; a client
+   * reads that as working too.
    */
   watching?: Watching;
   /**
@@ -3052,6 +3059,11 @@ export type ChatBackgroundWork = {
    * backgroundWorkOutput has something to show.
    */
   hasOutput?: boolean;
+  /**
+   * Its agent said it waits on it (wait_for_background): the thread is working
+   * while it runs. Absent for one left up, which never is.
+   */
+  awaited?: boolean;
 };
 
 /**
@@ -13210,8 +13222,14 @@ export type ThreadChatReply = {
    */
   backgroundWork?: ChatBackgroundWork[];
   /**
-   * Engine only (watch1). Its background work running while the chat is live
-   * and on no turn; absent while a turn runs. The chat's working stays the
+   * Engine only (bgw1). Every background command and monitor the chat keeps,
+   * running or ended, oldest first, for the deck's Background tasks. One whose
+   * session is gone reads as stopped.
+   */
+  backgroundTasks?: ChatBackgroundWork[];
+  /**
+   * Engine only (watch1). The background work it waits on while the chat is
+   * live and on no turn; absent while a turn runs. The chat's working stays the
    * turn's alone (its composer is free), but the thread counts as working for
    * the watch in threadList and in the thread status agents read.
    */
@@ -13294,6 +13312,7 @@ export type ThreadChatUpdateReply = {
   slashCommands?: string[] | null;
   notices?: ChatNotice[] | null;
   backgroundWork?: ChatBackgroundWork[] | null;
+  backgroundTasks?: ChatBackgroundWork[] | null;
   watching?: Watching | null;
   builds?: ChatBuild[] | null;
   threadContext?: ThreadContext | null;

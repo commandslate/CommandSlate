@@ -70,6 +70,7 @@ pub const CATALOG: &[Command] = &[
         ],
         flags: &[
             Flag { name: "open", help: "Open the dev server URL in the browser preview once it is up.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
+            Flag { name: "ends", help: "It ends on its own (a build, a test run) and you wait on it: the thread shows as working while it runs. Never for a server, a watcher or an app.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
             Flag { name: "wait", help: "Seconds to wait for it (default 60).", kind: FlagKind::Integer, value_name: "seconds", short: None, repeatable: false },
         ],
         examples: &[
@@ -91,6 +92,7 @@ pub const CATALOG: &[Command] = &[
             Flag { name: "name", help: "Session name (default: the first word).", kind: FlagKind::String, value_name: "name", short: None, repeatable: false },
             Flag { name: "cwd", help: "Directory to run in (default: yours).", kind: FlagKind::String, value_name: "path", short: None, repeatable: false },
             Flag { name: "open", help: "Open its URL in the browser preview once up.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
+            Flag { name: "ends", help: "It ends on its own (a build, a test run) and you wait on it: the thread shows as working while it runs. Never for a server, a watcher or an app.", kind: FlagKind::Boolean, value_name: "", short: None, repeatable: false },
             Flag { name: "wait", help: "Seconds to wait for it (default 60).", kind: FlagKind::Integer, value_name: "seconds", short: None, repeatable: false },
         ],
         examples: &[

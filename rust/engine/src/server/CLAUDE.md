@@ -33,7 +33,9 @@ across an `await`.
 - `cli_serve.rs`: the engine's end of `slatectl` (cli1).
 - `cli_threads.rs`: the thread verbs for `slatectl thread` and outside
   agents' `cs_*` tools, and `thread_status`, the one status a thread has
-  for them. A chat watching background work between turns (watch1) reads
+  for them. A chat waiting on background work between turns (watch1: what
+  its agent named in `wait_for_background`, a sub-agent, a workflow's run;
+  never what it only left running) reads
   as working, noted "Watching <label>", never finished or idle; a question
   or needsYou still wins.
 - `cli_team.rs`: the outside agents loop's other verbs: `team.list`,

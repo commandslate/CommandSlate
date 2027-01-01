@@ -134,7 +134,7 @@ export function routeNotice(p: {
     finished: (p.teammate ? settings.teammates : settings.replies) && (p.turnMs === undefined || p.turnMs / 1000 >= settings.minReplySeconds),
     needsYou: settings.needsYou,
     failed: settings.failures,
-    // The space's "When a watch ends" already chose to be told: the engine sends none otherwise.
+    // The space's "When a background task ends" already chose to be told: the engine sends none otherwise.
     watchEnded: true,
     watchFailed: true,
   }[p.kind];

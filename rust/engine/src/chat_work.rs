@@ -114,10 +114,28 @@ impl Work {
         self.background.get(id)
     }
 
-    /// The background work still running, summed with the [agents] at work
-    /// (watch1); None when none runs.
+    /// The background work the agent waits on, summed with the [agents] at
+    /// work (watch1); None when none runs.
     pub fn watching(&self, agents: &[AgentAtWork]) -> Option<Watching> {
         Watching::of(self.background(), agents)
+    }
+
+    /// What runs in the background with nobody waiting on it (a server, a
+    /// watcher): noted on the thread's row, never the thread working.
+    pub fn left_up(&self) -> Option<Watching> {
+        Watching::left_up(self.background())
+    }
+
+    /// The agent's `wait_for_background` call: each run [args] names, by its
+    /// task id or its call's, is waited on, or with `waiting` false no longer.
+    fn wait(&mut self, args: &Map<String, Value>) {
+        let waiting = args.get("waiting").and_then(Value::as_bool).unwrap_or(true);
+        let named: Vec<&str> = args.get("tasks").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::trim).collect();
+        for run in self.background.values_mut() {
+            if named.iter().any(|t| run.task_id.as_deref() == Some(*t) || run.tool_id == *t) {
+                run.awaited = waiting;
+            }
+        }
     }
 
     /// The process that ran the chat is gone, and what it ran with it.
@@ -206,7 +224,7 @@ impl Work {
                     build.elapsed_seconds = *elapsed_seconds;
                 }
             }
-            ChatEvent::ShellTaskStarted { id } => self.task_started(id),
+            ChatEvent::ShellTaskStarted { id, task } => self.task_started(id, task),
             ChatEvent::ShellTaskEnded { id, status, exit_code } => {
                 if let Some(run) = self.background.get_mut(id) {
                     if run.status == WorkStatus::Running {
@@ -264,6 +282,10 @@ impl Work {
     }
 
     fn call(&mut self, tool_id: &str, name: &str, args: &Map<String, Value>, extras: &mut Extras, touched: &mut Vec<String>) {
+        if runs::is_wait(name) {
+            self.wait(args);
+            return;
+        }
         let Some(call) = self.calls.get(tool_id).cloned() else { return };
         // The plan: the turn's first plan step draws it, the rest give it their row.
         let changed = self.plan.on_call(tool_id, name, args);
@@ -323,7 +345,8 @@ impl Work {
         }
         let Some(call) = self.calls.get(tool_id).cloned() else { return };
         if let Some(run) = self.background.get_mut(tool_id) {
-            run.task_id = runs::task_id_of(result);
+            // The harness's own word for it, when the start gave one, stands.
+            run.task_id = runs::task_id_of(result).or(run.task_id.take());
             run.output_path = crate::build_run::background_output_path(Some(result));
         }
         let env = self.env();
@@ -371,7 +394,7 @@ impl Work {
         touch(touched, &call.message_id);
     }
 
-    fn task_started(&mut self, tool_id: &str) {
+    fn task_started(&mut self, tool_id: &str, task: &str) {
         let Some(call) = self.calls.get(tool_id).cloned() else { return };
         if self.background.get(tool_id).is_some_and(|w| w.status == WorkStatus::Running) {
             return;
@@ -390,9 +413,10 @@ impl Work {
                 status: WorkStatus::Running,
                 exit_code: None,
                 ended_at: None,
-                task_id: result.as_deref().and_then(runs::task_id_of),
+                task_id: Some(task.to_string()).filter(|t| !t.is_empty()).or_else(|| result.as_deref().and_then(runs::task_id_of)),
                 output_path: crate::build_run::background_output_path(result.as_deref()),
                 seen: false,
+                awaited: false,
             },
         );
         cap(&mut self.background);

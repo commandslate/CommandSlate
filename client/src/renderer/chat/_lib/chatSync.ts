@@ -42,6 +42,7 @@ const META = [
   "queued",
   "notices",
   "backgroundWork",
+  "backgroundTasks",
   "watching",
   "builds",
   "threadContext",

@@ -5371,8 +5371,6 @@ export const l10n = {
   /** The agent's own plan in the chat, its background commands over the composer and a build's live card (plan1, bgw1, build1). */
   /** What an agent left running after its turn, over the composer and in the header (watch1). */
   watching: {
-    hint: "The agent left this running after its turn. The thread counts as working while it watches.",
-    several: (n: number) => `${n} watching`,
     running: (label: string, elapsed: string) => `${label} · ${elapsed}`,
     finished: (label: string, code?: number) => (code === undefined ? `${label} finished` : `${label} finished, exit ${code}`),
     failed: (label: string, code?: number) => (code === undefined ? `${label} failed` : `${label} failed, exit ${code}`),
@@ -5386,11 +5384,29 @@ export const l10n = {
     stopFailed: "It couldn't be stopped from here.",
     expand: "Show each one",
     collapse: "Show as one line",
-    endAction: "When a watch ends",
-    endActionAbout: "A monitor or background command the agent left running has finished. Claude Code always tells its own agent.",
+    endAction: "When a background task ends",
+    endActionAbout: "A background task the agent left running has finished. Claude Code always tells its own agent.",
     endNotify: "Notify me",
     endWake: "Wake the agent",
     endOff: "Do nothing",
+  },
+  /** The deck's Background tasks tab: every command and monitor the chat ran in the background. */
+  backgroundTasks: {
+    title: "Background tasks",
+    none: "No background tasks in this chat yet.",
+    running: (n: number) => `Running ${n}`,
+    finished: (n: number) => `Finished ${n}`,
+    awaited: "Waiting on it",
+    awaitedHint: "The agent said it waits on this, so the thread shows as working until it ends.",
+    leftUp: "Left running",
+    leftUpHint: "The agent left this running and isn't waiting on it, so the thread doesn't count as working for it.",
+    failed: (code?: number) => (code === undefined ? "Failed" : `Failed, exit ${code}`),
+    stopped: "Stopped",
+    clear: "Clear finished",
+    open: "Open Background tasks",
+    severalRunning: (n: number) => `${n} background tasks running`,
+    /** A thread row's note for what its agent left running: "Background task left running: npm run dev", "3 background tasks left running". */
+    rowLeftUp: (label: string, count: number) => (count === 1 ? `Background task left running: ${label}` : `${count} background tasks left running`),
   },
   chatWork: {
     planned: "Planned",

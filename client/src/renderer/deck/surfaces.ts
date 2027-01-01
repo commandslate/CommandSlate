@@ -1,11 +1,11 @@
 // The surfaces the deck can hold. Adding a built-in one is a line here, an
 // id in _lib/layout.ts and its title in l10n; the deck itself does not
-// change. Agents and Workflows are offered only once the chat has a sub-agent or a run, Checks only on
+// change. Agents, Background tasks and Workflows are offered only once the chat has a sub-agent, a background task or a run, Checks only on
 // a thread or a hub project whose engine reads its CI, Pull requests on a thread or a hub project
 // whose engine reads them, Side Chats only on a thread that keeps
 // them (`offered`). A user plugin's panel is a surface too, `plugin:<id>`, named and drawn
 // from the plugin: its name, its icon, and plugins/PluginPanel.tsx.
-import { CircleCheckBig, FolderTree, GitFork, GitPullRequest, Globe, History, MessagesSquare, Network, Puzzle, SquareTerminal, type LucideIcon } from "lucide-react";
+import { CircleCheckBig, FolderTree, GitFork, GitPullRequest, Globe, History, LayoutList, MessagesSquare, Network, Puzzle, SquareTerminal, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
 import type { UserPluginSummary } from "../../engine/wire.ts";
@@ -22,6 +22,7 @@ import { useLucideByName } from "../ui/icons/lucideByName.ts";
 import { browserTabOf, pluginIdOf, widgetOf, widgetSurface, type BuiltInSurface, type Surface } from "./_lib/layout.ts";
 
 // Each surface is its own chunk, fetched when its tab first shows.
+const BackgroundTasks = lazyNamed(() => import("../background/BackgroundTasks.tsx"), "BackgroundTasks");
 const Browser = lazyNamed(() => import("../browser/Browser.tsx"), "Browser");
 const Checks = lazyNamed(() => import("../checks/Checks.tsx"), "Checks");
 const Explorer = lazyNamed(() => import("../explorer/Explorer.tsx"), "Explorer");
@@ -41,6 +42,7 @@ export const surfaces: Record<BuiltInSurface, { title: string; icon: LucideIcon;
   turns: { title: l10n.turnDiffs, icon: History, body: TurnDiffs },
   side: { title: l10n.side.title, icon: MessagesSquare, body: SideChats },
   agents: { title: l10n.subAgentsTitle, icon: AgentsIcon, body: SubAgents },
+  background: { title: l10n.backgroundTasks.title, icon: LayoutList, body: BackgroundTasks },
   workflows: { title: l10n.workflowsTitle, icon: Network, body: DeckWorkflows },
   browser: { title: l10n.browser, icon: Globe, body: Browser },
   terminal: { title: l10n.terminal, icon: SquareTerminal, body: DeckTerminal },
@@ -51,7 +53,7 @@ export const surfaces: Record<BuiltInSurface, { title: string; icon: LucideIcon;
  * Projects hub its project's Explorer, Source Control, Checks and Pull
  * requests only; beside a teammate its Explorer and Browser; Checks on a
  * thread or a hub project whose engine reads its CI; Pull requests where the engine reads them; Side Chats on a thread that keeps them; Agents once the thread's chat
- * has started a sub-agent; and Workflows once the chat beside the deck has launched a run.
+ * has started a sub-agent; Background tasks once it has run a command or monitor in the background; and Workflows once the chat beside the deck has launched a run.
  */
 export const offered = (surface: BuiltInSurface, s: State): boolean => {
   if (!deckAllows(s, surface)) return false;
@@ -59,6 +61,7 @@ export const offered = (surface: BuiltInSurface, s: State): boolean => {
   if (surface === "prs") return (s.view === "thread" || s.view === "projects") && hasPullRequests(s);
   if (surface === "side") return s.view === "thread" && hasSideChats(s);
   if (surface === "agents") return s.view === "thread" && s.chat?.threadId === s.threadId && (s.chat?.subAgents ?? []).length > 0;
+  if (surface === "background") return s.view === "thread" && s.chat?.threadId === s.threadId && (s.chat?.backgroundTasks ?? []).length > 0;
   if (surface !== "workflows") return true;
   const runs = s.view === "team" ? s.teammateChat?.teammateId === s.teammateId && s.teammateChat?.workflowRuns : s.chat?.threadId === s.threadId && s.chat?.workflowRuns;
   return (runs || []).length > 0;

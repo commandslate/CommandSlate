@@ -625,12 +625,22 @@ over a protocol, never through FFI.
 - `tlist1` (`src/thread_list.rs`): `threadList`, the sidebar's rows:
   `threadActivityOf` with `ThreadWorkingHold`, `threadRowStatus`, and the
   entry's facts, over the chats the engine
-  runs. A chat watching background work between turns (watch1: a monitor,
-  a backgrounded command, a sub-agent, a workflow's run) counts as working:
-  its row is working and in the Working group, the watch carried beside it as `watching` for the row's
-  words, its status as it would be; what waits on the operator still wins
-  the status. The `threads` reply's `working` lists it too, and a quiet
-  suspend leaves it alone (`wake::Busy::watching`). What a process left
+  runs. Working is never guessed from what runs: a thread is working on a
+  turn, or between turns (watch1) while its agent waits on something it
+  said it waits on. A sub-agent and a workflow's run count by themselves;
+  a monitor or a backgrounded command counts only once the agent named it
+  in `wait_for_background` (the fold reads the call off the transcript,
+  `chat_work::Work::wait`, so nothing is written or asked), and a
+  `slatectl` run only when started with `--ends` (`cli_serve::Run::awaited`).
+  Such a row is working and in the Working group, the watch carried beside
+  it as `watching` for the row's words, its status as it would be; what
+  waits on the operator still wins the status. Everything else still
+  running (a dev server, a watcher) is `leftUp` on the row, a quiet note
+  that is never working. The `threads` reply's `working` lists a watching
+  thread too, and a quiet suspend leaves a thread with anything running
+  alone, waited on or left up (`wake::Busy::watching`). A chat read carries
+  every background command and monitor it ran as `backgroundTasks`, for
+  the deck's Background tasks tab. What a process left
   running ends with it: a line of another session settles it
   (`DeskFold::item`), and `runs_in` tells a new session that has yet to
   write one.

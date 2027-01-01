@@ -179,6 +179,8 @@ pub enum ChatEvent {
     },
     ShellTaskStarted {
         id: String,
+        /// The harness's own id for the task, as the agent names it.
+        task: String,
     },
     ShellTaskEnded {
         id: String,

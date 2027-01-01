@@ -167,6 +167,7 @@ export const ThreadRow = memo(function ThreadRow(props: {
     work,
     wake,
     asleep: listed?.asleep,
+    leftUp: listed?.leftUp,
     isPuttingToSleep: puttingToSleep,
     workedMs: thread.workedMs,
     setup: setupState(thread),
