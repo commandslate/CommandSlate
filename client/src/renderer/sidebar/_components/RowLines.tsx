@@ -1,4 +1,4 @@
-import { Bot, Columns3, Folder, GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, Timer, TriangleAlert } from "lucide-react";
+import { Bot, Columns3, Folder, GitBranch, GitMerge, GitPullRequest, LoaderCircle, Moon, SquareTerminal, Timer, TriangleAlert } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import type { CiState } from "../../../engine/wire.ts";
@@ -50,6 +50,8 @@ export type RowFacts = {
   asleep?: boolean;
   /** Close session is putting its agent to sleep: the moon pulses until it is. */
   isPuttingToSleep?: boolean;
+  /** What its agent left running and does not wait on (a dev server, a watcher): a quiet mark, never working. */
+  leftUp?: { count: number; label: string };
   /** Kept at the top of its space; a green pin where the working pulse goes. */
   pinned?: boolean;
   /** Another open thread it meets (olap1), and what a click on the marker opens. */
@@ -91,6 +93,14 @@ function part(item: RowItem, facts: RowFacts, titled: boolean): ReactNode {
             <Moon size={11} />
           </span>
         );
+      if (facts.leftUp) {
+        const says = l10n.backgroundTasks.rowLeftUp(facts.leftUp.label, facts.leftUp.count);
+        return (
+          <span className={cx(styles.glyphed, styles.fixed)} title={says} aria-label={says} data-row-left-up>
+            <SquareTerminal size={11} />
+          </span>
+        );
+      }
       // A send on its way says Waking… at the row's end instead.
       return (
         facts.asleep &&

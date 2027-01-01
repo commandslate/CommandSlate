@@ -3281,7 +3281,14 @@ impl Engine {
         };
         // What the live chats watch (watch1), read off the runtime and never under the state's lock.
         let (eng, live_targets) = (self.clone(), targets.clone());
-        inputs.watching = tokio::task::spawn_blocking(move || eng.watching_threads(&live_targets)).await.unwrap_or_default();
+        for (id, running) in tokio::task::spawn_blocking(move || eng.watching_threads(&live_targets)).await.unwrap_or_default() {
+            if let Some(up) = running.left_up {
+                inputs.left_up.insert(id.clone(), up);
+            }
+            if let Some(watching) = running.watching {
+                inputs.watching.insert(id, watching);
+            }
+        }
         let now = now_ms();
         let runs = self.threads_running_work();
         let st = self.state.locked();

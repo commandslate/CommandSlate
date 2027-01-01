@@ -54,7 +54,7 @@ impl ChatAsk {
 
 /// The keys of a chat's reply that are not its messages, which an update
 /// carries only when they moved.
-const META: [&str; 21] = [
+const META: [&str; 22] = [
     "watching",
     "queued",
     "live",
@@ -74,6 +74,7 @@ const META: [&str; 21] = [
     "goal",
     "notices",
     "backgroundWork",
+    "backgroundTasks",
     "builds",
     "threadContext",
 ];

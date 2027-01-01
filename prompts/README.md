@@ -463,4 +463,5 @@ One file per tool CommandSlateMCP (`cs-engine mcp`) lists, holding its descripti
 | `theme_list.md` | `theme_list` description in `tools/list`: director, thread agent (Chat only: only while a saved theme exists or the thread names themes) | - |
 | `theme_save.md` | `theme_save` description in `tools/list`: director, thread agent (Chat only: only while a saved theme exists or the thread names themes) | - |
 | `update_goal.md` | `update_goal` description in `tools/list`: director, thread agent (Chat only) | - |
+| `wait_for_background.md` | `wait_for_background` description in `tools/list`: every role, listed only on a Claude Code pane (`WORKSPACE_HARNESS=claude` or `slate`; the one harness that runs background commands and monitors) | - |
 | `update_plan.md` | `update_plan` description in `tools/list`: every role, listed only on a Codex or Claude pane (`WORKSPACE_HARNESS=codex` or `claude`; Claude Code turns `TodoWrite` off in some sessions) | - |

@@ -42,6 +42,10 @@ pub(super) struct Run {
     pub(super) waiters: u32,
     /// The engine is stopping it, so its exit is no failure. Not handed on.
     pub(super) stopping: bool,
+    /// Its agent started it with `--ends`: it ends on its own (a build, a
+    /// test run), so its thread is working while it goes (runcard1). Said,
+    /// never read off the command: a server looks the same from here.
+    pub(super) awaited: bool,
 }
 
 /// Who a run was started for: the workspace as the client names it, the
@@ -80,6 +84,7 @@ impl Run {
             "exitCode": self.exit_code,
             "activeAt": self.active_at,
             "idleStopped": self.idle_stopped,
+            "awaited": self.awaited,
         })
     }
 
@@ -108,6 +113,7 @@ impl Run {
             announced_at: 0,
             waiters: 0,
             stopping: false,
+            awaited: v.get("awaited").and_then(Value::as_bool).unwrap_or(false),
         })
     }
 }
@@ -284,19 +290,31 @@ impl Engine {
     }
 
     /// The threads an agent's run keeps working (runcard1): a run it started
-    /// that is still going and will end of itself. A dev server, a watcher or
-    /// anything that has printed a local URL stays up by design, so it never
-    /// holds its thread in Working.
+    /// with `--ends` that is still going. Every other run is a server, a
+    /// watcher or an app left up by design, and never holds its thread in
+    /// Working however long it runs.
     pub(super) fn threads_running_work(&self) -> HashSet<String> {
-        // Never under the state's lock: `start_run` takes the two the other way.
-        let runs = self.cli_runs.locked().clone();
-        runs.iter()
-            .filter(|r| r.origin.by_agent() && !r.origin.thread_id.is_empty() && r.ended_at.is_none())
-            .filter(|r| counts_as_work(&r.action, &r.command))
-            .filter(|r| self.run_live(&r.sid))
-            .filter(|r| self.run_output(r, 400).and_then(|t| cli_host::latest_url(&t)).is_none())
-            .map(|r| r.origin.thread_id.clone())
-            .collect()
+        // Never under the state's lock: `start_run` takes the two the other
+        // way. Only the few the agents wait on are kept, and no output is read.
+        let awaited: Vec<(String, String)> = self
+            .cli_runs
+            .locked()
+            .iter()
+            .filter(|r| r.awaited && r.origin.by_agent() && !r.origin.thread_id.is_empty() && r.ended_at.is_none())
+            .map(|r| (r.sid.clone(), r.origin.thread_id.clone()))
+            .collect();
+        if awaited.is_empty() {
+            return HashSet::new();
+        }
+        let st = self.state.locked();
+        awaited.into_iter().filter(|(sid, _)| st.sessions.get(sid).is_some_and(Session::running)).map(|(_, thread)| thread).collect()
+    }
+
+    /// Marks run [sid] as one its agent waits on (`--ends`).
+    fn await_run(&self, sid: &str) {
+        if let Some(run) = self.cli_runs.locked().iter_mut().find(|r| r.sid == sid) {
+            run.awaited = true;
+        }
     }
 
     pub(super) fn run_exit_code(&self, sid: &str) -> Option<i64> {
@@ -529,7 +547,7 @@ impl Engine {
             Err(_) => cli_host::resolve(&typed, &all, &here),
         };
         match found {
-            Ok(t) => self.cli_start(call, t.stack, &t.project, &t.action, &t.dir, &t.command).await,
+            Ok(t) => self.cli_start(call, t.stack, &t.project, &t.action, &t.dir, &t.command, call.request.flag("ends")).await,
             Err(message) => Answer::error("notFound", message),
         }
     }
@@ -548,15 +566,22 @@ impl Engine {
             return Answer::error("invalid", format!("No such directory: {}", call.request.cwd));
         };
         let name = call.request.string("name").unwrap_or_else(|| command.split_whitespace().next().unwrap_or("run").to_string());
-        self.cli_start(call, "shell", &name, "exec", &dir, &command).await
+        self.cli_start(call, "shell", &name, "exec", &dir, &command, call.request.flag("ends")).await
     }
 
     /// Starts a run as a PTY session on the workspace, then `--open`s it.
-    async fn cli_start(self: &Arc<Self>, call: &Call, stack: &'static str, name: &str, action: &str, dir: &str, command: &str) -> Answer {
-        let run = match self.start_run(&call.origin(), stack, name, action, dir, command) {
+    /// With [ends] (`--ends`, or a restart of one started so) its thread is
+    /// working while it runs.
+    #[allow(clippy::too_many_arguments)]
+    async fn cli_start(self: &Arc<Self>, call: &Call, stack: &'static str, name: &str, action: &str, dir: &str, command: &str, ends: bool) -> Answer {
+        let mut run = match self.start_run(&call.origin(), stack, name, action, dir, command) {
             Ok(run) => run,
             Err(message) => return Answer::error("failed", format!("{name}:{action} did not start. {message}")),
         };
+        if ends {
+            self.await_run(&run.sid);
+            run.awaited = true;
+        }
         let title = Self::run_title(&run);
         let mut data = json!({"session": self.run_json(&run)});
         let mut lines = vec![format!("Started {title} ({})", run.sid), format!("Command: {}", run.command)];
@@ -675,6 +700,7 @@ impl Engine {
             announced_at: now_ms(),
             waiters: 0,
             stopping: false,
+            awaited: false,
         };
         self.cli_runs.locked().push(run.clone());
         self.announce_runs(&st, &run);
@@ -791,7 +817,7 @@ impl Engine {
                 return Answer::error("failed", format!("Could not stop {}, so it was not restarted.", Self::run_title(&run)));
             }
         }
-        self.cli_start(call, run.stack, &run.name, &run.action, &run.dir, &run.command).await
+        self.cli_start(call, run.stack, &run.name, &run.action, &run.dir, &run.command, run.awaited).await
     }
 
     /// Presses a dev server's reload key (`r`, or `R` to restart) and answers
@@ -1000,46 +1026,6 @@ impl Engine {
             ),
             None => Answer::ok("Closed the browser preview.", Value::Null),
         }
-    }
-}
-
-/// Whether a run with [action] (`exec` for a bare command) running [command]
-/// ends of itself, so its thread is working while it goes (runcard1). A
-/// server, a watcher or a follow never ends, so it does not count.
-fn counts_as_work(action: &str, command: &str) -> bool {
-    const STAYS_UP: [&str; 9] = ["dev", "serve", "server", "start", "preview", "watch", "storybook", "run", "open"];
-    let action = action.to_lowercase();
-    if action != "exec" {
-        return !STAYS_UP.contains(&action.as_str());
-    }
-    let words: Vec<String> = command.split(|c: char| c.is_whitespace() || matches!(c, ':' | '/' | '.')).map(str::to_lowercase).collect();
-    let stays_up =
-        |w: &String| matches!(w.as_str(), "dev" | "serve" | "server" | "preview" | "storybook" | "--watch" | "-w" | "watch" | "-f" | "--follow");
-    !words.iter().any(stays_up)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::counts_as_work;
-
-    #[test]
-    fn builds_and_tests_count_as_work() {
-        assert!(counts_as_work("exec", "npm run stills"));
-        assert!(counts_as_work("exec", "cargo test -p cs-engine"));
-        assert!(counts_as_work("build", "npm run build"));
-        assert!(counts_as_work("test", "npm test"));
-    }
-
-    #[test]
-    fn servers_and_watchers_do_not() {
-        assert!(!counts_as_work("dev", "npm run dev"));
-        assert!(!counts_as_work("start", "npm start"));
-        assert!(!counts_as_work("exec", "npm run dev"));
-        assert!(!counts_as_work("exec", "vite preview"));
-        assert!(!counts_as_work("exec", "tsc --watch"));
-        assert!(!counts_as_work("exec", "tail -f engine.log"));
-        assert!(!counts_as_work("exec", "npm run storybook"));
-        assert!(!counts_as_work("exec", "python -m http.server"));
     }
 }
 

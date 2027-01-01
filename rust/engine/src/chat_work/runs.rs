@@ -34,6 +34,12 @@ pub fn is_monitor(name: &str) -> bool {
     bare(name) == "monitor"
 }
 
+/// CommandSlate's `wait_for_background`: the agent says which of its
+/// background runs it waits on.
+pub fn is_wait(name: &str) -> bool {
+    bare(name) == "wait_for_background"
+}
+
 pub fn is_shell(name: &str) -> bool {
     SHELL_TOOLS.contains(&bare(name).as_str())
 }
@@ -455,6 +461,10 @@ pub struct Work {
     pub output_path: Option<String>,
     /// It had ended when a later turn started: the agent has been told.
     pub seen: bool,
+    /// The agent said it waits on this one (`wait_for_background`), so the
+    /// thread is working while it runs. Only the agent knows a wait from a
+    /// server it left up, so nothing is read off the command.
+    pub awaited: bool,
 }
 
 impl Work {
@@ -476,8 +486,9 @@ pub struct AgentAtWork {
 }
 
 /// What a thread's running background work adds up to (watch1): a thread
-/// whose turn is over is Watching while any of it runs. The label and
-/// start are the longest-running one's.
+/// whose turn is over is Watching while a run its agent waits on, a
+/// sub-agent or a workflow's run goes on. The label and start are the
+/// longest-running one's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Watching {
     pub count: usize,
@@ -488,12 +499,31 @@ pub struct Watching {
 }
 
 impl Watching {
-    /// Of [runs] and [agents]; None when none of them runs.
+    /// Of the [runs] the agent waits on and the [agents] at work; None when
+    /// none of them runs.
     pub fn of<'a>(runs: impl Iterator<Item = &'a Work>, agents: &[AgentAtWork]) -> Option<Watching> {
-        let running = runs.filter(|r| r.status == WorkStatus::Running).map(|r| (r.started_at, &r.label));
-        let all: Vec<(i64, &String)> = running.chain(agents.iter().map(|a| (a.since, &a.label))).collect();
-        let (since, label) = all.iter().min_by_key(|(at, _)| *at)?;
-        Some(Watching { count: all.len(), agents: agents.len(), label: label.to_string(), since: *since })
+        let awaited = runs.filter(|r| r.awaited && r.status == WorkStatus::Running).map(|r| (r.started_at, r.label.as_str()));
+        Self::sum(awaited.chain(agents.iter().map(|a| (a.since, a.label.as_str()))), agents.len())
+    }
+
+    /// Of the [runs] left running that nobody waits on: a server, a watcher,
+    /// a follow. Never the thread working; the row only notes them.
+    pub fn left_up<'a>(runs: impl Iterator<Item = &'a Work>) -> Option<Watching> {
+        Self::sum(runs.filter(|r| !r.awaited && r.status == WorkStatus::Running).map(|r| (r.started_at, r.label.as_str())), 0)
+    }
+
+    /// One pass, nothing kept but the oldest.
+    fn sum<'a>(running: impl Iterator<Item = (i64, &'a str)>, agents: usize) -> Option<Watching> {
+        let mut count = 0;
+        let mut oldest: Option<(i64, &str)> = None;
+        for (at, label) in running {
+            count += 1;
+            if oldest.is_none_or(|(since, _)| at < since) {
+                oldest = Some((at, label));
+            }
+        }
+        let (since, label) = oldest?;
+        Some(Watching { count, agents, label: label.to_string(), since })
     }
 
     pub fn to_json(&self) -> serde_json::Value {

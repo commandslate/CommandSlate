@@ -223,7 +223,7 @@ impl TaskTracker {
                     self.shell_by_task.shift_remove_index(0);
                 }
                 self.shell_by_task.insert(task.clone(), tool.clone());
-                out.push(ChatEvent::ShellTaskStarted { id: tool.clone() });
+                out.push(ChatEvent::ShellTaskStarted { id: tool.clone(), task: task.clone() });
                 return out;
             }
         }

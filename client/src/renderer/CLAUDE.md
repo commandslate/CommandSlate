@@ -45,8 +45,10 @@ Stories sit beside their component as `*.stories.tsx`.
   `listGroups.ts` (pinned, then the groups in order, then the ungrouped
   threads) and drawn by
   `_components/GroupFold.tsx`; with no group made, the list is drawn
-  exactly as without them. A thread whose agent watches background work, or
-  left sub-agents at work, between turns (watch1) is working: the store reads every `threadList`
+  exactly as without them. A thread whose agent waits on background work it
+  named, or left sub-agents at work, between turns (watch1) is working; what
+  it only left running (a dev server) is the row's `leftUp`, a quiet
+  terminal mark in the Agent state part and never working. The store reads every `threadList`
   row through `watchAsWorking` (`rowStatus.ts`, which also turns an older
   engine's `watching` status into working), so it spins, sorts and counts
   with the working, and its line says what it watches (`rowWord` with the
@@ -73,7 +75,9 @@ Stories sit beside their component as `*.stories.tsx`.
   `_lib/sizes.ts` and navigation/scroll sync in `_lib/sync.ts`; the Effect
   test app it opens empty is `e2e/fixtures/sizes-app`, `npm run sizes-app`),
   `terminal/`, `sub-agents/` (the deck's Agents tab: every sub-agent of the
-  thread's chat, and one's conversation in the chat's own `Timeline`), `workflows/`, `plugins/` (user plugins' A2UI panels and their
+  thread's chat, and one's conversation in the chat's own `Timeline`), `background/` (the deck's Background
+  tasks tab: every command and monitor the chat ran in the background, the running first with whether the
+  agent waits on each, the finished under a fold; several running over the composer open it), `workflows/`, `plugins/` (user plugins' A2UI panels and their
   guards).
 - Pages: `projects/` (where a thread begins), `team/` (with a teammate's
   filed tickets), `insights/`, `settings/` (its CLAUDE.md maps

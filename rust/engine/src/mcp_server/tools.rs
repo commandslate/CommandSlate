@@ -80,6 +80,7 @@ fn names_for_role(ctx: &Ctx) -> Vec<&'static str> {
         "get_workspace_state",
         "list_folders",
         "update_plan",
+        "wait_for_background",
         "read_image_as_png",
         "add_repo_to_thread",
         "note_dependency",
@@ -132,6 +133,12 @@ fn plans_here(ctx: &Ctx) -> bool {
     matches!(ctx.harness(), Some("codex" | "claude" | "slate"))
 }
 
+/// Whether this pane gets `wait_for_background`: only Claude Code reports
+/// its background commands and monitors, so only it has any to wait on.
+fn waits_here(ctx: &Ctx) -> bool {
+    matches!(ctx.harness(), Some("claude" | "slate"))
+}
+
 /// What the listing hides from [names_for_role]'s list.
 fn hidden(ctx: &Ctx) -> Vec<&'static str> {
     use super::{blender, feedback, review};
@@ -148,6 +155,9 @@ fn hidden(ctx: &Ctx) -> Vec<&'static str> {
     }
     if !plans_here(ctx) {
         off.push("update_plan");
+    }
+    if !waits_here(ctx) {
+        off.push("wait_for_background");
     }
     if ctx.env("COMMANDSLATE_CLIENT") == Some("react") {
         off.extend(feedback::NAMES);
@@ -245,11 +255,12 @@ pub fn call(ctx: &Ctx, name: &str, args: &Map<String, Value>) -> Answer {
 }
 
 /// The tools served natively, in listing order.
-pub const NATIVE: [&str; 25] = [
+pub const NATIVE: [&str; 26] = [
     "get_workspace_paths",
     "get_workspace_state",
     "list_folders",
     "update_plan",
+    "wait_for_background",
     "read_image_as_png",
     "add_repo_to_thread",
     "note_dependency",
@@ -446,6 +457,20 @@ fn base_definition(name: &str) -> Option<Value> {
             },
             "required": ["working"],
         }),
+        "wait_for_background" => json!({
+            "type": "object",
+            "properties": {
+                "tasks": {
+                    "type": "array",
+                    "description": "The ids of the background tasks you wait on, as the harness gave them when each started (\"Command running in background with ID: ...\").",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": 20,
+                },
+                "waiting": {"type": "boolean", "description": "Optional, default true. false says you no longer wait on them."},
+            },
+            "required": ["tasks"],
+        }),
         "list_worktrees" => json!({
             "type": "object",
             "properties": {},
@@ -467,6 +492,7 @@ fn base_definition(name: &str) -> Option<Value> {
         "get_workspace_state" => tool_text!("get_workspace_state"),
         "list_folders" => tool_text!("list_folders"),
         "update_plan" => tool_text!("update_plan"),
+        "wait_for_background" => tool_text!("wait_for_background"),
         "add_repo_to_thread" => tool_text!("add_repo_to_thread"),
         "note_dependency" => tool_text!("note_dependency"),
         "update_goal" => tool_text!("update_goal"),
@@ -508,6 +534,7 @@ pub fn listed(ctx: &Ctx, name: &str) -> bool {
     match name {
         "get_workspace_paths" | "get_workspace_state" | "list_folders" | "add_repo_to_thread" | "note_dependency" | "read_image_as_png" => true,
         "update_plan" => plans_here(ctx),
+        "wait_for_background" => waits_here(ctx),
         "update_goal" | "set_thread_state" | "name_thread" | "name_branch" | "set_space_logo" | "name_space" | "ask_operator"
         | "approve_tool_use" | "list_worktrees" => ctx.is_director(),
         "show_release_notes" => {
@@ -527,6 +554,7 @@ fn base_call(ctx: &Ctx, name: &str, args: &Map<String, Value>) -> Answer {
         "get_workspace_state" => get_workspace_state(ctx),
         "list_folders" => list_folders(ctx),
         "update_plan" => Answer::Text(update_plan(args.get("plan"))),
+        "wait_for_background" => Answer::Text(wait_for_background(args)),
         "add_repo_to_thread" => add_repo_to_thread(ctx, args),
         "note_dependency" => note_dependency(ctx, args),
         "update_goal" => match (opt_str(args, "status"), opt_str(args, "note")) {
@@ -712,6 +740,24 @@ fn update_plan(plan: Option<&Value>) -> String {
     };
     let done = steps.iter().filter(|s| s.get("status").and_then(Value::as_str) == Some("completed")).count();
     json_out(json!({"updated": true, "summary": format!("Plan updated: {done} of {} steps done.", steps.len())}))
+}
+
+/// Nothing is written: the engine reads the call off the chat's own
+/// transcript (`chat_work::Work::wait`), so it costs no request and a
+/// restarted engine reads it again.
+fn wait_for_background(args: &Map<String, Value>) -> String {
+    let tasks: Vec<&str> =
+        args.get("tasks").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).collect();
+    if tasks.is_empty() {
+        return error_json("tasks must list at least one background task id. Nothing was changed.");
+    }
+    let waiting = args.get("waiting").and_then(Value::as_bool).unwrap_or(true);
+    let summary = if waiting {
+        format!("Waiting on {}: the thread shows as working while any of them runs. An id that is not one of your running background tasks does nothing.", tasks.join(", "))
+    } else {
+        format!("No longer waiting on {}.", tasks.join(", "))
+    };
+    json_out(json!({"waiting": waiting, "tasks": tasks, "summary": summary}))
 }
 
 fn write_atomically(file: &Path, text: &str) -> Result<(), String> {

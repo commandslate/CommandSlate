@@ -218,12 +218,53 @@ fn a_background_command_runs_from_its_task_s_start_to_its_end() {
     assert!(!work[0].visible(i64::MAX / 2) && !work[0].visible(work[0].ended_at.unwrap()));
 }
 
-fn monitor(id: &str, task: &str, label: &str) -> Vec<Value> {
+/// A monitor nobody waits on: started, and left up.
+fn left_monitor(id: &str, task: &str, label: &str) -> Vec<Value> {
     vec![
         tool_use(id, "Monitor", json!({"command": "tail -f deploy.log", "description": label})),
         tool_result(id, &format!("Monitor started with ID: {task}."), false),
         json!({"type": "system", "subtype": "task_started", "task_id": task, "tool_use_id": id, "task_type": "local_monitor", "description": label}),
     ]
+}
+
+/// The agent's word that it waits on [tasks], or with [waiting] false no longer.
+fn wait_for(id: &str, tasks: &[&str], waiting: bool) -> Value {
+    tool_use(id, "mcp__commandslate-mcp__wait_for_background", json!({"tasks": tasks, "waiting": waiting}))
+}
+
+/// A monitor its agent said it waits on.
+fn monitor(id: &str, task: &str, label: &str) -> Vec<Value> {
+    let mut lines = left_monitor(id, task, label);
+    lines.push(wait_for(&format!("w-{id}"), &[task], true));
+    lines
+}
+
+#[test]
+fn only_a_run_its_agent_waits_on_is_watching_and_the_rest_are_left_up() {
+    // A dev server and a test run, both in the background: only the agent knows which it waits on.
+    let mut lines = left_monitor("t1", "m1", "npm run dev");
+    lines.extend(left_monitor("t2", "m2", "cargo test"));
+    lines.push(done());
+    let neither = chat("claude", &[("go", lines.clone())]);
+    assert_eq!(neither.work.watching(&[]), None, "a run nobody waits on is never the thread working");
+    assert_eq!(neither.work.left_up().map(|w| (w.count, w.label)), Some((2, "npm run dev".into())));
+
+    lines.insert(lines.len() - 1, wait_for("w1", &["m2", "no-such-task"], true));
+    let one = chat("claude", &[("go", lines.clone())]);
+    assert_eq!(one.work.watching(&[]).map(|w| (w.count, w.label)), Some((1, "cargo test".into())));
+    assert_eq!(one.work.left_up().map(|w| (w.count, w.label)), Some((1, "npm run dev".into())));
+    assert!(one.work.background_run("t2").unwrap().awaited && !one.work.background_run("t1").unwrap().awaited);
+
+    // By its call's id too, and taken back with `waiting: false`.
+    lines.insert(lines.len() - 1, wait_for("w2", &["t2"], false));
+    let back = chat("claude", &[("go", lines.clone())]);
+    assert_eq!(back.work.watching(&[]), None);
+    assert_eq!(back.work.left_up().map(|w| w.count), Some(2));
+
+    // What ended is neither.
+    lines.extend([task_end("m1", "stopped", ""), task_end("m2", "completed", "exit code 0")]);
+    let over = chat("claude", &[("go", lines)]);
+    assert_eq!((over.work.watching(&[]), over.work.left_up()), (None, None));
 }
 
 fn task_end(task: &str, status: &str, summary: &str) -> Value {

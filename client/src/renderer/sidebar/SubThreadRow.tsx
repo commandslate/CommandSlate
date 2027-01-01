@@ -98,6 +98,7 @@ export const SubThreadRow = memo(function SubThreadRow(props: {
     status,
     work,
     asleep: listed?.asleep,
+    leftUp: listed?.leftUp,
     isPuttingToSleep: puttingToSleep,
     workedMs: thread.workedMs,
     ci: listed?.ci?.state,

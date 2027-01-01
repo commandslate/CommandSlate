@@ -416,9 +416,13 @@ pub struct Inputs {
     pub tuning: HashMap<String, Value>,
     /// The threads whose chat has had something said in it.
     pub said: HashSet<String>,
-    /// The running background work of each thread whose chat is live
-    /// (watch1); a thread on a turn is Working instead.
+    /// What each thread whose chat is live waits on in the background
+    /// (watch1): the runs its agent said it waits on, its sub-agents and
+    /// workflow runs. A thread on a turn is Working instead.
     pub watching: HashMap<String, Watching>,
+    /// The background runs of each live chat that nobody waits on (a server,
+    /// a watcher): noted on the row, never the thread working.
+    pub left_up: HashMap<String, Watching>,
 }
 
 fn text<'a>(r: &'a Value, key: &str) -> Option<&'a str> {
@@ -482,8 +486,8 @@ pub fn rows(workspace: &str, records: &[Value], inputs: &Inputs, now: i64) -> Ve
         let needs_you = text(record, "needsYou");
         let reviewed = in_review.contains(id);
         let archived = record.get("archivedAt").is_some_and(|a| !a.is_null());
-        // Its running background work, once no turn runs (watch1): a watch is
-        // the thread still working, so it counts as Working everywhere.
+        // What it waits on in the background, once no turn runs (watch1): a
+        // watch is the thread still working, so it counts as Working everywhere.
         let watching = inputs.watching.get(id).filter(|_| !live.working && !archived);
         let working = live.working || watching.is_some();
         let last_working_at = hold.observe(id, working, now);
@@ -527,6 +531,10 @@ pub fn rows(workspace: &str, records: &[Value], inputs: &Inputs, now: i64) -> Ve
         // What it watches rides along with working, so the row can say so.
         if let Some(w) = watching {
             row.insert("watching".into(), w.to_json());
+        }
+        // What it left running with nobody waiting on it: a note, whatever the thread is doing.
+        if let Some(up) = inputs.left_up.get(id).filter(|_| !archived) {
+            row.insert("leftUp".into(), up.to_json());
         }
         row.insert("waitingOnYou".into(), json!(waiting_on_you));
         if live.asleep && !live.working && !archived {
@@ -832,6 +840,25 @@ mod tests {
 
     fn watch(count: usize, label: &str, since: i64) -> Watching {
         Watching { count, agents: 0, label: label.into(), since }
+    }
+
+    #[test]
+    fn what_a_thread_left_up_is_noted_and_never_working() {
+        let ws = "/ws-left-up-test";
+        let now = crate::questions::now_ms();
+        let records = vec![record("server", json!({})), record("turning", json!({}))];
+        let row = |rows: &[Value], id: &str| rows.iter().find(|r| r["id"] == id).unwrap().clone();
+        let mut inputs = Inputs::default();
+        inputs.left_up.insert("server".into(), watch(1, "npm run dev", now - 3_600_000));
+        inputs.live.insert("turning".into(), Live { working: true, ..Live::default() });
+        inputs.left_up.insert("turning".into(), watch(2, "storybook", now));
+        let rows = super::rows(ws, &records, &inputs, now);
+        let server = row(&rows, "server");
+        assert_eq!((server["working"].clone(), server["leftUp"]["label"].clone()), (json!(false), json!("npm run dev")));
+        assert_ne!(server["group"], "working");
+        assert!(server.get("watching").is_none());
+        // On a turn it is working for the turn, and the note rides along.
+        assert_eq!((row(&rows, "turning")["group"].clone(), row(&rows, "turning")["leftUp"]["count"].clone()), (json!("working"), json!(2)));
     }
 
     #[test]
