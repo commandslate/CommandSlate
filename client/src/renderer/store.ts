@@ -234,7 +234,9 @@ export type Chat = {
   notices?: ChatNotice[];
   /** The background commands and monitors, pinned above the composer (bgw1). */
   backgroundWork?: ChatBackgroundWork[];
-  /** Its background work still running while no turn is (watch1). */
+  /** Every background command and monitor the chat keeps, running or ended, for the deck's Background tasks. */
+  backgroundTasks?: ChatBackgroundWork[];
+  /** The background work it waits on while no turn is (watch1). */
   watching?: Watching;
   /** The builds a shown step runs, and any still running (build1). */
   builds?: ChatBuild[];
@@ -8124,6 +8126,11 @@ export function showSubAgent(id?: string): void {
   if (!threadId) return;
   set({ subAgentOpen: { ...state.subAgentOpen, [threadId]: id } });
   showSurface("agents");
+}
+
+/** The deck's Background tasks tab in front: a click on the line over the composer. */
+export function showBackgroundTasks(): void {
+  if (state.threadId) showSurface("background");
 }
 
 /** From a conversation back to every sub-agent. */

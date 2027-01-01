@@ -4,7 +4,7 @@
 // the next, so the layout can be reasoned about without a component in
 // sight. A deck starts with no surface and holds only the ones opened into it.
 
-export const SURFACES = ["files", "git", "checks", "prs", "turns", "side", "agents", "workflows", "browser", "terminal"] as const;
+export const SURFACES = ["files", "git", "checks", "prs", "turns", "side", "agents", "background", "workflows", "browser", "terminal"] as const;
 export type BuiltInSurface = (typeof SURFACES)[number];
 /** A built-in surface, one Browser page by its tab's id, a user plugin's panel by the plugin's id, or an installed plugin's deck widget. */
 export type Surface = BuiltInSurface | `browser:${string}` | `plugin:${string}` | `plugin:${string}/${string}`;

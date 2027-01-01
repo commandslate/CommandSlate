@@ -59,16 +59,8 @@ export const OutputOpen: Story = {
   },
 };
 
-/** Two running fold into one line until opened. */
+/** Two running fold into one line; a click opens the deck's Background tasks tab, where each has its own row. */
 export const Several: Story = { decorators: [withWork([DEPLOY_LOG, DEV_SERVER])] };
-
-/** The folded line opened: each with its own Stop. */
-export const SeveralOpen: Story = {
-  decorators: [withWork([DEPLOY_LOG, DEV_SERVER])],
-  play: async ({ canvasElement }) => {
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-action="background-work-expand"]')!);
-  },
-};
 
 /** A good end, shown a few seconds before it goes. */
 export const Finished: Story = { decorators: [withWork([TESTS_PASSED])] };

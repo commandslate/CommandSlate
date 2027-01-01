@@ -30,6 +30,11 @@ export function badgeOf(s: State, surface: Surface): Badge | null {
       const count = agents?.filter((a) => isRunning(a.status)).length ?? 0;
       return count > 0 ? { count } : null;
     }
+    case "background": {
+      const tasks = s.view === "thread" && s.chat?.threadId === s.threadId ? s.chat?.backgroundTasks : undefined;
+      const count = tasks?.filter((t) => t.status === "running").length ?? 0;
+      return count > 0 ? { count } : null;
+    }
     default:
       return null;
   }
