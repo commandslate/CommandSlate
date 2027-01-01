@@ -5,7 +5,7 @@
 // whose engine reads them, Side Chats only on a thread that keeps
 // them (`offered`). A user plugin's panel is a surface too, `plugin:<id>`, named and drawn
 // from the plugin: its name, its icon, and plugins/PluginPanel.tsx.
-import { CircleCheckBig, FolderTree, GitFork, GitPullRequest, Globe, History, ListVideo, MessagesSquare, Network, Puzzle, SquareTerminal, type LucideIcon } from "lucide-react";
+import { CircleCheckBig, FolderTree, GitFork, GitPullRequest, Globe, History, LayoutList, MessagesSquare, Network, Puzzle, SquareTerminal, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
 import type { UserPluginSummary } from "../../engine/wire.ts";
@@ -42,7 +42,7 @@ export const surfaces: Record<BuiltInSurface, { title: string; icon: LucideIcon;
   turns: { title: l10n.turnDiffs, icon: History, body: TurnDiffs },
   side: { title: l10n.side.title, icon: MessagesSquare, body: SideChats },
   agents: { title: l10n.subAgentsTitle, icon: AgentsIcon, body: SubAgents },
-  background: { title: l10n.backgroundTasks.title, icon: ListVideo, body: BackgroundTasks },
+  background: { title: l10n.backgroundTasks.title, icon: LayoutList, body: BackgroundTasks },
   workflows: { title: l10n.workflowsTitle, icon: Network, body: DeckWorkflows },
   browser: { title: l10n.browser, icon: Globe, body: Browser },
   terminal: { title: l10n.terminal, icon: SquareTerminal, body: DeckTerminal },
