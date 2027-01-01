@@ -7,6 +7,8 @@
 export const GUESS = 56;
 /** Rows drawn beyond the view on each side, in screens. */
 const OVERSCAN = 1.5;
+/** A drawn row stays drawn out to here: one at the edge that changes height as it is drawn would come and go for ever. */
+const KEEP = 2.25;
 
 /**
  * The kind of row a key names, for guessing its height from rows like it:
@@ -73,6 +75,31 @@ export function range(tops: readonly number[], top: number, height: number, over
   const start = rowAt(tops, Math.max(0, top - margin));
   const end = rowAt(tops, top + height + margin) + 1;
   return { start, end: Math.min(n, end) };
+}
+
+/** The rows to draw as [range] has them, keeping those already drawn ([held]) until they are well out of view. */
+export function steadyRange(tops: readonly number[], top: number, height: number, held: { start: number; end: number } | null): { start: number; end: number } {
+  const want = range(tops, top, height);
+  // Nothing drawn is near the view: a jump.
+  if (!held || held.end <= want.start || held.start >= want.end) return want;
+  const keep = range(tops, top, height, KEEP);
+  return { start: Math.min(want.start, Math.max(keep.start, held.start)), end: Math.max(want.end, Math.min(keep.end, held.end)) };
+}
+
+/** Where a view was, with the rows and offsets that place was read against. */
+export type Seen = { top: number; height: number; keys: readonly string[]; tops: readonly number[] };
+
+/**
+ * [seen]'s top against new offsets: as far from the foot when [atFoot], else
+ * as far into the row it was in. A top read against the old offsets points at
+ * other rows in the new ones, since each row measured moves the guess for all
+ * those that are not.
+ */
+export function carry(seen: Seen, keys: readonly string[], tops: readonly number[], atFoot: boolean): number {
+  if (seen.keys === keys && seen.tops === tops) return seen.top;
+  const anchor = atFoot ? null : anchorOf(seen.keys, seen.tops, seen.top);
+  const to = anchor && restore(keys, tops, anchor);
+  return to ?? tops[keys.length]! - (seen.tops[seen.keys.length]! - seen.top);
 }
 
 /** The row the operator is reading, and how far into it the view starts. */
