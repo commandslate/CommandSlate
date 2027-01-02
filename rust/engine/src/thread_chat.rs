@@ -450,21 +450,46 @@ fn linked_git_dirs(checkout: &str) -> Vec<String> {
 }
 
 /// The app's `board` permissions profile as config overrides: the working
-/// directory and [others] writable, `.git` with them, each linked
-/// worktree's git dirs in [git_dirs] too (a commit writes its index and
-/// objects there), and the network on. A profile rather than
+/// directory and [others] writable, `.git` with them, each of [dirs] too (a
+/// linked worktree's git dirs, where a commit writes its index and objects,
+/// and `slatectl`'s requests), and the network on. A profile rather than
 /// `sandbox_mode`, which makes `.git` read-only.
-fn codex_permissions(others: &[String], git_dirs: &[String]) -> Vec<String> {
+fn codex_permissions(others: &[String], dirs: &[String]) -> Vec<String> {
     let write = r#"{ "." = "write", ".git" = "write" }"#;
     let mut filesystem: Vec<String> = others.iter().map(|root| format!("{} = {write}", toml_str(root))).collect();
     let mut seen = std::collections::BTreeSet::new();
-    for dir in git_dirs.iter().filter(|d| seen.insert(d.as_str())) {
+    for dir in dirs.iter().filter(|d| seen.insert(d.as_str())) {
         filesystem.push(format!(r#"{} = {{ "." = "write" }}"#, toml_str(dir)));
     }
     filesystem.push(format!(r#"":workspace_roots" = {write}"#));
     let profile =
         format!(r#"permissions.board={{ extends = ":workspace", filesystem = {{ {} }}, network = {{ enabled = true }} }}"#, filesystem.join(", "));
     ["-c".into(), r#"default_permissions="board""#.into(), "-c".into(), profile].into()
+}
+
+/// The folder `slatectl` files this chat's requests in, where no folder of
+/// [others] holds it: a thread with no project works in its scratch, outside
+/// its own directory.
+fn slatectl_dir(target: &ChatTarget, others: &[String]) -> Option<String> {
+    let dir = crate::questions::pane_dir(target).join(crate::slatectl_catalog::DIR_NAME);
+    fs::create_dir_all(&dir).ok()?;
+    let dir = fs::canonicalize(&dir).ok()?;
+    (!others.iter().any(|root| dir.starts_with(root))).then(|| dir.to_string_lossy().into_owned())
+}
+
+/// Codex's own profile with no sandbox, for a thread on full access. Its
+/// policy there is never to ask, so a sandboxed command could only fail: npm's
+/// cache, `slatectl`'s requests and a browser are all outside the checkouts.
+const CODEX_FULL_ACCESS: &str = r#"default_permissions=":danger-full-access""#;
+
+/// The permissions a thread's Codex runs under: the `board` profile where the
+/// chat [asks], which the operator's approval lifts, else no sandbox.
+fn codex_access(asks: bool, others: &[String], dirs: &[String]) -> Vec<String> {
+    if asks {
+        codex_permissions(others, dirs)
+    } else {
+        vec!["-c".into(), CODEX_FULL_ACCESS.into()]
+    }
 }
 
 /// The path as Codex keys `[projects.*]`.
@@ -525,8 +550,9 @@ pub fn codex_launch(data_root: &Path, workspace_dir: &Path, target: &ChatTarget,
     let (_, executable) = installed(&target.provider)?;
     let (cwd, others) = home_and_others(workspace_dir, target)?;
     let mut args = vec!["app-server".to_string()];
-    let git_dirs: Vec<String> = std::iter::once(&cwd).chain(&others).flat_map(|c| linked_git_dirs(c)).collect();
-    args.extend(codex_permissions(&others, &git_dirs));
+    let mut dirs: Vec<String> = std::iter::once(&cwd).chain(&others).flat_map(|c| linked_git_dirs(c)).collect();
+    dirs.extend(slatectl_dir(target, &others));
+    args.extend(codex_access(asks_before_tools(workspace_dir, &target.thread_id), &others, &dirs));
     // The account's slot is the chat's home: its MCP servers go in as `-c`
     // overrides, so nothing is written into it.
     let account = crate::harness_account_hub::launch_account(data_root, "codex", workspace_dir, &target.thread_id, None);
@@ -2292,6 +2318,9 @@ mod tests {
             args[3],
             r#"permissions.board={ extends = ":workspace", filesystem = { "/src/api/.git" = { "." = "write" }, ":workspace_roots" = { "." = "write", ".git" = "write" } }, network = { enabled = true } }"#
         );
+        // Only a chat that asks is sandboxed, and it always is.
+        assert_eq!(codex_access(true, &[], &[]), codex_permissions(&[], &[]));
+        assert_eq!(codex_access(false, &[], &[]), ["-c", r#"default_permissions=":danger-full-access""#]);
         let id = new_session_id();
         let parts: Vec<usize> = id.split('-').map(str::len).collect();
         assert_eq!(parts, [8, 4, 4, 4, 12]);
