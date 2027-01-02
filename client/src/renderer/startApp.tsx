@@ -8,6 +8,7 @@ import "./styles/global.scss";
 
 import { App } from "./App.tsx";
 import { diagnostics } from "./diagnostics/diagnostics.ts";
+import { ignoreAnimationLoops } from "./lib/animationLoops.ts";
 import { startInterfaceScale } from "./lib/interfaceScale.ts";
 import { preloadLazyWhenIdle } from "./lib/lazy.tsx";
 import { dismissSplash } from "./lib/splash.ts";
@@ -33,6 +34,7 @@ function uncaught(error: unknown, info: { componentStack?: string }): void {
 
 trackWindowActivity();
 startInterfaceScale();
+ignoreAnimationLoops();
 createRoot(document.getElementById("root")!, { onUncaughtError: uncaught }).render(
   <StrictMode>
     <App />
