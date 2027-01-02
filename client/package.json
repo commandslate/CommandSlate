@@ -1,7 +1,7 @@
 {
   "name": "@commandslate/desktop",
   "private": true,
-  "version": "0.1.52",
+  "version": "0.1.53",
   "type": "module",
   "description": "The CommandSlate desktop client on Electron and React, a client of cs-engine.",
   "homepage": "https://commandslate.ai",
@@ -28,7 +28,7 @@
     "e2e:release": "tsc --noEmit -p e2e && node build.mjs && playwright test -c e2e/chat/release.config.ts",
     "perf": "tsc --noEmit -p e2e && node build.mjs --keep-names && playwright test -c e2e/perf/playwright.config.ts",
     "perf:compare": "node e2e/perf/compare.ts",
-    "e2e:report":"playwright show-report e2e/.out/report",
+    "e2e:report": "playwright show-report e2e/.out/report",
     "stills": "tsc --noEmit -p e2e && node build.mjs && playwright test -c e2e/stills/playwright.config.ts",
     "sizes-app": "node e2e/fixtures/sizes-app/serve.ts",
     "stills:staged": "tsc --noEmit -p e2e && storybook build -o storybook-static && playwright test -c e2e/stills/playwright.config.ts staged",
