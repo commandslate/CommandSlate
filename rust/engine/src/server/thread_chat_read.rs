@@ -297,7 +297,8 @@ impl Engine {
         if delta.is_some() {
             for i in start..len {
                 let Some(m) = cache.message(i) else { continue };
-                if m.kind != crate::link_chat::Kind::User || shown_ids.contains(&m.id) || ask.marked.as_ref().is_some_and(|held| held.contains(&m.id)) {
+                if m.kind != crate::link_chat::Kind::User || shown_ids.contains(&m.id) || ask.marked.as_ref().is_some_and(|held| held.contains(&m.id))
+                {
                     continue;
                 }
                 let turn = cache.fold().extras().get(&m.id).and_then(|e| e.get("turnId")).and_then(Value::as_str);
