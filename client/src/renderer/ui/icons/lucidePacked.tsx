@@ -86,6 +86,8 @@ import {
   Link as LucideLink,
   List as LucideList,
   ListChecks as LucideListChecks,
+  Loader2 as LucideLoader2,
+  LoaderCircle as LucideLoaderCircle,
   Lock as LucideLock,
   LockOpen as LucideLockOpen,
   LogIn as LucideLogIn,
@@ -150,6 +152,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon, LucideProps } from "lucide-react";
 import { createElement, forwardRef } from "react";
+import type { HTMLAttributes } from "react";
 
 import { useIconPack } from "./iconPack.ts";
 import "./packs.css";
@@ -227,8 +230,6 @@ export {
   LayoutList,
   Link2Off,
   ListRestart,
-  Loader2,
-  LoaderCircle,
   LockKeyhole,
   Mail,
   MapPin,
@@ -335,6 +336,35 @@ function packed(art: LucideIcon, material: number | null, phosphor: number | nul
   packedOf.set(art, Packed as LucideIcon);
   return Packed as LucideIcon;
 }
+
+/**
+ * A ring that is only ever drawn turning, in an HTML box of its own size
+ * that takes the call site's class and attributes. Chromium turns an HTML
+ * box on the compositor, and never an `<svg>`: a turn set on the icon itself
+ * restyles on the main thread every frame, for as long as it is on screen.
+ */
+function boxed(art: LucideIcon): LucideIcon {
+  const Boxed = forwardRef<SVGSVGElement, LucideProps>(function Boxed(props, ref) {
+    const { size = 24, color, strokeWidth, absoluteStrokeWidth, className, style, children, ...rest } = props;
+    const labelled = Object.keys(rest).some((k) => k === "aria-label" || k === "title");
+    return (
+      <span
+        className={className}
+        role={labelled ? "img" : undefined}
+        style={{ display: "inline-flex", flex: "none", width: size, height: size, ...style }}
+        {...(rest as HTMLAttributes<HTMLSpanElement>)}
+      >
+        {createElement(art, { ref, size, color, strokeWidth, absoluteStrokeWidth }, children)}
+      </span>
+    );
+  });
+  Boxed.displayName = art.displayName;
+  packedOf.set(art, Boxed as LucideIcon);
+  return Boxed as LucideIcon;
+}
+
+export const Loader2 = boxed(LucideLoader2);
+export const LoaderCircle = boxed(LucideLoaderCircle);
 
 export const AArrowDown = packed(LucideAArrowDown, 0xf058a, null);
 export const AArrowUp = packed(LucideAArrowUp, 0xf058b, null);

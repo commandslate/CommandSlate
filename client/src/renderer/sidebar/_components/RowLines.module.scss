@@ -207,12 +207,13 @@
 .working {
   color: var(--cs-state-working);
 
-  svg {
+  /* The ring's box turns, not its svg, so the compositor can run it. */
+  > span {
     animation: turn 0.9s linear infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    svg {
+    > span {
       animation: none;
     }
   }

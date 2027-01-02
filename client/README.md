@@ -160,6 +160,48 @@ About four minutes after the build. It is local only, not in CI: the
 operator can watch. In a Linux container, run it under `xvfb` with
 `CS_E2E_NO_SANDBOX=1`.
 
+## Measurement run
+
+```sh
+npm run perf                                  # builds, then measures the real app: e2e/perf/perf.spec.ts
+CS_PERF_LABEL=after npm run perf              # the same, kept under another name
+npm run perf:compare -- baseline after        # two runs side by side
+CS_PERF_TURN=0 npm run perf                   # the resting new thread page only: no agent turn
+```
+
+Where the window's time goes. The same harness and scratch data root, one
+thread and one real Claude Code turn on Haiku, measured in each state a
+person leaves it in: at rest on the new thread page, as the turn starts,
+working while the agent waits on a tool, working until a long answer lands,
+and at rest on the finished thread. A state that holds still is watched
+plain, then again with a Chromium trace and a CPU profile on.
+
+- `e2e/.out/perf/<label>/report.md` is the page to read: a table of each
+  process's CPU (the window, the GPU process, the main process and the
+  engine, as a share of one core), React commits per second and long tasks,
+  then per state which components rendered and what made each (the props
+  that changed, and for a list how much of it was new), which endless
+  animations were running, which animations Chromium kept on the main thread
+  and why, how many frames were drawn and how many the main thread was asked
+  for, where each thread's time went, and the JavaScript functions that took
+  the most. `report.json` is the
+  same as data, and each traced state leaves a `.trace.json` (open it in
+  Perfetto or `chrome://tracing`) and a `.cpuprofile` (DevTools > Performance).
+- Compare CPU on the plain rows: the trace and the profiler cost CPU of their
+  own. Take two runs a side before believing a small difference; the agent's
+  answer is never the same twice.
+- The build keeps names (`node build.mjs --keep-names`) so components and
+  functions read as written. `npm run build` after it puts the shipped
+  bundle back.
+- It uses the release engine when one is built (`cargo build --release` in
+  `rust/engine`), else the debug one, whose own CPU reads several times
+  higher. `CS_ENGINE` names another.
+- The window must stay in front and uncovered, on a display at its usual
+  refresh rate: a hidden window draws nothing, and the report marks a state
+  it was not visible for. Leave the machine alone while it runs.
+- Local only, never in CI: it spends one agent turn, opens a window, and a
+  shared runner's CPU says nothing. About three minutes after the build.
+
 ## Stories run
 
 ```sh

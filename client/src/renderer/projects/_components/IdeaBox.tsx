@@ -1,5 +1,5 @@
 import { Folder, Paperclip } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 
 import { FileChips } from "../../chat/_components/FileChips.tsx";
 import { StashMenu } from "../../chat/_components/StashMenu.tsx";
@@ -23,6 +23,7 @@ import { MentionList } from "../../ui/MentionList.tsx";
 import { insertDictated, useDictationSession } from "../../voice/dictation.ts";
 import { DictationButton } from "../../voice/DictationButton.tsx";
 import { CheckoutPicker } from "./CheckoutPicker.tsx";
+import { IdeaHint } from "./IdeaHint.tsx";
 import { asksToCoordinate, CoordinateChip } from "./CoordinateChip.tsx";
 import { LayoutPicker } from "./LayoutPicker.tsx";
 import { EnvironmentPicker } from "./EnvironmentPicker.tsx";
@@ -36,12 +37,6 @@ import { useIdeaSkills } from "./IdeaSkills.tsx";
 const MAX_HEIGHT = 240;
 /** The mention list's width at most, hung at the `@`. */
 const LIST_WIDTH = 360;
-/** The empty box's hints are typed a letter at a time, held, then erased; the stylesheet animates it with these. */
-const TYPE_MS = 45;
-const HOLD_MS = 1800;
-const ERASE_MS = 20;
-/** How long a hint of [length] letters takes from its first letter to its last one gone. */
-const hintMs = (length: number) => length * TYPE_MS + HOLD_MS + length * ERASE_MS;
 
 /**
  * Where a thread begins: say what to build, tag the repos it is for, and
@@ -124,7 +119,7 @@ export function IdeaBox(props: {
     el.focus();
   }, [idea.focus]);
 
-  // The empty box's hint moves on once the stylesheet has typed and erased it, unless the operator asks for less motion.
+  // The empty box's hint moves on once `IdeaHint` has typed and erased it, unless the operator asks for less motion.
   const [hint, setHint] = useState(0);
   const empty = idea.text === "";
   const hinting = empty && !focus.engaged;
@@ -138,11 +133,7 @@ export function IdeaBox(props: {
       : projectless
         ? l10n.projectless.ideaHints[hint % l10n.projectless.ideaHints.length]!
         : `${hintTag} ${l10n.ideaHints[hint % l10n.ideaHints.length]}`;
-  useEffect(() => {
-    if (!hinting || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setTimeout(() => setHint((n) => n + 1), hintMs(hintText.length));
-    return () => clearTimeout(timer);
-  }, [hinting, hintText]);
+  const nextHint = useCallback(() => setHint((n) => n + 1), []);
 
   useLayoutEffect(() => {
     const el = area.current;
@@ -484,19 +475,7 @@ export function IdeaBox(props: {
             {mention && drawn(idea.text.slice(mention.start), "b")}
             {idea.text.endsWith("\n") && " "}
             {/* The placeholder, drawn here so the stylesheet can type each hint a letter at a time. */}
-            {hinting && (
-              <span
-                key={hint}
-                className={styles.hint}
-                style={{ "--n": hintText.length, "--type": `${TYPE_MS}ms`, "--hold": `${HOLD_MS}ms`, "--erase": `${ERASE_MS}ms` } as CSSProperties}
-              >
-                {[...hintText].map((letter, i) => (
-                  <span key={i} className={i < hintTag.length ? styles.hintTag : undefined} style={{ "--i": i } as CSSProperties}>
-                    {letter}
-                  </span>
-                ))}
-              </span>
-            )}
+            {hinting && <IdeaHint key={hint} text={hintText} tagLength={hintTag.length} onDone={nextHint} />}
           </div>
           <textarea
             ref={area}

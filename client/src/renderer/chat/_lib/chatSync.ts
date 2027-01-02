@@ -11,6 +11,7 @@ import type {
   ThreadChatReply,
   ThreadChatUpdateReply,
 } from "../../../engine/wire.ts";
+import { steady } from "../../lib/steady.ts";
 import type { Chat } from "../../store.ts";
 
 /** Where the chat stands with the engine's projection of it. */
@@ -85,11 +86,15 @@ export function mergeMessages(held: ChatMessage[], moved: ChatMessage[], removed
   const out = held.slice();
   // What is new, once each (its latest copy), in the order it came.
   const tail = new Map<string, ChatMessage>();
+  let same = !gone.size;
   moved.forEach((m, i) => {
     const was = at.get(m.id);
-    if (was !== undefined) out[was] = m;
+    // A message sent again saying what it said keeps the object held.
+    if (was !== undefined) same = (out[was] = steady(out[was], m)) === held[was] && same;
     else if (i > lastKnown && !gone.has(m.id)) tail.set(m.id, m);
   });
+  // Nothing it brought is news: the list held, so nothing below draws again.
+  if (same && !tail.size) return held;
   if (gone.size) return out.filter((m) => !gone.has(m.id)).concat([...tail.values()]);
   // Nothing went, so every held message keeps its place: the index carries on to the merged list.
   for (const m of tail.values()) {

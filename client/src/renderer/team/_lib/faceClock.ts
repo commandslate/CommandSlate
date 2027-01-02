@@ -6,24 +6,20 @@
 type Listener = (seconds: number) => void;
 
 const listeners = new Set<Listener>();
-let frame = 0;
+let timer: number | undefined;
 /** Seconds run before the current stretch, and when that stretch began. */
 let banked = 0;
 let startedAt: number | null = null;
-let lastTickAt = 0;
 
-/** Cap face updates to 30fps so 120Hz displays do not run 4x the React work. */
-const MIN_STEP_MS = 1000 / 30;
+/** Faces move at 30fps at most, whatever the display's refresh rate. */
+const STEP_MS = 1000 / 30;
 
 /** Seconds the clock has run; it stands still while paused. */
 export function faceSeconds(): number {
   return banked + (startedAt === null ? 0 : (performance.now() - startedAt) / 1000);
 }
 
-function tick(ts: number) {
-  frame = requestAnimationFrame(tick);
-  if (lastTickAt !== 0 && ts - lastTickAt < MIN_STEP_MS) return;
-  lastTickAt = ts;
+function tick() {
   const now = faceSeconds();
   for (const listener of listeners) listener(now);
 }
@@ -33,13 +29,17 @@ function sync() {
   const want = listeners.size > 0 && document.visibilityState === "visible" && document.hasFocus();
   if (want && startedAt === null) {
     startedAt = performance.now();
-    lastTickAt = 0;
-    frame = requestAnimationFrame(tick);
+    // A timer, not requestAnimationFrame: an animation frame callback makes
+    // the window produce a frame on every refresh, and with it restyle and
+    // relayer whatever else is animating, though a resting face changes
+    // only when it blinks or looks round. A tick that changes no face now
+    // costs no frame at all.
+    timer = window.setInterval(tick, STEP_MS);
   } else if (!want && startedAt !== null) {
     banked = faceSeconds();
     startedAt = null;
-    lastTickAt = 0;
-    cancelAnimationFrame(frame);
+    window.clearInterval(timer);
+    timer = undefined;
   }
 }
 
@@ -47,7 +47,7 @@ document.addEventListener("visibilitychange", sync);
 window.addEventListener("focus", sync);
 window.addEventListener("blur", sync);
 
-/** Calls [listener] every frame while it is joined; returns the leave. */
+/** Calls [listener] every tick while it is joined; returns the leave. */
 export function joinFaceClock(listener: Listener): () => void {
   listeners.add(listener);
   sync();

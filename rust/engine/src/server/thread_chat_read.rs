@@ -31,6 +31,10 @@ pub(super) struct ChatAsk {
     before: Option<String>,
     /// What moved after this version of this epoch.
     since: Option<(u64, u64)>,
+    /// The operator messages the asker already holds as checkpointed (a
+    /// watch's own count): an update marks the others only, not all of them
+    /// again on every poll.
+    marked: Option<HashSet<String>>,
 }
 
 impl ChatAsk {
@@ -44,6 +48,7 @@ impl ChatAsk {
             turns: turns.or_else(|| (before.is_some() || since.is_some()).then_some(THREAD_CHAT_TURNS)),
             before,
             since,
+            marked: None,
         }
     }
 
@@ -292,7 +297,8 @@ impl Engine {
         if delta.is_some() {
             for i in start..len {
                 let Some(m) = cache.message(i) else { continue };
-                if m.kind != crate::link_chat::Kind::User || shown_ids.contains(&m.id) {
+                if m.kind != crate::link_chat::Kind::User || shown_ids.contains(&m.id) || ask.marked.as_ref().is_some_and(|held| held.contains(&m.id))
+                {
                     continue;
                 }
                 let turn = cache.fold().extras().get(&m.id).and_then(|e| e.get("turnId")).and_then(Value::as_str);
@@ -515,6 +521,8 @@ impl Engine {
             let mut sent: Option<(u64, u64)> = ask.since;
             let mut from: Option<String> = None;
             let mut meta: Map<String, Value> = Map::new();
+            // The operator messages it holds as checkpointed.
+            let mut marked: HashSet<String> = HashSet::new();
             loop {
                 let current = {
                     let st = eng.state.locked();
@@ -526,23 +534,30 @@ impl Engine {
                 let (e, t, g) = (eng.clone(), target.clone(), given.clone());
                 // What the client holds goes to the read and comes back as it
                 // is now, never copied.
-                let (ask_now, from_now, held) = (ChatAsk { since: sent, ..ask.clone() }, from.clone(), std::mem::take(&mut meta));
+                let (mut ask_now, from_now, held) =
+                    (ChatAsk { since: sent, marked: Some(std::mem::take(&mut marked)), ..ask.clone() }, from.clone(), std::mem::take(&mut meta));
                 let built = tokio::task::spawn_blocking(move || {
                     let (cache, stamp) = match e.chat_cache_of_stamped(&t) {
                         Ok(pair) => pair,
-                        Err(_) => return Err(held),
+                        Err(_) => return Err((held, ask_now.marked.unwrap_or_default())),
                     };
                     e.read_forked(&cache);
                     let cache = cache.lock().unwrap_or_else(|e| e.into_inner());
                     let start = from_now.as_deref().and_then(|id| cache.index_of(id));
                     let reply = e.chat_reply_stamped(&g, &t, &cache, &ask_now, start, Some(stamp));
-                    Ok(update_of(reply, held, ask_now.since))
+                    let mut marked = ask_now.marked.take().unwrap_or_default();
+                    note_marked(&reply, &mut marked);
+                    Ok((update_of(reply, held, ask_now.since), marked))
                 })
                 .await;
                 let built = match built {
-                    Ok(Ok(built)) => Some(built),
-                    Ok(Err(held)) => {
+                    Ok(Ok((built, now_marked))) => {
+                        marked = now_marked;
+                        Some(built)
+                    }
+                    Ok(Err((held, still_marked))) => {
                         meta = held;
+                        marked = still_marked;
                         None
                     }
                     // The read panicked: what the client holds is unknown, so the next is whole.
@@ -572,6 +587,21 @@ impl Engine {
                 }
             }
         });
+    }
+}
+
+/// Adds the operator messages [reply] marks as checkpointed to those the
+/// client [marked] holds so; a whole read starts the count again.
+fn note_marked(reply: &Value, marked: &mut HashSet<String>) {
+    if reply.get("delta").is_none() {
+        marked.clear();
+    }
+    for m in reply.get("messages").and_then(Value::as_array).into_iter().flatten() {
+        if m.get("checkpoint").and_then(Value::as_bool) == Some(true) {
+            if let Some(id) = m.get("id").and_then(Value::as_str) {
+                marked.insert(id.to_string());
+            }
+        }
     }
 }
 
@@ -867,6 +897,21 @@ mod tests {
         // Nothing moved: nothing goes.
         let (quiet, _, _) = update_of(read(&ChatAsk { since: Some(at), ..ask.clone() }), meta.clone(), Some(at));
         assert!(quiet.is_null(), "{quiet}");
+
+        // A turn's checkpoint comes: its operator message goes marked, once, and the polls after it are quiet again.
+        let log = crate::link_thread_turns::checkpoint_log(&root, "t-push");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(&log, json!({"entries": [{"turn": "turn-5", "phase": "start", "repos": {}}]}).to_string()).unwrap();
+        let mut marked = HashSet::new();
+        let reply = read(&ChatAsk { since: Some(at), marked: Some(marked.clone()), ..ask.clone() });
+        note_marked(&reply, &mut marked);
+        let (update, _, _) = update_of(reply, meta.clone(), Some(at));
+        let sent = update["messages"].as_array().unwrap();
+        assert_eq!(sent.len(), 1, "{update}");
+        assert_eq!((&sent[0]["kind"], &sent[0]["checkpoint"]), (&json!("user"), &json!(true)));
+        apply(&mut copy, &update);
+        let (quiet, _, _) = update_of(read(&ChatAsk { since: Some(at), marked: Some(marked), ..ask.clone() }), meta.clone(), Some(at));
+        assert!(quiet.is_null(), "a held checkpoint goes again on every poll: {quiet}");
 
         // A new turn streams in, a step runs and gets its result.
         let mut biggest = 0;
