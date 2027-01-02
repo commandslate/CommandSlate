@@ -103,20 +103,12 @@
 }
 
 /* The empty box's placeholder, typed a letter at a time, held, then erased
-   from the end. A letter not typed yet, or erased, has no size, so the caret
-   drawn after the hint always sits at the last letter showing. --i is a
-   letter's place and --n the hint's length; --type, --hold and --erase come
-   from IdeaBox.tsx, which moves on to the next hint once this one is gone. */
+   from the end by IdeaHint.tsx, which holds only the letters showing: the
+   caret drawn after the hint always sits at the last of them. */
 .hint {
   color: var(--cs-text-tertiary);
   // Dimmed whole, tag and caret too, so it reads as a hint to type over, not text being typed in.
   opacity: 0.6;
-
-  // Hidden but while its one animation runs: from when it is typed until it is erased.
-  > span {
-    font-size: 0;
-    animation: hint-letter calc((var(--n) - var(--i)) * (var(--type) + var(--erase)) + var(--hold)) linear calc(var(--i) * var(--type));
-  }
 
   // The caret stands in for the textarea's own, which an empty box hides.
   &::after {
@@ -141,14 +133,6 @@
   caret-color: transparent;
 }
 
-// 1em of a letter's font-size is its parent's, so a shown letter is the hint's size.
-@keyframes hint-letter {
-  from,
-  to {
-    font-size: 1em;
-  }
-}
-
 @keyframes hint-caret {
   50% {
     opacity: 0;
@@ -157,11 +141,6 @@
 
 /* Less motion: the first hint stands whole, and the box keeps its own caret. */
 @media (prefers-reduced-motion: reduce) {
-  .hint > span {
-    font-size: inherit;
-    animation: none;
-  }
-
   .hint::after {
     content: none;
   }
