@@ -127,14 +127,15 @@ export class Slate {
   /**
    * [env] goes to the app on top of the harness's own (CS_DESKTOP_HANDSFREE, say). [scale] pins the
    * window's pixel density, whatever display it lands on: 2 draws (and `capturePage` captures) at
-   * Retina density on a 1x monitor too. Left out, it follows the display.
+   * Retina density on a 1x monitor too. Left out, it follows the display. [args] are further
+   * Chromium switches for the launch.
    */
-  async launch(env: Record<string, string> = {}, options: { scale?: number } = {}): Promise<void> {
+  async launch(env: Record<string, string> = {}, options: { scale?: number; args?: string[] } = {}): Promise<void> {
     this.launches += 1;
     this.app = await _electron.launch({
       executablePath: electron as unknown as string,
       // CS_E2E_NO_SANDBOX=1 for a container run as root, where Chromium's sandbox cannot start.
-      args: [...(process.env.CS_E2E_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), ...(options.scale ? [`--force-device-scale-factor=${options.scale}`] : []), "."],
+      args: [...(process.env.CS_E2E_NO_SANDBOX === "1" ? ["--no-sandbox"] : []), ...(options.scale ? [`--force-device-scale-factor=${options.scale}`] : []), ...(options.args ?? []), "."],
       cwd: desktop,
       env: cleanEnv({
         COMMANDSLATE_DATA_DIR: this.scratch.data,

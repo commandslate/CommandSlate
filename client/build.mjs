@@ -28,6 +28,9 @@ await build({
     // came out as two colours run together.
     target: "chrome156",
     cssTarget: "chrome156",
+    // `--keep-names` (npm run perf): components and functions keep the names
+    // they were written with, so a measurement can say which rendered and ran.
+    ...(process.argv.includes("--keep-names") ? { rolldownOptions: { output: { keepNames: true } } } : {}),
   },
 });
 await buildPhonePage();
