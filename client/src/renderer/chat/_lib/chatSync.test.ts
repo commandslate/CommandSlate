@@ -49,6 +49,16 @@ test("a delta replaces what moved in place, appends what came and drops what wen
   assert.equal(next[0], held[0]);
 });
 
+test("a delta that says again what is held changes nothing, so nothing draws again", () => {
+  const held = [msg("u0", "ask", "user"), msg("a1"), msg("a2", "Look")];
+  assert.equal(mergeMessages(held, [msg("u0", "ask", "user")]), held);
+  // One that moved beside one that did not: only the one that moved is new.
+  const next = mergeMessages(held, [msg("u0", "ask", "user"), msg("a2", "Looking.")]);
+  assert.notEqual(next, held);
+  assert.equal(next[0], held[0]);
+  assert.equal(next[2]!.text, "Looking.");
+});
+
 test("deltas merged one after another, or twice from the same list, land as a fresh read would", () => {
   const held = [msg("a1"), msg("a2"), msg("a3")];
   const one = mergeMessages(held, [msg("a3", "more"), msg("a4")]);
