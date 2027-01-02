@@ -28,7 +28,7 @@
   gap: var(--cs-space-md);
 
   /* The 12px mark in a 14px column, as wide as a check's glyph. */
-  > svg {
+  > :first-child {
     margin-inline: 1px;
   }
   padding: 2px var(--cs-space-xs);

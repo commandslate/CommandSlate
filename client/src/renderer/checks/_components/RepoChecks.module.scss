@@ -303,7 +303,8 @@ $gutter: calc(var(--cs-space-md) + 13px + 6px);
   line-height: 1.5;
   color: var(--cs-text-secondary);
 
-  > svg {
+  > svg,
+  > span {
     flex: none;
     color: var(--cs-text-tertiary);
   }
